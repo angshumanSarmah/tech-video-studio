@@ -473,7 +473,8 @@ writes a `job_status` event in the same transaction (`#core/services/jobs.ts`).
   beat byte-identical, the draft re-rendering only that clip, the scenes gate carried from the
   draft gate); `run-control.test.ts`: a worker killed mid-generate finishes after a restart
   (`Harness.restart`: stale jobs requeued, runs swept) paying each beat once, a cancel during
-  generate ends the run within 2 s with nothing queued after, a failed run resumes, and a cost
+  generate ends the run on the worker's next cancel poll with nothing queued after (a wall-clock
+  bound of the poll interval plus 9 s; the exact poll is `runner.test.ts`'s, with fake timers), a failed run resumes, and a cost
   cap below the Director's cost pauses at `direct` until raised. `Harness.hangAfter` holds a
   role's calls in the next worker (abortable, or for good: a killed process). `parts.test.ts`
   (step 8): a hand-written two-part tokenizer plan (part 1: b1-b4 ending on a cliffhanger; part
@@ -2450,12 +2451,16 @@ events)` (`route_moves_exceed_stops`: a jumpy `route_path` with more `move`s tha
   `packages/shared` must stay free of `node:` imports because the browser bundle imports it.
 - Tests are co-located (`*.test.ts`) and use Vitest. Studio has three Vitest projects: `node`
   (core, server, worker, CLI; Vitest's 5 s test timeout), `pipeline` (`src/acceptance/`,
-  `worker/orchestrator.test.ts` and `cli/cli.test.ts`: the tests that drive a whole dry-run
-  pipeline, with a 30 s timeout) and `web` (jsdom). Why: a pipeline test takes 1-3 s alone but
+  `worker/orchestrator.test.ts`, `cli/cli.test.ts` and `worker/jobs/generate.test.ts`: the tests
+  that drive a whole dry-run pipeline or the whole Generator job, with a 30 s timeout) and `web`
+  (jsdom). Why: a pipeline test takes 1-3 s alone (a generate job test 0.3-0.5 s) but
   several times that when the machine is busy (other suites, or the OS's own background work),
   and kept timing out at 5 s for no fault of the code; unit tests keep the 5 s default so a slow
   one still shows up. Keep each pipeline test to one pipeline all the same (split it otherwise),
-  and put a new whole-pipeline test file in `PIPELINE_TESTS` (`vitest.config.ts`).
+  and put a new whole-pipeline test file in `PIPELINE_TESTS` (`vitest.config.ts`). Assertions on
+  wall-clock time are bounds for "never happens", with generous slack (the cancel test: the poll
+  interval plus 9 s); exact timing is tested with fake timers (`runner.test.ts`: a cancel aborts
+  the job on the first poll after it).
 - Dependency versions live in the pnpm `catalog:` in `pnpm-workspace.yaml`. Add new deps there.
   Respect pnpm's `minimumReleaseAge`; do not add exclusions to bypass it.
 - Env lives in a `.env` at the repo root (see `.env.example`). It is loaded by `#core/config.ts`.

@@ -8,11 +8,12 @@ import { createTopic } from '#core/db/repositories/topics.ts';
 import { series } from '#core/db/schema.ts';
 import { createTestDb, TEST_APP_SETTINGS, type TestDb } from '#core/db/testing.ts';
 import { claimJob, recoverStaleJobs } from '#core/services/jobs.ts';
+import { cancelRun } from '#core/services/run-control.ts';
 import { startRun } from '#core/services/runs.ts';
 import { defineJobHandler, type JobHandler } from './jobs/handler.ts';
 import { noopJob } from './jobs/noop.ts';
 import { createJobRegistry } from './jobs/registry.ts';
-import { drainQueue, runNextJob, type RunnerDeps } from './runner.ts';
+import { CANCEL_POLL_MS, drainQueue, runNextJob, type RunnerDeps } from './runner.ts';
 
 let t: TestDb;
 let controller: AbortController;
@@ -168,5 +169,43 @@ describe('restart after a crash', () => {
     await draining;
 
     expect(getJob(t.db, job.id)).toMatchObject({ status: 'done', attempts: 2, lockedBy: null });
+  });
+});
+
+describe('cancel', () => {
+  /** An `ingest` handler that runs until its signal aborts (as a long LLM call would). */
+  function hanging(seen: { aborted?: number }): JobHandler {
+    return defineJobHandler({
+      type: 'ingest',
+      description: 'waits for its signal',
+      payloadSchema: z.unknown(),
+      run: (ctx) =>
+        new Promise((_, reject) => {
+          ctx.signal.addEventListener('abort', () => {
+            seen.aborted = Date.now();
+            reject(ctx.signal.reason as Error);
+          });
+        }),
+    });
+  }
+
+  it('aborts a job on the first poll after its run is cancelled, and marks it cancelled', async () => {
+    const { run, job } = startRunWithJob();
+    const seen: { aborted?: number } = {};
+    const running = runNextJob(deps([hanging(seen)]));
+    await vi.advanceTimersByTimeAsync(CANCEL_POLL_MS * 3);
+    expect(seen.aborted).toBeUndefined();
+
+    // Cancelled just after a poll: the next poll, one interval later, aborts it.
+    cancelRun(t.db, run.id);
+    const cancelledAt = Date.now();
+    await vi.advanceTimersByTimeAsync(CANCEL_POLL_MS - 1);
+    expect(seen.aborted).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(seen.aborted).toBe(cancelledAt + CANCEL_POLL_MS);
+    expect(await running).toBe(true);
+
+    expect(getJob(t.db, job.id)?.status).toBe('cancelled');
+    expect(getRun(t.db, run.id)?.status).toBe('cancelled');
   });
 });

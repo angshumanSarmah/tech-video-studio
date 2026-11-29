@@ -3,13 +3,15 @@ import { configDefaults, defineConfig } from 'vitest/config';
 
 /**
  * Tests that drive a whole dry-run pipeline (topic to gate or export, through the job runner and
- * the orchestrator). Each takes 1-3 s alone but several times that when the machine is busy, so
- * they get their own project and timeout; every other test keeps Vitest's 5 s default, so a slow
- * unit test still shows up.
+ * the orchestrator) or a whole multi-call job (every test in `generate.test.ts` runs the
+ * Generator job: every board, the post-pass, retries). Each takes 0.3-3 s alone but many times
+ * that when the machine is busy, so they get their own project and timeout; every other test
+ * keeps Vitest's 5 s default, so a slow unit test still shows up.
  */
 const PIPELINE_TESTS = [
   'src/acceptance/**/*.test.ts',
   'src/worker/orchestrator.test.ts',
+  'src/worker/jobs/generate.test.ts',
   'src/cli/cli.test.ts',
 ];
 const PIPELINE_TEST_TIMEOUT_MS = 30_000;
