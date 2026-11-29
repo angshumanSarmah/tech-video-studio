@@ -1,3 +1,4 @@
+import { DEFAULT_REGISTRIES } from '@explainer-studio/renderer/catalog';
 import { RunDtoSchema, type RenderableVideoSpec } from '@explainer-studio/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { getGate } from '#core/db/repositories/gates.ts';
@@ -303,7 +304,7 @@ describe('prepareSpecEdit', () => {
     const edited = structuredClone(spec);
     const beat = edited.script.find((b) => b.beatId === 'b3')!;
     beat.narration = `Look. ${beat.narration}`;
-    const result = prepareSpecEdit(spec, edited, 0);
+    const result = prepareSpecEdit(spec, edited, 0, DEFAULT_REGISTRIES);
     expect(result.retime).toBe(true);
     expect(result.spec.timing).toBeUndefined();
     const before = spec.scenes.find((s) => s.beatId === 'b3')!;
@@ -318,17 +319,19 @@ describe('prepareSpecEdit', () => {
     const edited = structuredClone(spec);
     const scene = edited.scenes.find((s, i) => i > 0 && !s.continuesPrevious)!;
     scene.transitionIn = scene.transitionIn === 'fade' ? 'cut' : 'fade';
-    expect(prepareSpecEdit(spec, edited, 0)).toMatchObject({
+    expect(prepareSpecEdit(spec, edited, 0, DEFAULT_REGISTRIES)).toMatchObject({
       retime: false,
       spec: { timing: { events: [] } },
     });
-    expect(prepareSpecEdit(spec, edited, 0.4).retime).toBe(true);
+    expect(prepareSpecEdit(spec, edited, 0.4, DEFAULT_REGISTRIES).retime).toBe(true);
   });
 
   it('refuses an edit that is not a valid spec', () => {
     const edited = structuredClone(spec);
     edited.scenes[0]!.beatId = '<example-unknown-beat>';
-    expect(() => prepareSpecEdit(spec, edited, 0)).toThrow(InvalidEditError);
-    expect(() => prepareSpecEdit(spec, { meta: {} }, 0)).toThrow(InvalidEditError);
+    expect(() => prepareSpecEdit(spec, edited, 0, DEFAULT_REGISTRIES)).toThrow(InvalidEditError);
+    expect(() => prepareSpecEdit(spec, { meta: {} }, 0, DEFAULT_REGISTRIES)).toThrow(
+      InvalidEditError,
+    );
   });
 });

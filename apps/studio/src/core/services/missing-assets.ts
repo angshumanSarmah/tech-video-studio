@@ -1,8 +1,4 @@
-import {
-  buildAssetRegistry,
-  rankAssets,
-  withAssetSwapped,
-} from '@explainer-studio/renderer/catalog';
+import { rankAssets, withAssetSwapped } from '@explainer-studio/renderer/catalog';
 import {
   GateDecisionRequestSchema,
   ResolveMissingAssetRequestSchema,
@@ -14,7 +10,7 @@ import {
   type VideoSpec,
 } from '@explainer-studio/shared';
 import { and, eq, inArray } from 'drizzle-orm';
-import { loadAssetLibrary } from '../assets/library.ts';
+import { approvedRegistries } from '../assets/library.ts';
 import { approvedIds, specMissingAssets, specUsedIds } from '../assets/missing-uses.ts';
 import type { Db, Executor } from '../db/client.ts';
 import { appendEvent } from '../db/repositories/events.ts';
@@ -91,7 +87,7 @@ export function runMissingAssets(db: Db, dataDir: string, runId: number): RunMis
   if (!spec) return { runId, gate, specVersionId, items: [] };
   const missing = specMissingAssets(db, spec);
   if (missing.size === 0) return { runId, gate, specVersionId, items: [] };
-  const registry = buildAssetRegistry(loadAssetLibrary(db, dataDir).assets);
+  const registry = approvedRegistries(db, dataDir).assets;
   const requests = requestsOf(spec);
   const items = [...missing].map(([id, uses]): MissingAssetDto => {
     const request = requests.get(id) ?? null;

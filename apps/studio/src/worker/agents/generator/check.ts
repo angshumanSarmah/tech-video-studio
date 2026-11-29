@@ -3,7 +3,6 @@ import {
   assetRequestIssues,
   beatCheckWarnings,
   boardAssetSwaps,
-  DEFAULT_REGISTRIES,
   layerWarnings,
   screenTextWarnings,
   specLayoutWarnings,
@@ -45,7 +44,8 @@ export interface GeneratorCheckDeps extends GeneratorBoards {
   readonly beatIndex: number;
   /** The research notes the plan was made from: the numbers a board may show. */
   readonly notes?: ResearchNotes;
-  readonly registries?: Registries;
+  /** The approved library's registries (`approvedRegistries`): never the seed set alone. */
+  readonly registries: Registries;
   readonly theme?: Theme;
   /**
    * Also the checks across boards (`layerWarnings`: a pattern repeated on the focus, static
@@ -92,7 +92,7 @@ export function generatorAssetSwaps(
   deps: GeneratorCheckDeps,
 ): AssetSwap[] {
   const slots = new Set((deps.spec.logos ?? []).map((l) => l.id));
-  return boardAssetSwaps(output, deps.registries ?? DEFAULT_REGISTRIES, slots);
+  return boardAssetSwaps(output, deps.registries, slots);
 }
 
 function storyBeat(deps: GeneratorCheckDeps): StoryBeat {
@@ -117,7 +117,7 @@ function beatIssues(deps: GeneratorCheckDeps, scene: BeatScene): OutputIssue[] {
 
 /** Every issue of the run's spec with `scene` at this beat and placeholders where none exist. */
 function specIssues(deps: GeneratorCheckDeps, scene: BeatScene): SpecError[] {
-  const registries = deps.registries ?? DEFAULT_REGISTRIES;
+  const registries = deps.registries;
   const theme = deps.theme ?? getTheme();
   const spec = spliceBoards(deps, deps.beatIndex, scene);
   const result = withRegistryChecks(validateRenderableVideoSpec(spec), spec, registries);

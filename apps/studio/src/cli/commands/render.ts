@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { basename, isAbsolute, resolve } from 'node:path';
 import { withRegistryChecks } from '@explainer-studio/renderer/catalog';
+import { approvedRegistries } from '#core/assets/library.ts';
 import { validateRenderableVideoSpec } from '@explainer-studio/shared';
 import { startRenderRun } from '#core/services/render-run.ts';
 import type { Command } from '../args.ts';
@@ -20,7 +21,11 @@ type RenderCommand = Extract<Command, { kind: 'render' }>;
 export async function renderCommand(ctx: CliContext, cmd: RenderCommand): Promise<number> {
   const path = isAbsolute(cmd.file) ? cmd.file : resolve(ctx.io.cwd, cmd.file);
   const spec = readSpec(path);
-  const checked = withRegistryChecks(validateRenderableVideoSpec(spec), spec);
+  const checked = withRegistryChecks(
+    validateRenderableVideoSpec(spec),
+    spec,
+    approvedRegistries(ctx.db, ctx.config.dataDir),
+  );
   if (!checked.ok) {
     const issues = checked.errors.map((e) => `  · ${e.code} at ${e.path}: ${e.message}`);
     throw new CliError([`${path} is not a renderable spec:`, ...issues].join('\n'));

@@ -1,6 +1,5 @@
 import { referenceNamesToAvoid } from '#core/services/reference-retrieval.ts';
 import {
-  buildAssetRegistry,
   curatorCodeChecks,
   DEFAULT_REGISTRIES,
   withAssetSwapped,
@@ -29,7 +28,7 @@ import {
   type VideoSettings,
 } from '@explainer-studio/shared';
 import { z } from 'zod';
-import { loadAssetLibrary } from '#core/assets/library.ts';
+import { approvedRegistries } from '#core/assets/library.ts';
 import { approvedIds, specMissingAssets } from '#core/assets/missing-uses.ts';
 import {
   curateInputPath,
@@ -624,9 +623,9 @@ function checkContext(
 
 /** The registries with the DB's approved assets, as the Generator drew with. */
 function libraryRegistries(deps: CurateJobDeps, ctx: Ctx): Registries {
-  const library = loadAssetLibrary(deps.db, deps.dataDir);
-  for (const p of library.problems) ctx.log('warn', `Asset ${p.id} is left out: ${p.message}`);
-  return { ...DEFAULT_REGISTRIES, assets: buildAssetRegistry(library.assets) };
+  return approvedRegistries(deps.db, deps.dataDir, (p) =>
+    ctx.log('warn', `Asset ${p.id} is left out: ${p.message}`),
+  );
 }
 
 function buildReport(

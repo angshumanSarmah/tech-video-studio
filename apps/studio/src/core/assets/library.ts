@@ -1,8 +1,13 @@
-import { parseHouseSvg } from '@explainer-studio/renderer/catalog';
+import {
+  buildAssetRegistry,
+  DEFAULT_REGISTRIES,
+  parseHouseSvg,
+  type Registries,
+} from '@explainer-studio/renderer/catalog';
 import { LibraryAssetSchema, type LibraryAsset } from '@explainer-studio/shared';
 import { and, eq, inArray } from 'drizzle-orm';
 import { readDataText } from '../data-files.ts';
-import type { Db } from '../db/client.ts';
+import type { Executor } from '../db/client.ts';
 import { assets } from '../db/schema.ts';
 
 /** An asset or logo that could not be loaded; it is drawn as a placeholder instead. */
@@ -15,7 +20,27 @@ export type LibraryLoad = { assets: LibraryAsset[]; problems: AssetProblem[] };
  * file is missing or breaks the house format is left out and reported, never thrown: the render
  * then shows its placeholder and lists it as missing.
  */
-export function loadAssetLibrary(db: Db, dataDir: string, ids?: readonly string[]): LibraryLoad {
+/**
+ * The registries every check, list and render uses (P1C.12): the code's primitives and patterns,
+ * and the approved library from the DB (the core seed, the Lucide import, uploads and approved
+ * drafts), never the renderer's built-in seed set alone. An asset that fails to load is left out
+ * and passed to `onProblem`.
+ */
+export function approvedRegistries(
+  db: Executor,
+  dataDir: string,
+  onProblem?: (problem: AssetProblem) => void,
+): Registries {
+  const library = loadAssetLibrary(db, dataDir);
+  for (const problem of library.problems) onProblem?.(problem);
+  return { ...DEFAULT_REGISTRIES, assets: buildAssetRegistry(library.assets) };
+}
+
+export function loadAssetLibrary(
+  db: Executor,
+  dataDir: string,
+  ids?: readonly string[],
+): LibraryLoad {
   if (ids?.length === 0) return { assets: [], problems: [] };
   const approved = eq(assets.status, 'approved');
   const rows = db

@@ -601,7 +601,15 @@ a; b`, then one paragraph per row, `- a: 1; b: 2`, so a row is citable alone and
 - **Finals refuse** (`finalRenderBlockers`): no timing, registry errors, `unknown_asset`,
   missing logos or asset files that failed to load. Placeholders and markers are draft-only.
   `loadRunRenderInput` runs the registry checks against the approved library (imports, uploads,
-  approved drafts; P1C.12 A5), not the seed set.
+  approved drafts; P1C.12 A5), not the seed set: `approvedRegistries(db, dataDir)`
+  (`#core/assets/library.ts`), the one source for the Generator (its check requires
+  `registries`), the Curator's code checks, gate 3 and 4 edits (`prepareSpecEdit`), missing-asset
+  suggestions and `studio render`. The Director's and Scriptwriter's checks validate specs with
+  no boards (no asset ids) and keep the default registries; so does the timing step, which
+  refuses only on errors. `acceptance/approved-assets.test.ts`: an imported Lucide icon and an
+  approved draft raise no `unknown_asset` in a gate 3 edit, the Curator's code checks or the
+  Generator's check (the core set plus one import seeded through `seedAssets`, so the pipeline
+  test stays light).
 - **Outputs are atomic** (`writeAtomically`: a `.partial` file, then rename) and `ctx.signal`
   cancels Remotion and ffmpeg.
 - `pnpm --filter @explainer-studio/studio bench:render [--concurrency N]` renders the
@@ -2440,8 +2448,14 @@ events)` (`route_moves_exceed_stops`: a jumpy `route_path` with more `move`s tha
   (`@explainer-studio/shared`). Do not add tsconfig `paths`.
 - Workspace packages export TS source (`exports` → `src/index.ts`); there is no build step for them.
   `packages/shared` must stay free of `node:` imports because the browser bundle imports it.
-- Tests are co-located (`*.test.ts`) and use Vitest. Studio has two Vitest projects: `node` (core,
-  server, worker) and `web` (jsdom).
+- Tests are co-located (`*.test.ts`) and use Vitest. Studio has three Vitest projects: `node`
+  (core, server, worker, CLI; Vitest's 5 s test timeout), `pipeline` (`src/acceptance/`,
+  `worker/orchestrator.test.ts` and `cli/cli.test.ts`: the tests that drive a whole dry-run
+  pipeline, with a 30 s timeout) and `web` (jsdom). Why: a pipeline test takes 1-3 s alone but
+  several times that when the machine is busy (other suites, or the OS's own background work),
+  and kept timing out at 5 s for no fault of the code; unit tests keep the 5 s default so a slow
+  one still shows up. Keep each pipeline test to one pipeline all the same (split it otherwise),
+  and put a new whole-pipeline test file in `PIPELINE_TESTS` (`vitest.config.ts`).
 - Dependency versions live in the pnpm `catalog:` in `pnpm-workspace.yaml`. Add new deps there.
   Respect pnpm's `minimumReleaseAge`; do not add exclusions to bypass it.
 - Env lives in a `.env` at the repo root (see `.env.example`). It is loaded by `#core/config.ts`.

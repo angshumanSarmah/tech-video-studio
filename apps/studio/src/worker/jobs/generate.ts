@@ -1,6 +1,4 @@
 import {
-  buildAssetRegistry,
-  DEFAULT_REGISTRIES,
   generatorCatalogueBlock,
   iconDrift,
   withIconSwaps,
@@ -26,7 +24,7 @@ import {
 } from '@explainer-studio/shared';
 import { z } from 'zod';
 import { recordMissingAssets, prepareRenderAssets } from '#core/assets/render-assets.ts';
-import { loadAssetLibrary } from '#core/assets/library.ts';
+import { approvedRegistries } from '#core/assets/library.ts';
 import {
   generateInputPath,
   generateOutputPath,
@@ -455,11 +453,9 @@ export function assetRegistries(
   dataDir: string,
   log: (level: LogLevel, message: string) => void,
 ): Registries {
-  const library = loadAssetLibrary(db, dataDir);
-  for (const p of library.problems) {
-    log('warn', `Asset ${p.id} is left out of the Generator's list: ${p.message}`);
-  }
-  return { ...DEFAULT_REGISTRIES, assets: buildAssetRegistry(library.assets) };
+  return approvedRegistries(db, dataDir, (p) =>
+    log('warn', `Asset ${p.id} is left out of the Generator's list: ${p.message}`),
+  );
 }
 
 /** The pinned spec's boards, every beat `kept`; it must have one per beat. */

@@ -1,3 +1,4 @@
+import { DEFAULT_REGISTRIES } from '@explainer-studio/renderer/catalog';
 import {
   GeneratorOutputSchema,
   generatorScene,
@@ -44,6 +45,7 @@ const notes = recordedNotes('rate-limiter');
 const deps = (beatIndex: number, scenes: (BeatScene | undefined)[] = []): GeneratorCheckDeps => ({
   spec,
   scenes,
+  registries: DEFAULT_REGISTRIES,
   beatIndex,
   notes,
 });
@@ -110,7 +112,13 @@ describe('generatorCheck: seeded faults, with paths into the answer', () => {
       atSec: 1,
     }));
     const timed = { ...recorded, timing: { ...recorded.timing!, events: cache } };
-    const check = generatorCheck({ spec: timed, scenes: [...timed.scenes], beatIndex: 0, notes });
+    const check = generatorCheck({
+      spec: timed,
+      scenes: [...timed.scenes],
+      beatIndex: 0,
+      notes,
+      registries: DEFAULT_REGISTRIES,
+    });
     expect(paths(check({ ...hookBoard(), focus: [] }))).toContain('$.focus focus_missing');
   });
 

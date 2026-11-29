@@ -384,10 +384,6 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
       request's approved `closest`; an id with none blocks at gate 4. The plan's fallback (a
       `rankAssets` suggestion above a calibrated `STRONG_SWAP_SCORE`) needs hand-labelled pairs
       to calibrate; add it if such ids show up.
-- [ ] **P1C.12 — Gate edits check assets against the seed set.** `prepareSpecEdit` (and the
-      Director, Scriptwriter and narrate checks) run `withRegistryChecks` with the default
-      registries, so an edit that uses an imported or drafted asset gets `unknown_asset`
-      warnings (never errors; the edit saves). Pass the approved library there too.
 - [ ] **P1C.15 — Custom element review gate.** The run must pause for custom element review even
       with auto-approve on. Add the gate/pause value (`custom_elements`) to `GATE_IDS` then, and
       decide whether `AutoApproveSchema` excludes it (it is never auto-approved).

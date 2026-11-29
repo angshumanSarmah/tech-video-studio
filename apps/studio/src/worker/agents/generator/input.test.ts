@@ -1,3 +1,4 @@
+import { DEFAULT_REGISTRIES } from '@explainer-studio/renderer/catalog';
 import {
   GeneratorOutputSchema,
   generatorScene,
@@ -61,7 +62,14 @@ describe('the boards these messages build on are clean', () => {
       topic: FixtureTopicId,
       beatIndex: number,
       board: FixtureBoard,
-    ) => generatorCheck({ spec, scenes: [], beatIndex, notes: recordedNotes(topic) })(board);
+    ) =>
+      generatorCheck({
+        spec,
+        scenes: [],
+        beatIndex,
+        notes: recordedNotes(topic),
+        registries: DEFAULT_REGISTRIES,
+      })(board);
     expect(check(rateLimiter, 'rate-limiter', 2, storeBoard())).toEqual([]);
     expect(check(tokenizer, 'tokenizer', 1, versusBoard())).toEqual([]);
   });

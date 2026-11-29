@@ -1,4 +1,5 @@
-import { withRegistryChecks } from '@explainer-studio/renderer/catalog';
+import { withRegistryChecks, type Registries } from '@explainer-studio/renderer/catalog';
+import { approvedRegistries } from '../assets/library.ts';
 import {
   citableChunks,
   DirectorPlanSchema,
@@ -139,7 +140,12 @@ function editSpec(
   const subject = currentSubject(tx, dataDir, run, gate);
   const before = subject?.specVersionId && readSpecVersion(tx, dataDir, subject.specVersionId);
   if (!before) throw new OrchestratorStateError(`Run ${run.id} has no spec at the ${gate} gate.`);
-  const edit = prepareSpecEdit(before, content, run.resolvedSettings.timing.landingSec);
+  const edit = prepareSpecEdit(
+    before,
+    content,
+    run.resolvedSettings.timing.landingSec,
+    approvedRegistries(tx, dataDir),
+  );
   const saved = saveSpecVersionIn(tx, dataDir, {
     runId: run.id,
     spec: edit.spec,
@@ -168,13 +174,19 @@ export interface SpecEdit {
  * Pure: the edited spec against the one it edits. A beat whose narration changed and whose board
  * did not has its word anchors moved onto the new words (`remapAnchors`); when some cannot move,
  * the board is kept as edited and they are reported. A spec that fails validation is refused.
+ * Checked against `registries`: the approved library (`approvedRegistries`), as every check is.
  */
-export function prepareSpecEdit(before: VideoSpec, content: unknown, landingSec: number): SpecEdit {
+export function prepareSpecEdit(
+  before: VideoSpec,
+  content: unknown,
+  landingSec: number,
+  registries: Registries,
+): SpecEdit {
   const edited = parseOrThrow(VideoSpecShapeSchema, content, 'spec');
   const narrationChanged = changedNarrations(before, edited);
   const { spec, lost } = remapBoards(before, edited, narrationChanged);
   const timed = retimed(spec, narrationChanged.size > 0);
-  const result = withRegistryChecks(validateVideoSpec(timed), timed);
+  const result = withRegistryChecks(validateVideoSpec(timed), timed, registries);
   if (!result.ok) {
     throw new InvalidEditError(
       'The edited spec is not valid; nothing was saved.',
