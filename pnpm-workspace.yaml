@@ -62,6 +62,8 @@ catalog:
   vitest: 5.1.0
   jsdom: ^31.0.1
   '@vue/test-utils': ^2.6.0
+  # ui:screens and the U8 run (Phase 1D): drives the installed Google Chrome, downloads no browser
+  playwright-core: ^1.65.1
   # lint / format
   '@eslint/js': ^10.0.1
   eslint: ^10.15.0

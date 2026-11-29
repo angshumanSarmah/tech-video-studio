@@ -11,6 +11,7 @@ export * from './api/runs.ts';
 export * from './api/series.ts';
 export * from './api/sources.ts';
 export * from './api/topics.ts';
+export * from './api/worker.ts';
 export * from './config/env.ts';
 export * from './config/llm.ts';
 export * from './config/pronunciations.ts';

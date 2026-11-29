@@ -17,6 +17,10 @@ export type StreamState = 'idle' | 'connecting' | 'open' | 'reconnecting' | 'clo
 export interface EventStreamOptions {
   /** Close the stream after this event (e.g. the job finished). */
   readonly closeWhen?: (event: EventDto) => boolean;
+  /** Called for each event received, in order. */
+  readonly onEvent?: (event: EventDto) => void;
+  /** Keep received events in `events` (default true); off for a long-lived stream. */
+  readonly collect?: boolean;
 }
 
 const EVENT_SOURCE_CLOSED = 2;
@@ -48,7 +52,8 @@ export function useEventStream(
       error.value = `Malformed event ${message.lastEventId}`;
       return;
     }
-    events.value = [...events.value, event];
+    if (options.collect !== false) events.value = [...events.value, event];
+    options.onEvent?.(event);
     if (options.closeWhen?.(event)) close();
   }
 

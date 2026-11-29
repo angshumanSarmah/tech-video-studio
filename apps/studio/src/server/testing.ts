@@ -14,6 +14,7 @@ export function createTestServer(deps: Partial<Omit<AppDeps, 'db' | 'dataDir'>> 
   const app = createApp({
     events: { pollMs: 5, heartbeatMs: 1_000 },
     appSettings: () => SettingsSchema.parse({}),
+    localOnly: false,
     ...deps,
     db: testDb.db,
     dataDir: testDb.dataDir,

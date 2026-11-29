@@ -9,4 +9,12 @@ describe('eventsUrl', () => {
   it('filters by job without a cursor (full replay)', () => {
     expect(eventsUrl({ jobId: 7 })).toBe('/api/events?jobId=7');
   });
+
+  it('filters by video', () => {
+    expect(eventsUrl({ videoId: 5, after: 9 })).toBe('/api/events?videoId=5&after=9');
+  });
+
+  it('streams everything live without a filter', () => {
+    expect(eventsUrl({ all: true })).toBe('/api/events');
+  });
 });

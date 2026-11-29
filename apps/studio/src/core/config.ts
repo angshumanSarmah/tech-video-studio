@@ -31,6 +31,8 @@ export interface AppConfig {
   readonly dataDir: string;
   readonly settingsPath: string;
   readonly port: number;
+  /** The Vite dev server's port (`WEB_PORT`): dev requests arrive with it as their Host. */
+  readonly webPort: number;
   /** `apiKey` is DEEPSEEK_API_KEY from .env if set, otherwise `llm.apiKey` from config.json. */
   readonly llm: LlmSettings;
   /** `binaryPath` is absolute. */
@@ -98,6 +100,7 @@ export function resolveConfig(env: Env, settings: Settings, workspaceRoot: strin
     dataDir,
     settingsPath: settingsPathFor(dataDir),
     port: env.PORT,
+    webPort: env.WEB_PORT,
     llm: { ...settings.llm, apiKey: env.DEEPSEEK_API_KEY ?? settings.llm.apiKey },
     tts: { ...settings.tts, binaryPath: resolveFromRoot(workspaceRoot, settings.tts.binaryPath) },
     timing: settings.timing,

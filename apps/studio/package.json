@@ -41,7 +41,9 @@
     "analyst:fixture": "tsx scripts/analyst-fixture.ts",
     "reference:fixture": "tsx scripts/reference-fixture.ts",
     "studio": "tsx src/core/db/migrate-cli.ts --quiet && tsx src/cli/main.ts",
-    "dry-run:dir": "tsx scripts/dry-run-dir.ts"
+    "dry-run:dir": "tsx scripts/dry-run-dir.ts",
+    "ui:seed": "tsx scripts/ui-seed.ts",
+    "ui:screens": "tsx scripts/ui-screens.ts"
   },
   "dependencies": {
     "@explainer-studio/renderer": "workspace:*",
@@ -73,6 +75,7 @@
     "concurrently": "catalog:",
     "drizzle-kit": "catalog:",
     "lucide-static": "catalog:",
+    "playwright-core": "catalog:",
     "tailwindcss": "catalog:",
     "tsup": "catalog:",
     "tsx": "catalog:",

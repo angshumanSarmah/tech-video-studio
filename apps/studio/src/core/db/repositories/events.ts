@@ -1,7 +1,7 @@
 import { EventBodySchema, type EventBody, type GateId } from '@explainer-studio/shared';
-import { and, asc, desc, eq, gt, max, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, max, or, type SQL } from 'drizzle-orm';
 import type { Executor } from '../client.ts';
-import { events } from '../schema.ts';
+import { events, runs } from '../schema.ts';
 
 type EventRow = typeof events.$inferSelect;
 
@@ -36,10 +36,15 @@ export function getEvent(db: Executor, id: number): StoredEvent | undefined {
   return row ? toStoredEvent(row) : undefined;
 }
 
-/** Restricts events to one run or one job. Omitted means every event. */
+/** Restricts events to one run, one job or one video. Omitted means every event. */
 export interface EventFilter {
   readonly runId?: number | undefined;
   readonly jobId?: number | undefined;
+  /**
+   * A whole video: events of this run (a single video, or a multi-part video's parent) and of
+   * every run whose parent it is. A subquery, so parts created later are included.
+   */
+  readonly videoRunId?: number | undefined;
 }
 
 export interface EventCursor extends EventFilter {
@@ -48,11 +53,22 @@ export interface EventCursor extends EventFilter {
   readonly limit: number;
 }
 
-function filterCondition(filter: EventFilter): SQL | undefined {
+function filterCondition(db: Executor, filter: EventFilter): SQL | undefined {
   return and(
     filter.runId === undefined ? undefined : eq(events.runId, filter.runId),
     filter.jobId === undefined ? undefined : eq(events.jobId, filter.jobId),
+    filter.videoRunId === undefined
+      ? undefined
+      : inArray(events.runId, videoRuns(db, filter.videoRunId)),
   );
+}
+
+/** The video's runs: the root and its parts. */
+function videoRuns(db: Executor, rootRunId: number) {
+  return db
+    .select({ id: runs.id })
+    .from(runs)
+    .where(or(eq(runs.id, rootRunId), eq(runs.parentRunId, rootRunId)));
 }
 
 /** Events after the cursor, oldest first. Ids are monotonic, so they double as the SSE id. */
@@ -60,7 +76,7 @@ export function listEventsSince(db: Executor, cursor: EventCursor): StoredEvent[
   return db
     .select()
     .from(events)
-    .where(and(gt(events.id, cursor.afterId), filterCondition(cursor)))
+    .where(and(gt(events.id, cursor.afterId), filterCondition(db, cursor)))
     .orderBy(asc(events.id))
     .limit(cursor.limit)
     .all()
@@ -73,7 +89,7 @@ export function latestEventId(db: Executor, filter: EventFilter = {}): number {
     db
       .select({ id: max(events.id) })
       .from(events)
-      .where(filterCondition(filter))
+      .where(filterCondition(db, filter))
       .get()?.id ?? 0
   );
 }

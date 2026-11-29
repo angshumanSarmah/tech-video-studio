@@ -1,6 +1,12 @@
 import { z } from 'zod';
 
-export const API_ERROR_CODES = ['bad_request', 'not_found', 'conflict', 'internal'] as const;
+export const API_ERROR_CODES = [
+  'bad_request',
+  'forbidden',
+  'not_found',
+  'conflict',
+  'internal',
+] as const;
 export const ApiErrorCodeSchema = z.enum(API_ERROR_CODES);
 export type ApiErrorCode = z.infer<typeof ApiErrorCodeSchema>;
 

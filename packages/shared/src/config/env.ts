@@ -10,6 +10,11 @@ export const EnvSchema = z.object({
   DATA_DIR: z.string().min(1).default('./data'),
   PORT: z.coerce.number().int().min(1).max(65_535).default(4311),
   /**
+   * The Vite dev server's port (dev only). The server accepts requests on it too (Host and Origin
+   * checks), since Vite's proxy forwards the browser's Host.
+   */
+  WEB_PORT: z.coerce.number().int().min(1).max(65_535).default(4310),
+  /**
    * Dry run (P1C.9): the worker replays LLM answers from this directory (`<role>.json`, the
    * recording format of `loadDryRunFixtures`) instead of calling the API. Relative to the repo root.
    */

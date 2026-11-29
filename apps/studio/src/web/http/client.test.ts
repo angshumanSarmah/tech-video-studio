@@ -1,10 +1,10 @@
 import { HealthResponseSchema } from '@explainer-studio/shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import { vi } from 'vitest';
-import { stubFetch } from '#web/testing.ts';
+import { makeWorker, stubFetch } from '#web/testing.ts';
 import { ApiContractError, ApiRequestError, postJson, request } from './client.ts';
-import { startNoopJob } from './dev.ts';
-import { fetchHealth } from './health.ts';
+import { fileUrl } from './files.ts';
+import { fetchWorker } from './worker.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -53,20 +53,16 @@ describe('postJson', () => {
 });
 
 describe('endpoints', () => {
-  it('fetchHealth calls GET /api/health', async () => {
-    stubFetch({ 'GET /api/health': { status: 'ok', uptimeSeconds: 1 } });
-    await expect(fetchHealth()).resolves.toMatchObject({ status: 'ok' });
+  it('fetchWorker calls GET /api/worker', async () => {
+    stubFetch({ 'GET /api/worker': makeWorker({ queuedJobs: 2 }) });
+    await expect(fetchWorker()).resolves.toMatchObject({ state: 'running', queuedJobs: 2 });
   });
 
-  it('startNoopJob calls POST /api/dev/noop-job', async () => {
-    const job = {
-      id: 4,
-      type: 'noop',
-      runId: null,
-      status: 'queued',
-      createdAt: new Date().toISOString(),
-    };
-    stubFetch({ 'POST /api/dev/noop-job': job });
-    await expect(startNoopJob()).resolves.toEqual(job);
+  it('fileUrl encodes each segment and adds the version and download flags', () => {
+    expect(fileUrl('runs/3/stills/b 1.png')).toBe('/api/files/runs/3/stills/b%201.png');
+    expect(fileUrl('runs/3/draft.mp4', { version: 12 })).toBe('/api/files/runs/3/draft.mp4?v=12');
+    expect(fileUrl('exports/3/clip.srt', { download: true })).toBe(
+      '/api/files/exports/3/clip.srt?download=1',
+    );
   });
 });

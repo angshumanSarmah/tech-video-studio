@@ -22,10 +22,15 @@ const app = createApp({
   appSettings: () => readSettings(config.settingsPath),
   webDistDir: isProductionBuild ? WEB_DIST_DIR : undefined,
   enableDevRoutes: !isProductionBuild,
+  // In dev the browser talks to Vite, whose proxy forwards its Host and Origin.
+  localOnly: { ports: isProductionBuild ? [config.port] : [config.port, config.webPort] },
 });
 
-const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
-  console.log(`[server] listening on http://localhost:${info.port}`);
+/** This machine only: never another device on the network. */
+const HOSTNAME = '127.0.0.1';
+
+const server = serve({ fetch: app.fetch, port: config.port, hostname: HOSTNAME }, (info) => {
+  console.log(`[server] listening on http://${HOSTNAME}:${info.port}`);
 });
 
 function shutdown(): void {

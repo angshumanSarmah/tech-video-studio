@@ -22,13 +22,14 @@ import {
 
 describe('parseEnv', () => {
   it('applies defaults', () => {
-    expect(parseEnv({})).toEqual({ DATA_DIR: './data', PORT: 4311 });
+    expect(parseEnv({})).toEqual({ DATA_DIR: './data', PORT: 4311, WEB_PORT: 4310 });
   });
 
   it('coerces PORT and treats empty strings as unset', () => {
     expect(parseEnv({ PORT: '9000', DATA_DIR: '', DEEPSEEK_API_KEY: '' })).toEqual({
       DATA_DIR: './data',
       PORT: 9000,
+      WEB_PORT: 4310,
     });
   });
 

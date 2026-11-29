@@ -25,7 +25,7 @@ import {
   sql,
 } from 'drizzle-orm';
 import type { Db, Executor } from '../client.ts';
-import { exports, jobs, runSources, runs, sources } from '../schema.ts';
+import { exports, jobs, llmCalls, runSources, runs, series, sources, topics } from '../schema.ts';
 
 type RunRow = typeof runs.$inferSelect;
 
@@ -199,8 +199,18 @@ export function listRunsByStatus(db: Executor, statuses: readonly RunStatus[]): 
     .map(toRun);
 }
 
-/** A run plus the error of its newest failed job (why it failed), or null. */
-export type RunSummary = Run & { readonly lastError: string | null };
+/**
+ * A run plus what lists show beside it: the error of its newest failed job (why it failed) or
+ * null, its topic's title, its series and what its own LLM calls cost.
+ */
+export type RunSummary = Run & {
+  readonly lastError: string | null;
+  readonly topicTitle: string;
+  readonly seriesName: string;
+  readonly seriesLabel: string;
+  readonly seriesAccent: string;
+  readonly costUsd: number;
+};
 
 /**
  * Error of the run's newest failed job, as a correlated subquery so a run list stays one query.
@@ -217,12 +227,44 @@ function lastErrorOf(db: Executor) {
   return sql<string | null>`(${newestFailed})`;
 }
 
-function selectSummaries(db: Executor) {
-  return db.select({ ...getTableColumns(runs), lastError: lastErrorOf(db) }).from(runs);
+/** What the run's own LLM calls cost, as a correlated subquery (see `lastErrorOf`). */
+function costOf(db: Executor) {
+  const spent = db
+    .select({ total: sql<number>`coalesce(sum(${llmCalls.costUsd}), 0)` })
+    .from(llmCalls)
+    .where(eq(llmCalls.runId, runs.id));
+  return sql<number>`(${spent})`;
 }
 
-function toRunSummary({ lastError, ...row }: RunRow & { lastError: string | null }): RunSummary {
-  return { ...toRun(row), lastError };
+function selectSummaries(db: Executor) {
+  return db
+    .select({
+      ...getTableColumns(runs),
+      lastError: lastErrorOf(db),
+      topicTitle: topics.title,
+      seriesName: series.name,
+      seriesLabel: series.label,
+      seriesAccent: series.accentColour,
+      costUsd: costOf(db),
+    })
+    .from(runs)
+    .innerJoin(topics, eq(topics.id, runs.topicId))
+    .innerJoin(series, eq(series.id, runs.seriesId));
+}
+
+type SummaryRow = RunRow & Omit<RunSummary, keyof Run>;
+
+function toRunSummary(row: SummaryRow): RunSummary {
+  const { lastError, topicTitle, seriesName, seriesLabel, seriesAccent, costUsd, ...run } = row;
+  return {
+    ...toRun(run),
+    lastError,
+    topicTitle,
+    seriesName,
+    seriesLabel,
+    seriesAccent,
+    costUsd: Number(costUsd),
+  };
 }
 
 export function getRunSummary(db: Executor, id: number): RunSummary | undefined {

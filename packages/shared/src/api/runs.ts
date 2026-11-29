@@ -1,11 +1,14 @@
 import { z } from 'zod';
+import { PipelineStepIdSchema } from '../domain/pipeline.ts';
 import {
+  GateIdSchema,
   RunSettingsPatchSchema,
   RunSettingsSchema,
   RunStatusSchema,
   StageSchema,
 } from '../domain/run.ts';
 import { TopicMatchSchema } from '../memory/topic-similarity.ts';
+import { PartRefSchema } from '../spec/meta.ts';
 import { listOf } from './common.ts';
 
 export const CreateRunRequestSchema = z.strictObject({
@@ -15,12 +18,33 @@ export const CreateRunRequestSchema = z.strictObject({
 });
 export type CreateRunRequest = z.input<typeof CreateRunRequestSchema>;
 
+/** The series a run belongs to, as the run list shows it. */
+export const RunSeriesRefSchema = z.object({
+  name: z.string(),
+  /** HUD display text. */
+  label: z.string(),
+  accentColour: z.string(),
+});
+export type RunSeriesRef = z.infer<typeof RunSeriesRefSchema>;
+
 export const RunDtoSchema = z.object({
   id: z.number().int(),
   topicId: z.number().int(),
+  topicTitle: z.string(),
   seriesId: z.number().int(),
+  series: RunSeriesRefSchema,
   status: RunStatusSchema,
   currentStage: StageSchema.nullable(),
+  /** Where the orchestrator is: the step the run is in or waits at. */
+  pipelineStep: PipelineStepIdSchema,
+  /** The gate the run waits at for a review (`awaiting_review` at a gate step), else null. */
+  waitingGate: GateIdSchema.nullable(),
+  /** A part of a multi-part video: the run that owns its research and plan, else null. */
+  parentRunId: z.number().int().nullable(),
+  /** This part's place (part `index` of `count`), set iff `parentRunId`. */
+  part: PartRefSchema.nullable(),
+  /** What this run's own LLM calls cost (a parent's parts count on their own rows). */
+  costUsd: z.number().nonnegative(),
   settings: RunSettingsSchema,
   /** Error of the run's newest failed job (why the run failed), or null. */
   lastError: z.string().nullable(),

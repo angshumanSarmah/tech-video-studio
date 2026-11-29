@@ -7,11 +7,32 @@ import {
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { latestEventId } from '#core/db/repositories/events.ts';
 import { listRunJobs } from '#core/db/repositories/jobs.ts';
+import { insertLlmCall, type NewLlmCall } from '#core/db/repositories/llm-calls.ts';
+import { createRun, setActiveRunStatus, setPipelineStep } from '#core/db/repositories/runs.ts';
 import { listSeries } from '#core/db/repositories/series.ts';
+import { TEST_APP_SETTINGS } from '#core/db/testing.ts';
 import { createTopic } from '#core/db/repositories/topics.ts';
 import { claimJob, failJob } from '#core/services/jobs.ts';
 import { FIRST_RUN_JOB_TYPE } from '#core/services/runs.ts';
 import { createTestServer, expectApiError, postJson, type TestServer } from '../testing.ts';
+
+const LLM_CALL: Omit<NewLlmCall, 'runId' | 'costUsd'> = {
+  role: 'director',
+  promptVersion: 'director@v1',
+  preambleVersion: null,
+  attempt: 0,
+  model: 'example-model',
+  servedModel: null,
+  tokensInCached: 0,
+  tokensInUncached: 10,
+  tokensOut: 10,
+  tokensReasoning: 0,
+  promptPath: 'llm/example.prompt.json',
+  responsePath: null,
+  durationMs: 1,
+  error: null,
+  normalizerFixes: [],
+};
 
 let s: TestServer;
 let topicId: number;
@@ -111,6 +132,42 @@ describe('GET /api/runs', () => {
     expect(items[0]).toMatchObject({
       status: 'failed',
       lastError: 'no handler for job type ingest',
+    });
+  });
+
+  it('lists each run with its topic, series, step, waiting gate, part and cost', async () => {
+    const parent = await createRunViaApi();
+    setPipelineStep(s.db, parent.id, 'gate_beat_sheet', null);
+    setActiveRunStatus(s.db, parent.id, 'awaiting_review');
+    for (const costUsd of [0.0123, 0.0011]) {
+      insertLlmCall(s.db, { ...LLM_CALL, runId: parent.id, costUsd });
+    }
+    const part = createRun(s.db, {
+      topicId,
+      seriesId,
+      app: TEST_APP_SETTINGS,
+      part: { parentRunId: parent.id, index: 2, count: 3 },
+      pipelineStep: 'script',
+    });
+
+    const { items } = RunListResponseSchema.parse(await (await s.app.request('/api/runs')).json());
+    const series = listSeries(s.db)[0]!;
+    expect(items.find((r) => r.id === parent.id)).toMatchObject({
+      topicTitle: 'Sharding',
+      series: { name: series.name, label: series.label, accentColour: series.accentColour },
+      status: 'awaiting_review',
+      pipelineStep: 'gate_beat_sheet',
+      waitingGate: 'beat_sheet',
+      parentRunId: null,
+      part: null,
+    });
+    expect(items.find((r) => r.id === parent.id)!.costUsd).toBeCloseTo(0.0134, 6);
+    expect(items.find((r) => r.id === part.id)).toMatchObject({
+      pipelineStep: 'script',
+      waitingGate: null,
+      parentRunId: parent.id,
+      part: { index: 2, count: 3 },
+      costUsd: 0,
     });
   });
 

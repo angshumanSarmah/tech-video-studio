@@ -37,15 +37,22 @@ export function createEventsRoute(db: Db, options = DEFAULT_EVENT_STREAM_OPTIONS
   return new Hono().get('/', validate('query', EventsQuerySchema), (c) => {
     const query = c.req.valid('query');
     assertOwnerExists(db, query);
-    const filter = { runId: query.runId, jobId: query.jobId };
+    const filter = { runId: query.runId, jobId: query.jobId, videoRunId: videoRoot(db, query) };
     const afterId = startCursor(db, query, c.req.header('Last-Event-ID'));
     return streamSSE(c, (stream) => streamTail(db, stream, { filter, afterId }, options));
   });
 }
 
-function assertOwnerExists(db: Db, { runId, jobId }: EventsQuery): void {
+function assertOwnerExists(db: Db, { runId, jobId, videoId }: EventsQuery): void {
   if (runId !== undefined && !getRun(db, runId)) throw new NotFoundError('Run', runId);
   if (jobId !== undefined && !getJob(db, jobId)) throw new NotFoundError('Job', jobId);
+  if (videoId !== undefined && !getRun(db, videoId)) throw new NotFoundError('Run', videoId);
+}
+
+/** The video's root run: `videoId` itself, or its parent when it is a part. */
+function videoRoot(db: Db, { videoId }: EventsQuery): number | undefined {
+  if (videoId === undefined) return undefined;
+  return getRun(db, videoId)?.parentRunId ?? videoId;
 }
 
 /**
@@ -55,7 +62,8 @@ function assertOwnerExists(db: Db, { runId, jobId }: EventsQuery): void {
 function startCursor(db: Db, query: EventsQuery, lastEventId: string | undefined): number {
   if (lastEventId !== undefined) return parseLastEventId(lastEventId);
   if (query.after !== undefined) return query.after;
-  const filtered = query.runId !== undefined || query.jobId !== undefined;
+  const filtered =
+    query.runId !== undefined || query.jobId !== undefined || query.videoId !== undefined;
   return filtered ? 0 : latestEventId(db);
 }
 

@@ -1,6 +1,7 @@
 import { EventDtoSchema, type EventDto } from '@explainer-studio/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { appendEvent } from '#core/db/repositories/events.ts';
+import { appendEvent, latestEventId } from '#core/db/repositories/events.ts';
+import { createRun } from '#core/db/repositories/runs.ts';
 import { enqueueJob } from '#core/db/repositories/jobs.ts';
 import { listSeries } from '#core/db/repositories/series.ts';
 import { createTopic } from '#core/db/repositories/topics.ts';
@@ -152,10 +153,41 @@ describe('GET /api/events', () => {
     expect(message?.data).toMatchObject({ runId: run.id, type: 'run_status' });
   });
 
+  it("videoId streams a video's parent and parts, parts created later included", async () => {
+    const { run: parent } = startRun(s.db, { app: TEST_APP_SETTINGS, topicId, seriesId });
+    const { run: other } = startRun(s.db, { app: TEST_APP_SETTINGS, topicId, seriesId });
+    const part = (index: number) =>
+      createRun(s.db, {
+        topicId,
+        seriesId,
+        app: TEST_APP_SETTINGS,
+        part: { parentRunId: parent.id, index, count: 2 },
+      });
+    const part1 = part(1);
+    const after = latestEventId(s.db);
+    const res = await openStream(`?videoId=${part1.id}&after=${after}`);
+
+    const reading = readMessages(res, 3);
+    appendEvent(s.db, { runId: other.id, type: 'progress', payload: { pct: 1 } });
+    appendEvent(s.db, { runId: parent.id, type: 'progress', payload: { pct: 10 } });
+    appendEvent(s.db, { runId: part1.id, type: 'progress', payload: { pct: 20 } });
+    const part2 = part(2);
+    appendEvent(s.db, { runId: part2.id, type: 'progress', payload: { pct: 30 } });
+    const messages = await reading;
+
+    expect(messages.map((m) => [m.data.runId, m.data.payload])).toEqual([
+      [parent.id, { pct: 10 }],
+      [part1.id, { pct: 20 }],
+      [part2.id, { pct: 30 }],
+    ]);
+  });
+
   it('returns 404 for an unknown run or job and 400 for bad input', async () => {
     await expectApiError(await openStream('?runId=999'), 404, 'not_found');
     await expectApiError(await openStream('?jobId=999'), 404, 'not_found');
+    await expectApiError(await openStream('?videoId=999'), 404, 'not_found');
     await expectApiError(await openStream('?runId=1&jobId=1'), 400, 'bad_request');
+    await expectApiError(await openStream('?runId=1&videoId=1'), 400, 'bad_request');
     await expectApiError(await openStream('?after=-1'), 400, 'bad_request');
     await expectApiError(await openStream('?runId=abc'), 400, 'bad_request');
     await expectApiError(await openStream('', 'nope'), 400, 'bad_request');

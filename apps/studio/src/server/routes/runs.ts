@@ -29,7 +29,7 @@ export function createRunsRoute(db: Db, dataDir: string, appSettings: () => RunS
     })
     .post('/', validate('json', CreateRunRequestSchema), (c) => {
       const { run, warnings } = startRun(db, { ...c.req.valid('json'), app: appSettings() });
-      return c.json<CreateRunResponse>({ ...toRunDto({ ...run, lastError: null }), warnings }, 201);
+      return c.json<CreateRunResponse>({ ...toRunDto(getRunSummary(db, run.id)!), warnings }, 201);
     })
     .post('/:id/cancel', validate('param', RunParamsSchema), (c) => {
       const { id } = c.req.valid('param');

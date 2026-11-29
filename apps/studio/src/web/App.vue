@@ -1,18 +1,6 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
-import { fetchHealth } from '#web/http/health.ts';
+import WorkerStatus from '#web/components/WorkerStatus.vue';
 import { routes } from '#web/router.ts';
-
-const status = ref<'checking' | 'ok' | 'error'>('checking');
-
-onMounted(async () => {
-  try {
-    await fetchHealth();
-    status.value = 'ok';
-  } catch {
-    status.value = 'error';
-  }
-});
 </script>
 
 <template>
@@ -34,13 +22,7 @@ onMounted(async () => {
           {{ route.meta.title }}
         </RouterLink>
       </nav>
-      <p
-        class="label-mono border-t border-line px-5 py-3"
-        :class="status === 'error' ? 'text-problem' : 'text-ink-faint'"
-        data-testid="server-status"
-      >
-        Server: {{ status }}
-      </p>
+      <WorkerStatus />
     </aside>
     <main class="min-w-0 flex-1 overflow-y-auto px-10 py-8">
       <RouterView />

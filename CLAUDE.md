@@ -60,7 +60,8 @@ test is separate: `pnpm --filter @explainer-studio/studio test:visual` (see "Gol
 TTS: `pnpm tts:setup` (needs `uv`; installs nothing global) and `pnpm tts:doctor` (see "TTS").
 
 Dev ports: the UI is on http://localhost:4310 (`WEB_PORT`, Vite, `strictPort`) and the API on 4311
-(`PORT`, Hono). Vite proxies `/api` to `PORT`; its default comes from `EnvSchema`.
+(`PORT`, Hono, bound to 127.0.0.1 only). Vite proxies `/api` to `127.0.0.1:<PORT>`; both defaults
+come from `EnvSchema`.
 
 ## Architecture rules
 
@@ -1626,6 +1627,27 @@ Demo and debug endpoints live under `/api/dev` (`src/server/routes/dev.ts`), mou
 the production build (`enableDevRoutes`). There is no generic `POST /api/jobs`: jobs are queued by
 the service that owns them.
 
+**Local only (Phase 1D U1).** The server binds to 127.0.0.1, and `localOnly`
+(`src/server/local-only.ts`, the app's first middleware, `AppDeps.localOnly`) refuses with a 403
+`forbidden` any request whose `Host` is not `localhost` / `127.0.0.1` on `PORT` (or, in dev,
+`WEB_PORT`: Vite's proxy forwards the browser's Host and Origin), whose `Origin` is present and
+not the app's own, or whose `Sec-Fetch-Site` is `cross-site`: API, SSE, files and the SPA alike
+(other websites, DNS rebinding). `localOnly: false` only where nothing comes from a browser
+(`createTestServer`, the acceptance `Harness`: `app.request` sends no Host).
+**Files** (`GET /api/files/<data-dir path>`, `routes/files.ts`): only what `servedContentType`
+(`#core/served-files.ts`) lists (stills, beat clips, `draft.mp4`, logos, exports, asset SVGs, draft
+variants and sheets, reference screenshots, voice samples, source text); everything else is 403,
+above all `config/`, `studio.db*` and `llm/`. Segments are URL-decoded and must match the list; the
+real path (symlinks followed) must stay in the data dir. Range requests get 206 (416 past the end);
+an `ETag` (size, mtime) with `no-cache` gives 304s; `nosniff` and a sandboxing CSP on every file;
+`?download=1` sends it as an attachment. **`GET /api/worker`** (`workerStatus`,
+`#core/services/worker-status.ts`): the lock read as the next worker would judge it (`running`,
+`stale`, `none`), its holder and the queued job count. **Runs** (`RunDtoSchema`) carry
+`topicTitle`, `series` (name, label, accent), `pipelineStep`, `waitingGate`, `parentRunId`, `part`
+and the run's own `costUsd` (`RunSummary`, one query with joins and correlated subqueries).
+**Events** take `videoId` (a run or part: the root and every part, parts created later included,
+`EventFilter.videoRunId`); one of `runId`, `jobId`, `videoId` at most.
+
 ## Studio CLI (`src/cli`, P1C.9b)
 
 `pnpm studio <command>` (root script → the studio package's `studio`, which runs `db:migrate`
@@ -1712,14 +1734,14 @@ Vue 3 SPA in `src/web`: Vue Router, Pinia, Tailwind v4. Vite serves it in dev an
 
 ```text
 src/web/
-  http/          client.ts + one module per resource (runs.ts, dev.ts, health.ts, events.ts)
+  http/          client.ts + one module per resource (runs, worker, events, files: `fileUrl`)
   public/        static files served at / (favicon.svg)
-  composables/   useEventStream, useJobEvents, useRunEvents
+  composables/   useEventStream, useJobEvents, useRunEvents, useLiveRefresh
   stores/        Pinia setup stores (server state)
-  lib/           pure helpers (job-summary.ts, status.ts), unit-tested
-  components/    presentational pieces;  views/  one per route
+  lib/           pure helpers (run-list, worker-status, api-errors, job-summary, status), tested
+  components/    presentational pieces;  views/  one per route (loaded on demand)
   router.ts      `routes` drives the left nav;  styles.css  theme tokens
-  testing.ts     FakeEventSource, stubFetch, makeEvent, makeRun
+  testing.ts     FakeEventSource, stubFetch, makeEvent, makeRun, makeWorker
 ```
 
 - **No top-level folder under `src/web` may be named `api`.** Vite serves `src/web` as its root,
@@ -1739,6 +1761,28 @@ src/web/
     - `useJobEvents(jobId)`: full replay of one job, and closes once the job is done or failed.
     - `useRunEvents(runId)`: loads `GET /api/runs/:id`, then streams `?after=<lastEventId>`, so
       a page load never replays history.
+    - `useLiveRefresh(filter, reload)`: a page's one stream (Phase 1D: `{ all: true }` for the
+      runs list, `{ videoId }` for a video). Every event but progress and log calls `reload`,
+      debounced (`LIVE_REFRESH_DEBOUNCE_MS`), and so does the stream opening; events are not
+      kept (`collect: false`).
+- **Pages (Phase 1D, `docs/phase-1d-plan.md`).** `/` opens the Runs list (`RunsView`: sections
+  needs you / in progress / finished, parts nested under their video, `lib/run-list.ts`); nav
+  pages not built yet are `PlaceholderView` with `meta.plannedIn` (the U step); `/runs/:id` is
+  `RunView` (its frame; U3 builds it) with the `PlannedPanel`s for P1D.11 and P1D.12. The
+  sidebar's `WorkerStatus` polls `GET /api/worker` every 5 s. A 409 is shown with
+  `ConflictNotice` (`conflictMessage`): what changed, Reload, and a link back to the run.
+  Data-dir files (stills, drafts, exports) are shown through `fileUrl(path, { version })`.
+- **`ui:seed` / `ui:screens`** (studio scripts). `ui:seed [--data-dir]` builds a scratch data dir
+  (default `<DATA_DIR>/ui/seed`; `scripts/ui-scratch.ts` refuses the real `DATA_DIR`, a folder
+  above it, or a non-empty folder without its `.ui-seed-scratch` marker, before wiping) with
+  dry-run tokenizer runs waiting at G1-G4 and one exported last (an export is variety memory:
+  replayed plans after it fail the Director's checks), each driven by its own dry-run worker
+  (fixture TTS, real Remotion), and prints the `pnpm dev` command that serves it.
+  `ui:screens [--data-dir] [--out]` serves it on ports 4321 / 4320 (server, dry-run worker,
+  Vite), screenshots the pages into `<DATA_DIR>/ui/screens/` with `playwright-core` in the
+  installed Google Chrome (`UI_SCREENS_CHROME` for another binary), checks a run started through
+  the API reaches G1 and is cancelled on the open Runs page with no reload, and checks the
+  local-only refusals over the real socket; exit 1 on a failed check.
 - **Pinia stores are setup stores holding server state** (`items`, `loading`, `error`, `load()`)
   that call the API modules. Per-page UI state stays in the component. Folding events into view
   state belongs in pure `lib/` functions (e.g. `summarizeJob`), not in templates.

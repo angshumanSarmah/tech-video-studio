@@ -9,23 +9,26 @@ import {
 import { IdParamSchema } from './common.ts';
 
 /**
- * Query for `GET /api/events` (SSE). Filter by `runId` or `jobId` (not both: a job implies its
- * run), or neither for every event (dashboard).
+ * Query for `GET /api/events` (SSE). Filter by `runId`, `jobId` or `videoId` (one at most: a job
+ * implies its run), or none for every event (the runs list). `videoId` is a whole video: the run
+ * named (or, for a part, its parent) and every part of it, parts created after the stream opened
+ * included.
  *
  * Where the stream starts, first match wins:
  * 1. `Last-Event-ID` header (browser reconnect).
  * 2. `after`: events with a greater id. Pass `lastEventId` from `GET /api/runs/:id` so a page
  *    load streams only what happened since its snapshot.
- * 3. With `runId` or `jobId`: replay from the start (fallback). Without a filter: live only.
+ * 3. With a filter: replay from the start (fallback). Without a filter: live only.
  */
 export const EventsQuerySchema = z
   .object({
     runId: IdParamSchema.optional(),
     jobId: IdParamSchema.optional(),
+    videoId: IdParamSchema.optional(),
     after: z.coerce.number().int().nonnegative().optional(),
   })
-  .refine((q) => q.runId === undefined || q.jobId === undefined, {
-    message: 'Pass runId or jobId, not both',
+  .refine((q) => [q.runId, q.jobId, q.videoId].filter((v) => v !== undefined).length <= 1, {
+    message: 'Pass at most one of runId, jobId and videoId',
     path: ['jobId'],
   });
 export type EventsQuery = z.infer<typeof EventsQuerySchema>;

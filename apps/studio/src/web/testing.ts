@@ -1,4 +1,10 @@
-import type { EventDto, EventPayload, EventType, RunDto } from '@explainer-studio/shared';
+import type {
+  EventDto,
+  EventPayload,
+  EventType,
+  RunDto,
+  WorkerStatusDto,
+} from '@explainer-studio/shared';
 import { vi } from 'vitest';
 
 /** Test-only helpers for web specs. Not imported by the app. */
@@ -85,15 +91,39 @@ export function makeRun(overrides: Partial<RunDto> = {}): RunDto {
   return {
     id: 1,
     topicId: 1,
+    topicTitle: 'How an example cache works',
     seriesId: 1,
+    series: { name: 'System Design', label: 'SYSTEM DESIGN', accentColour: '#4FC3F7' },
     status: 'queued',
     currentStage: null,
+    pipelineStep: 'ingest',
+    waitingGate: null,
+    parentRunId: null,
+    part: null,
+    costUsd: 0,
     settings: {
       autoApprove: { research: false, beat_sheet: false, scenes: false, draft: false },
     },
     lastError: null,
     createdAt: '2026-11-18T10:00:00.000Z',
     updatedAt: '2026-11-18T10:00:00.000Z',
+    ...overrides,
+  };
+}
+
+export function makeWorker(overrides: Partial<WorkerStatusDto> = {}): WorkerStatusDto {
+  return {
+    state: 'running',
+    holder: {
+      kind: 'worker',
+      llmMode: 'live',
+      pid: 4242,
+      host: 'studio-host',
+      acquiredAt: '2026-11-18T10:00:00.000Z',
+      heartbeatAt: '2026-11-18T10:00:05.000Z',
+    },
+    description: 'the worker (pnpm dev or start), pid 4242 on studio-host',
+    queuedJobs: 0,
     ...overrides,
   };
 }

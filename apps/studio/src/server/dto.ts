@@ -14,7 +14,9 @@ import type {
   SourceDto,
   TopicDto,
 } from '@explainer-studio/shared';
+import { GATE_IDS, type GateId } from '@explainer-studio/shared';
 import { posix } from 'node:path';
+import { GATE_STEPS } from '#core/orchestrator/pipeline.ts';
 import type { StoredEvent } from '#core/db/repositories/events.ts';
 import type { Job } from '#core/db/repositories/jobs.ts';
 import type { RunSummary } from '#core/db/repositories/runs.ts';
@@ -42,14 +44,30 @@ export function toRunDto(r: RunSummary): RunDto {
   return {
     id: r.id,
     topicId: r.topicId,
+    topicTitle: r.topicTitle,
     seriesId: r.seriesId,
+    series: { name: r.seriesName, label: r.seriesLabel, accentColour: r.seriesAccent },
     status: r.status,
     currentStage: r.currentStage,
+    pipelineStep: r.pipelineStep,
+    waitingGate: waitingGate(r),
+    parentRunId: r.parentRunId,
+    part:
+      r.partIndex !== null && r.partCount !== null
+        ? { index: r.partIndex, count: r.partCount }
+        : null,
+    costUsd: r.costUsd,
     settings: r.settings,
     lastError: r.lastError,
     createdAt: r.createdAt.toISOString(),
     updatedAt: r.updatedAt.toISOString(),
   };
+}
+
+/** The gate a run waits at for a review: `awaiting_review` at a gate's step. */
+function waitingGate(r: RunSummary): GateId | null {
+  if (r.status !== 'awaiting_review') return null;
+  return GATE_IDS.find((gate) => GATE_STEPS[gate] === r.pipelineStep) ?? null;
 }
 
 export function toRunDetailDto(d: RunDetail): RunDetailDto {

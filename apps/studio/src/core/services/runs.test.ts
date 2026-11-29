@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { listRunJobs } from '../db/repositories/jobs.ts';
 import { appendEvent, listEventsSince } from '../db/repositories/events.ts';
 import { listRuns } from '../db/repositories/runs.ts';
-import { createTopic } from '../db/repositories/topics.ts';
+import { getSeries } from '../db/repositories/series.ts';
+import { createTopic, getTopic } from '../db/repositories/topics.ts';
 import { series } from '../db/schema.ts';
 import { createTestDb, TEST_APP_SETTINGS, type TestDb } from '../db/testing.ts';
 import { NotFoundError } from '../errors.ts';
@@ -98,9 +99,18 @@ describe('getRunDetail', () => {
       payload: { pct: 10 },
     });
     startRun(t.db, { app: TEST_APP_SETTINGS, topicId, seriesId }); // newer event on another run
+    const seriesRow = getSeries(t.db, seriesId)!;
 
     expect(getRunDetail(t.db, run.id)).toEqual({
-      run: { ...run, lastError: null },
+      run: {
+        ...run,
+        lastError: null,
+        topicTitle: getTopic(t.db, topicId)!.title,
+        seriesName: seriesRow.name,
+        seriesLabel: seriesRow.label,
+        seriesAccent: seriesRow.accentColour,
+        costUsd: 0,
+      },
       lastEventId: last.id,
     });
   });

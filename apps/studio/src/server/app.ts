@@ -8,6 +8,7 @@ import {
   DEFAULT_EVENT_STREAM_OPTIONS,
   type EventStreamOptions,
 } from './routes/events.ts';
+import { createFilesRoute } from './routes/files.ts';
 import { createGatesRoute } from './routes/gates.ts';
 import { createHealthRoute } from './routes/health.ts';
 import { createMemoryRoute } from './routes/memory.ts';
@@ -16,6 +17,8 @@ import { createReferencesRoute } from './routes/references.ts';
 import { createRunsRoute } from './routes/runs.ts';
 import { createSeriesRoute } from './routes/series.ts';
 import { createTopicsRoute } from './routes/topics.ts';
+import { createWorkerRoute } from './routes/worker.ts';
+import { localOnly, type LocalOnlyOptions } from './local-only.ts';
 import { mountSpa } from './static.ts';
 
 export interface AppDeps {
@@ -30,6 +33,12 @@ export interface AppDeps {
   readonly events?: EventStreamOptions;
   /** Mount `/api/dev` (demo and debug endpoints). Off in the production build. */
   readonly enableDevRoutes?: boolean;
+  /**
+   * Refuse requests whose Host or Origin is not this app's (`localOnly`): the server process
+   * passes its ports. `false` only where requests never come from a browser (tests that call
+   * `app.request`, which sends no Host).
+   */
+  readonly localOnly: LocalOnlyOptions | false;
 }
 
 function createApi(deps: AppDeps) {
@@ -43,7 +52,9 @@ function createApi(deps: AppDeps) {
     .route('/memory', createMemoryRoute(deps.db))
     .route('/references', createReferencesRoute(deps.db, deps.dataDir))
     .route('/assets', createAssetsRoute(deps.db, deps.dataDir))
-    .route('/events', createEventsRoute(deps.db, deps.events ?? DEFAULT_EVENT_STREAM_OPTIONS));
+    .route('/events', createEventsRoute(deps.db, deps.events ?? DEFAULT_EVENT_STREAM_OPTIONS))
+    .route('/files', createFilesRoute(deps.dataDir))
+    .route('/worker', createWorkerRoute(deps.db));
   if (deps.enableDevRoutes) api.route('/dev', createDevRoute(deps.db));
   return api;
 }
@@ -53,7 +64,10 @@ function createApi(deps: AppDeps) {
  * Heavy work (LLM loops, TTS, rendering) belongs to the worker process.
  */
 export function createApp(deps: AppDeps) {
-  const app = new Hono().route('/api', createApi(deps));
+  const app = new Hono();
+  // First, so nothing (API, SSE, files, the SPA) answers another site or a rebound name.
+  if (deps.localOnly) app.use('*', localOnly(deps.localOnly));
+  app.route('/api', createApi(deps));
   app.all('/api/*', (c) =>
     apiError(c, 404, 'not_found', `No route for ${c.req.method} ${c.req.path}`),
   );

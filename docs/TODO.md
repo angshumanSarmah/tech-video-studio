@@ -200,9 +200,13 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
 - [ ] **P1C.9 — Backlog fallback.** `missing_primitive_requests` has no `fallback_used` column;
       the orchestrator appends "(fallback used: …)" to the description. Add the column (an
       appended migration) when the backlog UI needs to filter by it.
-- [ ] **P1D — Gate previews over HTTP.** `GET …/gates/:gate` lists stills and the draft as
-      data-dir paths; nothing serves those files yet. The gate views (P1D.3–P1D.5) need a file
-      route (or signed paths) and the beat-level actions they list.
+- [x] **P1D — Gate previews over HTTP.** Done in Phase 1D U1: `GET /api/files/*` serves the
+      listed data-dir folders (`servedContentType`); the beat-level actions come with the gate
+      views (U4-U6).
+- [ ] **P1D U1 — `pnpm typecheck` can miss errors.** `vue-tsc --build` trusted its stale
+      incremental state once and reported nothing while `src/web/testing.ts` did not typecheck;
+      `vue-tsc --build --force` found it. Find why (a `tsbuildinfo` outside the clean path?) or
+      make the studio's `typecheck` script force a full build.
 - [ ] **P1C.9b — Contact sheet at G4.** The plan's G4 summary shows a contact sheet; the CLI
       prints the stills folder instead. Make `render_stills` write `contact-sheet.png` (the
       `draft:fixture` script's `contactSheet` and PNG helpers) and list it in the gate payload.
