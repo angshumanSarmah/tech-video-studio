@@ -5,8 +5,8 @@ Plan for P1D.1-P1D.12 (design doc, "Phase 1D") and the Phase 1 exit criteria. Th
 
 **Starting point.** The Vue app is scaffolding: shell, a Dashboard (noop-job demo and a runs
 table), placeholder routes, the HTTP client, the SSE composables and one store. The backend
-already does almost everything the pages *act* on (gates, regenerate, cancel, resume, settings,
-missing assets, rules, references). What is missing is mostly *read* side: a run's timeline, LLM
+already does almost everything the pages _act_ on (gates, regenerate, cancel, resume, settings,
+missing assets, rules, references). What is missing is mostly _read_ side: a run's timeline, LLM
 calls, exports, settings, and serving files over HTTP.
 
 **Order:** U1-U8, then stop. A reliability eval batch runs before U9-U11.
@@ -16,37 +16,37 @@ calls, exports, settings, and serving files over HTTP.
 ✓ exists · ≈ covered by an existing endpoint (none added) · **+** add (step) · – deferred or not
 built
 
-| Doc endpoint | Status |
-|---|---|
-| **P1D.1** `POST /api/topics`, `POST /api/topics/:id/sources` (JSON url or text, multipart file), `POST /api/runs` | ✓ (`POST /api/runs` already returns the close-topic `warnings`) |
-| `GET /api/runs/estimate` | **+** U2 |
-| **P1D.2** `GET /api/runs/:id` (stages, steps, costs) | ✓ but thin (`RunDto` + `lastEventId`). **+** U3: timeline fields on the same response |
-| `GET /api/runs/:id/llm-calls`, `GET /api/llm-calls/:id` | **+** U3 (`listRunLlmCalls` exists) |
-| `POST /api/sources/:id/retry` | ≈ G1 regenerate `{ target: 'source', sourceId }` (re-fetch, then research), and `POST /api/runs/:id/resume` for a failed ingest |
-| SSE `/api/events` | ✓. **+** `video=<runId>` filter: a parent and its parts in one stream (U1) |
-| `GET/POST /api/runs/:id/gates/:gate` (P1D.3-5) | ✓. **+** additive payload fields (U4, U5; see section 3) |
-| `POST /api/memory/rules/propose` | ✓ (and `proposeRule` on every decision) |
-| **P1D.4** `GET/PUT /api/runs/:id/spec` | ≈ the gate GET content and its `edit` decision |
-| `POST /api/runs/:id/beats/:beatId/still` | ≈ an edit already renders the stills again |
-| `GET /api/catalogue` | – only the schema-driven form editor needs it (deferred) |
-| **P1D.5** `GET /api/runs/:id/draft` | ≈ the draft gate's `draftPath` and `stills`, plus the file route |
-| `POST /api/runs/:id/beats/:beatId/regenerate` | ≈ gate regenerate `{ target: 'beat', beatId, fields, feedback }` |
-| `POST /api/runs/:id/beats/:beatId/render` | ≈ not added: the clip cache re-renders exactly the changed clips |
-| `POST /api/runs/:id/render-final` | ≈ approve at G4 |
-| `GET /api/runs/:id/spec/diff` | – deferred |
-| **P1D.6** `GET /api/assets`, `GET /api/assets/:id`, `POST /api/assets`, drafts GET/POST, approve, reject, regenerate | ✓ |
-| `PUT /api/assets/:id` (tags, aliases, SVG through the sanitizer), `POST /api/assets/drafts/bulk-approve` | **+** U9 |
-| `POST /api/assets/seed` | – P1C.13 not built (placeholder) |
-| **P1D.7** references GET/POST, `:id` GET/PUT | ✓ (and reanalyze) |
-| `GET /api/backlog`, `PATCH /api/backlog/:id` | **+** U11 |
-| **P1D.8** rules GET/PATCH, usage | ✓ |
-| `GET/PUT /api/settings` | **+** GET in U2 (the New run form's defaults), PUT in U7 |
-| `POST /api/settings/test-voice`, `GET/PUT /api/pronunciations`, `PUT /api/series/:id` | **+** U7 (`GET /api/series` exists) |
-| **P1D.9** `GET /api/exports` | **+** U6 |
-| `GET /api/exports/:id/(mp4\|srt)` | ≈ the file route with `?download=1` |
-| `POST /api/exports/:id/metadata` | – deferred: needs its own prompt written into the design doc first |
-| **P1D.10** `GET/POST /api/runs/:id/missing-assets[/:assetId]` | ✓ |
-| **P1D.11 / P1D.12** | – P1C.14 / P1C.15 not built: placeholders only |
+| Doc endpoint                                                                                                         | Status                                                                                                                          |
+| -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| **P1D.1** `POST /api/topics`, `POST /api/topics/:id/sources` (JSON url or text, multipart file), `POST /api/runs`    | ✓ (`POST /api/runs` already returns the close-topic `warnings`)                                                                 |
+| `GET /api/runs/estimate`                                                                                             | **+** U2                                                                                                                        |
+| **P1D.2** `GET /api/runs/:id` (stages, steps, costs)                                                                 | ✓ but thin (`RunDto` + `lastEventId`). **+** U3: timeline fields on the same response                                           |
+| `GET /api/runs/:id/llm-calls`, `GET /api/llm-calls/:id`                                                              | **+** U3 (`listRunLlmCalls` exists)                                                                                             |
+| `POST /api/sources/:id/retry`                                                                                        | ≈ G1 regenerate `{ target: 'source', sourceId }` (re-fetch, then research), and `POST /api/runs/:id/resume` for a failed ingest |
+| SSE `/api/events`                                                                                                    | ✓. **+** `video=<runId>` filter: a parent and its parts in one stream (U1)                                                      |
+| `GET/POST /api/runs/:id/gates/:gate` (P1D.3-5)                                                                       | ✓. **+** additive payload fields (U4, U5; see section 3)                                                                        |
+| `POST /api/memory/rules/propose`                                                                                     | ✓ (and `proposeRule` on every decision)                                                                                         |
+| **P1D.4** `GET/PUT /api/runs/:id/spec`                                                                               | ≈ the gate GET content and its `edit` decision                                                                                  |
+| `POST /api/runs/:id/beats/:beatId/still`                                                                             | ≈ an edit already renders the stills again                                                                                      |
+| `GET /api/catalogue`                                                                                                 | – only the schema-driven form editor needs it (deferred)                                                                        |
+| **P1D.5** `GET /api/runs/:id/draft`                                                                                  | ≈ the draft gate's `draftPath` and `stills`, plus the file route                                                                |
+| `POST /api/runs/:id/beats/:beatId/regenerate`                                                                        | ≈ gate regenerate `{ target: 'beat', beatId, fields, feedback }`                                                                |
+| `POST /api/runs/:id/beats/:beatId/render`                                                                            | ≈ not added: the clip cache re-renders exactly the changed clips                                                                |
+| `POST /api/runs/:id/render-final`                                                                                    | ≈ approve at G4                                                                                                                 |
+| `GET /api/runs/:id/spec/diff`                                                                                        | – deferred                                                                                                                      |
+| **P1D.6** `GET /api/assets`, `GET /api/assets/:id`, `POST /api/assets`, drafts GET/POST, approve, reject, regenerate | ✓                                                                                                                               |
+| `PUT /api/assets/:id` (tags, aliases, SVG through the sanitizer), `POST /api/assets/drafts/bulk-approve`             | **+** U9                                                                                                                        |
+| `POST /api/assets/seed`                                                                                              | – P1C.13 not built (placeholder)                                                                                                |
+| **P1D.7** references GET/POST, `:id` GET/PUT                                                                         | ✓ (and reanalyze)                                                                                                               |
+| `GET /api/backlog`, `PATCH /api/backlog/:id`                                                                         | **+** U11                                                                                                                       |
+| **P1D.8** rules GET/PATCH, usage                                                                                     | ✓                                                                                                                               |
+| `GET/PUT /api/settings`                                                                                              | **+** GET in U2 (the New run form's defaults), PUT in U7                                                                        |
+| `POST /api/settings/test-voice`, `GET/PUT /api/pronunciations`, `PUT /api/series/:id`                                | **+** U7 (`GET /api/series` exists)                                                                                             |
+| **P1D.9** `GET /api/exports`                                                                                         | **+** U6                                                                                                                        |
+| `GET /api/exports/:id/(mp4\|srt)`                                                                                    | ≈ the file route with `?download=1`                                                                                             |
+| `POST /api/exports/:id/metadata`                                                                                     | – deferred: needs its own prompt written into the design doc first                                                              |
+| **P1D.10** `GET/POST /api/runs/:id/missing-assets[/:assetId]`                                                        | ✓                                                                                                                               |
+| **P1D.11 / P1D.12**                                                                                                  | – P1C.14 / P1C.15 not built: placeholders only                                                                                  |
 
 **New endpoints the doc does not list:**
 
@@ -55,7 +55,7 @@ built
   a run sits queued.
 - `POST /api/runs/:id/rerun` (`{ from, only }`): `rerunRun` exists; the CLI's `resume --from`
   uses it.
-- `GET /api/topics/similar?title=`: the close-topic warning *before* submitting. `similarTopics`
+- `GET /api/topics/similar?title=`: the close-topic warning _before_ submitting. `similarTopics`
   is run-keyed today; split out a title-keyed variant.
 - `PUT /api/channel`: the channel handle lives in the DB, not in settings.json.
 
@@ -239,33 +239,33 @@ Each step: typecheck, lint, tests, commit and push to main, screenshots where th
    `GET /api/worker`; `RunDto` gains topic title, series, step, parent and part, cost, waiting
    gate; events `video` filter; nav, worker status pill, Runs page (waiting first, parts nested,
    live), the conflict notice, placeholders, `ui:seed`, `ui:screens`.
-   *Acceptance:* file route tests (traversal, `config/`, the DB and `llm/` refused; a 206 range;
+   _Acceptance:_ file route tests (traversal, `config/`, the DB and `llm/` refused; a 206 range;
    the download name); Host and Origin tests on JSON, SSE and file routes; `ui:seed` refusal
    tests; a dry-run run's status changes live with no reload.
 2. **U2: New run.** `GET /api/settings` (key masked), the estimate, the similar-topics lookup.
-   *Acceptance:* a view test of topic → sources → run and the settings sent; a run made from the
+   _Acceptance:_ a view test of topic → sources → run and the settings sent; a run made from the
    page queues ingest and shows in Runs; a similar title warns before submit; a failed source
    keeps the topic for a retry.
 3. **U3: Run page.** Timeline fields on `GET /api/runs/:id`, the LLM-call endpoints, rerun.
-   *Acceptance:* a dry-run pipeline updates the page live; the LLM viewer shows a real call; a run
+   _Acceptance:_ a dry-run pipeline updates the page live; the LLM viewer shows a real call; a run
    paused at `direct` by a low cap resumes when the cap is raised from the banner; cancel works.
 4. **U4: gate frame, G1, G2.**
-   *Acceptance:* a run stopped at G1 on a disagreement shows it at the top; re-fetch and
+   _Acceptance:_ a run stopped at G1 on a disagreement shows it at the top; re-fetch and
    Researcher regenerate run (the feedback is in the prompt file); a G2 inline edit saves the
    user's plan and the run goes on; a stale approve shows the 409 notice with the notes kept; a
    proposed rule is accepted from the card.
 5. **U5: G3.**
-   *Acceptance:* a board-only regenerate of one beat shows its outcome line and only that beat's
+   _Acceptance:_ a board-only regenerate of one beat shows its outcome line and only that beat's
    still changes (the other ETags unchanged); a narration edit re-times the beat and comes back;
    approving a missing asset updates every beat using it.
 6. **U6: G4 and Exports.** `GET /api/exports`.
-   *Acceptance:* a G4 beat regenerate re-renders only its clip and the player reloads; approve
+   _Acceptance:_ a G4 beat regenerate re-renders only its clip and the player reloads; approve
    final, then the export appears with a thumbnail; MP4 and SRT downloads match the files byte
    for byte.
 7. **U7: Settings.** `PUT /api/settings` (a masked key means unchanged; the env override is
    shown), pronunciations, `PUT /api/series/:id` and `/api/channel` (checked with
    `hudTextWarnings`), test voice as a `test_voice` worker job.
-   *Acceptance:* a model change reaches only the next run's snapshot; a pace change shows in the
+   _Acceptance:_ a model change reaches only the next run's snapshot; a pace change shows in the
    next run's prompt values; a too-long series label is refused with its room; the test voice
    plays; the key appears in no response (a test).
 8. **U8: a real topic, entirely from the UI.** The last core step.
