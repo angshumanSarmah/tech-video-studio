@@ -53,7 +53,9 @@ the version pinned in `packageManager`. Re-run it after switching Node versions;
 globally.
 
 Commands (from the repo root): `pnpm dev` (server, worker and Vite via `concurrently`),
-`pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm format`, `pnpm test` (one package at a time:
+`pnpm build`, `pnpm typecheck` (each tsconfig project with `-p`, never `--build`: build mode
+judges a project up to date from its own `include` files, so a change in `shared`, which the
+others import as source, went unchecked), `pnpm lint`, `pnpm format`, `pnpm test` (one package at a time:
 each Vitest already uses every core, so running the three together only made them compete and
 timed out the pipeline tests, for no time saved), `pnpm studio …` (the CLI). The visual regression
 test is separate: `pnpm --filter @explainer-studio/studio test:visual` (see "Golden fixtures").

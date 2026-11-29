@@ -24,7 +24,7 @@
     "calibrate:safe-area": "tsx scripts/calibrate-safe-area.ts",
     "gen:catalogue": "tsx scripts/generate-catalogue.ts",
     "gen:font-metrics": "tsx scripts/generate-font-metrics.ts",
-    "typecheck": "tsc --build",
+    "typecheck": "tsc -p tsconfig.app.json && tsc -p tsconfig.node.json",
     "test": "vitest run",
     "fonts:subset": "tsx scripts/subset-fonts.ts"
   },

@@ -203,10 +203,11 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
 - [x] **P1D — Gate previews over HTTP.** Done in Phase 1D U1: `GET /api/files/*` serves the
       listed data-dir folders (`servedContentType`); the beat-level actions come with the gate
       views (U4-U6).
-- [ ] **P1D U1 — `pnpm typecheck` can miss errors.** `vue-tsc --build` trusted its stale
-      incremental state once and reported nothing while `src/web/testing.ts` did not typecheck;
-      `vue-tsc --build --force` found it. Find why (a `tsbuildinfo` outside the clean path?) or
-      make the studio's `typecheck` script force a full build.
+- [x] **P1D U1 — `pnpm typecheck` can miss errors.** Fixed: `tsc --build` / `vue-tsc --build`
+      judged a project up to date from its own `include` files only, and `shared` (and the
+      renderer) come in as source without project references, so a change there never re-checked
+      the studio or the renderer. Both now check each project with `-p` (still incremental, by
+      file content over the whole program); studio runs its two projects in parallel.
 - [ ] **P1C.9b — Contact sheet at G4.** The plan's G4 summary shows a contact sheet; the CLI
       prints the stills folder instead. Make `render_stills` write `contact-sheet.png` (the
       `draft:fixture` script's `contactSheet` and PNG helpers) and list it in the gate payload.
