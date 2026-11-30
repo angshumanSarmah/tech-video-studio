@@ -1,6 +1,7 @@
 import { missingAssetBadges } from '../assets/missing-uses.ts';
 import { existsSync } from 'node:fs';
 import {
+  citedChunks,
   VideoSpecShapeSchema,
   type DecidedBy,
   type GateBadge,
@@ -58,6 +59,7 @@ export interface GateView {
   readonly checks: GateIssue[];
   readonly badges: GateBadge[];
   readonly blocking: string[];
+  readonly blockingIssues: GateIssue[];
   readonly warnings: GateIssue[];
   readonly regenerated: RegenerateOutcome | null;
   readonly stills: { beatId: string; path: string }[];
@@ -93,6 +95,7 @@ export function readGate(db: Executor, dataDir: string, runId: number, gate: Gat
     checks: review?.checks ?? [],
     badges: review?.badges ?? [],
     blocking: subject ? gateBlocking(db, dataDir, run, gate, subject) : [],
+    blockingIssues: review?.blocking ?? [],
     warnings: review?.warnings ?? [],
     regenerated: latestRegenerateOutcome(db, dataDir, run.id, gate),
     stills: subject?.specVersionId ? stillsOf(dataDir, run.id, subject.specVersionId) : [],
@@ -138,6 +141,8 @@ interface Review {
   readonly content: GateContent;
   readonly checks: GateIssue[];
   readonly badges: GateBadge[];
+  /** What blocks auto-approve, by path (research and beat sheet; `gateBlocking`'s lines). */
+  readonly blocking: GateIssue[];
   readonly warnings: GateIssue[];
 }
 
@@ -162,10 +167,17 @@ function reviewOf(
 function researchGateReview(db: Executor, dataDir: string, run: Run): Review | undefined {
   const review = researchReview(db, dataDir, run);
   if (!review) return undefined;
+  const { notes, input } = review.research;
   return {
-    content: { gate: 'research', notes: review.research.notes, sources: review.sources },
+    content: {
+      gate: 'research',
+      notes,
+      sources: review.sources,
+      citedChunks: citedChunks(notes, input),
+    },
     checks: review.checks.map(plainIssue),
     badges: [],
+    blocking: review.blocking.map(plainIssue),
     warnings: review.warnings.map(plainIssue),
   };
 }
@@ -177,6 +189,7 @@ function beatSheetGateReview(db: Executor, dataDir: string, run: Run): Review | 
     content: { gate: 'beat_sheet', plan: review.direction.plan },
     checks: review.blocking.map(plainIssue),
     badges: [],
+    blocking: review.blocking.map(plainIssue),
     warnings: review.warnings.map(plainIssue),
   };
 }
@@ -204,6 +217,7 @@ function specReview(
       ...missingAssetBadges(db, run.id, spec),
       ...(stale ? [stale] : []),
     ],
+    blocking: [],
     warnings: [],
   };
 }

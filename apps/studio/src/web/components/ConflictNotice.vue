@@ -20,7 +20,7 @@ const message = computed(() => conflictMessage(props.error));
     role="alert"
     data-testid="conflict-notice"
   >
-    <p class="min-w-0 flex-1 text-sm text-ink">
+    <p class="min-w-0 flex-1 basis-64 text-sm text-ink">
       <span class="label-mono mr-2 text-focus">Changed elsewhere</span>{{ message }}
     </p>
     <RouterLink

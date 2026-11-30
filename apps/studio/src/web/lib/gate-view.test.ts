@@ -1,0 +1,120 @@
+import type { MemoryRuleDto } from '@explainer-studio/shared';
+import { describe, expect, it } from 'vitest';
+import { makeResearchGate } from '#web/testing.ts';
+import {
+  blockingReasons,
+  decisionLine,
+  editableSubject,
+  gateStateLine,
+  issueAnchorId,
+  noteFields,
+  orderedWarnings,
+  plannedGateView,
+  rulesInEffect,
+  subjectLabel,
+} from './gate-view.ts';
+
+const rule = (id: number, scope: MemoryRuleDto['scope'], status: MemoryRuleDto['status']) =>
+  ({ id, scope, status, text: `Rule ${id}` }) as MemoryRuleDto;
+
+describe('the gate frame', () => {
+  it('names the subject and where the gate stands', () => {
+    expect(subjectLabel({ kind: 'step', id: 12 })).toBe('step #12');
+    expect(subjectLabel({ kind: 'spec_version', id: 40, version: 7 })).toBe('spec v7');
+    expect(gateStateLine(makeResearchGate())).toBe('waiting for your review');
+    expect(gateStateLine(makeResearchGate({ waiting: false, status: null }))).toBe(
+      'not reached yet',
+    );
+    expect(
+      gateStateLine(makeResearchGate({ waiting: false, status: 'approved', decidedBy: 'auto' })),
+    ).toBe('approved itself');
+    expect(
+      gateStateLine(
+        makeResearchGate({
+          waiting: false,
+          status: 'approved',
+          decidedBy: 'user',
+          carriedFrom: 'draft',
+        }),
+      ),
+    ).toBe('approved by you, carried from G4 draft');
+    expect(gateStateLine(makeResearchGate({ waiting: false }))).toBe(
+      'not waiting for a decision now',
+    );
+  });
+
+  it('lists only the active rules reaching the gate’s agents; none at G1', () => {
+    const rules = [
+      rule(1, 'director', 'active'),
+      rule(2, 'all', 'active'),
+      rule(3, 'scriptwriter', 'active'),
+      rule(4, 'curator', 'active'),
+      rule(5, 'director', 'proposed'),
+    ];
+    expect(rulesInEffect(rules, 'research')).toEqual([]);
+    expect(rulesInEffect(rules, 'beat_sheet').map((r) => r.id)).toEqual([1, 2]);
+    expect(rulesInEffect(rules, 'scenes').map((r) => r.id)).toEqual([2, 3, 4]);
+  });
+
+  it('points a finding’s path at an item or its section', () => {
+    expect(issueAnchorId('$.openQuestions[5].question')).toBe('item-openQuestions-5');
+    expect(issueAnchorId('$.facts[2]')).toBe('item-facts-2');
+    expect(issueAnchorId('$.facts')).toBe('item-facts');
+    expect(issueAnchorId('$.mechanism.steps[1].text')).toBe('item-mechanism');
+    expect(issueAnchorId('$')).toBeNull();
+  });
+
+  it('orders the research warnings: angle gaps, disagreements, thin sources, many sources', () => {
+    const issue = (code: string) => ({ path: '$', code, message: code });
+    const codes = orderedWarnings(
+      ['sources_many', 'other', 'source_thin', 'sources_disagree', 'angle_not_covered'].map(issue),
+    ).map((i) => i.code);
+    expect(codes).toEqual([
+      'angle_not_covered',
+      'sources_disagree',
+      'source_thin',
+      'sources_many',
+      'other',
+    ]);
+  });
+
+  it('lists blocking reasons by path, else as the payload’s lines', () => {
+    const gate = makeResearchGate();
+    expect(blockingReasons(gate)).toEqual(gate.blockingIssues);
+    expect(blockingReasons({ blocking: ['b2: hook_retold'], blockingIssues: [] })).toEqual([
+      { path: null, code: null, message: 'b2: hook_retold' },
+    ]);
+  });
+
+  it('sends a note only with text, and a proposal only with a note', () => {
+    expect(noteFields('notes', '  ', true)).toEqual({});
+    expect(noteFields('notes', ' Fine ', false)).toEqual({ notes: 'Fine' });
+    expect(noteFields('feedback', 'More numbers', true)).toEqual({
+      feedback: 'More numbers',
+      proposeRule: true,
+    });
+  });
+
+  it('edits the whole subject and says what a decision did', () => {
+    const gate = makeResearchGate();
+    expect(editableSubject(gate.content!)).toBe((gate.content as { notes: unknown }).notes);
+    expect(decisionLine('approve', { status: 'running', step: 'direct' }, null)).toBe(
+      'Approved: the run is running at direct.',
+    );
+    expect(
+      decisionLine(
+        'edit',
+        { status: 'awaiting_review', step: 'gate_research' },
+        {
+          kind: 'step',
+          id: 9,
+        },
+      ),
+    ).toBe('Saved your edit as step #9: the run is awaiting review at gate research.');
+  });
+
+  it('says which gate views are still to come', () => {
+    expect(plannedGateView('research')).toBeNull();
+    expect(plannedGateView('beat_sheet')).toBe('U4 (G2)');
+  });
+});

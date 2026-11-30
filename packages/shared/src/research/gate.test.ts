@@ -52,6 +52,7 @@ const source = (sourceId: number, chars: number | null): ResearchSourceStat => (
   status: chars === null ? 'failed' : 'extracted',
   error: chars === null ? 'HTTP 403' : null,
   errorCode: chars === null ? 'blocked' : null,
+  extractedAt: null,
   read:
     chars === null
       ? null
@@ -62,6 +63,8 @@ const source = (sourceId: number, chars: number | null): ResearchSourceStat => (
           substantiveChars: chars,
           thin: [],
           pointsAtImage: false,
+          omittedChunks: [],
+          textPath: `topics/1/sources/${sourceId}/${'a'.repeat(64)}.txt`,
         },
 });
 
@@ -75,6 +78,8 @@ const thinSource = (sourceId: number): ResearchSourceStat => ({
     substantiveChars: 367,
     thin: ['points_at_image', 'mostly_boilerplate'],
     pointsAtImage: true,
+    omittedChunks: [],
+    textPath: `topics/1/sources/${sourceId}/${'a'.repeat(64)}.txt`,
   },
 });
 

@@ -109,9 +109,11 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
 - [ ] **P1C.4 — Device → pattern hints.** Devices do not suggest patterns (e.g.
       `brute_force_first` → `brute_force_then_index`); add an optional, registry-checked list if
       the Director picks poorly.
-- [ ] **P1D.3 — Source fetch dates at gate 1.** Show each source's `extracted_at` (fetch date)
-      next to its facts in the research gate, so stale sources stand out (a stale-source check).
-- [ ] **P1D.2 — Retry one source.** `POST /api/sources/:id/retry` needs a job that re-ingests one
+- [x] **P1D.3 — Source fetch dates at gate 1.** Done in Phase 1D U4: `extractedAt` per source
+      in the gate payload, shown in G1's source table. A stale-source _check_ (a warning past
+      some age) is still open if real runs need it.
+- [ ] **P1D.2 — Retry one source.** (At gate 1 the source table's Re-fetch covers it, through
+      the regenerate `target: source`; a retry outside a gate still needs the job below.) `POST /api/sources/:id/retry` needs a job that re-ingests one
       source (`ingestSource` + `markSourceExtracted` / `markSourceFailed`), re-fetching even an
       extracted one. A re-fetch writes a new content-addressed version; runs already pinned keep
       theirs (`recordRunSources` never overwrites a pin).
@@ -130,8 +132,8 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
       branch list if that matters.
 - [ ] **P1C.2 — Scanned PDFs.** A PDF without a text layer fails as `empty` (upload its text
       instead); there is no OCR.
-- [ ] **P1D.3 — Research gate view.** Show `input.omittedChunks` (what the source budget left
-      out, per source) next to the notes. **Exclusions are a gate-side list** (fact ids, kept
+- [ ] **P1D.3 — Research gate exclusions.** (`omittedChunks` per source is shown since Phase 1D
+      U4.) **Exclusions are a gate-side list** (fact ids, kept
       with the gate decision), never a field on `ResearchFact`: downstream agents read the
       notes minus the exclusions. **A fact edited at gate 1 is saved as a new notes version
       by the user** (the model's notes stay as written); edits must pass
@@ -229,9 +231,9 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
 - [ ] **P1C.9 step 9 — Gate 1 thresholds.** `THIN_RESEARCH` (6 facts, 1 number, 3,000
       characters) and `MANY_SOURCES` (5) are first guesses. Tune them once real runs show what
       thin research looks like; a topic that is small on purpose can always be approved by hand.
-- [ ] **P1D.3 — Structured blocking reasons.** `GateDto.blocking` is a list of strings
-      (`<code> at <path>: <message>` for gates 1 and 2). If the gate views need to link a reason
-      to the item it names, send `{ path, code, message }` like `checks` and `warnings`.
+- [x] **P1D.3 — Structured blocking reasons.** Done in Phase 1D U4: `GateDto.blockingIssues`
+      (gates 1 and 2); G1 links each reason to its item. Scenes and draft keep their badge and
+      final-blocker lines until U5 / U6 decide their shape.
 - [ ] **P1C.2 — Hidden text in Word files.** `.docx` goes through mammoth, whose handling of
       hidden runs (`w:vanish`), comments and tracked deletions is not checked. Uploads are the
       user's own files, so the risk is low; add a fixture and strip them if one ever reaches the

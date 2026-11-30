@@ -1,0 +1,78 @@
+import type { GateId } from '@explainer-studio/shared';
+
+/**
+ * What a reviewer typed at a gate (notes, the propose-rule tick, a JSON edit), kept in
+ * sessionStorage per run and gate (Phase 1D U4), so a reload, a 409 or a subject that moved on
+ * never loses it. It records the subject it was written on: when the gate now reviews another
+ * one, the page says so and keeps the text. Cleared once a decision is accepted. Storage can be
+ * missing or throw (private windows, blocked site data): the page then simply keeps nothing.
+ */
+
+export interface GateDraft {
+  /** The subject the reviewer was looking at when they started typing. */
+  readonly subjectId: number | null;
+  readonly notes: string;
+  readonly proposeRule: boolean;
+  /** The JSON edit box's text, or null when it is closed. */
+  readonly json: string | null;
+}
+
+export const EMPTY_DRAFT: GateDraft = {
+  subjectId: null,
+  notes: '',
+  proposeRule: false,
+  json: null,
+};
+
+type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+
+const key = (runId: number, gate: GateId) => `gate-draft:${runId}:${gate}`;
+
+function session(): Store | null {
+  try {
+    return globalThis.sessionStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Nothing typed: no notes, no JSON edit open. */
+export function isEmptyDraft(draft: GateDraft): boolean {
+  return draft.notes.trim() === '' && draft.json === null;
+}
+
+export function loadDraft(runId: number, gate: GateId, store = session()): GateDraft {
+  try {
+    const raw = store?.getItem(key(runId, gate));
+    return raw ? parseDraft(JSON.parse(raw)) : EMPTY_DRAFT;
+  } catch {
+    return EMPTY_DRAFT;
+  }
+}
+
+export function saveDraft(runId: number, gate: GateId, draft: GateDraft, store = session()): void {
+  try {
+    if (isEmptyDraft(draft)) store?.removeItem(key(runId, gate));
+    else store?.setItem(key(runId, gate), JSON.stringify(draft));
+  } catch {
+    // Storage full or blocked: the draft lives only in the page.
+  }
+}
+
+export function clearDraft(runId: number, gate: GateId, store = session()): void {
+  try {
+    store?.removeItem(key(runId, gate));
+  } catch {
+    // nothing kept
+  }
+}
+
+function parseDraft(value: unknown): GateDraft {
+  const v = (value ?? {}) as Record<string, unknown>;
+  return {
+    subjectId: typeof v['subjectId'] === 'number' ? v['subjectId'] : null,
+    notes: typeof v['notes'] === 'string' ? v['notes'] : '',
+    proposeRule: v['proposeRule'] === true,
+    json: typeof v['json'] === 'string' ? v['json'] : null,
+  };
+}

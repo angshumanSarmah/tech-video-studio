@@ -18,6 +18,7 @@ function view(regenerated: GateView['regenerated']): GateView {
     checks: [],
     badges: [],
     blocking: [],
+    blockingIssues: [],
     warnings: [],
     regenerated,
     stills: [],
@@ -71,7 +72,17 @@ describe('gateSummary at gate 1', () => {
       status: 'extracted' as const,
       error: null,
       errorCode: null,
-      read: { chars: 511, chunks: 1, sentChunks: 1, substantiveChars, thin, pointsAtImage: true },
+      extractedAt: null,
+      read: {
+        chars: 511,
+        chunks: 1,
+        sentChunks: 1,
+        substantiveChars,
+        thin,
+        pointsAtImage: true,
+        omittedChunks: [],
+        textPath: `topics/1/sources/${sourceId}/${'a'.repeat(64)}.txt`,
+      },
     });
     const lines = gateSummary(
       {
@@ -81,6 +92,7 @@ describe('gateSummary at gate 1', () => {
           gate: 'research',
           notes,
           sources: [stat(1, 511, []), stat(3, 367, ['points_at_image'])] as never,
+          citedChunks: [],
         },
       },
       '/data',

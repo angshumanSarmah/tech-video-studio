@@ -3,14 +3,20 @@ import { existsSync, mkdirSync, openSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
 import { join, relative } from 'node:path';
 import {
+  GateDtoSchema,
+  LlmCallDetailDtoSchema,
+  LlmCallListResponseSchema,
+  MemoryRuleListResponseSchema,
   RunListResponseSchema,
   WorkerStatusDtoSchema,
+  type GateDto,
   type RunDto,
 } from '@explainer-studio/shared';
 import { chromium, type Page } from 'playwright-core';
 import { loadConfig } from '#core/config.ts';
 import { closeDatabase, dbPathFor, openDatabase } from '#core/db/client.ts';
 import { listRunJobs } from '#core/db/repositories/jobs.ts';
+import { ANALYST_RESPONSES_DIR } from '#worker/agents/analyst/testing.ts';
 import { topicDryRunFixtures, writeDryRunDir } from '#worker/agents/fixture-dry-run.ts';
 import { fixtureResponsesDir } from '#worker/agents/fixture-topics.ts';
 import { recordedInOrder } from '#worker/llm/dry-run.ts';
@@ -25,6 +31,9 @@ import { argValue, assertScratchDir, defaultScratchDir, SCRATCH_MARKER } from '.
  * - the live check: a dry-run run started through the API shows up on the open Runs page and
  *   moves to gate 1 there, then is cancelled, all without a reload;
  * - New run (U2) and the run page (U3): `newRunCheck`, `runPageLiveCheck`, `runPageCapCheck`;
+ * - G1 (U4): `researchGateCheck`: a run stops on a disagreement shown at the top, re-fetch and
+ *   Researcher regenerate from the page (each feedback in the prompt file), a stale approve
+ *   keeping the notes, a proposed rule accepted from its card;
  * - the local-only check over the real socket: a rebound Host, a foreign Origin (SSE) and a
  *   file outside the served folders are refused.
  * Exits 1 when a check fails.
@@ -53,11 +62,12 @@ function check(ok: boolean, what: string): void {
 
 /**
  * Researcher calls this script causes: one per run it starts (the live check, New run, the run
- * page's live run and its cap run) and the run page's rerun of research.
+ * page's live run, its cap run and G1's run), the run page's rerun of research, and G1's
+ * re-fetch, regenerate and the regenerate sent elsewhere for the stale approve.
  */
-const RESEARCH_REPLAYS = 5;
-/** Director calls: the run page's live run after gate 1, and its cap run once raised. */
-const DIRECTOR_REPLAYS = 2;
+const RESEARCH_REPLAYS = 9;
+/** Director calls: the run page's live run after gate 1, its cap run once raised, G1's run. */
+const DIRECTOR_REPLAYS = 3;
 
 /**
  * The worker's recordings: the topic's, each Researcher and Director answer repeated once per
@@ -74,6 +84,11 @@ function screensDryRunDir(): string {
       ...topicDryRunFixtures(TOPIC),
       researcher: repeated('researcher', RESEARCH_REPLAYS),
       director: repeated('director', DIRECTOR_REPLAYS),
+      // G1's proposal: the Analyst's first recorded answer (a Scriptwriter rule).
+      analyst: recordedInOrder(join(real.workspaceRoot, ANALYST_RESPONSES_DIR), 'analyst').slice(
+        0,
+        1,
+      ),
     },
     join(scratch, 'dry-run', 'screens'),
   );
@@ -185,6 +200,13 @@ async function screenshots(page: Page, runs: readonly RunDto[]): Promise<void> {
   await page.getByTestId('live-state').filter({ hasText: 'live' }).waitFor();
   await shot(page, 'runs');
   await runShot(page, runs.find((r) => r.waitingGate === 'research') ?? runs[0], 'run-page');
+  const atG1 = runs.find((r) => r.waitingGate === 'research');
+  if (atG1) {
+    await page.goto(`${BASE}/runs/${atG1.id}/gates/research`);
+    await page.getByTestId('research-gate').waitFor();
+    await shot(page, 'g1', false);
+    await tallShot(page, 'g1-full');
+  }
   await runShot(
     page,
     runs.find((r) => r.waitingGate === 'draft'),
@@ -490,6 +512,186 @@ async function runPageCapCheck(page: Page, runs: readonly RunDto[]): Promise<voi
   check(await neverReloaded(page), 'the run page never reloaded');
 }
 
+const gateOf = (runId: number) =>
+  api(`/runs/${runId}/gates/research`, (b) => GateDtoSchema.parse(b));
+
+/** Polls the API until gate 1 waits again on a subject other than `subjectId`. */
+async function waitForNewSubject(runId: number, subjectId: number): Promise<GateDto | null> {
+  const deadline = Date.now() + LIVE_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    const gate = await gateOf(runId);
+    if (gate.waiting && gate.subject && gate.subject.id !== subjectId) return gate;
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  return null;
+}
+
+/** The newest Researcher call's user message, as its prompt file holds it. */
+async function lastResearcherPrompt(runId: number): Promise<string> {
+  const calls = await api(`/runs/${runId}/llm-calls`, (b) => LlmCallListResponseSchema.parse(b));
+  const last = calls.items.filter((c) => c.role === 'researcher').at(-1);
+  if (!last) return '';
+  const call = await api(`/llm-calls/${last.id}`, (b) => LlmCallDetailDtoSchema.parse(b));
+  return call.messages?.find((m) => m.role === 'user')?.content ?? '';
+}
+
+/** Types a note, clicks an action on the page, and waits for gate 1 to wait on a new subject. */
+async function regenerateFromPage(
+  page: Page,
+  runId: number,
+  note: string,
+  click: () => Promise<void>,
+): Promise<{ moved: boolean; prompt: string }> {
+  const before = (await gateOf(runId)).subject!.id;
+  await page.getByTestId('gate-notes').fill(note);
+  await click();
+  const next = await waitForNewSubject(runId, before);
+  const shown = next
+    ? await page
+        .getByTestId('gate-subject')
+        .filter({ hasText: `step #${next.subject!.id}` })
+        .waitFor({ timeout: LIVE_TIMEOUT_MS })
+        .then(() => true)
+        .catch(() => false)
+    : false;
+  return { moved: shown, prompt: await lastResearcherPrompt(runId) };
+}
+
+/** The job types a run queued, in order, from the scratch DB. */
+function jobTypes(runId: number): string[] {
+  const db = openDatabase(dbPathFor(scratch));
+  try {
+    return listRunJobs(db, runId).map((j) => j.type);
+  } finally {
+    closeDatabase(db);
+  }
+}
+
+const FEEDBACK_HEADING = '## FEEDBACK';
+const REFETCH_NOTE = 'Read the first source again and keep only what it states.';
+const REGENERATE_NOTE = 'Say how many tokens a typical English word takes.';
+const STALE_NOTE = 'Name the source next to every number the video shows.';
+
+/**
+ * G1 (U4), with the page never reloaded: a run with auto-approve on and every disagreement
+ * blocking (`disagreementBlocks: all`) stops at gate 1 on the recorded disagreement; the run
+ * page's banner opens the gate, which shows it at the top. Re-fetch on a source row and
+ * Regenerate the Researcher each run again with the note as feedback (in the prompt file). A
+ * regenerate sent elsewhere while the page holds the old subject (its gate reloads answered with
+ * the old payload) makes the page's approve a 409: the notice shows, the notes stay, and stay
+ * after Reload. Approving with "Also propose a style rule" shows the Analyst's rule on a card,
+ * accepted from it.
+ */
+async function researchGateCheck(page: Page, runs: readonly RunDto[]): Promise<void> {
+  console.log('G1 research (live, no reload):');
+  const run = await startRunViaApi(runs, {
+    autoApprove: { research: true, beat_sheet: false, scenes: false, draft: false },
+    research: { disagreementBlocks: 'all' },
+  });
+  await openLive(page, run.id);
+  const seen: string[] = [];
+  const stopped = await watchText(page, '[data-testid="run-activity"]', seen, (t) =>
+    t.includes('waiting at G1'),
+  );
+  await page.getByTestId('open-gate').click();
+  await page.getByTestId('research-gate').waitFor();
+  const top = await page.getByTestId('blocking-issue').first().getAttribute('data-code');
+  const reason = (await page.getByTestId('blocking-issue').first().textContent()) ?? '';
+  check(
+    stopped && top === 'sources_disagree',
+    `run ${run.id} (auto-approve on) stopped at G1 on the disagreement, shown at the top: ${reason.slice(0, 90)}…`,
+  );
+  await shot(page, 'g1-disagreement', false);
+
+  const refetch = await regenerateFromPage(page, run.id, REFETCH_NOTE, () =>
+    page.getByTestId('refetch').first().click(),
+  );
+  const jobs = jobTypes(run.id);
+  check(
+    refetch.moved && jobs.join(',') === 'ingest,research,ingest,research',
+    `re-fetch from the source row: ${jobs.join(' → ')}, the gate shows the new notes`,
+  );
+  check(
+    refetch.prompt.includes(FEEDBACK_HEADING) && refetch.prompt.includes(REFETCH_NOTE),
+    'the re-fetch note reached the Researcher’s prompt file as feedback',
+  );
+
+  const regenerate = await regenerateFromPage(page, run.id, REGENERATE_NOTE, () =>
+    page.getByTestId('regenerate-researcher').click(),
+  );
+  check(
+    regenerate.moved && regenerate.prompt.includes(REGENERATE_NOTE),
+    'Regenerate the Researcher: run again, its feedback in the prompt file',
+  );
+
+  const stale = await gateOf(run.id);
+  const gateUrl = `**/api/runs/${run.id}/gates/research`;
+  await page.route(gateUrl, (route) =>
+    route.request().method() === 'GET' ? route.fulfill({ json: stale }) : route.continue(),
+  );
+  await page.getByTestId('gate-notes').fill(STALE_NOTE);
+  await api(`/runs/${run.id}/gates/research`, (b) => b, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ action: 'regenerate', target: 'researcher' }),
+  });
+  const moved = await waitForNewSubject(run.id, stale.subject!.id);
+  await page.getByTestId('approve').click();
+  const notice = await page
+    .getByTestId('conflict-notice')
+    .waitFor({ timeout: 10_000 })
+    .then(() => true)
+    .catch(() => false);
+  const kept = (await page.getByTestId('gate-notes').inputValue()) === STALE_NOTE;
+  check(
+    moved !== null && notice && kept,
+    `a stale approve (the gate moved to step #${moved?.subject?.id ?? '?'}) shows the 409 notice and keeps the notes`,
+  );
+  await shot(page, 'g1-conflict', false);
+  await page.unroute(gateUrl);
+  await page.getByTestId('conflict-reload').click();
+  const reloaded = await page
+    .getByTestId('gate-subject')
+    .filter({ hasText: `step #${moved?.subject?.id ?? 0}` })
+    .waitFor({ timeout: 10_000 })
+    .then(() => true)
+    .catch(() => false);
+  const keptAfter = (await page.getByTestId('gate-notes').inputValue()) === STALE_NOTE;
+  const marked = await page.getByTestId('draft-stale').isVisible();
+  check(
+    reloaded && keptAfter && marked,
+    'Reload shows the new subject with the notes still in the box, marked as written earlier',
+  );
+
+  await page.getByTestId('propose-rule').check();
+  await page.getByTestId('approve').click();
+  const ruled = await page
+    .locator('[data-testid="proposal-card"][data-state="rule"]')
+    .waitFor({ timeout: LIVE_TIMEOUT_MS })
+    .then(() => true)
+    .catch(() => false);
+  const proposed = ruled ? ((await page.getByTestId('proposal-rule').textContent()) ?? '') : '';
+  await page
+    .getByTestId('proposal-accept')
+    .click({ timeout: 5_000 })
+    .catch(() => undefined);
+  const accepted = await page
+    .getByTestId('proposal-status')
+    .filter({ hasText: 'active' })
+    .waitFor({ timeout: 10_000 })
+    .then(() => true)
+    .catch(() => false);
+  const active = await api('/memory/rules?status=active', (b) =>
+    MemoryRuleListResponseSchema.parse(b),
+  );
+  check(
+    ruled && accepted && active.items.some((r) => r.text === proposed.trim()),
+    `the proposed rule was accepted from its card: "${proposed.trim()}"`,
+  );
+  await shot(page, 'g1-proposal', false);
+  check(await neverReloaded(page), 'the run and gate pages never reloaded');
+}
+
 /** A raw request to the server's own port, with exactly these headers. */
 function rawStatus(path: string, headers: Record<string, string>): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -539,6 +741,7 @@ async function main(): Promise<number> {
     await newRunCheck(page);
     await runPageLiveCheck(page, runs);
     await runPageCapCheck(page, runs);
+    await researchGateCheck(page, runs);
     await localOnlyCheck();
   } finally {
     await browser.close();

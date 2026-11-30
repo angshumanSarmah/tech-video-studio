@@ -67,8 +67,8 @@ const innerRoutes = [
   {
     path: '/runs/:id(\\d+)/gates/:gate',
     name: 'gate',
-    component: PlaceholderView,
-    meta: { title: 'Gate review', plannedIn: 'U4 (G1, G2), U5 (G3) and U6 (G4)' },
+    component: () => import('#web/views/GateView.vue'),
+    meta: { title: 'Gate review' },
   },
 ] satisfies RouteRecordRaw[];
 

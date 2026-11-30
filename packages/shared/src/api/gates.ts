@@ -6,6 +6,7 @@ import { FixFieldSchema } from '../curator/review.ts';
 import { DirectorPlanSchema } from '../director/plan.ts';
 import { PipelineStepIdSchema, RegenerateTargetSchema } from '../domain/pipeline.ts';
 import { DecidedBySchema, GateIdSchema, GateStatusSchema, RunStatusSchema } from '../domain/run.ts';
+import { CitedChunkSchema } from '../research/cited.ts';
 import { ResearchSourceStatSchema } from '../research/gate.ts';
 import { ResearchNotesSchema } from '../research/notes.ts';
 import { VideoSpecShapeSchema } from '../spec/shape.ts';
@@ -43,6 +44,8 @@ export const GateContentSchema = z.discriminatedUnion('gate', [
     notes: ResearchNotesSchema,
     /** Each source the Researcher read (length, chunks, chunks sent) and each that failed. */
     sources: z.array(ResearchSourceStatSchema),
+    /** Every chunk the notes cite, with its source and text, in citation order (excerpts). */
+    citedChunks: z.array(CitedChunkSchema),
   }),
   z.object({ gate: z.literal('beat_sheet'), plan: DirectorPlanSchema }),
   z.object({ gate: z.literal('scenes'), spec: VideoSpecShapeSchema }),
@@ -94,6 +97,12 @@ export const GateDtoSchema = z.object({
    * Research: thin research, sources that disagree, and the notes' own check findings.
    */
   blocking: z.array(z.string()),
+  /**
+   * The same reasons as `{ path, code, message }` (a path into the subject), so a view links
+   * each to the item it names. Research and beat sheet; empty at scenes and draft, whose
+   * blocking findings are their badges and final blockers.
+   */
+  blockingIssues: z.array(GateIssueSchema),
   /**
    * Findings shown with the blocking ones that never block. Research: many sources, and
    * disagreements the run's rule leaves advisory. Beat sheet: advisory plan issues

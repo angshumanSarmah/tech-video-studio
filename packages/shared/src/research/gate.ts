@@ -3,7 +3,7 @@ import type { DisagreementBlocks } from '../config/settings.ts';
 import { SourceKindSchema, SourceStatusSchema } from '../domain/library.ts';
 import { SourceFailureCodeSchema } from '../domain/sources.ts';
 import type { SpecError } from '../spec/validate.ts';
-import type { ResearchNotes } from './notes.ts';
+import { SourceChunkIdSchema, type ResearchNotes } from './notes.ts';
 import { numberWordTokens, quantityTokens } from './numbers.ts';
 import { SOURCE_THIN_REASONS, thinSourceMessage } from './source-quality.ts';
 
@@ -39,9 +39,15 @@ export const ResearchSourceStatSchema = z.object({
   error: z.string().nullable(),
   errorCode: SourceFailureCodeSchema.nullable(),
   /**
+   * When its text was fetched or read (ISO): the version the Researcher read, or for a source
+   * that failed its last good fetch (null when it never had one). Stale sources stand out.
+   */
+  extractedAt: z.iso.datetime().nullable(),
+  /**
    * The Researcher read this source: its version's characters, chunks, and chunks sent; the
    * characters left once links and boilerplate are dropped, and why it is thin (empty: it is not;
-   * `sourceQuality`).
+   * `sourceQuality`); the chunks the source token budget left out (estimated tokens each); and
+   * the data-dir path of that version's text (`GET /api/files/...`).
    */
   read: z
     .object({
@@ -51,6 +57,10 @@ export const ResearchSourceStatSchema = z.object({
       substantiveChars: z.number().int().nonnegative(),
       thin: z.array(z.enum(SOURCE_THIN_REASONS)),
       pointsAtImage: z.boolean(),
+      omittedChunks: z.array(
+        z.object({ id: SourceChunkIdSchema, tokens: z.number().int().nonnegative() }),
+      ),
+      textPath: z.string().min(1),
     })
     .nullable(),
 });

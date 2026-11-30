@@ -362,11 +362,15 @@ writes a `job_status` event in the same transaction (`#core/services/jobs.ts`).
   - `GET /api/runs/:id/gates/:gate` (`readGate`): the row, `waiting` (the run is
     `awaiting_review` at that gate step), the subject (`{ kind: step | spec_version, id }`) and
     its content (research: the notes and `sources`, one `ResearchSourceStat` per source read,
-    its characters, chunks and chunks sent, then each failed source with its error), `checks`
+    its characters, chunks and chunks sent, fetch date (`extractedAt`), the chunks the token
+    budget left out (`read.omittedChunks`) and its text's data-dir path (`read.textPath`), then
+    each failed source with its error; and `citedChunks`, every chunk the notes cite with its
+    source and text, `citedChunks` in shared `research/cited.ts`), `checks`
     (research: `researchNotesProblems`; beat sheet: `planIssues`, `#core/checks/plan.ts`, the
     Director's own check list less its advisory codes; scenes and draft: the Curator's code
     issues, when its report's `final` is that version), `badges` (part runs add `recap_stale`),
-    `blocking` (lines `<code> at <path>: <message>` for gates 1 and 2), `warnings` (research:
+    `blocking` (lines `<code> at <path>: <message>` for gates 1 and 2) and the same as
+    `{ path, code, message }` in `blockingIssues` (gates 1 and 2; empty at 3 and 4), `warnings` (research:
     `sources_many`; beat sheet: `hook_repeated` and `topic_similar`, see "Memory"),
     `regenerated` (below), the stills and draft of that version (data-dir paths, from their manifests, `#core/render-manifests.ts`),
     and the run's cost in total and per role (`runCostByRole`).
@@ -1795,8 +1799,8 @@ src/web/
       progress in place).
 - **Pages (Phase 1D, `docs/phase-1d-plan.md`).** `/` opens the Runs list (`RunsView`: sections
   needs you / in progress / finished, parts nested under their video, `lib/run-list.ts`); nav
-  pages not built yet are `PlaceholderView` with `meta.plannedIn` (the U step), and so is the
-  gate route `/runs/:id/gates/:gate` until U4-U6; `/runs/:id` is `RunView` (below) with the
+  pages not built yet are `PlaceholderView` with `meta.plannedIn` (the U step);
+  `/runs/:id/gates/:gate` is `GateView` (below); `/runs/:id` is `RunView` (below) with the
   `PlannedPanel`s for P1D.11 and P1D.12. The
   sidebar's `WorkerStatus` polls `GET /api/worker` every 5 s. A 409 is shown with
   `ConflictNotice` (`conflictMessage`): what changed, Reload, and a link back to the run.
@@ -1824,6 +1828,31 @@ src/web/
   (`settingGroups`, `lib/run-settings-view.ts`: the snapshot, each value the run set marked
   `run`, prices and render presets folded), sources, parts, `RunControls` (cancel, asked once
   more in the page; Advanced: rerun from an allowed step, `only`, and the refusals by reason).
+- **Gate page** (`GateView`, `/runs/:id/gates/:gate`, U4): the shared frame, then each gate's
+  body (G1 `ResearchGate`; G2-G4 say where they are planned, `plannedGateView`). Frame
+  (`components/gate/`, `lib/gate-view.ts`): `GateHeader` (run, gate, subject, state, cost per
+  role), `RunBanner` for a paused, failed or cancelled run, `GateFindings` (blocking reasons
+  from `blockingIssues`, then warnings in `orderedWarnings` order; a path jumps to its item,
+  `issueAnchorId`: items carry `item-<list>-<n>` ids), `GateDecisionPanel` (notes, sent as
+  `notes` or a regenerate's `feedback`, `noteFields`; "Also propose a style rule"; Approve,
+  Edit (JSON), Regenerate (`regenerateOptions`), Reject asked once more; `JsonEditBox`: the
+  whole subject, `editableSubject`, parsed as typed with the broken line and column from
+  `syntaxErrorOffset`, `lib/json-scan.ts`, since engines disagree on where JSON.parse failed,
+  and a 400's `issues` listed by path beside the text), `ConflictNotice` on a 409,
+  `ProposalCard` (follows the `propose_rule` job, then the rule whose `sourceEventId` is the
+  decision's event, with Accept, Edit and Reject, or the Analyst's "No rule" log line;
+  `lib/proposal.ts`), `RulesInEffect` (active rules reaching the gate's agents,
+  `rulesInEffect`; none reach the Researcher). What the reviewer types is kept in
+  sessionStorage per run and gate with the subject it was written on (`lib/gate-drafts.ts`), so
+  a 409, a reload or a subject that moved on never loses it (the page says when the gate now
+  reviews another subject); an edit names that subject, so a stale one is a 409; a decision
+  that goes through clears it. One `useLiveRefresh({ videoId })` stream reloads gate and run.
+  G1 (`ResearchGate`, `lib/research-gate.ts`): `ResearchSources` (origin, kind, status, fetch
+  date, characters and substance, chunks sent / total and what the budget left out, THIN with
+  why, the extracted text, Re-fetch: `regenerate` `target: source` with the note as feedback),
+  open questions (a disagreement names its numbers), facts and numbers grouped by the source
+  of their first citation (`groupBySource`), mechanism, glossary, analogies and the rest; each
+  cited chunk opens with its text and source link (`CitedChunks`).
 - **`ui:seed` / `ui:screens`** (studio scripts). `ui:seed [--data-dir]` builds a scratch data dir
   (default `<DATA_DIR>/ui/seed`; `scripts/ui-scratch.ts` refuses the real `DATA_DIR`, a folder
   above it, or a non-empty folder without its `.ui-seed-scratch` marker, before wiping) with
@@ -1840,10 +1869,18 @@ src/web/
   submitted on the seeded topic that queues ingest and reaches G1 on Runs), drives the run page
   with no reload (a run reaches G1, Rerun from research makes it "ran 2×", G1 approved through
   the API moves it on to G2, the Researcher's call opens in the LLM viewer, Cancel; a run capped
-  below the Director's cost pauses at `direct` and the banner's raise sends it on to G2), and
+  below the Director's cost pauses at `direct` and the banner's raise sends it on to G2),
+  drives G1 with no reload (`researchGateCheck`: a run with `disagreementBlocks: all` and
+  auto-approve stops on the recorded disagreement, shown at the top after the banner opens the
+  gate; Re-fetch and Regenerate the Researcher each with the note in the prompt file; a
+  regenerate sent through the API while the page's gate reloads are answered with the old
+  payload makes its approve a 409 that keeps the notes through Reload; an approve with "Also
+  propose a style rule" whose card's rule is accepted; the Analyst replays its first recorded
+  answer), and
   checks the local-only refusals over the real socket; exit 1 on a failed check. Its worker
   replays its own recordings (`<scratch>/dry-run/screens/`: the Researcher's and the Director's
-  once per call the script causes, since a dry-run worker replays each recorded answer once).
+  once per call the script causes (`RESEARCH_REPLAYS`, `DIRECTOR_REPLAYS`: raise them with a new
+  check that causes calls), since a dry-run worker replays each recorded answer once).
   The app scrolls inside `<main>`, so a full-page screenshot is the viewport: scroll what a shot
   must show into view, or `tallShot` (the viewport grown to `<main>`'s content, then a plain
   viewport shot: a full-page capture after a resize repeats stale tiles).

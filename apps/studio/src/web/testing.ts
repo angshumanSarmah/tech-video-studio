@@ -2,6 +2,9 @@ import {
   resolveRunSettings,
   SettingsSchema,
   type EventDto,
+  type GateDto,
+  type ResearchNotes,
+  type ResearchSourceStat,
   type EventPayload,
   type EventType,
   type RunDetailDto,
@@ -157,6 +160,173 @@ export function makeRunDetail(overrides: Partial<RunDetailDto> = {}): RunDetailD
     parts: [],
     sources: [],
     rerun: [],
+    ...overrides,
+  };
+}
+
+const chunk = (source: number, n: number) => `source-${source}#chunk-${n}`;
+
+/** Research notes on an invented job queue: two sources, a disagreement on two numbers. */
+export function makeResearchNotes(): ResearchNotes {
+  return {
+    mechanism: {
+      summary: 'An invented queue hands the oldest job to the next free worker.',
+      sourceChunkIds: [chunk(1, 1)],
+      steps: [{ text: 'A worker takes the oldest job.', sourceChunkIds: [chunk(1, 2)] }],
+    },
+    plainSummary: 'Jobs wait their turn.',
+    analogies: [{ analogy: 'A deli ticket', matches: 'First come.', breaksDown: 'No retries.' }],
+    glossary: [
+      {
+        term: 'Visibility timeout',
+        plainMeaning: 'How long a job hides.',
+        sourceChunkIds: [chunk(1, 1)],
+      },
+    ],
+    facts: [
+      {
+        id: 'fact-1',
+        statement: 'Workers poll the queue.',
+        sourceChunkIds: [chunk(1, 2)],
+        confidence: 'high',
+        angle: 'serves',
+      },
+      {
+        id: 'fact-2',
+        statement: 'A stuck job comes back after its timeout.',
+        sourceChunkIds: [chunk(2, 1)],
+        confidence: 'medium',
+        angle: 'off',
+      },
+    ],
+    numbers: [
+      {
+        id: 'num-1',
+        value: '30',
+        unit: 's',
+        context: 'Default visibility timeout',
+        sourceChunkId: chunk(1, 1),
+        angle: 'serves',
+      },
+      {
+        id: 'num-2',
+        value: '90',
+        unit: 's',
+        context: 'Timeout after the incident',
+        sourceChunkId: chunk(2, 1),
+        angle: 'serves',
+      },
+    ],
+    tradeOffs: [],
+    rejectedAlternatives: [],
+    misconceptions: [],
+    failureModes: [],
+    hooks: [
+      { situation: 'A job ran twice.', sourceChunkIds: [chunk(2, 1)] },
+      { situation: 'A queue backs up.', sourceChunkIds: [chunk(1, 1)] },
+    ],
+    openQuestions: [
+      {
+        question: 'What should the timeout be: the default or the incident fix?',
+        reason: 'disagreement',
+        sourceChunkIds: [chunk(1, 1), chunk(2, 1)],
+        angle: 'serves',
+        numberIds: ['num-1', 'num-2'],
+      },
+    ],
+  };
+}
+
+export function makeSourceStat(
+  sourceId: number,
+  overrides: Partial<ResearchSourceStat> = {},
+): ResearchSourceStat {
+  return {
+    sourceId,
+    kind: 'url',
+    origin: `https://queue.example.com/${sourceId}`,
+    title: `Queue notes ${sourceId}`,
+    status: 'extracted',
+    error: null,
+    errorCode: null,
+    extractedAt: '2026-11-17T09:30:00.000Z',
+    read: {
+      chars: 4200,
+      chunks: 4,
+      sentChunks: 4,
+      substantiveChars: 3900,
+      thin: [],
+      pointsAtImage: false,
+      omittedChunks: [],
+      textPath: `topics/1/sources/${sourceId}/${'a'.repeat(64)}.txt`,
+    },
+    ...overrides,
+  };
+}
+
+/** Gate 1 waiting on the disagreement in `makeResearchNotes`, subject step `subjectId`. */
+export function makeResearchGate(overrides: Partial<GateDto> = {}, subjectId = 3): GateDto {
+  const notes = makeResearchNotes();
+  const blocking = {
+    path: '$.openQuestions[0]',
+    code: 'sources_disagree',
+    message:
+      'The sources disagree: what should the timeout be? It involves num-1 = 30, num-2 = 90.',
+  };
+  return {
+    runId: 1,
+    gate: 'research',
+    status: 'pending',
+    decidedBy: null,
+    carriedFrom: null,
+    notes: null,
+    decidedAt: null,
+    waiting: true,
+    subject: { kind: 'step', id: subjectId },
+    content: {
+      gate: 'research',
+      notes,
+      sources: [
+        makeSourceStat(1),
+        makeSourceStat(2, {
+          kind: 'text',
+          origin: 'Incident write-up',
+          title: 'Incident write-up',
+          read: {
+            ...makeSourceStat(2).read!,
+            chars: 900,
+            substantiveChars: 600,
+            sentChunks: 2,
+            thin: ['short'],
+            omittedChunks: [
+              { id: chunk(2, 3), tokens: 310 },
+              { id: chunk(2, 4), tokens: 200 },
+            ],
+          },
+        }),
+      ],
+      citedChunks: [
+        { id: chunk(1, 1), sourceId: 1, text: 'The default visibility timeout is 30 s.' },
+        { id: chunk(1, 2), sourceId: 1, text: 'Workers poll the queue for the oldest job.' },
+        { id: chunk(2, 1), sourceId: 2, text: 'After the incident we set the timeout to 90 s.' },
+      ],
+    },
+    checks: [],
+    badges: [],
+    blocking: [`${blocking.code} at ${blocking.path}: ${blocking.message}`],
+    blockingIssues: [blocking],
+    warnings: [
+      { path: '$', code: 'sources_many', message: 'Six sources share one budget.' },
+      {
+        path: '$.openQuestions[0]',
+        code: 'angle_not_covered',
+        message: 'The angle needs a number the sources lack.',
+      },
+    ],
+    regenerated: null,
+    stills: [],
+    draftPath: null,
+    cost: { totalUsd: 0.012, byRole: [{ role: 'researcher', costUsd: 0.012, calls: 1 }] },
     ...overrides,
   };
 }

@@ -86,19 +86,33 @@ export function researchSourceStats(
     return {
       ...describe(source, s.sourceId, s.origin),
       title: s.title,
+      extractedAt: s.fetchedAt,
       read: {
         chars: file.chunks.at(-1)?.end ?? 0,
         chunks: file.chunks.length,
         sentChunks: s.chunks.length,
         ...qualityOf(dataDir, run.topicId, s),
+        omittedChunks: omittedOf(input, s.sourceId),
+        textPath: sourceTextPath(run.topicId, s.sourceId, s.contentHash),
       },
     };
   });
   const readIds = new Set(input.sources.map((s) => s.sourceId));
   const failed = listTopicSources(db, run.topicId)
     .filter((s) => s.status === 'failed' && !readIds.has(s.id))
-    .map((s): ResearchSourceStat => ({ ...describe(s, s.id, sourceOrigin(s)), read: null }));
+    .map((s): ResearchSourceStat => ({
+      ...describe(s, s.id, sourceOrigin(s)),
+      extractedAt: s.extractedAt?.toISOString() ?? null,
+      read: null,
+    }));
   return [...read, ...failed];
+}
+
+/** The source's chunks the token budget left out of the step, in source order. */
+function omittedOf(input: ResearchInput, sourceId: number) {
+  return input.omittedChunks
+    .filter((c) => c.sourceId === sourceId)
+    .map((c) => ({ id: c.id, tokens: c.tokens }));
 }
 
 function describe(source: Source | undefined, sourceId: number, origin: string) {

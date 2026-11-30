@@ -198,7 +198,9 @@ Gate payloads already return data-dir paths, so the web side gets one `fileUrl(p
 action that fits:
 
 - **Stale subject** (the gate moved on, or the CLI decided it): "This gate now reviews v7." The
-  edit and notes stay in the box (saved per run, gate and subject in sessionStorage), with Reload.
+  edit and notes stay in the box (saved per run and gate in sessionStorage, with the subject
+  they were written on: keyed by subject, they would vanish exactly when the subject moves on),
+  with Reload; after it the page says the text was written on the earlier subject.
 - **Not waiting any more:** a link to the run page.
 - **Settings or cap change while a job runs:** inline next to the field ("try at the next gate").
 - **Cancel on a finished run, resume on a run that has not failed, a draft being drawn, a
