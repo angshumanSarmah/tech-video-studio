@@ -57,8 +57,10 @@ export async function renderBeatDraft(
   const plan = plans.find((p) => p.span.beatId === beatId);
   if (!plan) throw new Error(`Unknown beat "${beatId}".`);
   if (!plan.fresh) {
-    await withSession(tools.engine, (session) =>
-      renderClip(target, plan, tools, session, run, paths, (f) => run.onProgress(f)),
+    await withSession(
+      tools.engine,
+      (session) => renderClip(target, plan, tools, session, run, paths, (f) => run.onProgress(f)),
+      run,
     );
   }
   run.onProgress(1);
@@ -83,8 +85,10 @@ export async function renderDraft(
   const total = assertTiles(target, tools, plans);
   const stale = plans.filter((p) => !p.fresh);
   if (stale.length > 0) {
-    await withSession(tools.engine, (session) =>
-      renderStale(target, plans, tools, session, run, paths, total),
+    await withSession(
+      tools.engine,
+      (session) => renderStale(target, plans, tools, session, run, paths, total),
+      run,
     );
   }
   run.onProgress(CLIPS_SHARE, 'joining clips');

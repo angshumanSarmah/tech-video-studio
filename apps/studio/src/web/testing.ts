@@ -5,6 +5,7 @@ import {
   SettingsSchema,
   type EventDto,
   type DirectorPlan,
+  type ExportDto,
   type GateDto,
   type MissingAssetDto,
   type ResearchNotes,
@@ -492,6 +493,70 @@ export function makeScenesGate(overrides: Partial<GateDto> = {}, subjectId = 9):
       version: `key-${beatId}`,
     })),
     cost: { totalUsd: 0.2, byRole: [{ role: 'curator', costUsd: 0.05, calls: 2 }] },
+    ...overrides,
+  };
+}
+
+/** `makeScenesSpec` timed: b1-b4 at 0, 10, 25 and 40 s (a 1 s gap after b2), ending at 60 s. */
+export function makeDraftSpec(): VideoSpec {
+  const spec = makeScenesSpec();
+  const spans: [string, number, number][] = [
+    ['b1', 0, 9.5],
+    ['b2', 10, 24],
+    ['b3', 25, 39],
+    ['b4', 40, 59],
+  ];
+  return VideoSpecShapeSchema.parse({
+    ...spec,
+    timing: {
+      audioFile: 'runs/1/audio/narration-abc.wav',
+      beats: spans.map(([beatId, startSec, endSec]) => ({ beatId, startSec, endSec, words: [] })),
+      endSec: 60,
+    },
+  });
+}
+
+/**
+ * Gate 4 waiting on `makeDraftSpec` (spec v6, id `subjectId`) with its draft and a still per
+ * beat; the final is refused for an unknown asset on b3's board and a missing logo.
+ */
+export function makeDraftGate(overrides: Partial<GateDto> = {}, subjectId = 12): GateDto {
+  return {
+    ...makeScenesGate({}, subjectId),
+    gate: 'draft',
+    subject: { kind: 'spec_version', id: subjectId, version: 6 },
+    content: { gate: 'draft', spec: makeDraftSpec() },
+    blocking: [
+      '$.scenes[2].elements[0].props.asset [unknown_asset] Unknown asset "rare_glyph".',
+      'Missing logo logo_acme ("Acme").',
+    ],
+    badges: [],
+    stills: ['b1', 'b2', 'b3', 'b4'].map((beatId) => ({
+      beatId,
+      path: `runs/1/stills/${beatId}.png`,
+      version: `key-${beatId}`,
+    })),
+    draftPath: 'runs/1/draft.mp4',
+    ...overrides,
+  };
+}
+
+/** An export of run 1 (the invented cache topic), poster included. */
+export function makeExport(overrides: Partial<ExportDto> = {}): ExportDto {
+  return {
+    id: 5,
+    runId: 1,
+    videoRunId: 1,
+    part: null,
+    topicTitle: 'How an example cache works',
+    series: { name: 'System Design', label: 'SYSTEM DESIGN', accentColour: '#4FC3F7' },
+    title: 'How an example cache answers in a millisecond',
+    durationSec: 64.5,
+    costUsd: 0.3512,
+    mp4Path: 'exports/1/how-an-example-cache-works.mp4',
+    srtPath: 'exports/1/how-an-example-cache-works.srt',
+    thumbnailPath: 'exports/1/how-an-example-cache-works.png',
+    createdAt: '2026-11-18T11:00:00.000Z',
     ...overrides,
   };
 }

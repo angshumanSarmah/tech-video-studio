@@ -1,11 +1,9 @@
 import { join, relative } from 'node:path';
-import { inArray } from 'drizzle-orm';
 import type { GateId, RunSettingsInput } from '@explainer-studio/shared';
 import { loadConfig, type AppConfig } from '#core/config.ts';
 import { closeDatabase, migrationsDirFor, openDatabase, type Db } from '#core/db/client.ts';
 import { prepareDatabase } from '#core/db/prepare.ts';
 import { listRunJobs } from '#core/db/repositories/jobs.ts';
-import { usageHistory } from '#core/db/schema.ts';
 import { getRun, type Run } from '#core/db/repositories/runs.ts';
 import { startRun } from '#core/services/runs.ts';
 import { topicDryRunFixtures, writeDryRunDir } from '#worker/agents/fixture-dry-run.ts';
@@ -13,7 +11,7 @@ import { fixtureRunSettings, fixtureTopic } from '#worker/agents/fixture-topics.
 import { seedRunWithUploads } from '#worker/agents/researcher/testing.ts';
 import { fixtureTts } from '#worker/repair/testing.ts';
 import { startWorker } from '#worker/runtime.ts';
-import { argValue, defaultScratchDir, resetScratchDir } from './ui-scratch.ts';
+import { argValue, defaultScratchDir, forgetRepeatMemory, resetScratchDir } from './ui-scratch.ts';
 
 /**
  * `pnpm --filter @explainer-studio/studio ui:seed [--data-dir <dir>]` (Phase 1D U1): a scratch
@@ -56,21 +54,6 @@ function settingsFor(run: SeedRun): RunSettingsInput {
     draft: run.auto.includes('draft'),
   };
   return fixtureRunSettings({ autoApprove });
-}
-
-/**
- * The usage kinds the Director's repeat checks read (`recent_combo_reused`, `structure_repeated`,
- * `hook_repeated`): dropped from the scratch DB, so the one recorded plan can be replayed again
- * after the seed's export. The rest of its usage stays (the export still counts for the cost
- * estimate and the usage summary).
- */
-const REPEAT_CHECK_KINDS = ['device_layout', 'hook', 'pattern_sequence'] as const;
-
-function forgetRepeatMemory(db: Db): number {
-  return db
-    .delete(usageHistory)
-    .where(inArray(usageHistory.kind, [...REPEAT_CHECK_KINDS]))
-    .run().changes;
 }
 
 /** The seed's config: the scratch dir, the dry-run recordings, no API key. */

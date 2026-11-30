@@ -48,7 +48,7 @@ import {
 import { buildPrompt } from '../agents/prompt-builder.ts';
 import type { PromptTemplates } from '../agents/prompts/templates.ts';
 import type { LlmClient } from '../llm/client.ts';
-import { withSession } from '../render/engine.ts';
+import { browserRetryLine, withSession } from '../render/engine.ts';
 import type { RenderTools } from '../render/target.ts';
 import { defineJobHandler, type JobContext } from './handler.ts';
 
@@ -253,13 +253,16 @@ async function renderSheet(
   const outPath = resolveDataPath(deps.dataDir, assetDraftSheetPath(row.id, round));
   if (existsSync(outPath)) return;
   const entry = draftSheetEntry(row, round, (path) => readDataText(deps.dataDir, path));
-  await withSession(deps.tools.engine, (session) =>
-    session.renderSheet({
-      compositionId: 'AssetDraftSheet',
-      inputProps: { themeId: DEFAULT_THEME_ID, title: `Draft: ${row.name}`, drafts: [entry] },
-      outPath,
-      signal: ctx.signal,
-    }),
+  await withSession(
+    deps.tools.engine,
+    (session) =>
+      session.renderSheet({
+        compositionId: 'AssetDraftSheet',
+        inputProps: { themeId: DEFAULT_THEME_ID, title: `Draft: ${row.name}`, drafts: [entry] },
+        outPath,
+        signal: ctx.signal,
+      }),
+    { onBrowserRetry: (reason) => ctx.log('warn', browserRetryLine(reason)) },
   );
 }
 

@@ -2,6 +2,7 @@
 import type { GateDto } from '@explainer-studio/shared';
 import { computed } from 'vue';
 import {
+  beatIdOfPath,
   blockingReasons,
   findingLabel,
   issueAnchorId,
@@ -13,7 +14,8 @@ import {
  * The band at the top of a gate: what keeps it from approving itself, then the warnings that
  * never block. A finding whose path names an item on the page links to it by name ("Open
  * question 2", "Beat b4"; the JSON path only in its tooltip) and jumps to it (and flashes it);
- * an item with no element of its own jumps to its list.
+ * an item with no element of its own jumps to its list, else to its beat (`beat-<id>`: G4's
+ * stills strip).
  */
 const props = defineProps<{
   gate: Pick<GateDto, 'blocking' | 'blockingIssues' | 'warnings'>;
@@ -26,7 +28,12 @@ const warnings = computed(() => orderedWarnings(props.gate.warnings));
 function jump(path: string | null) {
   const id = path ? issueAnchorId(path) : null;
   const list = id?.replace(/-\d+$/, '');
-  const target = id ? (document.getElementById(id) ?? document.getElementById(list!)) : null;
+  const beatId = path ? beatIdOfPath(path, props.beats) : null;
+  const target = id
+    ? (document.getElementById(id) ??
+      document.getElementById(list!) ??
+      (beatId ? document.getElementById(`beat-${beatId}`) : null))
+    : null;
   if (!target) return;
   target.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
   target.setAttribute('data-flash', '');

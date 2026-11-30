@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import {
   GateIdSchema,
+  type EventDto,
+  type ExportDto,
   type GateDecisionRequest,
   type GateDto,
   type FixField,
@@ -9,10 +11,12 @@ import {
   type RegenerateTarget,
   type RunDetailDto,
 } from '@explainer-studio/shared';
-import { computed, ref, shallowRef, watch } from 'vue';
+import { computed, reactive, ref, shallowRef, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import ConflictNotice from '#web/components/ConflictNotice.vue';
 import BeatSheetGate from '#web/components/gate/BeatSheetGate.vue';
+import DraftGate from '#web/components/gate/DraftGate.vue';
+import FinalRender from '#web/components/gate/FinalRender.vue';
 import GateDecisionPanel from '#web/components/gate/GateDecisionPanel.vue';
 import GateFindings from '#web/components/gate/GateFindings.vue';
 import GateHeader from '#web/components/gate/GateHeader.vue';
@@ -27,14 +31,16 @@ import { useLiveRefresh } from '#web/composables/useLiveRefresh.ts';
 import { ApiRequestError, errorMessage } from '#web/http/client.ts';
 import type { EventStreamFilter } from '#web/http/events.ts';
 import { getRunMissingAssets } from '#web/http/assets.ts';
+import { listExports } from '#web/http/exports.ts';
 import { decideGate, getGate } from '#web/http/gates.ts';
 import { getRun } from '#web/http/runs.ts';
 import { conflictMessage } from '#web/lib/api-errors.ts';
+import { finalState } from '#web/lib/draft-gate.ts';
 import {
+  approveLabel,
   decisionLine,
   editableSubject,
   noteFields,
-  plannedGateView,
   regenerateOptions,
   subjectBeatIds,
   subjectLabel,
@@ -48,16 +54,16 @@ import { runBanner } from '#web/lib/run-page.ts';
  * gate's body; notes with "Also propose a style rule"; Approve, Edit as JSON, Regenerate,
  * Reject; rules in effect; proposal cards) around each gate's own view: G1 research, G2 beat
  * sheet (its card edits saved as one gate edit) and G3 scenes (script edits saved as one gate
- * edit; one beat regenerated with the notes as feedback); G4 shows where it is planned. What the
- * reviewer types is kept per run and gate
- * (`gate-drafts.ts`) through reloads and 409s. One SSE stream for the video reloads the gate.
+ * edit; one beat regenerated with the notes as feedback) and G4 draft (the player, its markers
+ * and stills; one beat regenerated; Approve final, then the final followed to its export). What
+ * the reviewer types is kept per run and gate (`gate-drafts.ts`) through reloads and 409s. One
+ * SSE stream for the video reloads the gate; progress events show in place.
  */
 const route = useRoute();
 const runId = computed(() => Number(route.params['id']));
 const gateId = computed<GateId | null>(
   () => GateIdSchema.safeParse(route.params['gate']).data ?? null,
 );
-const planned = computed(() => (gateId.value ? plannedGateView(gateId.value) : null));
 
 const gate = shallowRef<GateDto | null>(null);
 const run = shallowRef<RunDetailDto | null>(null);
@@ -66,6 +72,9 @@ const loadError = ref<string | null>(null);
 const missing = shallowRef<readonly MissingAssetDto[]>([]);
 const missingError = ref<string | null>(null);
 const filter = ref<EventStreamFilter | null>(null);
+/** G4, once approved: the run's exports (the final's), and its jobs' progress. */
+const exports = shallowRef<readonly ExportDto[]>([]);
+const progress = reactive<Record<number, { pct: number; message?: string | undefined }>>({});
 
 const draft = useGateDraft(runId, gateId, () => gate.value?.subject?.id ?? null);
 const { notes, proposeRule, json, beats: beatEdits, script: scriptEdits } = draft;
@@ -80,7 +89,7 @@ const rulesKey = ref(0);
 async function load() {
   const id = runId.value;
   const which = gateId.value;
-  if (!which || planned.value) return;
+  if (!which) return;
   try {
     const [loadedGate, loadedRun, loadedMissing] = await Promise.all([
       getGate(id, which),
@@ -90,6 +99,9 @@ async function load() {
     if (id !== runId.value || which !== gateId.value) return;
     gate.value = loadedGate;
     run.value = loadedRun;
+    if (which === 'draft' && finalState(loadedRun).kind === 'done') {
+      exports.value = await listExports(id);
+    }
     if (loadedMissing) {
       missing.value = loadedMissing.items;
       missingError.value = loadedMissing.error;
@@ -121,13 +133,19 @@ watch(
     filter.value = null;
     missing.value = [];
     missingError.value = null;
+    exports.value = [];
     draft.forget();
     proposals.value = [];
     void load();
   },
   { immediate: true },
 );
-useLiveRefresh(filter, load);
+function onEvent(event: EventDto) {
+  if (event.type === 'progress' && event.jobId !== null) {
+    progress[event.jobId] = { pct: event.payload.pct, message: event.payload.message };
+  }
+}
+useLiveRefresh(filter, load, { onEvent });
 
 const canAct = computed(() => gate.value?.waiting === true && gate.value.subject !== null);
 const banner = computed(() => (run.value ? runBanner(run.value) : null));
@@ -251,14 +269,11 @@ function saveEdit(content: unknown) {
     <p v-if="!gateId" class="label-mono text-problem" data-testid="gate-unknown">
       No gate called “{{ route.params['gate'] }}”.
     </p>
-    <p v-else-if="planned" class="label-mono text-ink-faint" data-testid="placeholder">
-      The {{ gateLabel(gateId) }} view is not built yet: planned in {{ planned }}.
-    </p>
     <p v-if="loadError" class="font-mono text-xs text-problem" data-testid="gate-error">
       {{ loadError }}
     </p>
 
-    <template v-if="gate && gateId && !planned">
+    <template v-if="gate && gateId">
       <GateHeader :gate="gate" :run="run" />
       <RunBanner v-if="run && banner && banner.kind !== 'gate'" :run="run" @changed="load" />
       <p
@@ -311,6 +326,17 @@ function saveEdit(content: unknown) {
             @regenerate="regenerateBeat"
             @assets-changed="load"
           />
+          <template v-else-if="gate.content?.gate === 'draft'">
+            <FinalRender v-if="run" :run="run" :progress="progress" :exports="exports" />
+            <DraftGate
+              :content="gate.content"
+              :gate="gate"
+              :feedback="notes"
+              :can-act="canAct"
+              :busy="busy"
+              @regenerate="regenerateBeat"
+            />
+          </template>
           <p v-else-if="!gate.content" class="text-sm text-ink-faint">Nothing to review yet.</p>
         </div>
         <aside class="space-y-4 xl:sticky xl:top-4 xl:self-start">
@@ -332,6 +358,7 @@ function saveEdit(content: unknown) {
             :regenerate="regenerate"
             :issues="issues"
             :beats="beats"
+            :approve-label="approveLabel(gateId)"
             @approve="approve"
             @reject="reject"
             @regenerate="regenerateTarget"

@@ -8,18 +8,41 @@ import type { RenderTools } from './target.ts';
 
 export const TEST_RENDER_SETTINGS: RenderSettings = SettingsSchema.parse({}).render;
 
+/** The error Remotion throws when its headless Chrome goes away mid-render. */
+export const TARGET_CLOSED = 'Protocol error (Runtime.callFunctionOn): Target closed.';
+
+export interface FakeEngineOptions {
+  /**
+   * Render calls (counted from 1 across sessions: videos, stills and sheets) on which the
+   * browser drops: that call throws `TARGET_CLOSED`, and so does every later call on the same
+   * session, as on a real dead browser. A fresh session works again.
+   */
+  readonly dropBrowserOn?: readonly number[];
+}
+
 /** A fake engine that writes placeholder files and records every request. */
-export function fakeEngine(identity = 'engine-v1') {
+export function fakeEngine(identity = 'engine-v1', options: FakeEngineOptions = {}) {
   const videos: VideoRequest[] = [];
   const stills: StillRequest[] = [];
   const sheets: SheetRequest[] = [];
+  const drops = new Set(options.dropBrowserOn ?? []);
   let sessions = 0;
+  let calls = 0;
+  let closed = 0;
   const engine: RenderEngine = {
     identity: () => Promise.resolve(identity),
     open: () => {
       sessions += 1;
+      let dead = false;
+      /** Throws as a lost browser would, on a dropped call and every call after it. */
+      const lose = () => {
+        calls += 1;
+        if (drops.has(calls)) dead = true;
+        if (dead) throw new Error(TARGET_CLOSED);
+      };
       return Promise.resolve({
         renderVideo: (request) => {
+          lose();
           videos.push(request);
           request.signal.throwIfAborted();
           request.onProgress(0.5);
@@ -28,21 +51,34 @@ export function fakeEngine(identity = 'engine-v1') {
           return Promise.resolve({ frames: 1 });
         },
         renderStill: (request) => {
+          lose();
           stills.push(request);
           writeFileSync(request.outPath, 'png');
           return Promise.resolve();
         },
         renderSheet: (request) => {
+          lose();
           sheets.push(request);
           mkdirSync(dirname(request.outPath), { recursive: true });
           writeFileSync(request.outPath, 'png');
           return Promise.resolve();
         },
-        close: () => Promise.resolve(),
+        close: () => {
+          closed += 1;
+          return Promise.resolve();
+        },
       });
     },
   };
-  return { engine, videos, stills, sheets, sessions: () => sessions };
+  return {
+    engine,
+    videos,
+    stills,
+    sheets,
+    sessions: () => sessions,
+    /** Sessions closed so far (a lost one included). */
+    closed: () => closed,
+  };
 }
 
 /** A fake ffmpeg that writes its output (the last argument) and records every call. */
@@ -57,8 +93,8 @@ export function fakeFfmpeg() {
   return { ffmpeg, calls };
 }
 
-export function fakeTools(identity?: string) {
-  const engine = fakeEngine(identity);
+export function fakeTools(identity?: string, options?: FakeEngineOptions) {
+  const engine = fakeEngine(identity, options);
   const ff = fakeFfmpeg();
   const tools: RenderTools = {
     engine: engine.engine,

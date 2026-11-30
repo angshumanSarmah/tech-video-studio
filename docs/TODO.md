@@ -239,7 +239,14 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
       thin research looks like; a topic that is small on purpose can always be approved by hand.
 - [x] **P1D.3 — Structured blocking reasons.** Done in Phase 1D U4: `GateDto.blockingIssues`
       (gates 1 and 2); G1 links each reason to its item. Scenes and draft keep their badge and
-      final-blocker lines until U5 / U6 decide their shape.
+      final-blocker lines: U6 parses a final blocker's `<path> [<code>] <message>` in the browser
+      (`parseBlockerLine`) and links it to its beat, so `final-check.json` kept its shape.
+- [ ] **P1D U6 — Poster frame choice.** An export's poster is the hook's key frame at the draft
+      size. If uploads want a dedicated cover (title over the board, full size), render it from
+      its own composition; the hook's board may be sparse for a puzzle hook.
+- [ ] **P1D U6 — A second lost browser.** A render retries a lost Chrome once per job and then
+      fails (the run can be resumed). If real runs see drops in a row, look at memory pressure
+      (render concurrency) before raising `BROWSER_RETRIES`.
 - [ ] **P1C.2 — Hidden text in Word files.** `.docx` goes through mammoth, whose handling of
       hidden runs (`w:vanish`), comments and tracked deletions is not checked. Uploads are the
       user's own files, so the risk is low; add a fixture and strip them if one ever reaches the

@@ -10,7 +10,9 @@ import {
   issueAnchorId,
   noteFields,
   orderedWarnings,
-  plannedGateView,
+  regenerateOptions,
+  approveLabel,
+  beatIdOfPath,
   rulesInEffect,
   subjectBeatIds,
   subjectLabel,
@@ -146,10 +148,24 @@ describe('the gate frame', () => {
     ).toBe('Saved your edit as research version 2: the run is awaiting review at gate research.');
   });
 
-  it('says which gate views are still to come', () => {
-    expect(plannedGateView('research')).toBeNull();
-    expect(plannedGateView('beat_sheet')).toBeNull();
-    expect(plannedGateView('scenes')).toBeNull();
-    expect(plannedGateView('draft')).toBe('U6');
+  it('says Approve final at G4, and reruns every script or board from there', () => {
+    expect(approveLabel('draft')).toBe('Approve final');
+    expect(approveLabel('scenes')).toBe('Approve');
+    expect(regenerateOptions('draft').map((o) => o.target)).toEqual(['scriptwriter', 'generator']);
+  });
+
+  it("splits a final blocker's path off its message and names its beat", () => {
+    const [reason] = blockingReasons({
+      blocking: ['$.scenes[2].elements[0].props.asset [unknown_asset] Unknown asset "x".'],
+      blockingIssues: [],
+    });
+    expect(reason).toEqual({
+      path: '$.scenes[2].elements[0].props.asset',
+      code: 'unknown_asset',
+      message: 'Unknown asset "x".',
+    });
+    const beats = { scenes: ['b1', 'b2', 'b3'] };
+    expect(beatIdOfPath(reason!.path!, beats)).toBe('b3');
+    expect(beatIdOfPath('$.meta.title', beats)).toBeNull();
   });
 });

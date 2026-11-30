@@ -175,6 +175,11 @@ export function exportSubtitlesPath(runId: number, slug: string): string {
   return posix.join('exports', String(runId), `${slug}.srt`);
 }
 
+/** The final video's poster (`render_final`): the hook's key frame, as the Exports page shows it. */
+export function exportThumbnailPath(runId: number, slug: string): string {
+  return posix.join('exports', String(runId), `${slug}.png`);
+}
+
 /** The pronunciation dictionary (`PronunciationsSchema`), applied before every synthesis. */
 export function pronunciationsPath(): string {
   return posix.join('config', 'pronunciations.json');

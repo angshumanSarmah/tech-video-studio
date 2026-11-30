@@ -20,6 +20,8 @@ defineProps<{
   issues: readonly { path: string; message: string }[];
   /** Names the beats an issue's path points at; the path itself is only a tooltip. */
   beats?: BeatIndex;
+  /** What Approve says ("Approve final" at G4). */
+  approveLabel?: string;
 }>();
 const emit = defineEmits<{
   approve: [];
@@ -71,7 +73,7 @@ function reject() {
         data-testid="approve"
         @click="emit('approve')"
       >
-        Approve
+        {{ approveLabel ?? 'Approve' }}
       </button>
       <button
         type="button"

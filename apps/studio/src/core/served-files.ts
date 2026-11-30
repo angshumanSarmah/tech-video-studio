@@ -36,7 +36,7 @@ const SERVED: readonly ServedPattern[] = [
   { path: `runs/${ID}/beats/${SEG}\\.draft`, extensions: ['mp4'] },
   { path: `runs/${ID}/draft`, extensions: ['mp4'] },
   { path: `runs/${ID}/logos/${SEG}`, extensions: ['svg', 'png'] },
-  { path: `exports/${ID}/${SEG}`, extensions: ['mp4', 'srt'] },
+  { path: `exports/${ID}/${SEG}`, extensions: ['mp4', 'srt', 'png'] },
   { path: `assets/${SEG}`, extensions: ['svg'] },
   { path: `assets/drafts/${SEG}/${SEG}`, extensions: ['svg', 'png'] },
   {

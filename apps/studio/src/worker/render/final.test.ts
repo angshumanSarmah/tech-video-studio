@@ -1,12 +1,12 @@
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { totalFrames } from '@explainer-studio/renderer/catalog';
+import { beatKeyFrame, totalFrames } from '@explainer-studio/renderer/catalog';
 import { fixtureSeries, rateLimiterSpec } from '@explainer-studio/renderer/fixtures';
 import { effectiveTiming } from '@explainer-studio/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ffSec } from './ffmpeg-args.ts';
-import { renderFinal } from './final.ts';
+import { posterBeatId, renderFinal } from './final.ts';
 import { readManifest, StillsManifestSchema } from './manifests.ts';
 import { formatSrt, targetSubtitleCues } from './srt.ts';
 import { renderStills } from './stills.ts';
@@ -34,7 +34,9 @@ describe('renderFinal', () => {
     const { tools, engine } = fakeTools();
     const out = join(dir, 'exports', 'rate-limiter.mp4');
     const subtitles = join(dir, 'exports', 'rate-limiter.srt');
-    const { frames } = await renderFinal(target(null), tools, run, { video: out, subtitles });
+    const thumbnail = join(dir, 'exports', 'rate-limiter.png');
+    const paths = { video: out, subtitles, thumbnail };
+    const { frames } = await renderFinal(target(null), tools, run, paths);
 
     expect(engine.videos).toHaveLength(1);
     const [request] = engine.videos;
@@ -50,7 +52,7 @@ describe('renderFinal', () => {
     writeFileSync(wav, makeWav([0, 0, 0]));
     const { tools, ff } = fakeTools();
     const out = join(dir, 'out.mp4');
-    const paths = { video: out, subtitles: join(dir, 'out.srt') };
+    const paths = { video: out, subtitles: join(dir, 'out.srt'), thumbnail: join(dir, 'out.png') };
     const { frames } = await renderFinal(target(wav), tools, run, paths);
 
     expect(ff.calls).toHaveLength(1);
@@ -65,17 +67,57 @@ describe('renderFinal', () => {
     expect(value('-movflags')).toBe('+faststart');
     expect(value('-t')).toBe(ffSec(frames / 30));
     expect(existsSync(out)).toBe(true);
-    expect(readdirSync(dir).sort()).toEqual(['narration.wav', 'out.json', 'out.mp4', 'out.srt']);
+    expect(readdirSync(dir).sort()).toEqual([
+      'narration.wav',
+      'out.json',
+      'out.mp4',
+      'out.png',
+      'out.srt',
+    ]);
   });
 
   it('writes the SRT from the cues the video draws', async () => {
     const { tools } = fakeTools();
-    const paths = { video: join(dir, 'out.mp4'), subtitles: join(dir, 'out.srt') };
+    const paths = {
+      video: join(dir, 'out.mp4'),
+      subtitles: join(dir, 'out.srt'),
+      thumbnail: join(dir, 'out.png'),
+    };
     const result = await renderFinal(target(null), tools, run, paths);
     const cues = targetSubtitleCues(target(null));
     expect(readFileSync(paths.subtitles, 'utf8')).toBe(formatSrt(cues));
     expect(result.cues).toBe(cues.length);
     expect(result.durationSec).toBe(result.frames / 30);
+  });
+
+  it("draws the poster from the hook's key frame at the draft size, in the same browser", async () => {
+    const { tools, engine } = fakeTools();
+    const paths = {
+      video: join(dir, 'out.mp4'),
+      subtitles: join(dir, 'out.srt'),
+      thumbnail: join(dir, 'out.png'),
+    };
+    await renderFinal(target(null), tools, run, paths);
+    expect(engine.sessions()).toBe(1);
+    expect(engine.stills).toHaveLength(1);
+    const [poster] = engine.stills;
+    expect(poster!.compositionId).toBe('BeatFromSpec');
+    expect(poster!.inputProps).toMatchObject({ beatId: 'hook' });
+    expect(poster!.inputProps).not.toHaveProperty('draft');
+    expect(poster!.preset.width).toBe(540);
+    expect(poster!.frame).toBe(beatKeyFrame(rateLimiterSpec, 'hook', 15));
+    expect(existsSync(paths.thumbnail)).toBe(true);
+  });
+
+  it('takes the first beat after a recap as the poster', () => {
+    const beats = rateLimiterSpec.story.beats;
+    const recap = { ...beats[0]!, id: 'recap', device: 'recap_opening' };
+    const spec = {
+      ...rateLimiterSpec,
+      story: { ...rateLimiterSpec.story, beats: [recap, ...beats] },
+    };
+    expect(posterBeatId(spec)).toBe('hook');
+    expect(posterBeatId(rateLimiterSpec)).toBe('hook');
   });
 });
 

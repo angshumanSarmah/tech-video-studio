@@ -116,7 +116,9 @@ await phase('draft (unchanged)', async (run) => {
 
 await phase('final', async (run) => {
   const subtitles = finalPath.replace(/\.mp4$/, '.srt');
-  const r = await renderFinal(target(editedSpec()), tools, run, { video: finalPath, subtitles });
+  const thumbnail = finalPath.replace(/\.mp4$/, '.png');
+  const paths = { video: finalPath, subtitles, thumbnail };
+  const r = await renderFinal(target(editedSpec()), tools, run, paths);
   return `${r.frames} frames, ${r.cues} subtitle cues`;
 });
 

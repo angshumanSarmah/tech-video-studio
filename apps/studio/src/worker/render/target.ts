@@ -9,7 +9,7 @@ import type {
   ResolvedAsset,
 } from '@explainer-studio/shared';
 import type { SpecSource } from '#core/render-manifests.ts';
-import type { RenderEngine } from './engine.ts';
+import type { RenderEngine, SessionOptions } from './engine.ts';
 
 /**
  * What one render works from, independent of the DB (the job handlers build it from a run, the
@@ -42,8 +42,11 @@ export interface RenderTools {
   readonly settings: RenderSettings;
 }
 
-/** One job's cancellation and progress (0..1 of the whole job). */
-export interface RenderRun {
+/**
+ * One job's cancellation and progress (0..1 of the whole job), and where a lost browser's retry
+ * is reported (`onBrowserRetry`, passed to `withSession`).
+ */
+export interface RenderRun extends SessionOptions {
   readonly signal: AbortSignal;
   readonly onProgress: (fraction: number, message?: string) => void;
 }

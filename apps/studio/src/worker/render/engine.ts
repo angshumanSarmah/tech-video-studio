@@ -57,15 +57,90 @@ export interface RenderEngine {
   open(): Promise<RenderSession>;
 }
 
-/** Runs `fn` with a session and always closes it. */
+/** How a session handles its browser going away mid-render (`withSession`). */
+export interface SessionOptions {
+  /**
+   * Called when a render call lost its browser and is retried once with a fresh one (`reason`:
+   * the error's first line). The job logs it.
+   */
+  readonly onBrowserRetry?: (reason: string) => void;
+}
+
+/** Fresh browsers a session may open after losing one: a second loss fails the job. */
+export const BROWSER_RETRIES = 1;
+
+/**
+ * Remotion's errors for a headless Chrome that went away: its target or DevTools session closed,
+ * the browser disconnected or crashed. Nothing about the render itself is wrong, so the same
+ * call can succeed in a fresh browser.
+ */
+const BROWSER_LOST = [
+  /\bTarget closed\b/i,
+  /\bSession closed\b/i,
+  /browser has disconnected/i,
+  /\bBrowser (?:was )?closed\b/i,
+  /\bPage crashed\b/i,
+  /\bConnection closed\b/i,
+];
+
+export function isBrowserLost(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return BROWSER_LOST.some((pattern) => pattern.test(message));
+}
+
+/** The line a job logs when a lost browser is replaced. */
+export function browserRetryLine(reason: string): string {
+  return `The render browser was lost (${reason}); retrying once with a fresh browser.`;
+}
+
+/**
+ * Runs `fn` with a session and always closes it. A render call whose browser is lost (target or
+ * session closed, disconnected, crashed: `isBrowserLost`) is retried once in a fresh browser,
+ * reported through `onBrowserRetry`; never after an abort, never for another error, and only
+ * `BROWSER_RETRIES` times per session, so a browser that keeps dying fails the job.
+ */
 export async function withSession<T>(
   engine: RenderEngine,
   fn: (session: RenderSession) => Promise<T>,
+  options: SessionOptions = {},
 ): Promise<T> {
-  const session = await engine.open();
+  const session = await resilientSession(engine, options);
   try {
     return await fn(session);
   } finally {
     await session.close();
   }
+}
+
+async function resilientSession(
+  engine: RenderEngine,
+  options: SessionOptions,
+): Promise<RenderSession> {
+  let current = await engine.open();
+  let retriesLeft = BROWSER_RETRIES;
+
+  async function call<R>(signal: AbortSignal, render: (s: RenderSession) => Promise<R>) {
+    try {
+      return await render(current);
+    } catch (error) {
+      if (signal.aborted || retriesLeft === 0 || !isBrowserLost(error)) throw error;
+      retriesLeft -= 1;
+      options.onBrowserRetry?.(firstLine(error));
+      await current.close().catch(() => undefined);
+      current = await engine.open();
+      return render(current);
+    }
+  }
+
+  return {
+    renderVideo: (request) => call(request.signal, (s) => s.renderVideo(request)),
+    renderStill: (request) => call(request.signal, (s) => s.renderStill(request)),
+    renderSheet: (request) => call(request.signal, (s) => s.renderSheet(request)),
+    close: () => current.close(),
+  };
+}
+
+function firstLine(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  return message.split('\n')[0]!.trim().slice(0, 200);
 }

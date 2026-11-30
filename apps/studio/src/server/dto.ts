@@ -3,6 +3,7 @@ import type { AssetDetailDto, AssetDraftState, AssetSummaryDto } from '@explaine
 import type {
   BacklogRequestDto,
   EventDto,
+  ExportDto,
   GateDto,
   JobDto,
   MemoryRuleDto,
@@ -18,6 +19,7 @@ import { GATE_IDS, type GateId, type ModelRole } from '@explainer-studio/shared'
 import { posix } from 'node:path';
 import { GATE_STEPS } from '#core/orchestrator/pipeline.ts';
 import type { StoredEvent } from '#core/db/repositories/events.ts';
+import type { ExportSummary } from '#core/db/repositories/exports.ts';
 import type { Job } from '#core/db/repositories/jobs.ts';
 import type { RunSummary } from '#core/db/repositories/runs.ts';
 import type { Series } from '#core/db/repositories/series.ts';
@@ -61,6 +63,27 @@ export function toRunDto(r: RunSummary): RunDto {
     lastError: r.lastError,
     createdAt: r.createdAt.toISOString(),
     updatedAt: r.updatedAt.toISOString(),
+  };
+}
+
+export function toExportDto(e: ExportSummary): ExportDto {
+  return {
+    id: e.id,
+    runId: e.runId,
+    videoRunId: e.parentRunId ?? e.runId,
+    part:
+      e.partIndex !== null && e.partCount !== null
+        ? { index: e.partIndex, count: e.partCount }
+        : null,
+    topicTitle: e.topicTitle,
+    series: { name: e.seriesName, label: e.seriesLabel, accentColour: e.seriesAccent },
+    title: e.title,
+    durationSec: e.durationMs / 1000,
+    costUsd: e.costUsd,
+    mp4Path: e.mp4Path,
+    srtPath: e.srtPath,
+    thumbnailPath: e.thumbnailPath,
+    createdAt: e.createdAt.toISOString(),
   };
 }
 

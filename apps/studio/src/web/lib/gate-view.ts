@@ -8,6 +8,7 @@ import {
   type RegenerateTarget,
   type RuleAgent,
 } from '@explainer-studio/shared';
+import { parseBlockerLine } from './draft-gate.ts';
 import { gateLabel } from './run-list.ts';
 
 /**
@@ -179,13 +180,24 @@ export function orderedWarnings(warnings: readonly GateIssue[]): GateIssue[] {
 
 /**
  * The blocking reasons to list: by path when the payload has them, else its plain lines (the
- * scenes and draft gates, whose reasons are badges and final blockers).
+ * scenes and draft gates, whose reasons are badges and final blockers). A final blocker written
+ * as `<path> [<code>] <message>` is split, so the page names its item instead of the path.
  */
 export function blockingReasons(
   gate: Pick<GateDto, 'blocking' | 'blockingIssues'>,
 ): { path: string | null; code: string | null; message: string }[] {
   if (gate.blockingIssues.length > 0) return gate.blockingIssues;
-  return gate.blocking.map((line) => ({ path: null, code: null, message: line }));
+  return gate.blocking.map(parseBlockerLine);
+}
+
+/**
+ * The beat a finding's path names (`$.scenes[2]...` → "b3"), by the ids of the list it indexes,
+ * or null: a finding with no item of its own on the page jumps to its beat (`beat-<id>`).
+ */
+export function beatIdOfPath(path: string, beats: BeatIndex = {}): string | null {
+  const match = /^\$\.(?:story\.)?(beats|script|scenes)\[(\d+)\]/.exec(path);
+  if (!match) return null;
+  return beats[match[1] as keyof BeatIndex]?.[Number(match[2])] ?? null;
 }
 
 export interface RegenerateOption {
@@ -202,19 +214,19 @@ const REGENERATE_OPTIONS: Partial<Record<GateId, readonly RegenerateOption[]>> =
     { target: 'scriptwriter', label: 'Rewrite every script' },
     { target: 'generator', label: 'Redraw every board' },
   ],
+  draft: [
+    { target: 'scriptwriter', label: 'Rewrite every script' },
+    { target: 'generator', label: 'Redraw every board' },
+  ],
 };
 
 export function regenerateOptions(gate: GateId): readonly RegenerateOption[] {
   return REGENERATE_OPTIONS[gate] ?? [];
 }
 
-/** The gate views not built yet: the Phase 1D step that builds each. */
-const PLANNED_GATE_VIEWS: Partial<Record<GateId, string>> = {
-  draft: 'U6',
-};
-
-export function plannedGateView(gate: GateId): string | null {
-  return PLANNED_GATE_VIEWS[gate] ?? null;
+/** What Approve says: at G4 it starts the final render. */
+export function approveLabel(gate: GateId): string {
+  return gate === 'draft' ? 'Approve final' : 'Approve';
 }
 
 /**

@@ -17,11 +17,14 @@ import {
   makeEvent,
   makeBeatSheetGate,
   makeBeatSheetPlan,
+  makeDraftGate,
+  makeExport,
   makeMissingAsset,
   makeResearchGate,
   makeRunDetail,
   makeScenesGate,
   makeScenesSpec,
+  makeStep,
   stubFetch,
 } from '#web/testing.ts';
 
@@ -342,12 +345,152 @@ describe('GateView at G1', () => {
   });
 });
 
-it('the gates still to come show where their views are planned', async () => {
-  stubFetch({ 'GET /api/worker': WORKER, 'GET /api/runs/1': RUN });
+const G4_URL = '/api/runs/1/gates/draft';
+const AT_G4 = makeRunDetail({
+  status: 'awaiting_review',
+  pipelineStep: 'gate_draft',
+  waitingGate: 'draft',
+});
+
+/** G4's API; `gates` are served in turn, the last one again after that. */
+function g4Api(gates: GateDto[] = [makeDraftGate()], extra: Record<string, unknown> = {}) {
+  let served = 0;
+  return stubFetch({
+    'GET /api/worker': WORKER,
+    'GET /api/runs/1': AT_G4,
+    [`GET ${G4_URL}`]: () => Response.json(gates[Math.min(served++, gates.length - 1)]),
+    'GET /api/memory/rules?status=active': { items: [] },
+    ...extra,
+  });
+}
+
+async function mountDraft(): Promise<VueWrapper> {
   const wrapper = await mountGate('draft');
-  expect(wrapper.get('[data-testid="placeholder"]').text()).toBe(
-    'The G4 draft view is not built yet: planned in U6.',
-  );
+  await vi.waitFor(() => expect(wrapper.find('[data-testid="draft-gate"]').exists()).toBe(true));
+  return wrapper;
+}
+
+const player = (wrapper: VueWrapper) =>
+  wrapper.get('[data-testid="draft-player"]').element as HTMLVideoElement;
+const shownBeat = (wrapper: VueWrapper) =>
+  wrapper.get('[data-testid="draft-beat-detail"]').attributes('data-beat-id');
+
+describe('GateView at G4', () => {
+  it('plays the draft with chapter and beat markers; a marker or a still seeks to its beat', async () => {
+    g4Api();
+    const wrapper = await mountDraft();
+    expect(wrapper.get('[data-testid="gate-label"]').text()).toBe('G4 draft');
+    expect(player(wrapper).getAttribute('src')).toBe('/api/files/runs/1/draft.mp4?v=12');
+    expect(wrapper.findAll('[data-testid="chapter-marker"]').map((c) => c.text())).toEqual([
+      'The wait',
+      'The hand-off',
+    ]);
+    const marker = (id: string) => wrapper.get(`[data-testid="beat-marker"][data-beat-id="${id}"]`);
+    expect(marker('b2').attributes('style')).toContain('width: 25%');
+
+    await marker('b3').trigger('click');
+    expect(player(wrapper).currentTime).toBe(25);
+    expect(shownBeat(wrapper)).toBe('b3');
+    await wrapper.get('[data-testid="draft-still"][data-beat-id="b2"]').trigger('click');
+    expect(player(wrapper).currentTime).toBe(10);
+    expect(shownBeat(wrapper)).toBe('b2');
+    expect(wrapper.get('[data-testid="approve"]').text()).toBe('Approve final');
+  });
+
+  it('lists the final blockers by beat, never by JSON path, and seeks to their beat', async () => {
+    g4Api();
+    const wrapper = await mountDraft();
+    const blockers = wrapper.findAll('[data-testid="final-blocker"]');
+    expect(
+      blockers.map((b) => b.findAll('[data-testid="blocker-beat"]').map((x) => x.text())),
+    ).toEqual([['Beat b3 ↓'], []]);
+    expect(blockers[0]!.text()).toContain('Unknown asset "rare_glyph".');
+    expect(wrapper.get('[data-testid="gate-blocking"]').text()).toContain('Beat b3 · board');
+    expect(wrapper.text()).not.toContain('$.');
+    await blockers[0]!.get('[data-testid="blocker-beat"]').trigger('click');
+    expect(player(wrapper).currentTime).toBe(25);
+    expect(shownBeat(wrapper)).toBe('b3');
+  });
+
+  it('regenerates one beat with the notes as feedback; the new draft reloads the player', async () => {
+    const regenerated = makeDraftGate(
+      {
+        regenerated: {
+          decisionEventId: 40,
+          requests: [{ beatId: 'b2', owner: 'generator', fields: ['board'], outcome: 'changed' }],
+        },
+      },
+      14,
+    );
+    const fetchMock = g4Api([makeDraftGate(), regenerated], {
+      [`POST ${G4_URL}`]: () => decided({ run: { status: 'running', step: 'repair' } }),
+    });
+    const wrapper = await mountDraft();
+    await wrapper.get('[data-testid="draft-still"][data-beat-id="b2"]').trigger('click');
+    await wrapper.get('[data-testid="gate-notes"]').setValue('Move the worker card left.');
+    await wrapper.get('[data-testid="regenerate-beat-send"]').trigger('click');
+    await flushPromises();
+    expect(sent(fetchMock, `POST ${G4_URL}`)).toEqual([
+      {
+        action: 'regenerate',
+        target: 'beat',
+        beatId: 'b2',
+        fields: ['board'],
+        feedback: 'Move the worker card left.',
+      },
+    ]);
+    await vi.waitFor(() =>
+      expect(player(wrapper).getAttribute('src')).toBe('/api/files/runs/1/draft.mp4?v=14'),
+    );
+    expect(wrapper.get('[data-testid="outcome-line"]').text()).toBe('↻ b2 board: changed');
+    expect(shownBeat(wrapper)).toBe('b2');
+  });
+
+  it('approve final follows the render, then links to the export', async () => {
+    const rendering = makeRunDetail({
+      status: 'running',
+      pipelineStep: 'final',
+      timeline: [makeStep('final', { status: 'running', current: true })],
+    });
+    const done = makeRunDetail({ status: 'done', pipelineStep: 'done' });
+    let run = AT_G4;
+    const left = makeDraftGate({ waiting: false, status: 'approved', decidedBy: 'user' });
+    const fetchMock = g4Api([makeDraftGate(), left], {
+      'GET /api/runs/1': () => Response.json(run),
+      [`POST ${G4_URL}`]: () => {
+        run = rendering;
+        return decided({ run: { status: 'running', step: 'final' } });
+      },
+      'GET /api/exports?runId=1': { items: [makeExport()] },
+    });
+    const wrapper = await mountDraft();
+    await wrapper.get('[data-testid="approve"]').trigger('click');
+    await flushPromises();
+    expect(sent(fetchMock, `POST ${G4_URL}`)).toEqual([{ action: 'approve', subjectId: 12 }]);
+    await vi.waitFor(() =>
+      expect(wrapper.get('[data-testid="final-render"]').attributes('data-state')).toBe(
+        'rendering',
+      ),
+    );
+
+    const stream = FakeEventSource.latest();
+    stream.open();
+    stream.emit(makeEvent('progress', { pct: 42, message: 'rendering' }, { jobId: 7 }));
+    await vi.waitFor(() =>
+      expect(wrapper.get('[data-testid="final-progress"]').text()).toContain('42%'),
+    );
+
+    run = done;
+    stream.emit(makeEvent('run_status', { status: 'done', step: 'done' }));
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="final-export"]').exists()).toBe(true),
+    );
+    const link = wrapper.get('[data-testid="final-export-link"]');
+    expect(link.attributes('href')).toBe('/exports#export-5');
+    expect(wrapper.get('[data-testid="final-export"] img').attributes('src')).toContain(
+      '/api/files/exports/1/how-an-example-cache-works.png',
+    );
+  });
 });
 
 const G2_URL = '/api/runs/1/gates/beat_sheet';

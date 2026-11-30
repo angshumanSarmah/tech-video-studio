@@ -1,0 +1,133 @@
+<script setup lang="ts">
+import type { ExportDto } from '@explainer-studio/shared';
+import { nextTick, onMounted, ref, shallowRef } from 'vue';
+import { useRoute } from 'vue-router';
+import PageHeader from '#web/components/PageHeader.vue';
+import { useLiveRefresh } from '#web/composables/useLiveRefresh.ts';
+import { errorMessage } from '#web/http/client.ts';
+import { listExports } from '#web/http/exports.ts';
+import { fileUrl } from '#web/http/files.ts';
+import { exportedAt, exportFacts, uploadTitle } from '#web/lib/exports.ts';
+
+/**
+ * Finished videos (P1D.9, Phase 1D U6), newest first: each with its poster, title, series, part,
+ * length and cost, the MP4 and SRT to download (served as the files are on disk), its title to
+ * copy for the upload, and its run. Live: a final that ends adds its row. `#export-<id>` (G4's
+ * link) scrolls to that video and marks it.
+ */
+const route = useRoute();
+const items = shallowRef<readonly ExportDto[]>([]);
+const loaded = ref(false);
+const error = ref<string | null>(null);
+const copied = ref<number | null>(null);
+
+async function load() {
+  try {
+    items.value = await listExports();
+    error.value = null;
+  } catch (e) {
+    error.value = errorMessage(e);
+  } finally {
+    loaded.value = true;
+  }
+}
+
+onMounted(async () => {
+  await load();
+  await nextTick();
+  if (route.hash)
+    document.getElementById(route.hash.slice(1))?.scrollIntoView?.({ block: 'center' });
+});
+const live = useLiveRefresh({ all: true }, load);
+
+async function copyTitle(e: ExportDto) {
+  try {
+    await navigator.clipboard.writeText(uploadTitle(e));
+    copied.value = e.id;
+  } catch (err) {
+    error.value = `Could not copy the title: ${errorMessage(err)}`;
+  }
+}
+</script>
+
+<template>
+  <div class="space-y-6">
+    <PageHeader title="Exports">
+      <span class="label-mono text-ink-faint" data-testid="live-state">
+        {{ live.state.value === 'open' ? 'live' : live.state.value }}
+      </span>
+    </PageHeader>
+
+    <p v-if="error" class="font-mono text-xs text-problem" data-testid="exports-error">
+      {{ error }}
+    </p>
+    <p
+      v-if="loaded && items.length === 0 && !error"
+      class="label-mono text-ink-faint"
+      data-testid="exports-empty"
+    >
+      No exported videos yet: approve a run's G4 draft to render its final.
+    </p>
+
+    <ul class="space-y-3">
+      <li
+        v-for="e in items"
+        :id="`export-${e.id}`"
+        :key="e.id"
+        class="flex gap-4 rounded border bg-panel/80 p-3"
+        :class="route.hash === `#export-${e.id}` ? 'border-concept/70' : 'border-line'"
+        data-testid="export-row"
+        :data-run-id="e.runId"
+      >
+        <img
+          v-if="e.thumbnailPath"
+          :src="fileUrl(e.thumbnailPath, { version: e.createdAt })"
+          :alt="`Poster of ${uploadTitle(e)}`"
+          class="aspect-[9/16] w-24 shrink-0 rounded-sm border border-line bg-canvas object-contain"
+          data-testid="export-thumbnail"
+        />
+        <span
+          v-else
+          class="flex aspect-[9/16] w-24 shrink-0 items-center justify-center rounded-sm border border-dashed border-line text-center text-[10px] text-ink-faint"
+          >no poster</span
+        >
+        <div class="min-w-0 flex-1 space-y-1.5">
+          <p class="label-mono" :style="{ color: e.series.accentColour }">{{ e.series.label }}</p>
+          <h2 class="text-lg font-semibold text-ink" data-testid="export-title">
+            {{ uploadTitle(e) }}
+          </h2>
+          <p class="label-mono text-ink-muted" data-testid="export-facts">
+            {{ exportFacts(e) }} · {{ exportedAt(e.createdAt) }}
+          </p>
+          <div class="flex flex-wrap items-center gap-3 pt-1">
+            <a
+              :href="fileUrl(e.mp4Path, { download: true })"
+              class="label-mono rounded-sm border border-concept/60 px-3 py-1 text-concept hover:bg-concept/10"
+              data-testid="download-mp4"
+              >Download MP4</a
+            >
+            <a
+              :href="fileUrl(e.srtPath, { download: true })"
+              class="label-mono rounded-sm border border-line px-3 py-1 text-ink-muted hover:text-ink"
+              data-testid="download-srt"
+              >Download SRT</a
+            >
+            <button
+              type="button"
+              class="label-mono text-ink-muted hover:text-ink"
+              data-testid="copy-title"
+              @click="copyTitle(e)"
+            >
+              {{ copied === e.id ? 'Title copied' : 'Copy title' }}
+            </button>
+            <RouterLink
+              :to="{ name: 'run', params: { id: e.runId } }"
+              class="label-mono ml-auto text-ink-faint hover:text-ink"
+              >Run #{{ e.runId }}</RouterLink
+            >
+          </div>
+        </div>
+      </li>
+    </ul>
+  </div>
+</template>

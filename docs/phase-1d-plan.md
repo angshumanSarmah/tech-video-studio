@@ -275,6 +275,13 @@ Each step: typecheck, lint, tests, commit and push to main, screenshots where th
    _Acceptance:_ a G4 beat regenerate re-renders only its clip and the player reloads; approve
    final, then the export appears with a thumbnail; MP4 and SRT downloads match the files byte
    for byte.
+   _Done._ Changes from the plan: the thumbnail is a poster `render_final` draws in the same
+   browser (the hook's key frame at the draft size, `exports/<id>/<slug>.png`, the existing
+   `thumbnail_path` column), not one of the run's stills, which a later rerun redraws; the files
+   route serves it. `GET /api/exports` takes `?runId=` so G4 can follow its final to the export.
+   Final blockers are lines (`<path> [<code>] <message>`), split in the browser rather than
+   changing `final-check.json`. Also in U6: a render call whose headless Chrome is lost is
+   retried once in a fresh browser and logged (a `ui:seed` final once failed that way).
 7. **U7: Settings.** `PUT /api/settings` (a masked key means unchanged; the env override is
    shown), pronunciations, `PUT /api/series/:id` and `/api/channel` (checked with
    `hudTextWarnings`), test voice as a `test_voice` worker job.

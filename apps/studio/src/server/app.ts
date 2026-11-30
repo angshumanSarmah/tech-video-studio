@@ -8,6 +8,7 @@ import {
   DEFAULT_EVENT_STREAM_OPTIONS,
   type EventStreamOptions,
 } from './routes/events.ts';
+import { createExportsRoute } from './routes/exports.ts';
 import { createFilesRoute } from './routes/files.ts';
 import { createGatesRoute } from './routes/gates.ts';
 import { createHealthRoute } from './routes/health.ts';
@@ -62,6 +63,7 @@ function createApi(deps: AppDeps) {
     .route('/references', createReferencesRoute(deps.db, deps.dataDir))
     .route('/assets', createAssetsRoute(deps.db, deps.dataDir))
     .route('/events', createEventsRoute(deps.db, deps.events ?? DEFAULT_EVENT_STREAM_OPTIONS))
+    .route('/exports', createExportsRoute(deps.db))
     .route('/files', createFilesRoute(deps.dataDir))
     .route('/worker', createWorkerRoute(deps.db));
   if (deps.enableDevRoutes) api.route('/dev', createDevRoute(deps.db));

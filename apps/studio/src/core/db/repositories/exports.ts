@@ -1,7 +1,7 @@
 import type { UsageKind } from '@explainer-studio/shared';
-import { and, eq } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns } from 'drizzle-orm';
 import type { Db, Executor } from '../client.ts';
-import { exports } from '../schema.ts';
+import { exports, runs, series, topics } from '../schema.ts';
 import { runCostUsd } from './llm-calls.ts';
 import { replaceRunUsage } from './usage-history.ts';
 
@@ -13,6 +13,8 @@ export interface NewExport {
   readonly mp4Path: string;
   /** Relative to the data dir. */
   readonly srtPath: string;
+  /** The poster PNG, relative to the data dir. */
+  readonly thumbnailPath?: string;
   readonly durationMs: number;
   readonly title: string | null;
   /**
@@ -48,4 +50,40 @@ export function recordExport(db: Db, { usage, ...input }: NewExport): ExportRow 
 
 export function listRunExports(db: Executor, runId: number): ExportRow[] {
   return db.select().from(exports).where(eq(exports.runId, runId)).orderBy(exports.id).all();
+}
+
+/** An export with what the Exports page shows beside it: its run's topic, series and part. */
+export type ExportSummary = ExportRow & {
+  readonly parentRunId: number | null;
+  readonly partIndex: number | null;
+  readonly partCount: number | null;
+  readonly topicTitle: string;
+  readonly seriesName: string;
+  readonly seriesLabel: string;
+  readonly seriesAccent: string;
+};
+
+/** Every export (or one run's), newest first, in one query. */
+export function listExportSummaries(
+  db: Executor,
+  filter: { runId?: number } = {},
+): ExportSummary[] {
+  const query = db
+    .select({
+      ...getTableColumns(exports),
+      parentRunId: runs.parentRunId,
+      partIndex: runs.partIndex,
+      partCount: runs.partCount,
+      topicTitle: topics.title,
+      seriesName: series.name,
+      seriesLabel: series.label,
+      seriesAccent: series.accentColour,
+    })
+    .from(exports)
+    .innerJoin(runs, eq(runs.id, exports.runId))
+    .innerJoin(topics, eq(topics.id, runs.topicId))
+    .innerJoin(series, eq(series.id, runs.seriesId));
+  const filtered =
+    filter.runId === undefined ? query : query.where(eq(exports.runId, filter.runId));
+  return filtered.orderBy(desc(exports.createdAt), desc(exports.id)).all();
 }

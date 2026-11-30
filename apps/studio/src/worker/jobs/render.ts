@@ -7,6 +7,7 @@ import {
   beatDraftPath,
   beatStillPath,
   exportSubtitlesPath,
+  exportThumbnailPath,
   exportVideoPath,
   resolveDataPath,
   runDraftPath,
@@ -34,6 +35,7 @@ import {
   loadRunRenderInput,
   type RunRenderInput,
 } from '../render/run-target.ts';
+import { browserRetryLine } from '../render/engine.ts';
 import { renderStills } from '../render/stills.ts';
 import type { RenderRun, RenderTools } from '../render/target.ts';
 import { defineJobHandler, type JobContext, type JobHandler } from './handler.ts';
@@ -125,11 +127,13 @@ function finalJob(deps: RenderJobDeps) {
       const rel = {
         video: exportVideoPath(runId, slug),
         subtitles: exportSubtitlesPath(runId, slug),
+        thumbnail: exportThumbnailPath(runId, slug),
       };
       const abs = (path: string) => resolveDataPath(deps.dataDir, path);
       const result = await renderFinal(input.target, tools, toRun(ctx), {
         video: abs(rel.video),
         subtitles: abs(rel.subtitles),
+        thumbnail: abs(rel.thumbnail),
       });
       // Only now that both files exist: the row makes the run undeletable. A video of the
       // pipeline records its usage history with it (P1C.10); a scratch render run does not.
@@ -141,6 +145,7 @@ function finalJob(deps: RenderJobDeps) {
         runId,
         mp4Path: rel.video,
         srtPath: rel.subtitles,
+        thumbnailPath: rel.thumbnail,
         durationMs: Math.round(result.durationSec * 1000),
         title: input.target.spec.meta.title,
         ...(pipelineVideo ? { usage: [...usageOfSpec(input.target.spec), ...shown] } : {}),
@@ -213,6 +218,7 @@ function toRun(ctx: JobContext<unknown>): RenderRun {
     signal: ctx.signal,
     onProgress: (fraction, message) =>
       ctx.progress(Math.min(1, Math.max(0, fraction)) * PROGRESS_DONE_PCT, message),
+    onBrowserRetry: (reason) => ctx.log('warn', browserRetryLine(reason)),
   };
 }
 

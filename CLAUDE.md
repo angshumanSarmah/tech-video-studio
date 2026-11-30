@@ -591,10 +591,13 @@ a; b`, then one paragraph per row, `- a: 1; b: 2`, so a row is citable alone and
   ignored). `loadRunRenderInput` resolves series and handle from the DB, assets via
   `prepareRenderAssets` and narration at `timing.audioFile` (relative to the data dir).
   Outputs: `runs/<id>/beats/<beat>.draft.mp4`, `runs/<id>/draft.mp4`,
-  `runs/<id>/stills/<beat>.png`, `exports/<id>/<topic-slug>.mp4` and `.srt`.
-- **Finals export:** `render_final` writes the MP4, then the SRT (`render/srt.ts`: `formatSrt`
-  over `targetSubtitleCues`, the very cues the video burns in, same theme and format), then
-  records the `exports` row (`recordExport`: duration, the run's LLM cost, title). The row is
+  `runs/<id>/stills/<beat>.png`, `exports/<id>/<topic-slug>.mp4`, `.srt` and `.png`.
+- **Finals export:** `render_final` writes the MP4 and, in the same browser, its poster
+  (`exports/<id>/<slug>.png`, `exportThumbnailPath`: the hook's key frame, `posterBeatId` (the
+  first beat that is not a recap), at the draft preset's size, like its still), then the SRT
+  (`render/srt.ts`: `formatSrt` over `targetSubtitleCues`, the very cues the video burns in,
+  same theme and format), then records the `exports` row (`recordExport`: duration, the run's
+  LLM cost, title, `thumbnail_path`). The row is
   written last, only once both files exist, and is refreshed (not duplicated) when the job
   reruns. A run with an exports row cannot be deleted (`RunHasExportsError`, `restrict` FK).
 - **Every output records its spec version** (`{ specVersionId, version }`) in a JSON sidecar
@@ -609,6 +612,14 @@ a; b`, then one paragraph per row, `- a: 1; b: 2`, so a row is citable alone and
 - **Bundle once per process** (`getRendererBundle`); one browser per job. Remotion sits behind
   `RenderEngine` (`engine.ts`), so handlers are tested with fakes (`render/testing.ts`). Only
   the worker may import `@remotion/renderer` / `@remotion/bundler` (ESLint).
+- **A lost browser is retried once** (`withSession`, `engine.ts`): a render call that fails
+  because headless Chrome went away (`isBrowserLost`: target or session closed, disconnected,
+  browser closed, page crashed) closes that session, opens a fresh browser and runs the same
+  call again, once per session (`BROWSER_RETRIES`); never after an abort or for any other
+  error. The job logs it as a `warn` (`RenderRun.onBrowserRetry`, `browserRetryLine`); a second
+  loss fails the job as before. Draft clips, stills, the final and its poster, and asset sheets
+  all go through it. The fake engine drops its browser on chosen calls (`dropBrowserOn`, the
+  error `TARGET_CLOSED`) for `render.test.ts` and `engine.test.ts`.
 - **Draft cache:** a beat clip is re-rendered only when its key changes: `beatRenderInputs` (its
   `continuesPrevious` chain, every beat's span and chapter, global fields, the next semantic
   zoom), the chain's assets, props, preset, encoding, `rendererSourceHash()` and the hash of
@@ -1694,6 +1705,9 @@ messages, the response file's content, reasoning, finish reason and usage, `unre
 `#core/services/llm-call-view.ts`). `llm_calls` has no job column: a call belongs to its run's
 job that last started running before it was recorded (`callJobIds`; the worker runs one job at a
 time). `POST /api/runs/:id/rerun` (`RerunRequestSchema`: `from`, `only`) is `rerunRun`.
+**Exports (U6):** `GET /api/exports[?runId=]` (`ExportListResponseSchema`, newest first;
+`listExportSummaries`, one query with the run's topic, series and part): each export's MP4, SRT
+and poster as data-dir paths, served (and downloaded with `?download=1`) by the file route.
 
 ## Studio CLI (`src/cli`, P1C.9b)
 
@@ -1845,8 +1859,7 @@ src/web/
   `run`, prices and render presets folded), sources, parts, `RunControls` (cancel, asked once
   more in the page; Advanced: rerun from an allowed step, `only`, and the refusals by reason).
 - **Gate page** (`GateView`, `/runs/:id/gates/:gate`, U4): the shared frame, then each gate's
-  body (G1 `ResearchGate`, G2 `BeatSheetGate`, G3 `ScenesGate`; G4 says where it is planned,
-  `plannedGateView`). Frame
+  body (G1 `ResearchGate`, G2 `BeatSheetGate`, G3 `ScenesGate`, G4 `DraftGate`). Frame
   (`components/gate/`, `lib/gate-view.ts`): `GateHeader` (run, gate, the subject as
   "research version 3" / "scenes version 5", `subjectLabel`, its raw ids only in the tooltip,
   `subjectTitle`; state, cost per role), `RunBanner` for a paused, failed or cancelled run,
@@ -1922,6 +1935,22 @@ src/web/
   (`Resolution`: the beats drawing it and their still versions then) and follows the stills as
   the gate reloads: a beat is redrawn once its still's `version` changes (`redrawProgress`); a
   skip redraws nothing.
+  G4 (`DraftGate`, `lib/draft-gate.ts`, U6): the joined draft in a `<video>` (`fileUrl` versioned
+  by the subject, so the draft rendered after a regenerate reloads the player) with chapter and
+  beat markers from the spec's timing (`draftMarkers`: a beat spans to the next one's start, as
+  the clips tile the video; clicking one seeks there), the stills strip (a still seeks to its
+  beat; each item is `beat-<id>`, where the findings band jumps), the final's blockers
+  (`finalBlockers`: a `<path> [<code>] <message>` line split by `parseBlockerLine`, which the
+  findings band's `blockingReasons` uses too, so no JSON path shows; each linked to the beat its
+  path names or, for a missing asset or logo, the beats whose boards draw it), the last
+  regenerate's outcome lines, and the beat on screen with its badges and `RegenerateBeat`.
+  Approve reads "Approve final" (`approveLabel`); then `FinalRender` (`finalState`) shows the
+  final job's progress from the page's stream and, once the run is done, the export
+  (`GET /api/exports?runId=`) with its poster, downloads and a link to Exports.
+- **Exports** (`ExportsView`, `/exports`, U6; `lib/exports.ts`): every export newest first, live
+  (`{ all: true }`), each with its poster, title (the video's, else the topic's), series, part,
+  length and cost, Download MP4 / SRT (`?download=1`), Copy title, and its run; `#export-<id>`
+  (G4's link) scrolls to it and marks it.
 - **`ui:seed` / `ui:screens`** (studio scripts). `ui:seed [--data-dir]` builds a scratch data dir
   (default `<DATA_DIR>/ui/seed`; `scripts/ui-scratch.ts` refuses the real `DATA_DIR`, a folder
   above it, or a non-empty folder without its `.ui-seed-scratch` marker, before wiping) with
@@ -1965,7 +1994,14 @@ src/web/
   panel shows its beats (b4 included), variants, sheet and suggestions; Approve from the page
   renders the stills again on the same subject, the panel follows them, and only b3, b4 and b6
   get new ETags; the Asset drafter replays `draftAnswer()`, and the Curator a third quiet
-  review), and checks the local-only refusals over the real socket; exit 1 on a failed check. Its worker
+  review), then G4 and Exports on the seeded run waiting at G4 (`draftGateCheck`: the banner
+  opens it; a still seeks the player; a board note on b6 regenerates it and only b6's draft clip
+  is served with a new ETag, the player loading the new draft; Approve final is followed to its
+  export; Exports shows it with its poster, and its MP4 and SRT download byte for byte as on
+  disk; then the run is sent back to G4 (`rerun --from draft`, after `forgetRepeatMemory`, now
+  in `ui-scratch.ts`), so the seed serves again; its answers are in `scenesAnswers` too: b6's
+  board queued after G3's, a fourth quiet review), and checks the local-only refusals over the
+  real socket; exit 1 on a failed check. Its worker
   replays its own recordings (`<scratch>/dry-run/screens/`: the Researcher's and the Director's
   once per call the script causes, the Scriptwriter's and the Analyst's once (`RESEARCH_REPLAYS`, `DIRECTOR_REPLAYS`: raise them with a new
   check that causes calls), since a dry-run worker replays each recorded answer once).

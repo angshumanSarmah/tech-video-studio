@@ -9,6 +9,7 @@ import { readMissingAssets } from '#core/assets/render-assets.ts';
 import {
   beatStillPath,
   exportSubtitlesPath,
+  exportThumbnailPath,
   exportVideoPath,
   beatDraftMetaPath,
   resolveDataPath,
@@ -38,7 +39,7 @@ import {
 } from '../render/manifests.ts';
 import { exportSlug, finalRenderBlockers, loadRunRenderInput } from '../render/run-target.ts';
 import { formatSrt } from '../render/srt.ts';
-import { fakeTools, makeWav } from '../render/testing.ts';
+import { fakeTools, makeWav, TARGET_CLOSED, type FakeEngineOptions } from '../render/testing.ts';
 import { runNextJob } from '../runner.ts';
 import { createJobRegistry } from './registry.ts';
 import { RENDER_JOB_TYPES, renderJobHandlers } from './render.ts';
@@ -92,8 +93,8 @@ function queue(type: string, payload: Record<string, unknown>) {
 }
 
 /** Runs the next queued job with fake render tools. */
-async function runQueued(jobId: number) {
-  const fake = fakeTools();
+async function runQueued(jobId: number, options?: FakeEngineOptions) {
+  const fake = fakeTools(undefined, options);
   const registry = createJobRegistry(
     renderJobHandlers({ db: t.db, dataDir: t.dataDir, tools: fake.tools }),
   );
@@ -107,8 +108,8 @@ async function runQueued(jobId: number) {
   return { job: getJob(t.db, jobId)!, events, fake };
 }
 
-const runJob = (type: string, payload: Record<string, unknown>) =>
-  runQueued(queue(type, payload).id);
+const runJob = (type: string, payload: Record<string, unknown>, options?: FakeEngineOptions) =>
+  runQueued(queue(type, payload).id, options);
 
 const logs = (events: { type: string; payload: unknown }[]) =>
   events.filter((e) => e.type === 'log').map((e) => (e.payload as { message: string }).message);
@@ -184,6 +185,7 @@ describe('render jobs', () => {
       runId,
       mp4Path: exportVideoPath(runId, slug),
       srtPath: srt,
+      thumbnailPath: exportThumbnailPath(runId, slug),
       durationMs: Math.round((frames / 30) * 1000),
       costUsd: 0,
       title: spec.meta.title,
@@ -229,6 +231,83 @@ describe('render jobs', () => {
     expect(existsSync(data(beatStillPath(runId, 'payoff')))).toBe(true);
     const handler = renderJobHandlers({ db: t.db, dataDir: t.dataDir, tools: fakeTools().tools });
     expect(handler.find((h) => h.type === RENDER_JOB_TYPES.stills)?.failsRun).toBe(false);
+  });
+});
+
+/**
+ * A headless Chrome that drops its session mid-job (seen once in a `ui:seed` final): the job
+ * retries that render once in a fresh browser and logs it, and fails when it drops again.
+ */
+describe('a lost render browser', () => {
+  const retried = (events: { type: string; payload: unknown }[]) =>
+    events.filter(
+      (e) =>
+        e.type === 'log' &&
+        (e.payload as { level: string; message: string }).level === 'warn' &&
+        /render browser was lost \(.*Target closed.*\); retrying once/.test(
+          (e.payload as { message: string }).message,
+        ),
+    );
+
+  it('render_draft retries the lost clip in a fresh browser and renders every clip once', async () => {
+    const specVersionId = saveSpec(rateLimiterSpec);
+    const { job, events, fake } = await runJob(
+      RENDER_JOB_TYPES.draft,
+      { specVersionId },
+      { dropBrowserOn: [2] },
+    );
+    expect(job.status).toBe('done');
+    expect(fake.engine.sessions()).toBe(2);
+    expect(fake.engine.videos.map((v) => v.inputProps.beatId)).toEqual([
+      'hook',
+      'bucket-intro',
+      'bucket-empty',
+      'payoff',
+    ]);
+    expect(retried(events)).toHaveLength(1);
+    expect(existsSync(data(runDraftPath(runId)))).toBe(true);
+  });
+
+  it('render_beat_draft and render_stills retry a lost browser', async () => {
+    const specVersionId = saveSpec(rateLimiterSpec);
+    const beat = await runJob(
+      RENDER_JOB_TYPES.beatDraft,
+      { specVersionId, beatId: 'payoff' },
+      { dropBrowserOn: [1] },
+    );
+    expect(beat.job.status).toBe('done');
+    expect(retried(beat.events)).toHaveLength(1);
+
+    const stills = await runJob(RENDER_JOB_TYPES.stills, { specVersionId }, { dropBrowserOn: [3] });
+    expect(stills.job.status).toBe('done');
+    expect(stills.fake.engine.stills).toHaveLength(4);
+    expect(retried(stills.events)).toHaveLength(1);
+  });
+
+  it('render_final retries a lost browser, then exports', async () => {
+    const specVersionId = saveSpec(timedSpec());
+    const { job, events, fake } = await runJob(
+      RENDER_JOB_TYPES.final,
+      { specVersionId },
+      { dropBrowserOn: [1] },
+    );
+    expect(job.status).toBe('done');
+    expect(fake.engine.sessions()).toBe(2);
+    expect(retried(events)).toHaveLength(1);
+    expect(listRunExports(t.db, runId)).toHaveLength(1);
+  });
+
+  it('render_final fails, with no export, when the fresh browser is lost too', async () => {
+    const specVersionId = saveSpec(timedSpec());
+    const { job, events } = await runJob(
+      RENDER_JOB_TYPES.final,
+      { specVersionId },
+      { dropBrowserOn: [1, 2] },
+    );
+    expect(job.status).toBe('failed');
+    expect(job.error).toContain(TARGET_CLOSED);
+    expect(retried(events)).toHaveLength(1);
+    expect(listRunExports(t.db, runId)).toEqual([]);
   });
 });
 

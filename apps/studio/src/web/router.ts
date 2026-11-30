@@ -31,6 +31,12 @@ export const routes = [
     meta: { title: 'New run' },
   },
   {
+    path: '/exports',
+    name: 'exports',
+    component: () => import('#web/views/ExportsView.vue'),
+    meta: { title: 'Exports' },
+  },
+  {
     path: '/assets',
     name: 'assets',
     component: PlaceholderView,

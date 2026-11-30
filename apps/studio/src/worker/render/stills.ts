@@ -56,21 +56,25 @@ export async function renderStills(
   const stale = plans.filter((p) => !p.fresh);
   if (stale.length > 0) {
     forgetStaleKeys(paths.manifest, plans);
-    await withSession(tools.engine, async (session) => {
-      for (const [i, plan] of stale.entries()) {
-        await writeAtomically(paths.still(plan.beatId), (out) =>
-          session.renderStill({
-            compositionId: 'BeatFromSpec',
-            inputProps: compositionProps(target, preset, { beatId: plan.beatId }),
-            preset,
-            frame: plan.frame,
-            outPath: out,
-            signal: run.signal,
-          }),
-        );
-        run.onProgress((i + 1) / stale.length, `still ${plan.beatId}`);
-      }
-    });
+    await withSession(
+      tools.engine,
+      async (session) => {
+        for (const [i, plan] of stale.entries()) {
+          await writeAtomically(paths.still(plan.beatId), (out) =>
+            session.renderStill({
+              compositionId: 'BeatFromSpec',
+              inputProps: compositionProps(target, preset, { beatId: plan.beatId }),
+              preset,
+              frame: plan.frame,
+              outPath: out,
+              signal: run.signal,
+            }),
+          );
+          run.onProgress((i + 1) / stale.length, `still ${plan.beatId}`);
+        }
+      },
+      run,
+    );
   }
   const frames = Object.fromEntries(plans.map((p) => [p.beatId, p.frame]));
   const keys = Object.fromEntries(plans.map((p) => [p.beatId, p.key]));

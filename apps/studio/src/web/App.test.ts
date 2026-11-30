@@ -35,6 +35,7 @@ describe('App', () => {
     expect(wrapper.findAll('[data-testid="nav-link"]').map((l) => l.text())).toEqual([
       'Runs',
       'New run',
+      'Exports',
       'Assets',
       'References',
       'Memory',

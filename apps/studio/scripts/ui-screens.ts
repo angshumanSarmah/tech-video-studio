@@ -1,10 +1,12 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdirSync, openSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, openSync, readFileSync, statSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
-import { join, relative } from 'node:path';
+import { basename, join, relative } from 'node:path';
 import {
   applyScriptEdits,
   AssetDetailDtoSchema,
+  ExportListResponseSchema,
   GateDtoSchema,
   LlmCallDetailDtoSchema,
   LlmCallListResponseSchema,
@@ -35,8 +37,14 @@ import { draftAnswer } from '#worker/agents/asset/testing.ts';
 import { boardWithSemantic, reviewOf } from '#worker/agents/curator/testing.ts';
 import { topicDryRunFixtures, writeDryRunDir } from '#worker/agents/fixture-dry-run.ts';
 import { fixtureResponsesDir } from '#worker/agents/fixture-topics.ts';
-import { recordedInOrder } from '#worker/llm/dry-run.ts';
-import { argValue, assertScratchDir, defaultScratchDir, SCRATCH_MARKER } from './ui-scratch.ts';
+import { recordedInOrder, type DryRunResponse } from '#worker/llm/dry-run.ts';
+import {
+  argValue,
+  assertScratchDir,
+  defaultScratchDir,
+  forgetRepeatMemory,
+  SCRATCH_MARKER,
+} from './ui-scratch.ts';
 
 /**
  * `pnpm --filter @explainer-studio/studio ui:screens [--data-dir <dir>] [--out <dir>]`
@@ -63,6 +71,11 @@ import { argValue, assertScratchDir, defaultScratchDir, SCRATCH_MARKER } from '.
  *   and drawn on two boards by an edit shows in the panel (beats, request, variants, sheet,
  *   suggestions); approving a variant from the page redraws the stills of exactly the beats
  *   drawing it (b3, b4 on b3's board, b6), on the same subject, the others keeping their ETag;
+ * - G4 and Exports (U6): `draftGateCheck`, on the seeded run waiting at G4: a still seeks the
+ *   player; a board-only regenerate of one beat renders only its clip again (the other clips'
+ *   ETags the same) and the player loads the new draft; Approve final is followed to the export;
+ *   Exports shows it with its poster, and its MP4 and SRT download byte for byte; then the run
+ *   goes back to G4 so the seed serves the next run of this script;
  * - the local-only check over the real socket: a rebound Host, a foreign Origin (SSE) and a
  *   file outside the served folders are refused.
  * Exits 1 when a check fails.
@@ -112,7 +125,7 @@ function screensDryRunDir(): string {
   return writeDryRunDir(
     {
       ...fixtures,
-      ...scenesAnswers(fixtures.generator as Record<string, unknown[]>),
+      ...scenesAnswers(fixtures.generator as Record<string, DryRunResponse[]>),
       researcher: repeated('researcher', RESEARCH_REPLAYS),
       director: repeated('director', DIRECTOR_REPLAYS),
       // G3's missing asset, drafted by hand.
@@ -965,25 +978,35 @@ function quietReview(spec: RenderableVideoSpec) {
 }
 
 /**
- * G3's answers: the regenerated beat's new board (in place of the recording, which would redraw
- * it unchanged), then the Curator's quiet reviews: the regenerate's scoped round, the narration
- * edit's and the missing-assets check's icon edit's.
+ * G3's and G4's answers: each regenerated beat's new board (in place of the recording, which
+ * would redraw it unchanged), queued per beat in the order the checks regenerate them, then the
+ * Curator's quiet reviews in the order its rounds run: G3's regenerate's scoped round, its
+ * narration edit's and the missing-assets check's icon edit's, then G4's regenerate's.
  */
-function scenesAnswers(generator: Record<string, unknown[]>) {
+function scenesAnswers(generator: Record<string, DryRunResponse[]>) {
   const plan = scenesPlan();
-  if (!plan) return {};
-  const edited = applyScriptEdits(plan.spec, { [G3_EDIT_BEAT]: { narration: plan.narration } });
-  return {
-    generator: {
-      ...generator,
-      [G3_BOARD_BEAT]: [
-        boardWithSemantic(plan.spec, G3_BOARD_BEAT, G3_BOARD_ELEMENT, plan.semantic),
-      ],
-    },
-    // The regenerate's scoped round, the narration edit's, then the icon edit's (a board-only
-    // change: the same narration and drawn values as the narration edit's spec).
-    curator: [...quietReview(plan.spec), ...quietReview(edited), ...quietReview(edited)],
+  const g4 = draftPlan();
+  const boards: Record<string, DryRunResponse[]> = {};
+  const board = (beatId: string, answer: DryRunResponse) => {
+    boards[beatId] = [...(boards[beatId] ?? []), answer];
   };
+  const curator: DryRunResponse[] = [];
+  if (plan) {
+    const edited = applyScriptEdits(plan.spec, { [G3_EDIT_BEAT]: { narration: plan.narration } });
+    board(
+      G3_BOARD_BEAT,
+      boardWithSemantic(plan.spec, G3_BOARD_BEAT, G3_BOARD_ELEMENT, plan.semantic),
+    );
+    // The icon edit is a board-only change: the same narration and drawn values as the
+    // narration edit's spec.
+    curator.push(...quietReview(plan.spec), ...quietReview(edited), ...quietReview(edited));
+  }
+  if (g4) {
+    board(G4_BOARD_BEAT, boardWithSemantic(g4.spec, G4_BOARD_BEAT, G4_BOARD_ELEMENT, g4.semantic));
+    curator.push(...quietReview(g4.spec));
+  }
+  if (curator.length === 0) return {};
+  return { generator: { ...generator, ...boards }, curator };
 }
 
 /** Each still a gate shows, by beat, with the ETag the file route serves it with. */
@@ -1267,6 +1290,223 @@ async function stillOverlayCheck(page: Page): Promise<void> {
   check(!(await showsJsonPath(page)), 'G3 shows no JSON path');
 }
 
+/** G4's beat: a board-only regenerate on the seeded run waiting there (its clip alone renders). */
+const G4_BOARD_BEAT = 'b6';
+const G4_BOARD_ELEMENT = 'rare-card';
+const G4_BOARD_NOTE = 'Draw the rare card in another colour, not in the focus colour.';
+/** A beat the stills strip seeks to. */
+const G4_SEEK_BEAT = 'b3';
+/** The final renders at 1080x1920 @ 30 fps: allow it minutes. */
+const FINAL_TIMEOUT_MS = 15 * 60_000;
+
+interface DraftPlan {
+  readonly runId: number;
+  readonly spec: RenderableVideoSpec;
+  /** The semantic the regenerate's board gives the element (another than it has now). */
+  readonly semantic: string;
+}
+
+/** What G4's check will do, read from the seeded run waiting there before the app starts. */
+function draftPlan(): DraftPlan | null {
+  return withScratchDb((db) => {
+    const run = listRunsByStatus(db, ['awaiting_review']).find(
+      (r) => r.pipelineStep === 'gate_draft',
+    );
+    const content = run && readGate(db, scratch, run.id, 'draft').content;
+    if (!run || content?.gate !== 'draft') return null;
+    const spec = content.spec as RenderableVideoSpec;
+    const element = spec.scenes
+      .find((s) => s.beatId === G4_BOARD_BEAT)
+      ?.elements.find((e) => e.id === G4_BOARD_ELEMENT);
+    const current = (element?.props as { semantic?: string } | undefined)?.semantic;
+    return { runId: run.id, spec, semantic: current === 'concept' ? 'neutral' : 'concept' };
+  });
+}
+
+/** Each beat's draft clip, with the ETag the file route serves it with (one byte fetched). */
+async function clipETags(runId: number, beatIds: readonly string[]) {
+  const tags: Record<string, string> = {};
+  for (const beatId of beatIds) {
+    const res = await fetch(`${BASE}/api/files/runs/${runId}/beats/${beatId}.draft.mp4`, {
+      headers: { range: 'bytes=0-0' },
+    });
+    await res.arrayBuffer();
+    tags[beatId] = res.ok ? (res.headers.get('etag') ?? '') : `HTTP ${res.status}`;
+  }
+  return tags;
+}
+
+const sha256 = (path: string) => createHash('sha256').update(readFileSync(path)).digest('hex');
+
+/** Waits for the page's player to load the draft's metadata (a new `src` loads again). */
+const playerReady = (page: Page) =>
+  page.getByTestId('draft-player').evaluate(
+    (el) =>
+      new Promise<boolean>((done) => {
+        const video = el as HTMLVideoElement;
+        if (video.readyState >= 1) return done(true);
+        video.addEventListener('loadedmetadata', () => done(true), { once: true });
+        setTimeout(() => done(false), 15_000);
+      }),
+  );
+
+/**
+ * G4 and Exports (U6), on the seeded run waiting at G4, with the page never reloaded: the run
+ * page's banner opens G4; a still seeks the player to its beat; a board-only regenerate of one
+ * beat renders only that beat's clip again (every other clip's ETag the same) and the player
+ * loads the new draft; Approve final follows the render to its export; Exports lists it with its
+ * poster, and its MP4 and SRT download byte for byte as they are on disk. Then the run goes back
+ * to G4 (`rerun --from draft`, its usage's repeat kinds dropped), so the seed serves again.
+ */
+async function draftGateCheck(page: Page, runs: readonly RunDto[]): Promise<void> {
+  console.log('G4 draft and Exports (live, no reload):');
+  const run = runs.find((r) => r.waitingGate === 'draft');
+  const plan = draftPlan();
+  if (!run || !plan || plan.runId !== run.id) {
+    check(false, 'the seed has a run waiting at G4');
+    return;
+  }
+  const beatIds = plan.spec.story.beats.map((b) => b.id);
+  await openLive(page, run.id);
+  await page.getByTestId('open-gate').click();
+  await page.getByTestId('draft-gate').waitFor();
+  const before = await gateOf(run.id, 'draft');
+  const clips = await clipETags(run.id, beatIds);
+  const src = (await page.getByTestId('draft-player').getAttribute('src')) ?? '';
+  const markers = await page.getByTestId('beat-marker').count();
+  check(
+    src.includes(`v=${before.subject!.id}`) &&
+      (await playerReady(page)) &&
+      markers === beatIds.length &&
+      Object.values(clips).every((tag) => !tag.startsWith('HTTP')),
+    `run ${run.id}'s banner opened G4: the draft plays, ${markers} beat markers, ${beatIds.length} clips`,
+  );
+  await page.locator(`[data-testid="draft-still"][data-beat-id="${G4_SEEK_BEAT}"]`).click();
+  const at = await page
+    .getByTestId('draft-player')
+    .evaluate((el) => (el as HTMLVideoElement).currentTime);
+  const start = plan.spec.timing?.beats.find((b) => b.beatId === G4_SEEK_BEAT)?.startSec ?? -1;
+  check(
+    Math.abs(at - start) < 0.1,
+    `${G4_SEEK_BEAT}'s still seeks the player to its start: ${at.toFixed(2)} s`,
+  );
+  check(!(await showsJsonPath(page)), 'G4 shows no JSON path');
+  await shot(page, 'g4', false);
+  await tallShot(page, 'g4-full');
+
+  await page.locator(`[data-testid="draft-still"][data-beat-id="${G4_BOARD_BEAT}"]`).click();
+  await page.getByTestId('gate-notes').fill(G4_BOARD_NOTE);
+  const runsLine = await textOf(page, '[data-testid="regenerate-runs"]');
+  check(
+    runsLine === regenerateRunsLine(G4_BOARD_BEAT, ['board']),
+    `the note preselects the board: "${runsLine ?? ''}"`,
+  );
+  await page.getByTestId('regenerate-beat-send').click();
+  const regenerated = await waitForNewSubject(run.id, before.subject!.id, 'draft');
+  const changed = regenerated ? changedStills(clips, await clipETags(run.id, beatIds)) : [];
+  check(
+    changed.length === 1 && changed[0] === G4_BOARD_BEAT,
+    `the regenerate rendered only ${G4_BOARD_BEAT}'s clip again (ETags): ${changed.join(', ') || 'none'}`,
+  );
+  const reloaded =
+    regenerated !== null &&
+    (await page
+      .locator(`[data-testid="draft-player"][src*="v=${regenerated.subject!.id}"]`)
+      .waitFor({ timeout: LIVE_TIMEOUT_MS })
+      .then(() => playerReady(page))
+      .catch(() => false));
+  const outcome = `↻ ${G4_BOARD_BEAT} board: changed`;
+  const shown = await page.getByTestId('outcome-line').filter({ hasText: outcome }).isVisible();
+  check(reloaded && shown, `the player loaded the new draft; "${outcome}" on the page`);
+  await shot(page, 'g4-regenerated', false);
+  if (!regenerated) return;
+
+  await page.getByTestId('gate-notes').fill('');
+  const approve = page.getByTestId('approve');
+  check(
+    (await approve.textContent())?.trim() === 'Approve final',
+    'G4 approves as "Approve final"',
+  );
+  await approve.click();
+  const following = await page
+    .getByTestId('final-render')
+    .waitFor({ timeout: LIVE_TIMEOUT_MS })
+    .then(() => true)
+    .catch(() => false);
+  await page
+    .getByTestId('final-progress')
+    .filter({ hasText: '%' })
+    .waitFor({ timeout: LIVE_TIMEOUT_MS })
+    .catch(() => undefined);
+  await shot(page, 'g4-final-rendering', false);
+  const started = Date.now();
+  const exported = await page
+    .getByTestId('final-export')
+    .waitFor({ timeout: FINAL_TIMEOUT_MS })
+    .then(() => true)
+    .catch(() => false);
+  const [item] = await api(
+    `/exports?runId=${run.id}`,
+    (b) => ExportListResponseSchema.parse(b).items,
+  );
+  check(
+    following && exported && item !== undefined,
+    `Approve final: the page followed the final (${Math.round((Date.now() - started) / 1000)} s after the first progress) to ${item?.mp4Path ?? 'no export'}`,
+  );
+  await shot(page, 'g4-exported', false);
+  if (!item) return;
+
+  await page.getByTestId('final-export-link').click();
+  const row = page.locator(`[data-testid="export-row"][data-run-id="${run.id}"]`);
+  await row.waitFor();
+  const posterWidth = await row.getByTestId('export-thumbnail').evaluate(
+    (el) =>
+      new Promise<number>((done) => {
+        const img = el as HTMLImageElement;
+        if (img.complete) return done(img.naturalWidth);
+        img.addEventListener('load', () => done(img.naturalWidth), { once: true });
+        img.addEventListener('error', () => done(0), { once: true });
+      }),
+  );
+  check(
+    posterWidth > 0 && item.thumbnailPath !== null,
+    `Exports lists it with its poster (${posterWidth} px wide)`,
+  );
+  await shot(page, 'exports', false);
+
+  const downloads = join(out, 'downloads');
+  mkdirSync(downloads, { recursive: true });
+  for (const [testId, rel] of [
+    ['download-mp4', item.mp4Path],
+    ['download-srt', item.srtPath],
+  ] as const) {
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      row.getByTestId(testId).click(),
+    ]);
+    const saved = join(downloads, download.suggestedFilename());
+    await download.saveAs(saved);
+    const onDisk = join(scratch, rel);
+    check(
+      download.suggestedFilename() === basename(rel) && sha256(saved) === sha256(onDisk),
+      `${testId}: ${download.suggestedFilename()} is the file on disk byte for byte (${statSync(saved).size} bytes)`,
+    );
+  }
+  check(await neverReloaded(page), 'the run, gate and Exports pages never reloaded');
+
+  // Back to G4 for the next ui:screens: the export's repeat memory dropped, the draft re-joined
+  // from its cached clips.
+  withScratchDb((db) => forgetRepeatMemory(db));
+  await api(`/runs/${run.id}/rerun`, (b) => b, postJson({ from: 'draft' }));
+  const deadline = Date.now() + LIVE_TIMEOUT_MS;
+  let back = false;
+  while (!back && Date.now() < deadline) {
+    back = (await gateOf(run.id, 'draft')).waiting;
+    if (!back) await new Promise((resolve) => setTimeout(resolve, 300));
+  }
+  check(back, `run ${run.id} waits at G4 again for the next ui:screens`);
+}
+
 /** A raw request to the server's own port, with exactly these headers. */
 function rawStatus(path: string, headers: Record<string, string>): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -1320,6 +1560,7 @@ async function main(): Promise<number> {
     await beatSheetGateCheck(page, runs);
     await scenesGateCheck(page, runs);
     await missingAssetsCheck(page, runs);
+    await draftGateCheck(page, runs);
     await localOnlyCheck();
   } finally {
     await browser.close();
