@@ -9,6 +9,7 @@ export * from './api/jobs.ts';
 export * from './api/memory.ts';
 export * from './api/runs.ts';
 export * from './api/series.ts';
+export * from './api/settings.ts';
 export * from './api/sources.ts';
 export * from './api/topics.ts';
 export * from './api/worker.ts';

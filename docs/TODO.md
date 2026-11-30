@@ -66,9 +66,8 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
 - [ ] **P1C.5 — Record catalogue versions per call.** The block's `CATALOGUE VERSIONS` line
       lands in the prompt file and the Director's step input (`catalogueVersions`); a column on
       `llm_calls` would make it queryable.
-- [ ] **P1D.1 — Format on the New Run page.** `RunSettings.format` (`full` | `card`) overrides
-      the Director's `plan.meta.format`; the New Run form needs a choice ("Director decides",
-      full, card).
+- [x] **P1D.1 — Format on the New Run page.** Done in Phase 1D U2: "Director decides" (no
+      override), full or card.
 - [ ] **P1C.10 — Record `device_layout` usage.** The Director's variety check reads
       `usage_history` rows of kind `device_layout` (`<device>/<layout>`, `deviceLayoutCombo`)
       next to device, layout and pattern; the post-export usage writer must record them.
@@ -107,9 +106,11 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
       source (`ingestSource` + `markSourceExtracted` / `markSourceFailed`), re-fetching even an
       extracted one. A re-fetch writes a new content-addressed version; runs already pinned keep
       theirs (`recordRunSources` never overwrites a pin).
-- [ ] **P1D.1 — Pasted text as a source.** Failure messages say "upload the page as a file"; a
-      paste box could save the text as a `.txt` upload (`sourceUploadPath`) instead of a new
-      source kind.
+- [x] **P1D.1 — Pasted text as a source.** Done: the `text` source kind (P1C.2), and the New
+      run page's paste box (U2) sends it with its title.
+- [ ] **P1D U7 — Settings key on save.** `GET /api/settings` (U2) sends no key, not even a masked
+      one (`apiKey: { set, source }`), so U7's `PUT` cannot use "a masked value means unchanged":
+      send `llm.apiKey` only when the person types a new one, keep the stored key otherwise.
 - [ ] **P1C.2 — Hidden-content gaps.** `removeHiddenContent` does not see external stylesheets
       (not fetched: no crawling), width-conditional `@media` rules, `opacity: 0` (kept on purpose:
       scroll-reveal and SSR animation libraries start visible text there), off-screen

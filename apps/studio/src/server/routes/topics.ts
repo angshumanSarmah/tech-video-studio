@@ -3,6 +3,8 @@ import {
   CreateTopicRequestSchema,
   IdParamSchema,
   MAX_SOURCE_BYTES,
+  SimilarTopicsQuerySchema,
+  type SimilarTopicsResponse,
   type SourceDto,
   type SourceListResponse,
   type TopicDto,
@@ -15,6 +17,7 @@ import type { Db } from '#core/db/client.ts';
 import { createTopic, listTopics } from '#core/db/repositories/topics.ts';
 import { InvalidSourceError } from '#core/errors.ts';
 import { addSource, listSources, uploadSource } from '#core/services/sources.ts';
+import { similarToTitle } from '#core/services/topic-history.ts';
 import { toSourceDto, toTopicDto } from '../dto.ts';
 import { apiError, validationError } from '../errors.ts';
 import { validate } from '../validate.ts';
@@ -31,6 +34,11 @@ export function createTopicsRoute(db: Db, dataDir: string) {
       .post('/', validate('json', CreateTopicRequestSchema), (c) =>
         c.json<TopicDto>(toTopicDto(createTopic(db, c.req.valid('json'))), 201),
       )
+      .get('/similar', validate('query', SimilarTopicsQuerySchema), (c) => {
+        const { title, topicId } = c.req.valid('query');
+        const items = similarToTitle(db, title, { excludeTopicId: topicId });
+        return c.json<SimilarTopicsResponse>({ items });
+      })
       .get('/:id/sources', validate('param', TopicParamsSchema), (c) => {
         const { id } = c.req.valid('param');
         return c.json<SourceListResponse>({ items: listSources(db, id).map(toSourceDto) });

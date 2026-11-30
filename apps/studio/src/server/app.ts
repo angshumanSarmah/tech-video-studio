@@ -1,4 +1,4 @@
-import type { RunSettingsSource } from '@explainer-studio/shared';
+import type { Settings } from '@explainer-studio/shared';
 import { Hono } from 'hono';
 import type { Db } from '#core/db/client.ts';
 import { apiError, handleError } from './errors.ts';
@@ -16,6 +16,7 @@ import { createAssetsRoute, createRunMissingAssetsRoute } from './routes/assets.
 import { createReferencesRoute } from './routes/references.ts';
 import { createRunsRoute } from './routes/runs.ts';
 import { createSeriesRoute } from './routes/series.ts';
+import { createSettingsRoute } from './routes/settings.ts';
 import { createTopicsRoute } from './routes/topics.ts';
 import { createWorkerRoute } from './routes/worker.ts';
 import { localOnly, type LocalOnlyOptions } from './local-only.ts';
@@ -25,8 +26,13 @@ export interface AppDeps {
   readonly db: Db;
   /** The data dir: gates read and write the run's files (notes, plans, spec versions). */
   readonly dataDir: string;
-  /** The app settings as they are now, read when a run starts (its snapshot resolves from them). */
-  readonly appSettings: () => RunSettingsSource;
+  /**
+   * The app settings as they are now, read when a run starts (its snapshot resolves from them)
+   * and by `GET /api/settings`.
+   */
+  readonly appSettings: () => Settings;
+  /** `DEEPSEEK_API_KEY` is set in the environment (it wins over a stored key). */
+  readonly apiKeyFromEnv?: boolean;
   readonly uptimeSeconds?: () => number;
   /** Built SPA to serve; omitted in dev, where Vite serves it. */
   readonly webDistDir?: string | undefined;
@@ -45,6 +51,7 @@ function createApi(deps: AppDeps) {
   const api = new Hono()
     .route('/health', createHealthRoute(deps.uptimeSeconds ?? (() => process.uptime())))
     .route('/series', createSeriesRoute(deps.db))
+    .route('/settings', createSettingsRoute(deps.appSettings, deps.apiKeyFromEnv ?? false))
     .route('/topics', createTopicsRoute(deps.db, deps.dataDir))
     .route('/runs', createRunsRoute(deps.db, deps.dataDir, deps.appSettings))
     .route('/runs', createGatesRoute(deps.db, deps.dataDir))

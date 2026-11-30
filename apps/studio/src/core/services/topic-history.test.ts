@@ -4,7 +4,7 @@ import { createRun, setActiveRunStatus, type Run } from '../db/repositories/runs
 import { listSeries } from '../db/repositories/series.ts';
 import { createTopic } from '../db/repositories/topics.ts';
 import { createTestDb, TEST_APP_SETTINGS, type TestDb } from '../db/testing.ts';
-import { similarTopics } from './topic-history.ts';
+import { similarTopics, similarToTitle } from './topic-history.ts';
 
 let t: TestDb;
 
@@ -66,5 +66,21 @@ describe('similarTopics', () => {
     });
     exported(part);
     expect(similarTopics(t.db, parent.id)).toEqual([]);
+  });
+});
+
+describe('similarToTitle', () => {
+  it('finds earlier topics close to a title before any run exists', () => {
+    const done = exported(run('Rate limiter'));
+    run('Load balancer');
+    expect(similarToTitle(t.db, 'Rate limiting')).toMatchObject([
+      { title: 'Rate limiter', runId: done.id, score: 1 },
+    ]);
+    expect(similarToTitle(t.db, 'Bloom filters')).toEqual([]);
+  });
+
+  it('leaves out the topic itself when it is reused', () => {
+    const busy = run('Rate limiter');
+    expect(similarToTitle(t.db, 'Rate limiter', { excludeTopicId: busy.topicId })).toEqual([]);
   });
 });

@@ -9,6 +9,11 @@ import {
 } from '@explainer-studio/shared';
 import { chromium, type Page } from 'playwright-core';
 import { loadConfig } from '#core/config.ts';
+import { closeDatabase, dbPathFor, openDatabase } from '#core/db/client.ts';
+import { listRunJobs } from '#core/db/repositories/jobs.ts';
+import { topicDryRunFixtures, writeDryRunDir } from '#worker/agents/fixture-dry-run.ts';
+import { fixtureResponsesDir } from '#worker/agents/fixture-topics.ts';
+import { recordedInOrder } from '#worker/llm/dry-run.ts';
 import { argValue, assertScratchDir, defaultScratchDir, SCRATCH_MARKER } from './ui-scratch.ts';
 
 /**
@@ -45,13 +50,29 @@ function check(ok: boolean, what: string): void {
   if (!ok) failures.push(what);
 }
 
+/** Runs this script starts (the live check, New run): each replays the Researcher once. */
+const RUNS_STARTED = 2;
+
+/**
+ * The worker's recordings: the topic's, with the Researcher's answers once per run this script
+ * starts (a dry-run worker replays each recorded answer once; the seed's runs are past research).
+ */
+function screensDryRunDir(): string {
+  const recorded = recordedInOrder(fixtureResponsesDir('researcher', TOPIC), 'researcher');
+  const researcher = Array.from({ length: RUNS_STARTED }, () => recorded).flat();
+  return writeDryRunDir(
+    { ...topicDryRunFixtures(TOPIC), researcher },
+    join(scratch, 'dry-run', 'screens'),
+  );
+}
+
 /** Server, worker and Vite on the scratch dir, in their own process groups. */
 function startApp(): ChildProcess[] {
   const log = openSync(join(out, 'ui-screens.log'), 'w');
   const env = {
     ...process.env,
     DATA_DIR: scratch,
-    LLM_DRY_RUN_DIR: join(scratch, 'dry-run', TOPIC),
+    LLM_DRY_RUN_DIR: screensDryRunDir(),
     // Set but empty: `.env` does not fill it in, and the config reads it as unset.
     DEEPSEEK_API_KEY: '',
     PORT: String(API_PORT),
@@ -180,6 +201,87 @@ async function liveCheck(page: Page, runs: readonly RunDto[]): Promise<void> {
   check(kept === true, 'the page never reloaded');
 }
 
+/** The first job a run queued, read from the scratch DB (the API lists no jobs yet). */
+function firstJobType(runId: number): string | undefined {
+  const db = openDatabase(dbPathFor(scratch));
+  try {
+    return listRunJobs(db, runId)[0]?.type;
+  } finally {
+    closeDatabase(db);
+  }
+}
+
+/**
+ * New run (U2): the form with a close earlier topic warned about while typing; a source the
+ * server refuses (one request answered 400 by the browser, as every input the server refuses is
+ * already stopped in the page) keeping the topic; then a run started from the page on the seeded
+ * topic (its sources reused), which queues ingest and reaches gate 1 on the Runs list.
+ */
+async function newRunCheck(page: Page): Promise<void> {
+  console.log('New run (real form, real submit):');
+  await page.goto(`${BASE}/runs/new`);
+  await page.getByTestId('title').fill('How an LLM tokenizer works');
+  await page.getByTestId('similar-topics').waitFor();
+  check(true, 'a close earlier topic is warned about while the title is typed');
+  await page.getByTestId('angle').fill('why a leading space makes a different token');
+  await page.getByTestId('add-url').click();
+  await page.getByTestId('source-url').fill('https://example.com/tokenizer-notes');
+  await page.getByTestId('add-file').setInputFiles({
+    name: 'vocab-notes.md',
+    mimeType: 'text/markdown',
+    buffer: Buffer.from('# Vocabulary\n\nMerges learned from a training corpus.\n'),
+  });
+  await page.getByTestId('add-text').click();
+  await page.getByTestId('source-text-title').fill('Team notes');
+  await page
+    .getByTestId('source-text')
+    .fill('Measured: the same word splits differently mid-sentence.');
+  await shot(page, 'new-run');
+
+  // One refusal from the server, then the page as the person sees it.
+  await page.route(
+    '**/api/topics/*/sources',
+    (route) =>
+      route.fulfill({
+        status: 400,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          error: {
+            code: 'bad_request',
+            message:
+              'HTTP 403: the site blocks automated access, so paste its text as a source instead.',
+          },
+        }),
+      }),
+    { times: 1 },
+  );
+  await page.getByTestId('submit').click();
+  await page.getByTestId('submit-error').waitFor();
+  const kept = await page.getByTestId('topic-created').textContent();
+  check(
+    Boolean(kept?.includes('created')),
+    `a failed source keeps the topic: ${kept ?? 'no topic'}`,
+  );
+  // The app scrolls inside <main>, so a full-page shot is the viewport: bring the source in.
+  await page.getByTestId('source-error').scrollIntoViewIfNeeded();
+  await shot(page, 'new-run-source-failed');
+
+  await page.goto(`${BASE}/runs/new`);
+  await page.getByTestId('topic-existing').check();
+  await page.getByTestId('topic-select').selectOption({ label: '#1 How an LLM tokenizer works' });
+  await page.getByTestId('existing-sources').waitFor();
+  await page.getByTestId('submit').click();
+  await page.waitForURL(/\/runs\/\d+$/);
+  const runId = Number(new URL(page.url()).pathname.split('/').at(-1));
+  await page.getByTestId('run-summary').waitFor();
+  check(firstJobType(runId) === 'ingest', `run ${runId} started from the page queued ingest first`);
+  await shot(page, 'new-run-started');
+  await page.goto(`${BASE}/runs`);
+  const seen: string[] = [];
+  const reached = await watchStatus(page, runId, seen, (st) => st === 'awaiting review');
+  check(reached, `run ${runId} shows in Runs and reaches gate 1: ${seen.join(' → ')}`);
+}
+
 /** A raw request to the server's own port, with exactly these headers. */
 function rawStatus(path: string, headers: Record<string, string>): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -226,6 +328,7 @@ async function main(): Promise<number> {
     });
     await screenshots(page, runs);
     await liveCheck(page, runs);
+    await newRunCheck(page);
     await localOnlyCheck();
   } finally {
     await browser.close();

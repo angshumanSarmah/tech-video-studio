@@ -27,8 +27,8 @@ export const routes = [
   {
     path: '/runs/new',
     name: 'new-run',
-    component: PlaceholderView,
-    meta: { title: 'New run', plannedIn: 'U2' },
+    component: () => import('#web/views/NewRunView.vue'),
+    meta: { title: 'New run' },
   },
   {
     path: '/assets',

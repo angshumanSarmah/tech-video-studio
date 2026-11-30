@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import type { RunDetailDto } from '@explainer-studio/shared';
+import { TopicMatchSchema, type RunDetailDto, type TopicMatch } from '@explainer-studio/shared';
 import { ref, shallowRef, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
+import { z } from 'zod';
 import PageHeader from '#web/components/PageHeader.vue';
 import PlannedPanel from '#web/components/PlannedPanel.vue';
+import SimilarTopics from '#web/components/SimilarTopics.vue';
 import StatusBadge from '#web/components/StatusBadge.vue';
 import { errorMessage } from '#web/http/client.ts';
 import { getRun } from '#web/http/runs.ts';
@@ -11,7 +13,13 @@ import { formatUsd, runActivity } from '#web/lib/run-list.ts';
 
 /** The run page's frame; its timeline, logs and controls are U3. */
 const route = useRoute();
+const router = useRouter();
 const run = shallowRef<RunDetailDto | null>(null);
+
+/** Earlier topics close to this run's, carried over from New run (`POST /api/runs`'s warnings). */
+const warnings: TopicMatch[] =
+  z.object({ warnings: z.array(TopicMatchSchema) }).safeParse(router.options.history.state).data
+    ?.warnings ?? [];
 const error = ref<string | null>(null);
 
 watch(
@@ -37,6 +45,7 @@ watch(
       </RouterLink>
     </PageHeader>
     <p v-if="error" class="font-mono text-xs text-problem" data-testid="run-error">{{ error }}</p>
+    <SimilarTopics :matches="warnings" />
     <div v-if="run" class="flex flex-wrap items-center gap-4" data-testid="run-summary">
       <span class="font-mono text-ink-muted">#{{ run.id }}</span>
       <StatusBadge :status="run.status" />

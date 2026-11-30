@@ -1649,6 +1649,13 @@ an `ETag` (size, mtime) with `no-cache` gives 304s; `nosniff` and a sandboxing C
 and the run's own `costUsd` (`RunSummary`, one query with joins and correlated subqueries).
 **Events** take `videoId` (a run or part: the root and every part, parts created later included,
 `EventFilter.videoRunId`); one of `runId`, `jobId`, `videoId` at most.
+**New run (Phase 1D U2):** `GET /api/settings` (`settingsView`: the app settings without
+`llm.apiKey`, and `apiKey: { set, source: env | settings | null }`; the key is never sent;
+`AppDeps.apiKeyFromEnv`), `GET /api/runs/estimate` (`costEstimate`,
+`#core/services/cost-estimate.ts`: min, median, max of `videoCostUsd` over the last
+`COST_ESTIMATE_WINDOW` (10) exported videos, a multi-part video once) and
+`GET /api/topics/similar?title=&topicId=` (`similarToTitle`, `#core/services/topic-history.ts`:
+what `similarTopics` finds for a run, before one exists; `topicId` leaves that topic out).
 
 ## Studio CLI (`src/cli`, P1C.9b)
 
@@ -1774,6 +1781,17 @@ src/web/
   sidebar's `WorkerStatus` polls `GET /api/worker` every 5 s. A 409 is shown with
   `ConflictNotice` (`conflictMessage`): what changed, Reload, and a link back to the run.
   Data-dir files (stills, drafts, exports) are shown through `fileUrl(path, { version })`.
+- **New run** (`NewRunView`, `/runs/new`): a new topic (title, angle) or an earlier one whose
+  sources are reused, series, sources (`NewRunSources`: URLs, files picked or dropped, pasted
+  text with its title; checked in the browser with the server's limits, `lib/new-run-sources.ts`),
+  options (`NewRunOptions`, `lib/new-run-options.ts`: from the app settings; `runSettingsFrom`
+  sends only what differs from them, plus auto-approve; `optionProblems` validates with
+  `RunSettingsSchema`), the cost estimate (with a warning when the cap is below the median) and
+  the close-topic warning as the title is typed (`SimilarTopics`, debounced). Submit is
+  `submitNewRun` (`lib/new-run-submit.ts`, API injected): topic, each source, then the run; the
+  topic is created once and kept, an added source is never sent again, and a failed source stops
+  the run from starting until it is fixed or removed. The run's close-topic warnings go to the
+  run page in history state (`router.push({ state: { warnings } })`).
 - **`ui:seed` / `ui:screens`** (studio scripts). `ui:seed [--data-dir]` builds a scratch data dir
   (default `<DATA_DIR>/ui/seed`; `scripts/ui-scratch.ts` refuses the real `DATA_DIR`, a folder
   above it, or a non-empty folder without its `.ui-seed-scratch` marker, before wiping) with
@@ -1783,8 +1801,13 @@ src/web/
   `ui:screens [--data-dir] [--out]` serves it on ports 4321 / 4320 (server, dry-run worker,
   Vite), screenshots the pages into `<DATA_DIR>/ui/screens/` with `playwright-core` in the
   installed Google Chrome (`UI_SCREENS_CHROME` for another binary), checks a run started through
-  the API reaches G1 and is cancelled on the open Runs page with no reload, and checks the
-  local-only refusals over the real socket; exit 1 on a failed check.
+  the API reaches G1 and is cancelled on the open Runs page with no reload, drives New run (the
+  close-topic warning, a source refused by the server through one intercepted request, a run
+  submitted on the seeded topic that queues ingest and reaches G1 on Runs), and checks the
+  local-only refusals over the real socket; exit 1 on a failed check. Its worker replays its own
+  recordings (`<scratch>/dry-run/screens/`: the Researcher's once per run it starts, since a
+  dry-run worker replays each recorded answer once). The app scrolls inside `<main>`, so a
+  full-page screenshot is the viewport: scroll what a shot must show into view.
 - **Pinia stores are setup stores holding server state** (`items`, `loading`, `error`, `load()`)
   that call the API modules. Per-page UI state stays in the component. Folding events into view
   state belongs in pure `lib/` functions (e.g. `summarizeJob`), not in templates.

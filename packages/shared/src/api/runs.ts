@@ -79,3 +79,19 @@ export type RunListResponse = z.infer<typeof RunListResponseSchema>;
  */
 export const UpdateRunSettingsRequestSchema = z.strictObject({ settings: RunSettingsPatchSchema });
 export type UpdateRunSettingsRequest = z.input<typeof UpdateRunSettingsRequestSchema>;
+
+/** How many exported videos `GET /api/runs/estimate` looks back over. */
+export const COST_ESTIMATE_WINDOW = 10;
+
+/**
+ * `GET /api/runs/estimate`: what recent videos cost, so the New run page can say what to expect
+ * and set a cap. Over the last `COST_ESTIMATE_WINDOW` exported videos (a multi-part video once,
+ * its parent and parts summed); null values with `videos: 0` before the first export.
+ */
+export const CostEstimateDtoSchema = z.object({
+  videos: z.number().int().nonnegative(),
+  minUsd: z.number().nonnegative().nullable(),
+  medianUsd: z.number().nonnegative().nullable(),
+  maxUsd: z.number().nonnegative().nullable(),
+});
+export type CostEstimateDto = z.infer<typeof CostEstimateDtoSchema>;

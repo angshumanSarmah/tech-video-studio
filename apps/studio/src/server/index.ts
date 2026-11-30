@@ -20,6 +20,8 @@ const app = createApp({
   dataDir: config.dataDir,
   // Read on each run start, so a settings edit applies to the next run without a restart.
   appSettings: () => readSettings(config.settingsPath),
+  // `loadConfig` loaded `.env` into the environment; the key itself never leaves the process.
+  apiKeyFromEnv: Boolean(process.env['DEEPSEEK_API_KEY']),
   webDistDir: isProductionBuild ? WEB_DIST_DIR : undefined,
   enableDevRoutes: !isProductionBuild,
   // In dev the browser talks to Vite, whose proxy forwards its Host and Origin.

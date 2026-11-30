@@ -31,10 +31,34 @@ interface Candidate {
  */
 export function similarTopics(db: Executor, runId: number): TopicMatch[] {
   const run = getRun(db, runId);
-  if (!run) return [];
-  const own = getTopic(db, run.topicId);
-  if (!own) return [];
-  const candidates = candidatesFor(db, runId, videoKey(run), own.id);
+  const own = run && getTopic(db, run.topicId);
+  if (!run || !own) return [];
+  return similarToTitle(db, own.title, {
+    excludeTopicId: own.id,
+    excludeVideoOf: runId,
+    ownKey: videoKey(run),
+  });
+}
+
+export interface SimilarToTitleOptions {
+  /** The topic itself, never its own match. */
+  readonly excludeTopicId?: number | undefined;
+  /** A run whose own video (itself, its parent and parts) is never a match. */
+  readonly excludeVideoOf?: number | undefined;
+  /** That video's key (`videoKey`), for the runs still in progress. */
+  readonly ownKey?: number | undefined;
+}
+
+/**
+ * Earlier topics close to `title`, as `similarTopics` finds them for a run, before any run exists
+ * (the New run page warns while the title is typed).
+ */
+export function similarToTitle(
+  db: Executor,
+  title: string,
+  options: SimilarToTitleOptions = {},
+): TopicMatch[] {
+  const candidates = candidatesFor(db, options);
   if (candidates.length === 0) return [];
   const rows = db
     .select()
@@ -51,7 +75,7 @@ export function similarTopics(db: Executor, runId: number): TopicMatch[] {
     .flatMap((c): TopicMatch[] => {
       const topic = byId.get(c.topicId);
       if (!topic) return [];
-      const score = Math.round(topicSimilarity(own.title, topic.title) * 100) / 100;
+      const score = Math.round(topicSimilarity(title, topic.title) * 100) / 100;
       if (score < TOPIC_SIMILARITY_WARN) return [];
       return [
         {
@@ -74,14 +98,11 @@ export function similarTopics(db: Executor, runId: number): TopicMatch[] {
 }
 
 /** One candidate per earlier topic: its newest exported video, else its newest run in progress. */
-function candidatesFor(
-  db: Executor,
-  runId: number,
-  ownKey: number,
-  ownTopicId: number,
-): Candidate[] {
+function candidatesFor(db: Executor, options: SimilarToTitleOptions): Candidate[] {
+  const { excludeTopicId: ownTopicId, excludeVideoOf, ownKey } = options;
   const byTopic = new Map<number, Candidate>();
-  for (const video of exportedVideos(db, { excludeVideoOf: runId })) {
+  const window = excludeVideoOf === undefined ? {} : { excludeVideoOf };
+  for (const video of exportedVideos(db, window)) {
     for (const topicId of video.topicIds) {
       if (topicId === ownTopicId || byTopic.has(topicId)) continue;
       byTopic.set(topicId, { topicId, runId: video.newestRunId, exportedAt: video.exportedAt });

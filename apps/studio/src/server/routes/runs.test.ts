@@ -1,4 +1,5 @@
 import {
+  CostEstimateDtoSchema,
   CreateRunResponseSchema,
   RunDetailDtoSchema,
   RunDtoSchema,
@@ -178,6 +179,17 @@ describe('GET /api/runs', () => {
 
     expect(detail).toEqual({ ...run, lastEventId: latestEventId(s.db, { runId: run.id }) });
     expect(detail.lastEventId).toBeGreaterThan(0);
+  });
+
+  it('estimates nothing before the first export (not a run id)', async () => {
+    const res = await s.app.request('/api/runs/estimate');
+    expect(res.status).toBe(200);
+    expect(CostEstimateDtoSchema.parse(await res.json())).toEqual({
+      videos: 0,
+      minUsd: null,
+      medianUsd: null,
+      maxUsd: null,
+    });
   });
 
   it('returns 404 for an unknown run and 400 for a malformed id', async () => {
