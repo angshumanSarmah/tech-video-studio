@@ -134,7 +134,10 @@ are not built).
 - Length against the target, the parts split, devices.
 - Missing-primitive (backlog) requests on their beats.
 - `off_angle`, `hook_repeated` and `topic_similar` warnings on the card they name.
-- Inline edits (intent, seconds) saved as one gate edit; JSON edit for the rest.
+- Inline edits (intent, seconds) saved as one gate edit; JSON edit for the rest. A video's (or
+  part's) target follows its beats' seconds, so an edit never leaves a length mismatch behind.
+- The plan's missing-primitive requests carry no beat: each goes on the beats that suggest its
+  `fallbackUsed` pattern, the rest under the video.
 - Regenerate the Director with feedback.
 
 ### G3, scenes

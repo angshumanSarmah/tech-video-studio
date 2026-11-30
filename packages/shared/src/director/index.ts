@@ -4,3 +4,4 @@ export * from './part-plan.ts';
 export * from './plan.ts';
 export * from './spec.ts';
 export * from './systems.ts';
+export * from './beat-edits.ts';

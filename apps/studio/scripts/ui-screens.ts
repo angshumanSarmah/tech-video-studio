@@ -16,6 +16,8 @@ import { chromium, type Page } from 'playwright-core';
 import { loadConfig } from '#core/config.ts';
 import { closeDatabase, dbPathFor, openDatabase } from '#core/db/client.ts';
 import { listRunJobs } from '#core/db/repositories/jobs.ts';
+import { getRunStep } from '#core/db/repositories/run-steps.ts';
+import { latestScript } from '#core/services/script.ts';
 import { ANALYST_RESPONSES_DIR } from '#worker/agents/analyst/testing.ts';
 import { topicDryRunFixtures, writeDryRunDir } from '#worker/agents/fixture-dry-run.ts';
 import { fixtureResponsesDir } from '#worker/agents/fixture-topics.ts';
@@ -34,6 +36,8 @@ import { argValue, assertScratchDir, defaultScratchDir, SCRATCH_MARKER } from '.
  * - G1 (U4): `researchGateCheck`: a run stops on a disagreement shown at the top, re-fetch and
  *   Researcher regenerate from the page (each feedback in the prompt file), a stale approve
  *   keeping the notes, a proposed rule accepted from its card;
+ * - G2 (U4): `beatSheetGateCheck`: card edits saved as the user's plan, approved, and the
+ *   Scriptwriter writing from it;
  * - the local-only check over the real socket: a rebound Host, a foreign Origin (SSE) and a
  *   file outside the served folders are refused.
  * Exits 1 when a check fails.
@@ -62,12 +66,12 @@ function check(ok: boolean, what: string): void {
 
 /**
  * Researcher calls this script causes: one per run it starts (the live check, New run, the run
- * page's live run, its cap run and G1's run), the run page's rerun of research, and G1's
+ * page's live run, its cap run, G1's and G2's runs), the run page's rerun of research, and G1's
  * re-fetch, regenerate and the regenerate sent elsewhere for the stale approve.
  */
-const RESEARCH_REPLAYS = 9;
-/** Director calls: the run page's live run after gate 1, its cap run once raised, G1's run. */
-const DIRECTOR_REPLAYS = 3;
+const RESEARCH_REPLAYS = 10;
+/** Director calls: the run page's live run after gate 1, its cap run once raised, G1's and G2's runs. */
+const DIRECTOR_REPLAYS = 4;
 
 /**
  * The worker's recordings: the topic's, each Researcher and Director answer repeated once per
@@ -200,6 +204,13 @@ async function screenshots(page: Page, runs: readonly RunDto[]): Promise<void> {
   await page.getByTestId('live-state').filter({ hasText: 'live' }).waitFor();
   await shot(page, 'runs');
   await runShot(page, runs.find((r) => r.waitingGate === 'research') ?? runs[0], 'run-page');
+  const atG2 = runs.find((r) => r.waitingGate === 'beat_sheet');
+  if (atG2) {
+    await page.goto(`${BASE}/runs/${atG2.id}/gates/beat_sheet`);
+    await page.getByTestId('beat-sheet-gate').waitFor();
+    await shot(page, 'g2', false);
+    await tallShot(page, 'g2-full');
+  }
   const atG1 = runs.find((r) => r.waitingGate === 'research');
   if (atG1) {
     await page.goto(`${BASE}/runs/${atG1.id}/gates/research`);
@@ -512,14 +523,18 @@ async function runPageCapCheck(page: Page, runs: readonly RunDto[]): Promise<voi
   check(await neverReloaded(page), 'the run page never reloaded');
 }
 
-const gateOf = (runId: number) =>
-  api(`/runs/${runId}/gates/research`, (b) => GateDtoSchema.parse(b));
+const gateOf = (runId: number, gateId: 'research' | 'beat_sheet' = 'research') =>
+  api(`/runs/${runId}/gates/${gateId}`, (b) => GateDtoSchema.parse(b));
 
-/** Polls the API until gate 1 waits again on a subject other than `subjectId`. */
-async function waitForNewSubject(runId: number, subjectId: number): Promise<GateDto | null> {
+/** Polls the API until a gate (gate 1 by default) waits again on a subject other than `subjectId`. */
+async function waitForNewSubject(
+  runId: number,
+  subjectId: number,
+  gateId: 'research' | 'beat_sheet' = 'research',
+): Promise<GateDto | null> {
   const deadline = Date.now() + LIVE_TIMEOUT_MS;
   while (Date.now() < deadline) {
-    const gate = await gateOf(runId);
+    const gate = await gateOf(runId, gateId);
     if (gate.waiting && gate.subject && gate.subject.id !== subjectId) return gate;
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
@@ -559,12 +574,7 @@ async function regenerateFromPage(
 
 /** The job types a run queued, in order, from the scratch DB. */
 function jobTypes(runId: number): string[] {
-  const db = openDatabase(dbPathFor(scratch));
-  try {
-    return listRunJobs(db, runId).map((j) => j.type);
-  } finally {
-    closeDatabase(db);
-  }
+  return withScratchDb((db) => listRunJobs(db, runId).map((j) => j.type));
 }
 
 const FEEDBACK_HEADING = '## FEEDBACK';
@@ -692,6 +702,96 @@ async function researchGateCheck(page: Page, runs: readonly RunDto[]): Promise<v
   check(await neverReloaded(page), 'the run and gate pages never reloaded');
 }
 
+/** Reads the scratch DB once: whether a step is the user's, and the newest script's plan step. */
+function withScratchDb<T>(read: (db: ReturnType<typeof openDatabase>) => T): T {
+  const db = openDatabase(dbPathFor(scratch));
+  try {
+    return read(db);
+  } finally {
+    closeDatabase(db);
+  }
+}
+
+/** Polls the scratch DB until the run's Scriptwriter step is done; its plan step id, or null. */
+async function scriptPlanStep(runId: number): Promise<number | null> {
+  const deadline = Date.now() + LIVE_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    const step = withScratchDb((db) => latestScript(db, scratch, runId)?.input.directStepId);
+    if (step !== undefined) return step;
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  return null;
+}
+
+const G2_INTENT_TAIL = ' Keep the viewer on one example.';
+
+/**
+ * G2 (U4), with the page never reloaded: a run waits at gate 2 and the run page's banner opens
+ * it; the second beat's intent and the third's seconds are edited on their cards and saved as
+ * one edit, which the gate then reviews as the user's step; approving it sends the run on, and
+ * the Scriptwriter writes from that plan. The run is then cancelled (the next step is TTS).
+ */
+async function beatSheetGateCheck(page: Page, runs: readonly RunDto[]): Promise<void> {
+  console.log('G2 beat sheet (live, no reload):');
+  const run = await startRunViaApi(runs, {
+    autoApprove: { research: true, beat_sheet: false, scenes: false, draft: false },
+  });
+  await openLive(page, run.id);
+  const seen: string[] = [];
+  const reached = await watchText(page, '[data-testid="run-activity"]', seen, (t) =>
+    t.includes('waiting at G2'),
+  );
+  await page.getByTestId('open-gate').click();
+  await page.getByTestId('beat-sheet-gate').waitFor();
+  const cards = await page.getByTestId('beat-card').count();
+  check(reached && cards > 0, `run ${run.id}'s banner opened G2: ${cards} beat cards`);
+
+  const before = await api(`/runs/${run.id}/gates/beat_sheet`, (b) => GateDtoSchema.parse(b));
+  if (before.content?.gate !== 'beat_sheet') throw new Error('G2 has no plan');
+  const [, second, third] = before.content.plan.story.beats;
+  const intent = `${second!.intent}${G2_INTENT_TAIL}`;
+  await page.locator(`[data-beat-id="${second!.id}"] [data-testid="beat-intent"]`).fill(intent);
+  await page
+    .locator(`[data-beat-id="${third!.id}"] [data-testid="beat-seconds"]`)
+    .fill(String(third!.targetSec + 1));
+  const waiting = (await page.getByTestId('inline-edit-bar').textContent()) ?? '';
+  check(waiting.includes('2 beats changed'), 'two card edits wait in the save bar');
+  await shot(page, 'g2-editing', false);
+  await page.getByTestId('inline-save').click();
+  const saved = await waitForNewSubject(run.id, before.subject!.id, 'beat_sheet');
+  const userStep = saved
+    ? withScratchDb((db) => getRunStep(db, saved.subject!.id)?.createdBy)
+    : undefined;
+  const plan = saved?.content?.gate === 'beat_sheet' ? saved.content.plan : null;
+  await page
+    .getByTestId('gate-subject')
+    .filter({ hasText: `step #${saved?.subject?.id ?? 0}` })
+    .waitFor({ timeout: 10_000 })
+    .catch(() => undefined);
+  const shown = await page
+    .locator(`[data-beat-id="${second!.id}"] [data-testid="beat-intent"]`)
+    .inputValue();
+  const bar = await page.getByTestId('inline-edit-bar').count();
+  check(
+    userStep === 'user' &&
+      plan?.story.beats[1]?.intent === intent &&
+      plan.story.beats[2]?.targetSec === third!.targetSec + 1 &&
+      shown === intent &&
+      bar === 0,
+    `the edit is the user's plan (step #${saved?.subject?.id ?? '?'}), and the gate reviews it`,
+  );
+  await shot(page, 'g2-saved', false);
+
+  await page.getByTestId('approve').click();
+  const scriptFrom = await scriptPlanStep(run.id);
+  check(
+    scriptFrom !== null && scriptFrom === saved?.subject?.id,
+    `approved, the run carried on: the Scriptwriter wrote from step #${scriptFrom ?? '?'}`,
+  );
+  await api(`/runs/${run.id}/cancel`, (b) => b, { method: 'POST' });
+  check(await neverReloaded(page), 'the run and gate pages never reloaded');
+}
+
 /** A raw request to the server's own port, with exactly these headers. */
 function rawStatus(path: string, headers: Record<string, string>): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -742,6 +842,7 @@ async function main(): Promise<number> {
     await runPageLiveCheck(page, runs);
     await runPageCapCheck(page, runs);
     await researchGateCheck(page, runs);
+    await beatSheetGateCheck(page, runs);
     await localOnlyCheck();
   } finally {
     await browser.close();

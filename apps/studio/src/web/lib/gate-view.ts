@@ -53,10 +53,11 @@ export function rulesInEffect(rules: readonly MemoryRuleDto[], gate: GateId): Me
 /**
  * The page element a finding's path points at: `item-<list>-<n>` for an item of a list
  * (`$.openQuestions[5].question` → `item-openQuestions-5`), `item-<key>` for a section
- * (`$.facts`, `$.mechanism.steps[1]`); null for the whole subject (`$`).
+ * (`$.facts`, `$.mechanism.steps[1]`); null for the whole subject (`$`). A plan's story layer
+ * is read through: `$.story.beats[3].intent` → `item-beats-3`.
  */
 export function issueAnchorId(path: string): string | null {
-  const match = /^\$\.([A-Za-z]+)(?:\[(\d+)\])?/.exec(path);
+  const match = /^\$\.(?:story\.)?([A-Za-z]+)(?:\[(\d+)\])?/.exec(path);
   if (!match) return null;
   const [, key, index] = match;
   return index === undefined ? `item-${key}` : `item-${key}-${index}`;
@@ -95,6 +96,7 @@ export interface RegenerateOption {
 /** What the action bar's Regenerate can rerun at a gate (a source's re-fetch is per row). */
 const REGENERATE_OPTIONS: Partial<Record<GateId, readonly RegenerateOption[]>> = {
   research: [{ target: 'researcher', label: 'Regenerate the Researcher' }],
+  beat_sheet: [{ target: 'director', label: 'Regenerate the Director' }],
 };
 
 export function regenerateOptions(gate: GateId): readonly RegenerateOption[] {
@@ -103,7 +105,6 @@ export function regenerateOptions(gate: GateId): readonly RegenerateOption[] {
 
 /** The gate views not built yet: the Phase 1D step that builds each. */
 const PLANNED_GATE_VIEWS: Partial<Record<GateId, string>> = {
-  beat_sheet: 'U4 (G2)',
   scenes: 'U5',
   draft: 'U6',
 };

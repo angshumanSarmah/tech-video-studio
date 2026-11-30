@@ -61,6 +61,9 @@ describe('the gate frame', () => {
     expect(issueAnchorId('$.facts[2]')).toBe('item-facts-2');
     expect(issueAnchorId('$.facts')).toBe('item-facts');
     expect(issueAnchorId('$.mechanism.steps[1].text')).toBe('item-mechanism');
+    expect(issueAnchorId('$.story.beats[3].intent')).toBe('item-beats-3');
+    expect(issueAnchorId('$.story.plantedQuestion')).toBe('item-plantedQuestion');
+    expect(issueAnchorId('$.parts[1].beatIds')).toBe('item-parts-1');
     expect(issueAnchorId('$')).toBeNull();
   });
 
@@ -115,6 +118,7 @@ describe('the gate frame', () => {
 
   it('says which gate views are still to come', () => {
     expect(plannedGateView('research')).toBeNull();
-    expect(plannedGateView('beat_sheet')).toBe('U4 (G2)');
+    expect(plannedGateView('beat_sheet')).toBeNull();
+    expect(plannedGateView('scenes')).toBe('U5');
   });
 });

@@ -2,6 +2,7 @@ import {
   resolveRunSettings,
   SettingsSchema,
   type EventDto,
+  type DirectorPlan,
   type GateDto,
   type ResearchNotes,
   type ResearchSourceStat,
@@ -327,6 +328,85 @@ export function makeResearchGate(overrides: Partial<GateDto> = {}, subjectId = 3
     stills: [],
     draftPath: null,
     cost: { totalUsd: 0.012, byRole: [{ role: 'researcher', costUsd: 0.012, calls: 1 }] },
+    ...overrides,
+  };
+}
+
+const planBeat = (id: string, chapterId: string, targetSec: number, extra: object = {}) => ({
+  id,
+  chapterId,
+  intent: `The viewer sees step ${id} of the invented queue.`,
+  targetSec,
+  factIds: [],
+  continuesPrevious: false,
+  suggestedPatternIds: [],
+  exampleNumbers: false,
+  newTerms: [],
+  ...extra,
+});
+
+/** A beat sheet: two chapters, four beats, a planted question b1 → b3, two backlog requests. */
+export function makeBeatSheetPlan(): DirectorPlan {
+  return {
+    meta: {
+      title: 'How an invented queue hands out jobs',
+      topicClass: 'internals',
+      format: 'full',
+      targetLengthSec: 60,
+    },
+    story: {
+      devices: ['planted_question', 'failure_before_fix'],
+      hook: { kind: 'problem' },
+      runningExample: 'One upload waits for a free worker.',
+      chapters: [
+        { id: 'ch1', title: 'The wait', question: 'Why does a job wait?' },
+        { id: 'ch2', title: 'The hand-off' },
+      ],
+      beats: [
+        planBeat('b1', 'ch1', 15, { device: 'planted_question', hookNumberIds: ['num-1'] }),
+        planBeat('b2', 'ch1', 15, { suggestedPatternIds: ['request_flow'], factIds: ['fact-2'] }),
+        planBeat('b3', 'ch2', 15, { continuesPrevious: true }),
+        planBeat('b4', 'ch2', 15, { layoutMode: 'pipeline' }),
+      ],
+      plantedQuestion: { text: 'Who gets the job first?', beatId: 'b1', payoffBeatId: 'b3' },
+      ending: {
+        kind: 'spec_card_ending',
+        cta: 'Follow for the next one',
+        specCard: { lines: ['One queue', 'Oldest first', 'Timeout returns'] },
+      },
+      missingPrimitiveRequests: [
+        {
+          name: 'conveyor_belt',
+          description: 'Jobs moving on a belt.',
+          fallbackUsed: 'request_flow',
+        },
+        {
+          name: 'ticket_roll',
+          description: 'A roll of numbered tickets.',
+          fallbackUsed: 'stat_card',
+        },
+      ],
+    },
+  };
+}
+
+/** Gate 2 waiting on `makeBeatSheetPlan`, subject step `subjectId`: two advisory findings. */
+export function makeBeatSheetGate(overrides: Partial<GateDto> = {}, subjectId = 5): GateDto {
+  return {
+    ...makeResearchGate({}, subjectId),
+    gate: 'beat_sheet',
+    content: { gate: 'beat_sheet', plan: makeBeatSheetPlan() },
+    blocking: [],
+    blockingIssues: [],
+    warnings: [
+      {
+        path: '$.story.beats[1].factIds',
+        code: 'off_angle',
+        message: 'Every research id this beat cites is off the angle.',
+      },
+      { path: '$.meta.title', code: 'topic_similar', message: 'Close to an earlier topic.' },
+    ],
+    cost: { totalUsd: 0.03, byRole: [{ role: 'director', costUsd: 0.018, calls: 1 }] },
     ...overrides,
   };
 }

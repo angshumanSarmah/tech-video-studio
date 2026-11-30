@@ -10,6 +10,7 @@ import {
 import { computed, ref, shallowRef, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import ConflictNotice from '#web/components/ConflictNotice.vue';
+import BeatSheetGate from '#web/components/gate/BeatSheetGate.vue';
 import GateDecisionPanel from '#web/components/gate/GateDecisionPanel.vue';
 import GateFindings from '#web/components/gate/GateFindings.vue';
 import GateHeader from '#web/components/gate/GateHeader.vue';
@@ -18,13 +19,13 @@ import ResearchGate from '#web/components/gate/ResearchGate.vue';
 import RulesInEffect from '#web/components/gate/RulesInEffect.vue';
 import PageHeader from '#web/components/PageHeader.vue';
 import RunBanner from '#web/components/RunBanner.vue';
+import { useGateDraft } from '#web/composables/useGateDraft.ts';
 import { useLiveRefresh } from '#web/composables/useLiveRefresh.ts';
 import { ApiRequestError, errorMessage } from '#web/http/client.ts';
 import type { EventStreamFilter } from '#web/http/events.ts';
 import { decideGate, getGate } from '#web/http/gates.ts';
 import { getRun } from '#web/http/runs.ts';
 import { conflictMessage } from '#web/lib/api-errors.ts';
-import { clearDraft, isEmptyDraft, loadDraft, saveDraft } from '#web/lib/gate-drafts.ts';
 import {
   decisionLine,
   editableSubject,
@@ -40,8 +41,8 @@ import { runBanner } from '#web/lib/run-page.ts';
 /**
  * A gate review (Phase 1D U4): the shared frame (header; blocking reasons, then warnings; the
  * gate's body; notes with "Also propose a style rule"; Approve, Edit as JSON, Regenerate,
- * Reject; rules in effect; proposal cards) around each gate's own view. G1 is built here; the
- * other gates show where they are planned. What the reviewer types is kept per run and gate
+ * Reject; rules in effect; proposal cards) around each gate's own view: G1 research and G2
+ * beat sheet (its card edits saved as one gate edit); G3 and G4 show where they are planned. What the reviewer types is kept per run and gate
  * (`gate-drafts.ts`) through reloads and 409s. One SSE stream for the video reloads the gate.
  */
 const route = useRoute();
@@ -56,12 +57,8 @@ const run = shallowRef<RunDetailDto | null>(null);
 const loadError = ref<string | null>(null);
 const filter = ref<EventStreamFilter | null>(null);
 
-const notes = ref('');
-const proposeRule = ref(false);
-const json = ref<string | null>(null);
-/** The subject the draft was written on (an edit names it, so a stale one is a 409). */
-const draftSubjectId = ref<number | null>(null);
-let restored = false;
+const draft = useGateDraft(runId, gateId, () => gate.value?.subject?.id ?? null);
+const { notes, proposeRule, json, beats: beatEdits } = draft;
 
 const busy = ref(false);
 const actionError = ref<unknown>(null);
@@ -84,20 +81,10 @@ async function load() {
       videoId: loadedRun.parentRunId ?? loadedRun.id,
       after: loadedRun.lastEventId,
     };
-    restoreDraft(id, which);
+    draft.restore();
   } catch (e) {
     loadError.value = errorMessage(e);
   }
-}
-
-function restoreDraft(id: number, which: GateId) {
-  if (restored) return;
-  restored = true;
-  const draft = loadDraft(id, which);
-  notes.value = draft.notes;
-  proposeRule.value = draft.proposeRule;
-  json.value = draft.json;
-  draftSubjectId.value = draft.subjectId;
 }
 
 watch(
@@ -106,7 +93,7 @@ watch(
     gate.value = null;
     run.value = null;
     filter.value = null;
-    restored = false;
+    draft.forget();
     proposals.value = [];
     void load();
   },
@@ -114,40 +101,19 @@ watch(
 );
 useLiveRefresh(filter, load);
 
-watch([notes, proposeRule, json], () => {
-  if (!restored || !gateId.value) return;
-  const draft = {
-    subjectId: draftSubjectId.value,
-    notes: notes.value,
-    proposeRule: proposeRule.value,
-    json: json.value,
-  };
-  if (isEmptyDraft(draft)) draftSubjectId.value = null;
-  else draftSubjectId.value ??= gate.value?.subject?.id ?? null;
-  saveDraft(runId.value, gateId.value, { ...draft, subjectId: draftSubjectId.value });
-});
-
 const canAct = computed(() => gate.value?.waiting === true && gate.value.subject !== null);
 const banner = computed(() => (run.value ? runBanner(run.value) : null));
 const regenerate = computed(() => (gateId.value ? regenerateOptions(gateId.value) : []));
 /** The draft was written on another subject than the one shown now. */
 const staleDraft = computed(() => {
   const shown = gate.value?.subject;
-  return draftSubjectId.value !== null && shown && draftSubjectId.value !== shown.id
-    ? { written: draftSubjectId.value, now: subjectLabel(shown) }
+  return draft.subjectId.value !== null && shown && draft.subjectId.value !== shown.id
+    ? { written: draft.subjectId.value, now: subjectLabel(shown) }
     : null;
 });
 const plainError = computed(() =>
   actionError.value && !conflictMessage(actionError.value) ? errorMessage(actionError.value) : null,
 );
-
-function resetDraft() {
-  notes.value = '';
-  proposeRule.value = false;
-  json.value = null;
-  draftSubjectId.value = null;
-  if (gateId.value) clearDraft(runId.value, gateId.value);
-}
 
 async function decide(body: GateDecisionRequest) {
   const which = gateId.value;
@@ -158,7 +124,6 @@ async function decide(body: GateDecisionRequest) {
   result.value = null;
   try {
     const response = await decideGate(runId.value, which, body);
-    resetDraft();
     issues.value = response.issues;
     result.value = decisionLine(body.action, response.run, response.saved);
     if (response.proposalJobId !== null) {
@@ -167,7 +132,9 @@ async function decide(body: GateDecisionRequest) {
         { jobId: response.proposalJobId, eventId: response.eventId },
       ];
     }
+    // Reload first, then clear: cleared edits over the old plan would flash its values back.
     await load();
+    draft.reset();
   } catch (e) {
     actionError.value = e;
     if (e instanceof ApiRequestError) issues.value = e.body?.error.issues ?? [];
@@ -211,12 +178,12 @@ function refetch(sourceId: number) {
 function openEdit() {
   const content = gate.value?.content;
   if (!content || !gate.value?.subject) return;
-  draftSubjectId.value = gate.value.subject.id;
+  draft.startOn(gate.value.subject.id);
   json.value = formatJsonDraft(editableSubject(content));
 }
 
 function saveEdit(content: unknown) {
-  const subjectId = draftSubjectId.value ?? gate.value?.subject?.id;
+  const subjectId = draft.subjectId.value ?? gate.value?.subject?.id;
   if (subjectId === undefined) return;
   void decide({
     action: 'edit',
@@ -275,6 +242,17 @@ function saveEdit(content: unknown) {
             :can-act="canAct"
             :busy="busy"
             @refetch="refetch"
+          />
+          <BeatSheetGate
+            v-else-if="gate.content?.gate === 'beat_sheet'"
+            v-model:edits="beatEdits"
+            :content="gate.content"
+            :run="run"
+            :blocking="gate.blockingIssues"
+            :warnings="gate.warnings"
+            :can-act="canAct"
+            :busy="busy"
+            @save="saveEdit"
           />
           <p v-else-if="!gate.content" class="text-sm text-ink-faint">Nothing to review yet.</p>
         </div>

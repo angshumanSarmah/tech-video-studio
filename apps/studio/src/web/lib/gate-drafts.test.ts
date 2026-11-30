@@ -11,7 +11,13 @@ function memoryStore() {
   };
 }
 
-const draft = { subjectId: 3, notes: 'Keep the timeout numbers', proposeRule: true, json: null };
+const draft = {
+  subjectId: 3,
+  notes: 'Keep the timeout numbers',
+  proposeRule: true,
+  json: null,
+  beats: {},
+};
 
 describe('gate drafts', () => {
   it('keeps a draft per run and gate, with the subject it was written on', () => {
@@ -34,6 +40,7 @@ describe('gate drafts', () => {
 
   it('keeps an open JSON edit even without notes', () => {
     expect(isEmptyDraft({ ...EMPTY_DRAFT, json: '{}' })).toBe(false);
+    expect(isEmptyDraft({ ...EMPTY_DRAFT, beats: { b2: { targetSec: 9 } } })).toBe(false);
     expect(isEmptyDraft(EMPTY_DRAFT)).toBe(true);
   });
 
@@ -52,7 +59,7 @@ describe('gate drafts', () => {
     expect(loadDraft(1, 'research', throwing)).toEqual(EMPTY_DRAFT);
     expect(() => saveDraft(1, 'research', draft, throwing)).not.toThrow();
     const junk = memoryStore();
-    junk.setItem('gate-draft:1:research', '{"notes": 5, "json": true}');
+    junk.setItem('gate-draft:1:research', '{"notes": 5, "json": true, "beats": [1]}');
     expect(loadDraft(1, 'research', junk)).toEqual(EMPTY_DRAFT);
     expect(loadDraft(1, 'research', null)).toEqual(EMPTY_DRAFT);
   });

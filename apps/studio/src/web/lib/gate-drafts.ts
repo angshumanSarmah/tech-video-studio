@@ -1,7 +1,8 @@
-import type { GateId } from '@explainer-studio/shared';
+import { BeatEditsSchema, type BeatEdits, type GateId } from '@explainer-studio/shared';
 
 /**
- * What a reviewer typed at a gate (notes, the propose-rule tick, a JSON edit), kept in
+ * What a reviewer typed at a gate (notes, the propose-rule tick, a JSON edit, G2's unsaved card
+ * edits), kept in
  * sessionStorage per run and gate (Phase 1D U4), so a reload, a 409 or a subject that moved on
  * never loses it. It records the subject it was written on: when the gate now reviews another
  * one, the page says so and keeps the text. Cleared once a decision is accepted. Storage can be
@@ -15,6 +16,8 @@ export interface GateDraft {
   readonly proposeRule: boolean;
   /** The JSON edit box's text, or null when it is closed. */
   readonly json: string | null;
+  /** G2's inline card edits not saved yet, by beat id. */
+  readonly beats: BeatEdits;
 }
 
 export const EMPTY_DRAFT: GateDraft = {
@@ -22,6 +25,7 @@ export const EMPTY_DRAFT: GateDraft = {
   notes: '',
   proposeRule: false,
   json: null,
+  beats: {},
 };
 
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -36,9 +40,9 @@ function session(): Store | null {
   }
 }
 
-/** Nothing typed: no notes, no JSON edit open. */
+/** Nothing typed: no notes, no JSON edit open, no card edited. */
 export function isEmptyDraft(draft: GateDraft): boolean {
-  return draft.notes.trim() === '' && draft.json === null;
+  return draft.notes.trim() === '' && draft.json === null && Object.keys(draft.beats).length === 0;
 }
 
 export function loadDraft(runId: number, gate: GateId, store = session()): GateDraft {
@@ -74,5 +78,6 @@ function parseDraft(value: unknown): GateDraft {
     notes: typeof v['notes'] === 'string' ? v['notes'] : '',
     proposeRule: v['proposeRule'] === true,
     json: typeof v['json'] === 'string' ? v['json'] : null,
+    beats: BeatEditsSchema.safeParse(v['beats']).data ?? {},
   };
 }

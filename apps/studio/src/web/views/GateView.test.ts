@@ -1,4 +1,4 @@
-import type { GateDto, MemoryRuleDto } from '@explainer-studio/shared';
+import { applyBeatEdits, type GateDto, type MemoryRuleDto } from '@explainer-studio/shared';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { createPinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,6 +9,8 @@ import {
   FakeEventSource,
   installFakeEventSource,
   makeEvent,
+  makeBeatSheetGate,
+  makeBeatSheetPlan,
   makeResearchGate,
   makeRunDetail,
   stubFetch,
@@ -313,10 +315,166 @@ describe('GateView at G1', () => {
   });
 });
 
-it('the other gates show where their views are planned', async () => {
-  api([makeResearchGate()]);
-  const wrapper = await mountGate('beat_sheet');
+it('the gates still to come show where their views are planned', async () => {
+  stubFetch({ 'GET /api/worker': WORKER, 'GET /api/runs/1': RUN });
+  const wrapper = await mountGate('scenes');
   expect(wrapper.get('[data-testid="placeholder"]').text()).toBe(
-    'The G2 beat sheet view is not built yet: planned in U4 (G2).',
+    'The G3 scenes view is not built yet: planned in U5.',
   );
+});
+
+const G2_URL = '/api/runs/1/gates/beat_sheet';
+const AT_G2 = makeRunDetail({
+  status: 'awaiting_review',
+  pipelineStep: 'gate_beat_sheet',
+  waitingGate: 'beat_sheet',
+});
+
+function g2Api(extra: Record<string, unknown> = {}) {
+  return stubFetch({
+    'GET /api/worker': WORKER,
+    'GET /api/runs/1': AT_G2,
+    [`GET ${G2_URL}`]: makeBeatSheetGate(),
+    'GET /api/memory/rules?status=active': { items: [] },
+    ...extra,
+  });
+}
+
+async function mountBeatSheet(): Promise<VueWrapper> {
+  const wrapper = await mountGate('beat_sheet');
+  await vi.waitFor(() =>
+    expect(wrapper.find('[data-testid="beat-sheet-gate"]').exists()).toBe(true),
+  );
+  return wrapper;
+}
+
+const card = (wrapper: VueWrapper, id: string) => wrapper.get(`[data-beat-id="${id}"]`);
+
+describe('GateView at G2', () => {
+  it('shows chapters and beats as cards, with the question, requests and findings on them', async () => {
+    g2Api();
+    const wrapper = await mountBeatSheet();
+
+    expect(wrapper.get('[data-testid="gate-label"]').text()).toBe('G2 beat sheet');
+    expect(wrapper.findAll('[data-testid="plan-chapter"]')).toHaveLength(2);
+    expect(
+      wrapper.findAll('[data-testid="beat-card"]').map((c) => c.attributes('data-beat-id')),
+    ).toEqual(['b1', 'b2', 'b3', 'b4']);
+    expect(wrapper.get('[data-testid="planted-question"]').text()).toContain(
+      'asked in b1 · answered in b3',
+    );
+    const roles = (id: string) =>
+      card(wrapper, id)
+        .findAll('[data-testid="beat-role"]')
+        .map((r) => r.text());
+    expect(roles('b1')).toEqual(['hook', 'plants the question']);
+    expect(roles('b3')).toEqual(['pays off the question', 'continues the board']);
+    expect(card(wrapper, 'b2').get('[data-testid="beat-request"]').text()).toContain(
+      'conveyor_belt',
+    );
+    expect(wrapper.get('[data-testid="unplaced-requests"]').text()).toContain('ticket_roll');
+    expect(wrapper.get('[data-testid="video-length"]').text()).toBe('60 s planned · target 60 s');
+    expect(wrapper.get('[data-testid="length-rule"]').text()).toBe('run length 45–150 s');
+
+    // A finding naming a beat sits on its card too; one naming the title only in the band.
+    const onCards = wrapper.findAll('[data-testid="beat-issue"]');
+    expect(onCards.map((i) => [i.attributes('data-code'), i.attributes('data-severity')])).toEqual([
+      ['off_angle', 'warning'],
+    ]);
+    expect(card(wrapper, 'b2').find('[data-testid="beat-issue"]').exists()).toBe(true);
+    expect(
+      wrapper.findAll('[data-testid="warning-issue"]').map((w) => w.attributes('data-code')),
+    ).toEqual(['off_angle', 'topic_similar']);
+  });
+
+  it('saves intent and seconds edits as one gate edit of the whole plan', async () => {
+    const fetchMock = g2Api({
+      [`POST ${G2_URL}`]: () =>
+        decided({
+          run: { status: 'awaiting_review', step: 'gate_beat_sheet' },
+          saved: { kind: 'step', id: 6 },
+        }),
+    });
+    const wrapper = await mountBeatSheet();
+    expect(wrapper.find('[data-testid="inline-edit-bar"]').exists()).toBe(false);
+
+    await card(wrapper, 'b2')
+      .get('[data-testid="beat-intent"]')
+      .setValue('The viewer sees a job wait.');
+    await card(wrapper, 'b3').get('[data-testid="beat-seconds"]').setValue('18');
+    expect(wrapper.get('[data-testid="inline-edit-bar"]').text()).toContain('2 beats changed');
+    expect(wrapper.get('[data-testid="video-length"]').text()).toBe('63 s planned · target 60 s');
+    expect(sessionStorage.getItem('gate-draft:1:beat_sheet')).toContain('"targetSec":18');
+
+    await wrapper.get('[data-testid="gate-notes"]').setValue('Tighter middle.');
+    await wrapper.get('[data-testid="inline-save"]').trigger('click');
+    await flushPromises();
+    const expected = applyBeatEdits(makeBeatSheetPlan(), {
+      b2: { intent: 'The viewer sees a job wait.' },
+      b3: { targetSec: 18 },
+    });
+    expect(sent(fetchMock, `POST ${G2_URL}`)).toEqual([
+      { action: 'edit', subjectId: 5, content: expected, notes: 'Tighter middle.' },
+    ]);
+    expect(expected.meta.targetLengthSec).toBe(63);
+    expect(wrapper.get('[data-testid="decision-result"]').text()).toBe(
+      'Saved your edit as step #6: the run is awaiting review at gate beat sheet.',
+    );
+    expect(wrapper.find('[data-testid="inline-edit-bar"]').exists()).toBe(false);
+    expect(sessionStorage.getItem('gate-draft:1:beat_sheet')).toBeNull();
+  });
+
+  it('keeps the card edits through a 409', async () => {
+    g2Api({
+      [`POST ${G2_URL}`]: () => conflict('The beat_sheet gate reviews 7 now, not 5: reload it.'),
+    });
+    const wrapper = await mountBeatSheet();
+    await card(wrapper, 'b4').get('[data-testid="beat-seconds"]').setValue('12');
+    await wrapper.get('[data-testid="inline-save"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.get('[data-testid="conflict-notice"]').text()).toContain('reviews 7 now');
+    expect(wrapper.get('[data-testid="inline-edit-bar"]').text()).toContain('1 beat changed');
+    expect(
+      (card(wrapper, 'b4').get('[data-testid="beat-seconds"]').element as HTMLInputElement).value,
+    ).toBe('12');
+  });
+
+  it('regenerates the Director with the feedback, and lists the rules reaching it', async () => {
+    const rule = (id: number, scope: string) => ({
+      id,
+      scope,
+      text: `Rule ${id}`,
+      status: 'active',
+      note: null,
+      reason: null,
+      sourceRunId: null,
+      sourceGate: null,
+      sourceEventId: null,
+      createdAt: '2026-11-18T10:00:00.000Z',
+      updatedAt: '2026-11-18T10:00:00.000Z',
+    });
+    const fetchMock = g2Api({
+      'GET /api/memory/rules?status=active': { items: [rule(1, 'director'), rule(2, 'generator')] },
+      [`POST ${G2_URL}`]: () => decided({ run: { status: 'running', step: 'direct' } }),
+    });
+    const wrapper = await mountBeatSheet();
+    await vi.waitFor(() =>
+      expect(wrapper.findAll('[data-testid="rule-in-effect"]').map((r) => r.text())).toEqual([
+        'directorRule 1',
+      ]),
+    );
+    await wrapper.get('[data-testid="gate-notes"]').setValue('Open on the failure.');
+    await wrapper.get('[data-testid="regenerate-director"]').trigger('click');
+    await flushPromises();
+    expect(sent(fetchMock, `POST ${G2_URL}`)).toEqual([
+      { action: 'regenerate', target: 'director', feedback: 'Open on the failure.' },
+    ]);
+  });
+
+  it('shows the cards read-only once the run has left the gate', async () => {
+    g2Api({ [`GET ${G2_URL}`]: makeBeatSheetGate({ waiting: false, status: 'approved' }) });
+    const wrapper = await mountBeatSheet();
+    expect(wrapper.find('[data-testid="beat-intent"]').exists()).toBe(false);
+    expect(card(wrapper, 'b1').get('[data-testid="beat-seconds-text"]').text()).toBe('15');
+  });
 });

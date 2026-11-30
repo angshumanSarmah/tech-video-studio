@@ -1829,11 +1829,13 @@ src/web/
   `run`, prices and render presets folded), sources, parts, `RunControls` (cancel, asked once
   more in the page; Advanced: rerun from an allowed step, `only`, and the refusals by reason).
 - **Gate page** (`GateView`, `/runs/:id/gates/:gate`, U4): the shared frame, then each gate's
-  body (G1 `ResearchGate`; G2-G4 say where they are planned, `plannedGateView`). Frame
+  body (G1 `ResearchGate`, G2 `BeatSheetGate`; G3 and G4 say where they are planned,
+  `plannedGateView`). Frame
   (`components/gate/`, `lib/gate-view.ts`): `GateHeader` (run, gate, subject, state, cost per
   role), `RunBanner` for a paused, failed or cancelled run, `GateFindings` (blocking reasons
   from `blockingIssues`, then warnings in `orderedWarnings` order; a path jumps to its item,
-  `issueAnchorId`: items carry `item-<list>-<n>` ids), `GateDecisionPanel` (notes, sent as
+  `issueAnchorId`: items carry `item-<list>-<n>` ids; a plan's `$.story.` is read through, so
+  `$.story.beats[3]` is `item-beats-3`), `GateDecisionPanel` (notes, sent as
   `notes` or a regenerate's `feedback`, `noteFields`; "Also propose a style rule"; Approve,
   Edit (JSON), Regenerate (`regenerateOptions`), Reject asked once more; `JsonEditBox`: the
   whole subject, `editableSubject`, parsed as typed with the broken line and column from
@@ -1843,16 +1845,30 @@ src/web/
   decision's event, with Accept, Edit and Reject, or the Analyst's "No rule" log line;
   `lib/proposal.ts`), `RulesInEffect` (active rules reaching the gate's agents,
   `rulesInEffect`; none reach the Researcher). What the reviewer types is kept in
-  sessionStorage per run and gate with the subject it was written on (`lib/gate-drafts.ts`), so
+  sessionStorage per run and gate with the subject it was written on (`lib/gate-drafts.ts`,
+  `composables/useGateDraft.ts`; G2's unsaved card edits too), so
   a 409, a reload or a subject that moved on never loses it (the page says when the gate now
   reviews another subject); an edit names that subject, so a stale one is a 409; a decision
-  that goes through clears it. One `useLiveRefresh({ videoId })` stream reloads gate and run.
+  that goes through clears it once the gate has reloaded (cleared first, the old values would
+  flash back). One `useLiveRefresh({ videoId })` stream reloads gate and run.
   G1 (`ResearchGate`, `lib/research-gate.ts`): `ResearchSources` (origin, kind, status, fetch
   date, characters and substance, chunks sent / total and what the budget left out, THIN with
   why, the extracted text, Re-fetch: `regenerate` `target: source` with the note as feedback),
   open questions (a disagreement names its numbers), facts and numbers grouped by the source
   of their first citation (`groupBySource`), mechanism, glossary, analogies and the rest; each
   cited chunk opens with its text and source link (`CitedChunks`).
+  G2 (`BeatSheetGate`, `lib/beat-sheet.ts`): the plan at a glance (format, hook, devices, hero
+  metric, running example, the planted question and where it is asked and answered, rejected
+  alternative, ending), then each video (`planVideos`: the plan, or each part with its title
+  and idea) with planned seconds against its target (`lengthState`, the Director's ±10%) and the
+  run's rule (`lengthRule`: fixed length or range), its chapters and their beats as `BeatCard`s:
+  intent and seconds (editable while the run waits), device, layout, patterns, research ids,
+  new term, source, story roles (`beatRoles`: hook, plants / pays off the question, rejected /
+  chosen design, continues the board), the plan's missing-primitive requests on the beats that
+  suggest their `fallbackUsed` (`requestsByBeat`; the rest listed for the video) and the
+  findings whose path names the beat (`issuesByBeat`). Card edits are saved together as one
+  gate edit of the whole plan, `applyBeatEdits` (shared `director/beat-edits.ts`; a video's or
+  part's target follows its beats' seconds), with the note box's text as its notes.
 - **`ui:seed` / `ui:screens`** (studio scripts). `ui:seed [--data-dir]` builds a scratch data dir
   (default `<DATA_DIR>/ui/seed`; `scripts/ui-scratch.ts` refuses the real `DATA_DIR`, a folder
   above it, or a non-empty folder without its `.ui-seed-scratch` marker, before wiping) with
@@ -1876,10 +1892,12 @@ src/web/
   regenerate sent through the API while the page's gate reloads are answered with the old
   payload makes its approve a 409 that keeps the notes through Reload; an approve with "Also
   propose a style rule" whose card's rule is accepted; the Analyst replays its first recorded
-  answer), and
+  answer), drives G2 (`beatSheetGateCheck`: card edits to an intent and a beat's seconds saved
+  as the user's step, which the gate then reviews; approved, the Scriptwriter writes from it;
+  then cancelled before TTS, which the screens worker runs with real Kokoro), and
   checks the local-only refusals over the real socket; exit 1 on a failed check. Its worker
   replays its own recordings (`<scratch>/dry-run/screens/`: the Researcher's and the Director's
-  once per call the script causes (`RESEARCH_REPLAYS`, `DIRECTOR_REPLAYS`: raise them with a new
+  once per call the script causes, the Scriptwriter's and the Analyst's once (`RESEARCH_REPLAYS`, `DIRECTOR_REPLAYS`: raise them with a new
   check that causes calls), since a dry-run worker replays each recorded answer once).
   The app scrolls inside `<main>`, so a full-page screenshot is the viewport: scroll what a shot
   must show into view, or `tallShot` (the viewport grown to `<main>`'s content, then a plain
