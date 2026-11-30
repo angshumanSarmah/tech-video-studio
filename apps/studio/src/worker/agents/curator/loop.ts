@@ -1,6 +1,7 @@
 import {
   FIELD_OWNERS,
   REPAIRABLE_OWNERS,
+  reviewBadgeMessage,
   type CodeIssue,
   type CuratorIssue,
   type CuratorOwner,
@@ -164,7 +165,7 @@ export function gateBadges(
       code: i.category,
       severity: i.severity,
       owner: i.owner,
-      message: `${i.problem} Fix: ${i.fix}`,
+      message: reviewBadgeMessage(i),
       needsPlanChange: needsPlanChange(i.owner),
     })),
   ];

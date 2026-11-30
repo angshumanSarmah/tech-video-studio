@@ -1,4 +1,6 @@
 import {
+  specFromPlan,
+  VideoSpecShapeSchema,
   resolveRunSettings,
   SettingsSchema,
   type EventDto,
@@ -11,6 +13,7 @@ import {
   type RunDetailDto,
   type RunDto,
   type TimelineStep,
+  type VideoSpec,
   type WorkerStatusDto,
 } from '@explainer-studio/shared';
 import { vi } from 'vitest';
@@ -407,6 +410,82 @@ export function makeBeatSheetGate(overrides: Partial<GateDto> = {}, subjectId = 
       { path: '$.meta.title', code: 'topic_similar', message: 'Close to an earlier topic.' },
     ],
     cost: { totalUsd: 0.03, byRole: [{ role: 'director', costUsd: 0.018, calls: 1 }] },
+    ...overrides,
+  };
+}
+
+/** `makeBeatSheetPlan` as a timed-less spec with a script and boards: what G3 reviews. */
+export function makeScenesSpec(): VideoSpec {
+  const plan = makeBeatSheetPlan();
+  const spec = specFromPlan(plan, { id: 'queue-video', series: 'system-design', seriesNumber: 3 });
+  const ids = plan.story.beats.map((b) => b.id);
+  return VideoSpecShapeSchema.parse({
+    ...spec,
+    script: ids.map((beatId, i) => ({
+      beatId,
+      narration: `Beat ${i + 1} says one thing about the queue.`,
+      ...(i === 0 ? { headline: { text: 'A queue = a waiting line', semantic: 'concept' } } : {}),
+      tags: i === 1 ? [' Paris', 'worker'] : [],
+      statCards: i === 1 ? [{ value: '30 s', label: 'job timeout', sourceRef: 'num-1' }] : [],
+      ...(i === 1 ? { source: 'Invented queue docs' } : {}),
+    })),
+    scenes: ids.map((beatId) => ({ beatId, kind: 'board' })),
+  });
+}
+
+/**
+ * Gate 3 waiting on `makeScenesSpec` (spec v4, id `subjectId`): stills for b1-b3, a blocking
+ * review badge on b2 with its evidence and fix, an advisory code badge on b2 and one on the video.
+ */
+export function makeScenesGate(overrides: Partial<GateDto> = {}, subjectId = 9): GateDto {
+  return {
+    ...makeResearchGate({}, subjectId),
+    gate: 'scenes',
+    subject: { kind: 'spec_version', id: subjectId, version: 4 },
+    content: { gate: 'scenes', spec: makeScenesSpec() },
+    checks: [],
+    blocking: ['b2: label_on_wrong_element'],
+    blockingIssues: [],
+    warnings: [],
+    badges: [
+      {
+        beatId: 'b2',
+        source: 'review',
+        code: 'label_on_wrong_element',
+        severity: 'blocking',
+        owner: 'generator',
+        message: 'The tag sits on the wrong card. Fix: Pin it to the worker card.',
+        needsPlanChange: false,
+        evidence: [
+          { kind: 'label', elementId: 'tag-1', quote: 'worker' },
+          { kind: 'narration', quote: 'one thing about the queue' },
+        ],
+        fix: 'Pin it to the worker card.',
+      },
+      {
+        beatId: 'b2',
+        source: 'code',
+        code: 'focus_colour_off_focus',
+        severity: 'advisory',
+        owner: 'generator',
+        message: 'A focus-coloured card is dimmed the whole beat.',
+        needsPlanChange: false,
+      },
+      {
+        beatId: null,
+        source: 'code',
+        code: 'video_over_target',
+        severity: 'advisory',
+        owner: 'director',
+        message: 'The video runs 12% over its target.',
+        needsPlanChange: true,
+      },
+    ],
+    stills: ['b1', 'b2', 'b3'].map((beatId) => ({
+      beatId,
+      path: `runs/1/stills/${beatId}.png`,
+    })),
+    cost: { totalUsd: 0.2, byRole: [{ role: 'curator', costUsd: 0.05, calls: 2 }] },
     ...overrides,
   };
 }

@@ -32,11 +32,15 @@ export const FinalManifestSchema = z.strictObject({
 });
 export type FinalManifest = z.infer<typeof FinalManifestSchema>;
 
-/** `runs/<id>/stills/stills.json`: the version the stills show, and each beat's key frame. */
+/**
+ * `runs/<id>/stills/stills.json`: the version the stills show, each beat's key frame and its
+ * still's cache key (`stillKey`; absent in manifests from before the cache: every still renders).
+ */
 export const StillsManifestSchema = z.strictObject({
   source: SourceSchema,
   fps: z.number().int().positive(),
   frames: z.record(z.string(), z.number().int().min(0)),
+  keys: z.record(z.string(), z.string()).optional(),
 });
 export type StillsManifest = z.infer<typeof StillsManifestSchema>;
 

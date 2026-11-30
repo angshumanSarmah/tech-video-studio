@@ -1,4 +1,9 @@
-import { applyBeatEdits, type GateDto, type MemoryRuleDto } from '@explainer-studio/shared';
+import {
+  applyBeatEdits,
+  applyScriptEdits,
+  type GateDto,
+  type MemoryRuleDto,
+} from '@explainer-studio/shared';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { createPinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,6 +18,8 @@ import {
   makeBeatSheetPlan,
   makeResearchGate,
   makeRunDetail,
+  makeScenesGate,
+  makeScenesSpec,
   stubFetch,
 } from '#web/testing.ts';
 
@@ -317,9 +324,9 @@ describe('GateView at G1', () => {
 
 it('the gates still to come show where their views are planned', async () => {
   stubFetch({ 'GET /api/worker': WORKER, 'GET /api/runs/1': RUN });
-  const wrapper = await mountGate('scenes');
+  const wrapper = await mountGate('draft');
   expect(wrapper.get('[data-testid="placeholder"]').text()).toBe(
-    'The G3 scenes view is not built yet: planned in U5.',
+    'The G4 draft view is not built yet: planned in U6.',
   );
 });
 
@@ -476,5 +483,200 @@ describe('GateView at G2', () => {
     const wrapper = await mountBeatSheet();
     expect(wrapper.find('[data-testid="beat-intent"]').exists()).toBe(false);
     expect(card(wrapper, 'b1').get('[data-testid="beat-seconds-text"]').text()).toBe('15');
+  });
+});
+
+const G3_URL = '/api/runs/1/gates/scenes';
+const AT_G3 = makeRunDetail({
+  status: 'awaiting_review',
+  pipelineStep: 'gate_scenes',
+  waitingGate: 'scenes',
+});
+
+function g3Api(extra: Record<string, unknown> = {}) {
+  return stubFetch({
+    'GET /api/worker': WORKER,
+    'GET /api/runs/1': AT_G3,
+    [`GET ${G3_URL}`]: makeScenesGate(),
+    'GET /api/memory/rules?status=active': { items: [] },
+    ...extra,
+  });
+}
+
+async function mountScenes(): Promise<VueWrapper> {
+  const wrapper = await mountGate('scenes');
+  await vi.waitFor(() => expect(wrapper.find('[data-testid="scenes-gate"]').exists()).toBe(true));
+  return wrapper;
+}
+
+const listed = (wrapper: VueWrapper, id: string) =>
+  wrapper.get(`[data-testid="scene-beat"][data-beat-id="${id}"]`);
+const detail = (wrapper: VueWrapper) => wrapper.get('[data-testid="scene-beat-detail"]');
+
+describe('GateView at G3', () => {
+  it('lists the beats with stills and badge counts, and shows one beat’s detail', async () => {
+    g3Api();
+    const wrapper = await mountScenes();
+
+    expect(wrapper.get('[data-testid="gate-label"]').text()).toBe('G3 scenes');
+    expect(
+      wrapper.findAll('[data-testid="scene-beat"]').map((b) => b.attributes('data-beat-id')),
+    ).toEqual(['b1', 'b2', 'b3', 'b4']);
+    expect(listed(wrapper, 'b2').get('[data-testid="count-blocking"]').text()).toBe('1 blocking');
+    expect(listed(wrapper, 'b2').get('[data-testid="count-advisory"]').text()).toBe('1 advisory');
+    expect(listed(wrapper, 'b1').get('[data-testid="scene-beat-still"]').attributes('src')).toBe(
+      '/api/files/runs/1/stills/b1.png?v=9',
+    );
+    expect(listed(wrapper, 'b4').find('[data-testid="scene-beat-still"]').exists()).toBe(false);
+    expect(wrapper.get('[data-testid="video-badges"]').text()).toContain('video_over_target');
+
+    // The first beat is shown first; picking another shows its script and badges.
+    expect(detail(wrapper).attributes('data-beat-id')).toBe('b1');
+    await listed(wrapper, 'b2').trigger('click');
+    const b2 = detail(wrapper);
+    expect(b2.attributes('data-beat-id')).toBe('b2');
+    expect(b2.get('[data-testid="beat-still"]').attributes('src')).toBe(
+      '/api/files/runs/1/stills/b2.png?v=9',
+    );
+    expect(b2.get('[data-testid="beat-stat-card"]').text()).toContain('30 s job timeout');
+    expect(b2.get('[data-testid="beat-source"]').text()).toBe('Invented queue docs');
+    const tags = b2.findAll('[data-testid="beat-tag"]');
+    expect(tags.map((t) => (t.element as HTMLInputElement).value)).toEqual([' Paris', 'worker']);
+    const badges = b2.findAll('[data-testid="curator-badge"]');
+    expect(badges.map((b) => b.attributes('data-code'))).toEqual([
+      'label_on_wrong_element',
+      'focus_colour_off_focus',
+    ]);
+    expect(badges[0]!.get('[data-testid="badge-problem"]').text()).toBe(
+      'The tag sits on the wrong card.',
+    );
+    expect(badges[0]!.get('[data-testid="badge-fix"]').text()).toContain(
+      'Pin it to the worker card.',
+    );
+    expect(
+      badges[0]!
+        .get('[data-testid="badge-evidence"]')
+        .findAll('li')
+        .map((l) => l.text()),
+    ).toEqual(['label on tag-1: “worker”', 'narration: “one thing about the queue”']);
+  });
+
+  it('saves narration, headline and tag edits as one edit; the save’s findings show on the beat', async () => {
+    const fetchMock = g3Api({
+      [`POST ${G3_URL}`]: () =>
+        decided({
+          run: { status: 'running', step: 'edit_retime' },
+          saved: { kind: 'spec_version', id: 10, version: 5 },
+          issues: [
+            {
+              path: '$.scenes[0].events[0].at',
+              code: 'anchor_word_removed',
+              message: 'This anchor was on "thing", which the new narration no longer says.',
+            },
+          ],
+        }),
+    });
+    const wrapper = await mountScenes();
+    await detail(wrapper).get('[data-testid="beat-narration"]').setValue('Beat one says less.');
+    await detail(wrapper).get('[data-testid="beat-headline"]').setValue('A queue = a line');
+    await listed(wrapper, 'b2').trigger('click');
+    await detail(wrapper).findAll('[data-testid="beat-tag-remove"]')[1]!.trigger('click');
+    expect(wrapper.get('[data-testid="inline-edit-bar"]').text()).toContain('2 beats changed');
+    expect(listed(wrapper, 'b1').text()).toContain('edited');
+    expect(sessionStorage.getItem('gate-draft:1:scenes')).toContain('Beat one says less.');
+
+    await wrapper.get('[data-testid="inline-save"]').trigger('click');
+    await flushPromises();
+    const expected = applyScriptEdits(makeScenesSpec(), {
+      b1: { narration: 'Beat one says less.', headline: 'A queue = a line' },
+      b2: { tags: [' Paris'] },
+    });
+    expect(sent(fetchMock, `POST ${G3_URL}`)).toEqual([
+      { action: 'edit', subjectId: 9, content: expected },
+    ]);
+    expect(wrapper.get('[data-testid="decision-result"]').text()).toBe(
+      'Saved your edit as spec v5: the run is running at edit retime.',
+    );
+    expect(wrapper.find('[data-testid="inline-edit-bar"]').exists()).toBe(false);
+    await listed(wrapper, 'b1').trigger('click');
+    const issue = detail(wrapper).get('[data-testid="beat-edit-issue"]');
+    expect(issue.attributes('data-code')).toBe('anchor_word_removed');
+  });
+
+  it('regenerates one beat: preselected from the feedback, saying which agents run', async () => {
+    const fetchMock = g3Api({
+      [`POST ${G3_URL}`]: () => decided({ run: { status: 'running', step: 'repair' } }),
+    });
+    const wrapper = await mountScenes();
+    await listed(wrapper, 'b2').trigger('click');
+    const send = () => detail(wrapper).get('[data-testid="regenerate-beat-send"]');
+    expect(send().attributes('disabled')).toBeDefined();
+    expect(wrapper.find('[data-testid="regenerate-needs-feedback"]').exists()).toBe(true);
+
+    await wrapper.get('[data-testid="gate-notes"]').setValue('Pin the tag to the worker card.');
+    const checked = () =>
+      (detail(wrapper).get('[data-testid="regenerate-choice-board"]').element as HTMLInputElement)
+        .checked;
+    expect(checked()).toBe(true);
+    expect(detail(wrapper).get('[data-testid="regenerate-runs"]').text()).toBe(
+      'Regenerating b2 (board): runs the Generator, then a Curator review of the beat.',
+    );
+    await detail(wrapper).get('[data-testid="regenerate-choice-both"]').setValue(true);
+    expect(detail(wrapper).get('[data-testid="regenerate-runs"]').text()).toContain(
+      'runs the Scriptwriter, then the Generator',
+    );
+    await detail(wrapper).get('[data-testid="regenerate-choice-board"]').setValue(true);
+    await send().trigger('click');
+    await flushPromises();
+    expect(sent(fetchMock, `POST ${G3_URL}`)).toEqual([
+      {
+        action: 'regenerate',
+        target: 'beat',
+        beatId: 'b2',
+        fields: ['board'],
+        feedback: 'Pin the tag to the worker card.',
+      },
+    ]);
+  });
+
+  it('shows the last regenerate’s outcome lines and opens on that beat', async () => {
+    g3Api({
+      [`GET ${G3_URL}`]: makeScenesGate({
+        regenerated: {
+          decisionEventId: 31,
+          requests: [
+            { beatId: 'b3', owner: 'generator', fields: ['board'], outcome: 'changed' },
+            {
+              beatId: 'b3',
+              owner: 'scriptwriter',
+              fields: ['narration'],
+              outcome: 'unchanged',
+              reason: 'the Scriptwriter returned the same narration',
+            },
+          ],
+        },
+      }),
+    });
+    const wrapper = await mountScenes();
+    const lines = wrapper.findAll('[data-testid="outcome-line"]');
+    expect(lines.map((l) => [l.text(), l.attributes('data-changed')])).toEqual([
+      ['↻ b3 board: changed', 'true'],
+      ['✗ b3 narration: unchanged: the Scriptwriter returned the same narration', 'false'],
+    ]);
+    expect(detail(wrapper).attributes('data-beat-id')).toBe('b3');
+    // The action bar reruns every beat.
+    expect(wrapper.find('[data-testid="regenerate-generator"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="regenerate-scriptwriter"]').exists()).toBe(true);
+  });
+
+  it('shows the script read-only once the run has left the gate', async () => {
+    g3Api({ [`GET ${G3_URL}`]: makeScenesGate({ waiting: false, status: 'approved' }) });
+    const wrapper = await mountScenes();
+    expect(wrapper.find('[data-testid="beat-narration"]').exists()).toBe(false);
+    expect(detail(wrapper).get('[data-testid="beat-narration-text"]').text()).toBe(
+      'Beat 1 says one thing about the queue.',
+    );
+    await listed(wrapper, 'b2').trigger('click');
+    expect(detail(wrapper).get('[data-testid="beat-tags-text"]').text()).toBe('␣Paris · worker');
   });
 });

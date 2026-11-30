@@ -4,7 +4,7 @@ import { RecentStructureSchema } from '../memory/fingerprint.ts';
 import { CuratorOwnerSchema, IssueSeveritySchema } from './issue.ts';
 import { RepairOutputSchema, RepairRequestSchema } from './repair.ts';
 import { LlmUsageSchema } from './usage.ts';
-import { ClaimSchema, CuratorIssueSchema, PreviousStatusSchema } from './review.ts';
+import { ClaimSchema, CuratorIssueSchema, EvidenceSchema, PreviousStatusSchema } from './review.ts';
 
 /**
  * The `curate` job's step files (P1C.8): what it read (`curate/input-<step>.json`) and what it
@@ -91,6 +91,12 @@ export const GateBadgeSchema = z.strictObject({
   message: z.string(),
   /** Owned by the Director or the Researcher: no repair can fix it, the plan or notes must change. */
   needsPlanChange: z.boolean(),
+  /**
+   * A review badge's evidence (the quotes and research ids it cites) and its suggested fix, from
+   * the report's review issue (Phase 1D U5, `withReviewDetail`); absent on code badges.
+   */
+  evidence: z.array(EvidenceSchema).optional(),
+  fix: z.string().optional(),
 });
 export type GateBadge = z.infer<typeof GateBadgeSchema>;
 

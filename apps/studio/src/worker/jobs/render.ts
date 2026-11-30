@@ -167,10 +167,11 @@ function stillsJob(deps: RenderJobDeps) {
         still: (beatId: string) => abs(beatStillPath(runId, beatId)),
         manifest: abs(stillsManifestPath(runId)),
       };
-      const frames = await renderStills(input.target, tools, toRun(ctx), paths);
+      const stills = await renderStills(input.target, tools, toRun(ctx), paths);
       ctx.log(
         'info',
-        `Stills for spec v${input.specVersion}: ${Object.keys(frames).length} beats.`,
+        `Stills for spec v${input.specVersion}: ${Object.keys(stills.frames).length} beats ` +
+          `(${stills.rendered.length} drawn, ${stills.reused.length} unchanged).`,
       );
     },
   });

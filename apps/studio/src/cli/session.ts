@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { feedbackAbout, type FixField, type GateId } from '@explainer-studio/shared';
+import { feedbackAbout, regenerateRunsLine, type GateId } from '@explainer-studio/shared';
 import { resolveDataPath, runDir, writeDataJson } from '#core/data-files.ts';
 import { listRunExports } from '#core/db/repositories/exports.ts';
 import { runCostByRole } from '#core/db/repositories/llm-calls.ts';
@@ -9,7 +9,6 @@ import { ConflictError, InvalidEditError, InvalidProposalError } from '#core/err
 import { RegenerateNotAllowedError } from '#core/orchestrator/decide.ts';
 import { videoCostUsd } from '#core/services/budget.ts';
 import { decideAtGate, type GateDecision } from '#core/services/gate-decisions.ts';
-import { regenerateAgents } from '#core/services/gate-regenerate.ts';
 import { readGate, type GateView } from '#core/services/gates.ts';
 import type { GateAction } from './args.ts';
 import { CliError, EXIT, type CliContext } from './context.ts';
@@ -283,11 +282,4 @@ export function costTable(ctx: CliContext, rootId: number): string[] {
     ...lines,
     `  ${'total'.padEnd(13)} ${' '.repeat(10)} $${videoCostUsd(ctx.db, rootId).toFixed(4)}`,
   ];
-}
-
-/** "Regenerating b2 (board): runs the Generator, then a Curator review of the beat." */
-export function regenerateRunsLine(beatId: string, fields: readonly FixField[]): string {
-  const [first, ...rest] = regenerateAgents(fields);
-  const then = rest.length > 0 ? `, then ${rest.join(', then ')}` : '';
-  return `Regenerating ${beatId} (${fields.join(', ')}): runs ${first}${then}.`;
 }

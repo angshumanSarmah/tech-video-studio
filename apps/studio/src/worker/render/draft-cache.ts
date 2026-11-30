@@ -39,6 +39,45 @@ export interface DraftKeyInput {
  * source, and the narration slice under it.
  */
 export function draftClipKey({ target, beatId, preset, engineIdentity, audioHash }: DraftKeyInput) {
+  return sha256(
+    canonicalJson({
+      v: DRAFT_KEY_VERSION,
+      ...beatDrawnFrom(target, beatId, preset, engineIdentity),
+      encoding: encodingFor('draft'),
+      audioHash,
+    }),
+  );
+}
+
+/** Bump when the still key's meaning changes, so every cached still renders again. */
+export const STILL_KEY_VERSION = 1;
+
+/**
+ * sha256 of everything one beat's still is drawn from (pure): what its clip is drawn from (no
+ * encoding, no narration) and the key frame. A beat whose key is unchanged keeps its PNG, so its
+ * file (and the ETag it is served with) stays the same when another beat changes.
+ */
+export function stillKey(
+  input: Omit<DraftKeyInput, 'audioHash'> & { readonly frame: number },
+): string {
+  const { target, beatId, preset, engineIdentity, frame } = input;
+  return sha256(
+    canonicalJson({
+      v: STILL_KEY_VERSION,
+      kind: 'still',
+      ...beatDrawnFrom(target, beatId, preset, engineIdentity),
+      frame,
+    }),
+  );
+}
+
+/** The parts of a beat's key that clips and stills share. */
+function beatDrawnFrom(
+  target: RenderTarget,
+  beatId: string,
+  preset: RenderPreset,
+  engineIdentity: string,
+) {
   const inputs = beatRenderInputs(target.spec, beatId);
   const used = new Set(
     specAssetUses(target.spec)
@@ -46,17 +85,12 @@ export function draftClipKey({ target, beatId, preset, engineIdentity, audioHash
       .map((use) => use.id),
   );
   const { assets, ...props } = target.props;
-  return sha256(
-    canonicalJson({
-      v: DRAFT_KEY_VERSION,
-      engineIdentity,
-      preset,
-      encoding: encodingFor('draft'),
-      props: { ...props, assets: assets?.filter((a) => used.has(a.id)) ?? null },
-      inputs,
-      audioHash,
-    }),
-  );
+  return {
+    engineIdentity,
+    preset,
+    props: { ...props, assets: assets?.filter((a) => used.has(a.id)) ?? null },
+    inputs,
+  };
 }
 
 /** The clip's sidecar, if it and the clip exist and the sidecar parses. */

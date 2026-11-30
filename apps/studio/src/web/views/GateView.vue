@@ -3,6 +3,7 @@ import {
   GateIdSchema,
   type GateDecisionRequest,
   type GateDto,
+  type FixField,
   type GateId,
   type RegenerateTarget,
   type RunDetailDto,
@@ -16,6 +17,7 @@ import GateFindings from '#web/components/gate/GateFindings.vue';
 import GateHeader from '#web/components/gate/GateHeader.vue';
 import ProposalCard from '#web/components/gate/ProposalCard.vue';
 import ResearchGate from '#web/components/gate/ResearchGate.vue';
+import ScenesGate from '#web/components/gate/ScenesGate.vue';
 import RulesInEffect from '#web/components/gate/RulesInEffect.vue';
 import PageHeader from '#web/components/PageHeader.vue';
 import RunBanner from '#web/components/RunBanner.vue';
@@ -41,8 +43,10 @@ import { runBanner } from '#web/lib/run-page.ts';
 /**
  * A gate review (Phase 1D U4): the shared frame (header; blocking reasons, then warnings; the
  * gate's body; notes with "Also propose a style rule"; Approve, Edit as JSON, Regenerate,
- * Reject; rules in effect; proposal cards) around each gate's own view: G1 research and G2
- * beat sheet (its card edits saved as one gate edit); G3 and G4 show where they are planned. What the reviewer types is kept per run and gate
+ * Reject; rules in effect; proposal cards) around each gate's own view: G1 research, G2 beat
+ * sheet (its card edits saved as one gate edit) and G3 scenes (script edits saved as one gate
+ * edit; one beat regenerated with the notes as feedback); G4 shows where it is planned. What the
+ * reviewer types is kept per run and gate
  * (`gate-drafts.ts`) through reloads and 409s. One SSE stream for the video reloads the gate.
  */
 const route = useRoute();
@@ -58,7 +62,7 @@ const loadError = ref<string | null>(null);
 const filter = ref<EventStreamFilter | null>(null);
 
 const draft = useGateDraft(runId, gateId, () => gate.value?.subject?.id ?? null);
-const { notes, proposeRule, json, beats: beatEdits } = draft;
+const { notes, proposeRule, json, beats: beatEdits, script: scriptEdits } = draft;
 
 const busy = ref(false);
 const actionError = ref<unknown>(null);
@@ -166,6 +170,16 @@ function regenerateTarget(target: RegenerateTarget) {
   });
 }
 
+function regenerateBeat(beatId: string, fields: FixField[]) {
+  void decide({
+    action: 'regenerate',
+    target: 'beat',
+    beatId,
+    fields,
+    ...noteFields('feedback', notes.value, proposeRule.value),
+  });
+}
+
 function refetch(sourceId: number) {
   void decide({
     action: 'regenerate',
@@ -253,6 +267,18 @@ function saveEdit(content: unknown) {
             :can-act="canAct"
             :busy="busy"
             @save="saveEdit"
+          />
+          <ScenesGate
+            v-else-if="gate.content?.gate === 'scenes'"
+            v-model:edits="scriptEdits"
+            :content="gate.content"
+            :gate="gate"
+            :issues="issues"
+            :feedback="notes"
+            :can-act="canAct"
+            :busy="busy"
+            @save="saveEdit"
+            @regenerate="regenerateBeat"
           />
           <p v-else-if="!gate.content" class="text-sm text-ink-faint">Nothing to review yet.</p>
         </div>

@@ -11,4 +11,6 @@ export * from './conditions.ts';
 export * from './repair.ts';
 export * from './repair-outcome.ts';
 export * from './feedback-fields.ts';
+export * from './regenerate-agents.ts';
+export * from './badge-detail.ts';
 export * from './usage.ts';

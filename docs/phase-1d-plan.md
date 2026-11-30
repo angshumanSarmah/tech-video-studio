@@ -147,7 +147,11 @@ are not built).
   their evidence and fix (optional `evidence` and `fix` on `GateBadge`, filled from the report's
   review issues).
 - Inline narration, headline and tag edits, saved through the existing edit path (re-time,
-  curate, stills again); `anchor_word_removed` and other issues shown on save.
+  curate, stills again); `anchor_word_removed` and other issues shown on save. Tags are kept as
+  typed (an edge space is a token: " Paris"), shown with "␣" when read-only.
+- Stills are cached per beat (`stillKey`, like the draft clips' key with the key frame): a still
+  whose inputs did not change keeps its file, so only the changed beat's still is drawn again and
+  served with a new ETag. Without it every regenerate redrew every still.
 - Regenerate this beat: narration, board or both, preselected from the feedback
   (`feedbackAbout`), with a line saying which agents will run; after it lands, the outcome lines
   (`↻ b2 board: changed` / `✗ … unchanged: <reason>`).
@@ -263,6 +267,8 @@ Each step: typecheck, lint, tests, commit and push to main, screenshots where th
    _Acceptance:_ a board-only regenerate of one beat shows its outcome line and only that beat's
    still changes (the other ETags unchanged); a narration edit re-times the beat and comes back;
    approving a missing asset updates every beat using it.
+   _First half done:_ the G3 view without the missing-assets panel (and its acceptance item),
+   which is the second half.
 6. **U6: G4 and Exports.** `GET /api/exports`.
    _Acceptance:_ a G4 beat regenerate re-renders only its clip and the player reloads; approve
    final, then the export appears with a thumbnail; MP4 and SRT downloads match the files byte

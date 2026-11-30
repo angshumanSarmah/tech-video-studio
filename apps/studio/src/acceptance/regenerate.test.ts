@@ -15,7 +15,7 @@ import { readGate } from '#core/services/gates.ts';
 import { latestResearch } from '#core/services/research-notes.ts';
 import { startRun } from '#core/services/runs.ts';
 import { fixtureRunSettings } from '#worker/agents/fixture-topics.ts';
-import { answer, reviewOf } from '#worker/agents/curator/testing.ts';
+import { answer, boardWithSemantic, reviewOf } from '#worker/agents/curator/testing.ts';
 import { fixtureGeneratedSpec } from '#worker/agents/generator/testing.ts';
 import { decided, expectError, Harness } from './harness.ts';
 
@@ -415,25 +415,6 @@ function reopened(runId: number, gate: GateId) {
 function revisedHeadline(spec: RenderableVideoSpec, beatId: string, text: string) {
   const entry = spec.script.find((b) => b.beatId === beatId)!;
   return answer({ script: [{ ...entry, headline: { ...entry.headline!, text } }] });
-}
-
-/**
- * The Generator's answer for one beat: its board as it was, one element in another semantic
- * (`rare-card` out of the focus colour: the Curator's own advice on the tokenizer's b6).
- */
-function boardWithSemantic(
-  spec: RenderableVideoSpec,
-  beatId: string,
-  elementId: string,
-  semantic: string,
-) {
-  const board: Record<string, unknown> = { ...spec.scenes.find((s) => s.beatId === beatId)! };
-  // What the plan decides is not the Generator's to answer.
-  for (const key of ['beatId', 'kind', 'continuesPrevious', 'layoutMode']) delete board[key];
-  const elements = (board.elements as RenderableVideoSpec['scenes'][number]['elements']).map((e) =>
-    e.id === elementId ? { ...e, props: { ...e.props, semantic } } : e,
-  );
-  return answer({ ...board, elements });
 }
 
 function expectOthersUnchanged(

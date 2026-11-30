@@ -119,6 +119,7 @@ describe('the gate frame', () => {
   it('says which gate views are still to come', () => {
     expect(plannedGateView('research')).toBeNull();
     expect(plannedGateView('beat_sheet')).toBeNull();
-    expect(plannedGateView('scenes')).toBe('U5');
+    expect(plannedGateView('scenes')).toBeNull();
+    expect(plannedGateView('draft')).toBe('U6');
   });
 });

@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import {
   citedChunks,
   VideoSpecShapeSchema,
+  withReviewDetail,
   type DecidedBy,
   type GateBadge,
   type GateContent,
@@ -213,7 +214,10 @@ function specReview(
     content: { gate, spec },
     checks: (curated?.codeIssues ?? []).filter((i) => live(i.code)).map(plainIssue),
     badges: [
-      ...(curated?.badges ?? []).filter((b) => live(b.code)),
+      ...withReviewDetail(
+        (curated?.badges ?? []).filter((b) => live(b.code)),
+        curated?.review?.issues ?? [],
+      ),
       ...missingAssetBadges(db, run.id, spec),
       ...(stale ? [stale] : []),
     ],

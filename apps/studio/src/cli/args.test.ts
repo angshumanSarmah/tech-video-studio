@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_USAGE_VIDEOS } from '@explainer-studio/shared';
+import { DEFAULT_USAGE_VIDEOS, regenerateRunsLine } from '@explainer-studio/shared';
 import { parseCommand, textSource, UsageError } from './args.ts';
 import { runSettings } from './commands/run.ts';
 import { FIELDS_PROMPT, parseFieldsAnswer, parseGateReply } from './gate-reply.ts';
 import type { CliContext } from './context.ts';
-import { regenerateRunsLine, withFields } from './session.ts';
+import { withFields } from './session.ts';
 import { fakeIo } from './testing.ts';
 
 describe('parseCommand', () => {

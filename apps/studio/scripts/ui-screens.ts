@@ -3,13 +3,19 @@ import { existsSync, mkdirSync, openSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
 import { join, relative } from 'node:path';
 import {
+  applyScriptEdits,
   GateDtoSchema,
   LlmCallDetailDtoSchema,
   LlmCallListResponseSchema,
   MemoryRuleListResponseSchema,
+  narrationWords,
+  regenerateRunsLine,
+  RunDetailDtoSchema,
   RunListResponseSchema,
   WorkerStatusDtoSchema,
   type GateDto,
+  type GateId,
+  type RenderableVideoSpec,
   type RunDto,
 } from '@explainer-studio/shared';
 import { chromium, type Page } from 'playwright-core';
@@ -17,8 +23,11 @@ import { loadConfig } from '#core/config.ts';
 import { closeDatabase, dbPathFor, openDatabase } from '#core/db/client.ts';
 import { listRunJobs } from '#core/db/repositories/jobs.ts';
 import { getRunStep } from '#core/db/repositories/run-steps.ts';
+import { listRunsByStatus } from '#core/db/repositories/runs.ts';
+import { readGate } from '#core/services/gates.ts';
 import { latestScript } from '#core/services/script.ts';
 import { ANALYST_RESPONSES_DIR } from '#worker/agents/analyst/testing.ts';
+import { boardWithSemantic, reviewOf } from '#worker/agents/curator/testing.ts';
 import { topicDryRunFixtures, writeDryRunDir } from '#worker/agents/fixture-dry-run.ts';
 import { fixtureResponsesDir } from '#worker/agents/fixture-topics.ts';
 import { recordedInOrder } from '#worker/llm/dry-run.ts';
@@ -27,7 +36,8 @@ import { argValue, assertScratchDir, defaultScratchDir, SCRATCH_MARKER } from '.
 /**
  * `pnpm --filter @explainer-studio/studio ui:screens [--data-dir <dir>] [--out <dir>]`
  * (Phase 1D U1): serves the `ui:seed` scratch dir (refused unless `ui:seed` made it) with the
- * server, a dry-run worker and Vite on their own ports (4321, 4320: next to a running `pnpm dev`),
+ * server, a dry-run worker (`ui-worker.ts`: narration timed by the topic's fixture, as the seed's
+ * was) and Vite on their own ports (4321, 4320: next to a running `pnpm dev`),
  * then, in the installed Google Chrome (headless; `UI_SCREENS_CHROME` names another binary):
  * - screenshots each page built so far into `--out` (default `<DATA_DIR>/ui/screens`);
  * - the live check: a dry-run run started through the API shows up on the open Runs page and
@@ -38,6 +48,9 @@ import { argValue, assertScratchDir, defaultScratchDir, SCRATCH_MARKER } from '.
  *   keeping the notes, a proposed rule accepted from its card;
  * - G2 (U4): `beatSheetGateCheck`: card edits saved as the user's plan, approved, and the
  *   Scriptwriter writing from it;
+ * - G3 (U5): `scenesGateCheck`, on the seeded run waiting there: a board-only regenerate of one
+ *   beat shows its outcome line and only that beat's still changes (every other ETag the same);
+ *   a narration edit is timed again and the gate comes back on the re-timed beat;
  * - the local-only check over the real socket: a rebound Host, a foreign Origin (SSE) and a
  *   file outside the served folders are refused.
  * Exits 1 when a check fails.
@@ -83,9 +96,11 @@ function screensDryRunDir(): string {
     const recorded = recordedInOrder(fixtureResponsesDir(role, TOPIC), role);
     return Array.from({ length: times }, () => recorded).flat();
   };
+  const fixtures = topicDryRunFixtures(TOPIC);
   return writeDryRunDir(
     {
-      ...topicDryRunFixtures(TOPIC),
+      ...fixtures,
+      ...scenesAnswers(fixtures.generator as Record<string, unknown[]>),
       researcher: repeated('researcher', RESEARCH_REPLAYS),
       director: repeated('director', DIRECTOR_REPLAYS),
       // G1's proposal: the Analyst's first recorded answer (a Scriptwriter rule).
@@ -117,7 +132,7 @@ function startApp(): ChildProcess[] {
       detached: true,
       stdio: ['ignore', log, log],
     });
-  return [run(['tsx', 'src/server/index.ts']), run(['tsx', 'src/worker/index.ts']), run(['vite'])];
+  return [run(['tsx', 'src/server/index.ts']), run(['tsx', 'scripts/ui-worker.ts']), run(['vite'])];
 }
 
 function stopApp(children: readonly ChildProcess[]): void {
@@ -210,6 +225,15 @@ async function screenshots(page: Page, runs: readonly RunDto[]): Promise<void> {
     await page.getByTestId('beat-sheet-gate').waitFor();
     await shot(page, 'g2', false);
     await tallShot(page, 'g2-full');
+  }
+  const atG3 = runs.find((r) => r.waitingGate === 'scenes');
+  if (atG3) {
+    await page.goto(`${BASE}/runs/${atG3.id}/gates/scenes`);
+    await page.getByTestId('scenes-gate').waitFor();
+    await shot(page, 'g3', false);
+    const flagged = page.locator('[data-testid="scene-beat"]:has([data-testid="count-advisory"])');
+    if ((await flagged.count()) > 0) await flagged.first().click();
+    await tallShot(page, 'g3-full');
   }
   const atG1 = runs.find((r) => r.waitingGate === 'research');
   if (atG1) {
@@ -523,14 +547,14 @@ async function runPageCapCheck(page: Page, runs: readonly RunDto[]): Promise<voi
   check(await neverReloaded(page), 'the run page never reloaded');
 }
 
-const gateOf = (runId: number, gateId: 'research' | 'beat_sheet' = 'research') =>
+const gateOf = (runId: number, gateId: GateId = 'research') =>
   api(`/runs/${runId}/gates/${gateId}`, (b) => GateDtoSchema.parse(b));
 
 /** Polls the API until a gate (gate 1 by default) waits again on a subject other than `subjectId`. */
 async function waitForNewSubject(
   runId: number,
   subjectId: number,
-  gateId: 'research' | 'beat_sheet' = 'research',
+  gateId: GateId = 'research',
 ): Promise<GateDto | null> {
   const deadline = Date.now() + LIVE_TIMEOUT_MS;
   while (Date.now() < deadline) {
@@ -726,10 +750,27 @@ async function scriptPlanStep(runId: number): Promise<number | null> {
 const G2_INTENT_TAIL = ' Keep the viewer on one example.';
 
 /**
+ * Sets a run's cost cap just above what it has spent: the Scriptwriter's call (about $0.02 as
+ * recorded) still starts under it, and the run then pauses before the Generator's first call.
+ * Narration is timed at once (fixture TTS), so a cancel alone would come too late.
+ */
+async function capAfterScript(runId: number): Promise<void> {
+  const detail = await api(`/runs/${runId}`, (b) => RunDetailDtoSchema.parse(b));
+  await api(`/runs/${runId}/settings`, (b) => b, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      settings: { budget: { maxRunUsd: detail.cost.video.spentUsd + 0.005 } },
+    }),
+  });
+}
+
+/**
  * G2 (U4), with the page never reloaded: a run waits at gate 2 and the run page's banner opens
  * it; the second beat's intent and the third's seconds are edited on their cards and saved as
  * one edit, which the gate then reviews as the user's step; approving it sends the run on, and
- * the Scriptwriter writes from that plan. The run is then cancelled (the next step is TTS).
+ * the Scriptwriter writes from that plan. Its cap is set just above its spend first, so it pauses
+ * at the Generator (which would use the answers G3's check needs), and it is then cancelled.
  */
 async function beatSheetGateCheck(page: Page, runs: readonly RunDto[]): Promise<void> {
   console.log('G2 beat sheet (live, no reload):');
@@ -782,6 +823,7 @@ async function beatSheetGateCheck(page: Page, runs: readonly RunDto[]): Promise<
   );
   await shot(page, 'g2-saved', false);
 
+  await capAfterScript(run.id);
   await page.getByTestId('approve').click();
   const scriptFrom = await scriptPlanStep(run.id);
   check(
@@ -789,6 +831,185 @@ async function beatSheetGateCheck(page: Page, runs: readonly RunDto[]): Promise<
     `approved, the run carried on: the Scriptwriter wrote from step #${scriptFrom ?? '?'}`,
   );
   await api(`/runs/${run.id}/cancel`, (b) => b, { method: 'POST' });
+  check(await neverReloaded(page), 'the run and gate pages never reloaded');
+}
+
+/** G3's beats: a board-only regenerate on one, a narration edit on another. */
+const G3_BOARD_BEAT = 'b6';
+const G3_BOARD_ELEMENT = 'rare-card';
+const G3_BOARD_NOTE = 'Draw the rare card as the concept, not in the focus colour.';
+const G3_EDIT_BEAT = 'b3';
+const G3_NARRATION_TAIL = ' That is the whole trick.';
+
+interface ScenesPlan {
+  readonly spec: RenderableVideoSpec;
+  /** The semantic the regenerate's board gives the element (another than it has now). */
+  readonly semantic: string;
+  readonly narration: string;
+}
+
+/**
+ * What G3's check will do, read from the seeded run waiting there before the app starts (so a
+ * second `ui:screens` on the same seed changes the board and narration again), or null.
+ */
+function scenesPlan(): ScenesPlan | null {
+  return withScratchDb((db) => {
+    const run = listRunsByStatus(db, ['awaiting_review']).find(
+      (r) => r.pipelineStep === 'gate_scenes',
+    );
+    const content = run && readGate(db, scratch, run.id, 'scenes').content;
+    if (content?.gate !== 'scenes') return null;
+    const spec = content.spec as RenderableVideoSpec;
+    const element = spec.scenes
+      .find((s) => s.beatId === G3_BOARD_BEAT)
+      ?.elements.find((e) => e.id === G3_BOARD_ELEMENT);
+    const current = (element?.props as { semantic?: string } | undefined)?.semantic;
+    const old = spec.script.find((b) => b.beatId === G3_EDIT_BEAT)?.narration ?? '';
+    return {
+      spec,
+      semantic: current === 'concept' ? 'neutral' : 'concept',
+      narration: `${old}${G3_NARRATION_TAIL}`,
+    };
+  });
+}
+
+/**
+ * A quiet review of `spec` for one curate job: the claims pass, then the story pass with room for
+ * its repairs. The seeded curation leaves review issues standing, so a scoped round's story pass
+ * also owes a status per earlier issue: the quiet answer fails that twice and is taken on the
+ * last, soft attempt, and the next job's answers must not be used up by those repairs.
+ */
+function quietReview(spec: RenderableVideoSpec) {
+  const [claims, story] = reviewOf(spec);
+  return [claims!, story!, story!, story!];
+}
+
+/**
+ * G3's answers: the regenerated beat's new board (in place of the recording, which would redraw
+ * it unchanged), then the Curator's quiet reviews: the regenerate's scoped round, then the edit's.
+ */
+function scenesAnswers(generator: Record<string, unknown[]>) {
+  const plan = scenesPlan();
+  if (!plan) return {};
+  const edited = applyScriptEdits(plan.spec, { [G3_EDIT_BEAT]: { narration: plan.narration } });
+  return {
+    generator: {
+      ...generator,
+      [G3_BOARD_BEAT]: [
+        boardWithSemantic(plan.spec, G3_BOARD_BEAT, G3_BOARD_ELEMENT, plan.semantic),
+      ],
+    },
+    curator: [...quietReview(plan.spec), ...quietReview(edited)],
+  };
+}
+
+/** Each still a gate shows, by beat, with the ETag the file route serves it with. */
+async function stillETags(gate: GateDto): Promise<Record<string, string>> {
+  const tags: Record<string, string> = {};
+  for (const still of gate.stills) {
+    const res = await fetch(`${BASE}/api/files/${still.path}`);
+    await res.arrayBuffer();
+    tags[still.beatId] = res.ok ? (res.headers.get('etag') ?? '') : `HTTP ${res.status}`;
+  }
+  return tags;
+}
+
+/** The beats whose still is served with another ETag (or is new, or gone). */
+function changedStills(before: Record<string, string>, after: Record<string, string>): string[] {
+  const beats = new Set([...Object.keys(before), ...Object.keys(after)]);
+  return [...beats].filter((b) => before[b] !== after[b]);
+}
+
+const sceneBeat = (page: Page, beatId: string) =>
+  page.locator(`[data-testid="scene-beat"][data-beat-id="${beatId}"]`);
+
+/**
+ * G3 (U5), on the seeded run waiting there, with the page never reloaded: the run page's banner
+ * opens G3; a board note on one beat preselects "board" and says only the Generator runs; the
+ * regenerate lands with its outcome line, and only that beat's still is served with a new ETag.
+ * Then a narration edit on another beat is saved; the run times it again and the gate comes back
+ * on the re-timed version, its new words timed.
+ */
+async function scenesGateCheck(page: Page, runs: readonly RunDto[]): Promise<void> {
+  console.log('G3 scenes (live, no reload):');
+  const run = runs.find((r) => r.waitingGate === 'scenes');
+  const plan = scenesPlan();
+  if (!run || !plan) {
+    check(false, 'the seed has a run waiting at G3');
+    return;
+  }
+  await openLive(page, run.id);
+  await page.getByTestId('open-gate').click();
+  await page.getByTestId('scenes-gate').waitFor();
+  const before = await gateOf(run.id, 'scenes');
+  const etags = await stillETags(before);
+  const listed = await page.getByTestId('scene-beat').count();
+  check(
+    listed === plan.spec.story.beats.length && Object.keys(etags).length === listed,
+    `run ${run.id}'s banner opened G3: ${listed} beats, ${Object.keys(etags).length} stills`,
+  );
+
+  await sceneBeat(page, G3_BOARD_BEAT).click();
+  await page.getByTestId('gate-notes').fill(G3_BOARD_NOTE);
+  const runsLine = await textOf(page, '[data-testid="regenerate-runs"]');
+  const board = await page.getByTestId('regenerate-choice-board').isChecked();
+  check(
+    board && runsLine === regenerateRunsLine(G3_BOARD_BEAT, ['board']),
+    `the note preselects the board: "${runsLine ?? ''}"`,
+  );
+  await shot(page, 'g3-regenerate', false);
+  await page.getByTestId('regenerate-beat-send').click();
+  const regenerated = await waitForNewSubject(run.id, before.subject!.id, 'scenes');
+  const line = `↻ ${G3_BOARD_BEAT} board: changed`;
+  const shown = await page
+    .getByTestId('outcome-line')
+    .filter({ hasText: line })
+    .waitFor({ timeout: LIVE_TIMEOUT_MS })
+    .then(() => true)
+    .catch(() => false);
+  check(regenerated !== null && shown, `the regenerate landed: "${line}" on the page`);
+  const changed = regenerated ? changedStills(etags, await stillETags(regenerated)) : [];
+  check(
+    changed.length === 1 && changed[0] === G3_BOARD_BEAT,
+    `only ${G3_BOARD_BEAT}'s still changed (ETags): ${changed.join(', ') || 'none'}`,
+  );
+  await page
+    .locator(`[data-testid="beat-still"][src*="v=${regenerated?.subject?.id ?? 0}"]`)
+    .waitFor({ timeout: 10_000 })
+    .catch(() => undefined);
+  await shot(page, 'g3-regenerated', false);
+  if (!regenerated) return;
+
+  await page.getByTestId('gate-notes').fill('');
+  await sceneBeat(page, G3_EDIT_BEAT).click();
+  await page.getByTestId('beat-narration').fill(plan.narration);
+  const bar = (await page.getByTestId('inline-edit-bar').textContent()) ?? '';
+  check(bar.includes('1 beat changed'), 'the narration edit waits in the save bar');
+  await shot(page, 'g3-editing', false);
+  await page.getByTestId('inline-save').click();
+  const back = await waitForNewSubject(run.id, regenerated.subject!.id, 'scenes');
+  const spec = back?.content?.gate === 'scenes' ? back.content.spec : null;
+  const timed = spec?.timing?.beats.find((b) => b.beatId === G3_EDIT_BEAT);
+  const timedRight =
+    spec?.script?.find((b) => b.beatId === G3_EDIT_BEAT)?.narration === plan.narration &&
+    JSON.stringify(timed?.words.map((w) => w.text)) ===
+      JSON.stringify(narrationWords(plan.narration));
+  const version = back?.subject?.kind === 'spec_version' ? back.subject.version : 0;
+  await page
+    .getByTestId('gate-subject')
+    .filter({ hasText: `spec v${version}` })
+    .waitFor({ timeout: 10_000 })
+    .catch(() => undefined);
+  await sceneBeat(page, G3_EDIT_BEAT).click();
+  const onPage = await page
+    .getByTestId('beat-narration')
+    .inputValue()
+    .catch(() => '');
+  check(
+    timedRight && onPage === plan.narration && back?.waiting === true,
+    `the edit was timed again and G3 came back on spec v${version}, the new words timed`,
+  );
+  await shot(page, 'g3-edited', false);
   check(await neverReloaded(page), 'the run and gate pages never reloaded');
 }
 
@@ -843,6 +1064,7 @@ async function main(): Promise<number> {
     await runPageCapCheck(page, runs);
     await researchGateCheck(page, runs);
     await beatSheetGateCheck(page, runs);
+    await scenesGateCheck(page, runs);
     await localOnlyCheck();
   } finally {
     await browser.close();

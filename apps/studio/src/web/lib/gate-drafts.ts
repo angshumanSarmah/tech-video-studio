@@ -1,8 +1,14 @@
-import { BeatEditsSchema, type BeatEdits, type GateId } from '@explainer-studio/shared';
+import {
+  BeatEditsSchema,
+  ScriptEditsSchema,
+  type BeatEdits,
+  type GateId,
+  type ScriptEdits,
+} from '@explainer-studio/shared';
 
 /**
  * What a reviewer typed at a gate (notes, the propose-rule tick, a JSON edit, G2's unsaved card
- * edits), kept in
+ * edits, G3's unsaved script edits), kept in
  * sessionStorage per run and gate (Phase 1D U4), so a reload, a 409 or a subject that moved on
  * never loses it. It records the subject it was written on: when the gate now reviews another
  * one, the page says so and keeps the text. Cleared once a decision is accepted. Storage can be
@@ -18,6 +24,8 @@ export interface GateDraft {
   readonly json: string | null;
   /** G2's inline card edits not saved yet, by beat id. */
   readonly beats: BeatEdits;
+  /** G3's inline narration, headline and tag edits not saved yet, by beat id. */
+  readonly script: ScriptEdits;
 }
 
 export const EMPTY_DRAFT: GateDraft = {
@@ -26,6 +34,7 @@ export const EMPTY_DRAFT: GateDraft = {
   proposeRule: false,
   json: null,
   beats: {},
+  script: {},
 };
 
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -40,9 +49,14 @@ function session(): Store | null {
   }
 }
 
-/** Nothing typed: no notes, no JSON edit open, no card edited. */
+/** Nothing typed: no notes, no JSON edit open, no card or script edited. */
 export function isEmptyDraft(draft: GateDraft): boolean {
-  return draft.notes.trim() === '' && draft.json === null && Object.keys(draft.beats).length === 0;
+  return (
+    draft.notes.trim() === '' &&
+    draft.json === null &&
+    Object.keys(draft.beats).length === 0 &&
+    Object.keys(draft.script).length === 0
+  );
 }
 
 export function loadDraft(runId: number, gate: GateId, store = session()): GateDraft {
@@ -79,5 +93,6 @@ function parseDraft(value: unknown): GateDraft {
     proposeRule: v['proposeRule'] === true,
     json: typeof v['json'] === 'string' ? v['json'] : null,
     beats: BeatEditsSchema.safeParse(v['beats']).data ?? {},
+    script: ScriptEditsSchema.safeParse(v['script']).data ?? {},
   };
 }

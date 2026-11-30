@@ -8,6 +8,13 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
       in the run's job that last started running before it (`callJobIds`), which holds because
       the worker runs one job at a time. If jobs ever run in parallel within a run, add a
       `job_id` column (append a migration) and pass the job through the LLM client.
+- [ ] **P1D U5 — Still URLs per still.** G3 versions every still URL by the gate's subject
+      (`?v=<spec version id>`), so after a one-beat change the browser fetches every still again
+      (the files and ETags of the others are unchanged, `stillKey`). Carry each still's cache key
+      in the gate payload's `stills` and version by it if a gate with many beats feels slow.
+- [ ] **P1D U5 — Inline edits of stat cards and the source line.** G3 edits narration, headline
+      and tags in place; stat cards, the source line, the formula and the command go through the
+      JSON edit. Add them inline if real reviews keep needing them.
 - [ ] **P1D U10 — Seeded usage.** `ui:seed` drops the usage kinds the Director's repeat checks
       read (`device_layout`, `hook`, `pattern_sequence`) so replayed plans pass after its export;
       the Memory page's usage view will want them: seed a second topic's export, or a usage

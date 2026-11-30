@@ -1,5 +1,6 @@
 import {
   FIELD_OWNERS,
+  regenerateAgents,
   GATE_IDS,
   type FixField,
   type GateDecisionRequest,
@@ -168,17 +169,4 @@ function describe(gate: GateId, d: RegenerateDecision, from: string): string {
         : d.target;
   const note = d.feedback ? ` with feedback: "${d.feedback}"` : '';
   return `Regenerate ${what} at the ${gate} gate${note}: the run goes back to ${from}.`;
-}
-
-const AGENT_LABELS = { scriptwriter: 'the Scriptwriter', generator: 'the Generator' } as const;
-
-/**
- * Pure: who a beat regenerate calls, in order: the agents owning the named fields (only the
- * Generator for a board-only fix), then the Curator's review of the beat.
- */
-export function regenerateAgents(fields: readonly FixField[]): string[] {
-  const owners = (['scriptwriter', 'generator'] as const).filter((owner) =>
-    fields.some((f) => FIELD_OWNERS[f] === owner),
-  );
-  return [...owners.map((o) => AGENT_LABELS[o]), 'a Curator review of the beat'];
 }

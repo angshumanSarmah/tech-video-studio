@@ -97,6 +97,11 @@ export interface RegenerateOption {
 const REGENERATE_OPTIONS: Partial<Record<GateId, readonly RegenerateOption[]>> = {
   research: [{ target: 'researcher', label: 'Regenerate the Researcher' }],
   beat_sheet: [{ target: 'director', label: 'Regenerate the Director' }],
+  // One beat is regenerated from its detail; these rerun every beat.
+  scenes: [
+    { target: 'scriptwriter', label: 'Rewrite every script' },
+    { target: 'generator', label: 'Redraw every board' },
+  ],
 };
 
 export function regenerateOptions(gate: GateId): readonly RegenerateOption[] {
@@ -105,7 +110,6 @@ export function regenerateOptions(gate: GateId): readonly RegenerateOption[] {
 
 /** The gate views not built yet: the Phase 1D step that builds each. */
 const PLANNED_GATE_VIEWS: Partial<Record<GateId, string>> = {
-  scenes: 'U5',
   draft: 'U6',
 };
 

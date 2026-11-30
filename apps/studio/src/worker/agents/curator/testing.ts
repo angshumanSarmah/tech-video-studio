@@ -77,6 +77,24 @@ export const answer = (value: unknown): DryRunResponse => ({
   usage: null,
 });
 
+/**
+ * The Generator's answer for one beat of `spec`: its board with one element's `semantic` changed
+ * (a board-only regenerate that changes something). What the plan decides is left out.
+ */
+export function boardWithSemantic(
+  spec: RenderableVideoSpec,
+  beatId: string,
+  elementId: string,
+  semantic: string,
+): DryRunResponse {
+  const board: Record<string, unknown> = { ...spec.scenes.find((s) => s.beatId === beatId)! };
+  for (const key of ['beatId', 'kind', 'continuesPrevious', 'layoutMode']) delete board[key];
+  const elements = (board.elements as RenderableVideoSpec['scenes'][number]['elements']).map((e) =>
+    e.id === elementId ? { ...e, props: { ...e.props, semantic } } : e,
+  );
+  return answer({ ...board, elements });
+}
+
 /** A complete claims audit of `spec` that supports nothing and flags nothing (all `no_claim`). */
 export function quietClaims(spec: RenderableVideoSpec): DryRunResponse {
   const claims: Claim[] = reviewBeatTexts(spec).flatMap((beat) => [

@@ -11,6 +11,7 @@ import {
   completeJob,
   failJob,
   MAX_JOB_ATTEMPTS,
+  pauseForBudget,
   queueJob,
   recoverStaleJobs,
   requeueJob,
@@ -109,6 +110,32 @@ describe('job lifecycle', () => {
 
     requeueJob(t.db, claim(), { refundAttempt: false });
     expect(getJob(t.db, runJob.id)).toMatchObject({ status: 'queued', attempts: 1 });
+  });
+});
+
+describe('pauseForBudget', () => {
+  it('requeues the job with its attempt refunded and pauses the run', () => {
+    const job = claim();
+    pauseForBudget(t.db, job, 'At the cap.');
+    expect(getJob(t.db, job.id)).toMatchObject({ status: 'queued', attempts: 0 });
+    expect(getRun(t.db, runId)?.status).toBe('paused');
+    expect(eventsOf({ jobId: job.id }).slice(-3)).toEqual([
+      ['job_status', { status: 'queued' }],
+      ['run_status', { status: 'paused', step: 'ingest' }],
+      ['log', { level: 'warn', message: 'At the cap.' }],
+    ]);
+  });
+
+  it('cancels the job of a run cancelled while it ran: nothing would resume it', () => {
+    const job = claim();
+    setActiveRunStatus(t.db, runId, 'cancelled');
+    pauseForBudget(t.db, job, 'At the cap.');
+    expect(getJob(t.db, job.id)).toMatchObject({ status: 'cancelled', lockedBy: null });
+    expect(getRun(t.db, runId)?.status).toBe('cancelled');
+    // Nothing left to claim: requeued, it would be claimed again at once.
+    expect(claimJob(t.db, { workerId: 'host:1', now: new Date(Date.now() + 60_000) })).toBe(
+      undefined,
+    );
   });
 });
 

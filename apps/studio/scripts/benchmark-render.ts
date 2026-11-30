@@ -121,7 +121,7 @@ await phase('final', async (run) => {
 });
 
 await phase('stills', async (run) => {
-  const frames = await renderStills(target(editedSpec()), tools, run, {
+  const { frames } = await renderStills(target(editedSpec()), tools, run, {
     still: (b) => join(outDir, 'stills', `${b}.png`),
     manifest: join(outDir, 'stills', 'stills.json'),
   });

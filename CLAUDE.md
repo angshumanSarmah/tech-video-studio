@@ -239,7 +239,9 @@ writes a `job_status` event in the same transaction (`#core/services/jobs.ts`).
   `cancelled` (`cancelRunningJob`), never requeued.
 - **Cost cap** (P1C.9): a handler that throws `RunBudgetReachedError` (`#core/errors.ts`, from the
   LLM client) is requeued with its attempt refunded and its run set `paused` with a `run_status`
-  and a `warn` log event (`pauseForBudget`). The claim skips a paused run's jobs.
+  and a `warn` log event (`pauseForBudget`). The claim skips a paused run's jobs. A run that
+  already ended (cancelled while the job ran, before its cancel poll) is not paused: its job is
+  cancelled, since requeued it would be claimed and hit the cap again for ever.
 - **Worker lock** (P1C.9b; `worker_lock`, one row, `#core/services/worker-lock.ts`): only its
   holder claims jobs. The worker loop is `startWorker` (`src/worker/runtime.ts`), shared by the
   worker process and the CLI. A worker takes the lock when it is free, its holder's heartbeat is
@@ -398,8 +400,9 @@ writes a `job_status` event in the same transaction (`#core/services/jobs.ts`).
     `reviewer_feedback`; `plan` is a 400) → `curate` `{ scope: { sinceSpecVersionId } }` →
     stills → the scenes gate (carried at the draft gate) → the draft, whose cache re-renders only
     the clips whose inputs changed. A field that belongs to another target is a 400. Only the
-    agents owning the named fields run (`regenerateAgents`): a `board`-only fix never calls the
-    Scriptwriter.
+    agents owning the named fields run (`regenerateAgents`, shared
+    `curator/regenerate-agents.ts` with `regenerateRunsLine`, the line the CLI and G3 print): a
+    `board`-only fix never calls the Scriptwriter.
   - **Regenerate outcome** (`#core/services/regenerate-outcome.ts`, shared
     `curator/repair-outcome.ts`): a beat regenerate's `repair` payload carries its decision's
     `gate` event id (`decisionEventId`), recorded in the repair step's input, so the step that
@@ -606,6 +609,12 @@ a; b`, then one paragraph per row, `- a: 1; b: 2`, so a row is citable alone and
   `continuesPrevious` chain, every beat's span and chapter, global fields, the next semantic
   zoom), the chain's assets, props, preset, encoding, `rendererSourceHash()` and the hash of
   its narration slice. `render_draft` refuses to join when beat spans do not sum to the video.
+- **Still cache** (Phase 1D U5): `render_stills` draws a beat's still only when its `stillKey`
+  (the clip key's inputs without encoding or narration, plus the key frame) differs from the one
+  `stills.json` recorded (`keys`; absent in older manifests: every still is drawn), or its file
+  is gone; the others keep their file untouched, so they keep their ETag. Keys about to be
+  replaced are dropped from the manifest first, so a render stopped halfway never vouches for a
+  new PNG under an old key. `renderStills` returns `{ frames, rendered, reused }`.
 - **Finals refuse** (`finalRenderBlockers`): no timing, registry errors, `unknown_asset`,
   missing logos or asset files that failed to load. Placeholders and markers are draft-only.
   `loadRunRenderInput` runs the registry checks against the approved library (imports, uploads,
@@ -1353,7 +1362,10 @@ beginner|intermediate|expert] [--record]` runs the Scriptwriter live (the others
   `rounds`, `stop`, `badges`, `blocking` and `cost` (review, repairs, total)).
   `latestCuration` (`#core/services/curation.ts`) is gate 3's read: `blocking` keeps the gate
   from auto-approving, `badges` (`GateBadgeSchema`: beat or null, `code` | `review`, code or
-  category, severity, owner, message, `needsPlanChange`) are what is left on each beat.
+  category, severity, owner, message, `needsPlanChange`; a review badge's optional `evidence`
+  and `fix`, filled when the gate is read from the report's review issue with the same beat,
+  category and line, `withReviewDetail`, shared `curator/badge-detail.ts`: `reviewBadgeMessage`
+  writes the line, `badgeProblem` takes the fix back off it) are what is left on each beat.
 - **Repair loop** (in the job; pure parts in `agents/curator/loop.ts`): at most
   `MAX_REPAIR_ROUNDS` (2) rounds, each: `repairRequests` (one request per beat and owner from
   every blocking issue the Scriptwriter or the Generator owns on a beat: a code issue's fields
@@ -1829,7 +1841,7 @@ src/web/
   `run`, prices and render presets folded), sources, parts, `RunControls` (cancel, asked once
   more in the page; Advanced: rerun from an allowed step, `only`, and the refusals by reason).
 - **Gate page** (`GateView`, `/runs/:id/gates/:gate`, U4): the shared frame, then each gate's
-  body (G1 `ResearchGate`, G2 `BeatSheetGate`; G3 and G4 say where they are planned,
+  body (G1 `ResearchGate`, G2 `BeatSheetGate`, G3 `ScenesGate`; G4 says where it is planned,
   `plannedGateView`). Frame
   (`components/gate/`, `lib/gate-view.ts`): `GateHeader` (run, gate, subject, state, cost per
   role), `RunBanner` for a paused, failed or cancelled run, `GateFindings` (blocking reasons
@@ -1846,7 +1858,7 @@ src/web/
   `lib/proposal.ts`), `RulesInEffect` (active rules reaching the gate's agents,
   `rulesInEffect`; none reach the Researcher). What the reviewer types is kept in
   sessionStorage per run and gate with the subject it was written on (`lib/gate-drafts.ts`,
-  `composables/useGateDraft.ts`; G2's unsaved card edits too), so
+  `composables/useGateDraft.ts`; G2's unsaved card edits and G3's script edits too), so
   a 409, a reload or a subject that moved on never loses it (the page says when the gate now
   reviews another subject); an edit names that subject, so a stale one is a 409; a decision
   that goes through clears it once the gate has reloaded (cleared first, the old values would
@@ -1869,6 +1881,21 @@ src/web/
   findings whose path names the beat (`issuesByBeat`). Card edits are saved together as one
   gate edit of the whole plan, `applyBeatEdits` (shared `director/beat-edits.ts`; a video's or
   part's target follows its beats' seconds), with the note box's text as its notes.
+  G3 (`ScenesGate`, `lib/scenes-gate.ts`, U5): the last beat regenerate's outcome lines
+  (`outcomeLines`: `↻ b2 board: changed`, `✗ … unchanged: <reason>`; the gate opens on that
+  beat), the badges on the whole video, then the beat list (`sceneBeats`: still, headline or
+  narration, blocking and advisory counts) beside one beat's `SceneBeatDetail`: its still
+  (`fileUrl` versioned by the subject), narration, headline and tags (editable while the run
+  waits; tags kept as typed, edge spaces shown as "␣" read-only, `shownTag`), stat cards,
+  formula, command and source, its `CuratorBadge`s (problem, evidence lines, fix, plan change
+  needed), the last save's findings on it (`issuesByBeat` by `$.script[i]` / `$.scenes[i]` /
+  `$.story.beats[i]`: `anchor_word_removed` and the like) and `RegenerateBeat` (narration, board
+  or both, preselected from the note box's text by `feedbackAbout` until picked, the
+  `regenerateRunsLine` of what runs; the note is the required feedback). Script edits are saved
+  together as one gate edit of the whole spec, `applyScriptEdits` (shared
+  `spec/script-edits.ts`: narration and headline trimmed, an empty one or a headline the beat
+  lacks changes nothing). The action bar's Regenerate reruns every beat (Scriptwriter,
+  Generator). The missing-assets panel is U5's second half.
 - **`ui:seed` / `ui:screens`** (studio scripts). `ui:seed [--data-dir]` builds a scratch data dir
   (default `<DATA_DIR>/ui/seed`; `scripts/ui-scratch.ts` refuses the real `DATA_DIR`, a folder
   above it, or a non-empty folder without its `.ui-seed-scratch` marker, before wiping) with
@@ -1878,7 +1905,9 @@ src/web/
   (`device_layout`, `hook`, `pattern_sequence`), so runs started on the seed later can replay
   the Director too, and prints the `pnpm dev` command that serves it.
   `ui:screens [--data-dir] [--out]` serves it on ports 4321 / 4320 (server, dry-run worker,
-  Vite), screenshots the pages into `<DATA_DIR>/ui/screens/` with `playwright-core` in the
+  Vite; the worker is `scripts/ui-worker.ts`: `pnpm dev`'s, with narration timed by the
+  topic's fixture, `fixtureTts`, as the seed's was, so a repair or edit at a seeded gate
+  re-times unchanged beats exactly as before), screenshots the pages into `<DATA_DIR>/ui/screens/` with `playwright-core` in the
   installed Google Chrome (`UI_SCREENS_CHROME` for another binary), checks a run started through
   the API reaches G1 and is cancelled on the open Runs page with no reload, drives New run (the
   close-topic warning, a source refused by the server through one intercepted request, a run
@@ -1893,9 +1922,15 @@ src/web/
   payload makes its approve a 409 that keeps the notes through Reload; an approve with "Also
   propose a style rule" whose card's rule is accepted; the Analyst replays its first recorded
   answer), drives G2 (`beatSheetGateCheck`: card edits to an intent and a beat's seconds saved
-  as the user's step, which the gate then reviews; approved, the Scriptwriter writes from it;
-  then cancelled before TTS, which the screens worker runs with real Kokoro), and
-  checks the local-only refusals over the real socket; exit 1 on a failed check. Its worker
+  as the user's step, which the gate then reviews; approved with its cap set just above its
+  spend, `capAfterScript`, the Scriptwriter writes from it and the run pauses before the
+  Generator, whose answers G3's check needs; then cancelled), drives G3 on the seeded run waiting there (`scenesGateCheck`: the banner
+  opens it; a board note on b6 preselects "board" and its runs line; the regenerate lands with
+  `↻ b6 board: changed` on the page and only b6's still is served with a new ETag; a narration
+  edit on b3 is saved, timed again, and the gate comes back on the re-timed version with the
+  new words timed; its answers, `scenesAnswers`, are built from the seeded spec before the app
+  starts: b6's changed board in place of its recording, which would redraw it unchanged, and
+  the Curator's quiet reviews), and checks the local-only refusals over the real socket; exit 1 on a failed check. Its worker
   replays its own recordings (`<scratch>/dry-run/screens/`: the Researcher's and the Director's
   once per call the script causes, the Scriptwriter's and the Analyst's once (`RESEARCH_REPLAYS`, `DIRECTOR_REPLAYS`: raise them with a new
   check that causes calls), since a dry-run worker replays each recorded answer once).

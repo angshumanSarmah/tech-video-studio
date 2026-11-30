@@ -17,6 +17,7 @@ const draft = {
   proposeRule: true,
   json: null,
   beats: {},
+  script: {},
 };
 
 describe('gate drafts', () => {
@@ -24,6 +25,9 @@ describe('gate drafts', () => {
     const store = memoryStore();
     saveDraft(1, 'research', draft, store);
     expect(loadDraft(1, 'research', store)).toEqual(draft);
+    const scenes = { ...draft, script: { b2: { narration: 'Said again.', tags: [' Paris'] } } };
+    saveDraft(1, 'scenes', scenes, store);
+    expect(loadDraft(1, 'scenes', store)).toEqual(scenes);
     expect(loadDraft(1, 'beat_sheet', store)).toEqual(EMPTY_DRAFT);
     expect(loadDraft(2, 'research', store)).toEqual(EMPTY_DRAFT);
   });
@@ -41,6 +45,7 @@ describe('gate drafts', () => {
   it('keeps an open JSON edit even without notes', () => {
     expect(isEmptyDraft({ ...EMPTY_DRAFT, json: '{}' })).toBe(false);
     expect(isEmptyDraft({ ...EMPTY_DRAFT, beats: { b2: { targetSec: 9 } } })).toBe(false);
+    expect(isEmptyDraft({ ...EMPTY_DRAFT, script: { b2: { tags: [' Paris'] } } })).toBe(false);
     expect(isEmptyDraft(EMPTY_DRAFT)).toBe(true);
   });
 
@@ -59,7 +64,10 @@ describe('gate drafts', () => {
     expect(loadDraft(1, 'research', throwing)).toEqual(EMPTY_DRAFT);
     expect(() => saveDraft(1, 'research', draft, throwing)).not.toThrow();
     const junk = memoryStore();
-    junk.setItem('gate-draft:1:research', '{"notes": 5, "json": true, "beats": [1]}');
+    junk.setItem(
+      'gate-draft:1:research',
+      '{"notes": 5, "json": true, "beats": [1], "script": "b2"}',
+    );
     expect(loadDraft(1, 'research', junk)).toEqual(EMPTY_DRAFT);
     expect(loadDraft(1, 'research', null)).toEqual(EMPTY_DRAFT);
   });

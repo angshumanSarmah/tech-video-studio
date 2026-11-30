@@ -105,23 +105,24 @@ export function cancelRunningJob(db: Db, job: Job): Job | undefined {
 /**
  * A job stopped by its run's cost cap (`RunBudgetReachedError`): requeued with its attempt
  * refunded, and the run paused with an event, in one transaction. The queue skips a paused run's
- * jobs, so it waits there until the cap is raised.
+ * jobs, so it waits there until the cap is raised. A run that already ended (cancelled while the
+ * job ran, before its cancel poll saw it) is never resumed, so its job is cancelled instead:
+ * requeued, the queue would claim it again at once and it would hit the cap again, for ever.
  */
 export function pauseForBudget(db: Db, job: Job, message: string): Job | undefined {
   return db.transaction((tx) => {
-    const requeued = release(tx, job, { status: 'queued', refundAttempt: true });
-    if (job.runId === null) return requeued;
+    if (job.runId === null) return release(tx, job, { status: 'queued', refundAttempt: true });
     const run = setActiveRunStatus(tx, job.runId, 'paused');
-    if (run) {
-      const payload = { status: run.status, step: run.pipelineStep };
-      appendEvent(tx, { runId: run.id, jobId: job.id, type: 'run_status', payload });
-      appendEvent(tx, {
-        runId: run.id,
-        jobId: job.id,
-        type: 'log',
-        payload: { level: 'warn', message },
-      });
-    }
+    if (!run) return release(tx, job, { status: 'cancelled' });
+    const requeued = release(tx, job, { status: 'queued', refundAttempt: true });
+    const payload = { status: run.status, step: run.pipelineStep };
+    appendEvent(tx, { runId: run.id, jobId: job.id, type: 'run_status', payload });
+    appendEvent(tx, {
+      runId: run.id,
+      jobId: job.id,
+      type: 'log',
+      payload: { level: 'warn', message },
+    });
     return requeued;
   });
 }

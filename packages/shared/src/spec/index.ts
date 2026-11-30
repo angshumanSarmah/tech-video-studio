@@ -16,3 +16,4 @@ export * from './validate.ts';
 export * from './video-spec.ts';
 export * from './remap-anchors.ts';
 export * from './preview-spec.ts';
+export * from './script-edits.ts';
