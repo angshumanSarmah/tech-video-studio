@@ -64,6 +64,12 @@ const innerRoutes = [
     component: () => import('#web/views/RunView.vue'),
     meta: { title: 'Run' },
   },
+  {
+    path: '/runs/:id(\\d+)/gates/:gate',
+    name: 'gate',
+    component: PlaceholderView,
+    meta: { title: 'Gate review', plannedIn: 'U4 (G1, G2), U5 (G3) and U6 (G4)' },
+  },
 ] satisfies RouteRecordRaw[];
 
 export function createAppRouter(history: RouterHistory = createWebHistory()) {

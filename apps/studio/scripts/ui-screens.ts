@@ -24,6 +24,7 @@ import { argValue, assertScratchDir, defaultScratchDir, SCRATCH_MARKER } from '.
  * - screenshots each page built so far into `--out` (default `<DATA_DIR>/ui/screens`);
  * - the live check: a dry-run run started through the API shows up on the open Runs page and
  *   moves to gate 1 there, then is cancelled, all without a reload;
+ * - New run (U2) and the run page (U3): `newRunCheck`, `runPageLiveCheck`, `runPageCapCheck`;
  * - the local-only check over the real socket: a rebound Host, a foreign Origin (SSE) and a
  *   file outside the served folders are refused.
  * Exits 1 when a check fails.
@@ -50,18 +51,30 @@ function check(ok: boolean, what: string): void {
   if (!ok) failures.push(what);
 }
 
-/** Runs this script starts (the live check, New run): each replays the Researcher once. */
-const RUNS_STARTED = 2;
+/**
+ * Researcher calls this script causes: one per run it starts (the live check, New run, the run
+ * page's live run and its cap run) and the run page's rerun of research.
+ */
+const RESEARCH_REPLAYS = 5;
+/** Director calls: the run page's live run after gate 1, and its cap run once raised. */
+const DIRECTOR_REPLAYS = 2;
 
 /**
- * The worker's recordings: the topic's, with the Researcher's answers once per run this script
- * starts (a dry-run worker replays each recorded answer once; the seed's runs are past research).
+ * The worker's recordings: the topic's, each Researcher and Director answer repeated once per
+ * call this script causes (a dry-run worker replays each recorded answer once; the seed's runs
+ * are past them).
  */
 function screensDryRunDir(): string {
-  const recorded = recordedInOrder(fixtureResponsesDir('researcher', TOPIC), 'researcher');
-  const researcher = Array.from({ length: RUNS_STARTED }, () => recorded).flat();
+  const repeated = (role: 'researcher' | 'director', times: number) => {
+    const recorded = recordedInOrder(fixtureResponsesDir(role, TOPIC), role);
+    return Array.from({ length: times }, () => recorded).flat();
+  };
   return writeDryRunDir(
-    { ...topicDryRunFixtures(TOPIC), researcher },
+    {
+      ...topicDryRunFixtures(TOPIC),
+      researcher: repeated('researcher', RESEARCH_REPLAYS),
+      director: repeated('director', DIRECTOR_REPLAYS),
+    },
     join(scratch, 'dry-run', 'screens'),
   );
 }
@@ -123,11 +136,46 @@ async function waitForApp(): Promise<void> {
   }
 }
 
-async function shot(page: Page, name: string): Promise<string> {
+async function shot(page: Page, name: string, fullPage = true): Promise<string> {
   const path = join(out, `${name}.png`);
-  await page.screenshot({ path, fullPage: true });
+  await page.screenshot({ path, fullPage });
   console.log(`  screenshot ${relative(real.workspaceRoot, path)}`);
   return path;
+}
+
+/** Waits for the browser to lay out and paint twice (after a viewport change). */
+const settle = (page: Page) =>
+  page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+
+/**
+ * The whole page: the app scrolls inside <main>, so the viewport grows to <main>'s content (at
+ * most 4,000 px), is shot as it is (a full-page capture after a resize repeats stale tiles), then
+ * goes back.
+ */
+async function tallShot(page: Page, name: string): Promise<string> {
+  const viewport = page.viewportSize()!;
+  const height = await page.evaluate(() => {
+    const main = document.querySelector('main');
+    return main ? main.scrollHeight + (window.innerHeight - main.clientHeight) : 0;
+  });
+  const tall = Math.min(4000, Math.max(height, viewport.height));
+  await page.setViewportSize({ width: viewport.width, height: tall });
+  try {
+    await settle(page);
+    return await shot(page, name, false);
+  } finally {
+    await page.setViewportSize(viewport);
+  }
+}
+
+/** A run's page once its timeline shows, shot whole. */
+async function runShot(page: Page, run: RunDto | undefined, name: string): Promise<void> {
+  if (!run) return;
+  await page.goto(`${BASE}/runs/${run.id}`);
+  await page.getByTestId('timeline').waitFor();
+  await tallShot(page, name);
 }
 
 async function screenshots(page: Page, runs: readonly RunDto[]): Promise<void> {
@@ -136,10 +184,17 @@ async function screenshots(page: Page, runs: readonly RunDto[]): Promise<void> {
   await page.getByTestId('run-row').first().waitFor();
   await page.getByTestId('live-state').filter({ hasText: 'live' }).waitFor();
   await shot(page, 'runs');
-  const waiting = runs.find((r) => r.waitingGate === 'research') ?? runs[0]!;
-  await page.goto(`${BASE}/runs/${waiting.id}`);
-  await page.getByTestId('run-summary').waitFor();
-  await shot(page, 'run-page');
+  await runShot(page, runs.find((r) => r.waitingGate === 'research') ?? runs[0], 'run-page');
+  await runShot(
+    page,
+    runs.find((r) => r.waitingGate === 'draft'),
+    'run-page-g4',
+  );
+  await runShot(
+    page,
+    runs.find((r) => r.status === 'done'),
+    'run-page-done',
+  );
   await page.goto(`${BASE}/settings`);
   await page.getByTestId('placeholder').waitFor();
   await shot(page, 'placeholder');
@@ -282,6 +337,159 @@ async function newRunCheck(page: Page): Promise<void> {
   check(reached, `run ${runId} shows in Runs and reaches gate 1: ${seen.join(' → ')}`);
 }
 
+/** Starts a run on the seeded topic through the API (as New run would). */
+function startRunViaApi(runs: readonly RunDto[], settings: Record<string, unknown>) {
+  const { topicId, seriesId } = runs[0]!;
+  const body = { topicId, seriesId, settings: { video: { wordsPerSec: 2.7 }, ...settings } };
+  return api('/runs', (b) => b as RunDto, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
+/** A text on the page, trimmed, or null while it is not there. */
+const textOf = (page: Page, selector: string) =>
+  page
+    .locator(selector)
+    .first()
+    .textContent({ timeout: 100 })
+    .then((t) => t?.trim() ?? null)
+    .catch(() => null);
+
+/** Polls a text on the page until `done` holds, recording each value seen. */
+async function watchText(
+  page: Page,
+  selector: string,
+  seen: string[],
+  done: (text: string) => boolean,
+): Promise<boolean> {
+  const deadline = Date.now() + LIVE_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    const text = await textOf(page, selector);
+    if (text && seen.at(-1) !== text) seen.push(text);
+    if (text && done(text)) return true;
+    await page.waitForTimeout(100);
+  }
+  return false;
+}
+
+/** Opens a run's page and marks the window, so a reload would show. */
+async function openLive(page: Page, runId: number): Promise<void> {
+  await page.goto(`${BASE}/runs/${runId}`);
+  await page.getByTestId('stream-state').filter({ hasText: 'open' }).waitFor();
+  await page.evaluate(() => Object.assign(window, { __noReload: true }));
+}
+
+const neverReloaded = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __noReload?: boolean }).__noReload === true);
+
+/** Approves gate 1 on its current subject through the API (as the CLI or another tab would). */
+async function approveResearch(runId: number): Promise<void> {
+  const gate = await api(`/runs/${runId}/gates/research`, (b) => b as { subject: { id: number } });
+  await api(`/runs/${runId}/gates/research`, (b) => b, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ action: 'approve', subjectId: gate.subject.id }),
+  });
+}
+
+const timelineSteps = (page: Page) =>
+  page
+    .getByTestId('timeline-step')
+    .evaluateAll((els) => els.map((el) => el.getAttribute('data-step')).join(','));
+
+/**
+ * The run page (U3), with the page open and never reloaded: a dry-run run reaches gate 1; Rerun
+ * from research (Advanced) runs the Researcher again ("ran 2×") back to gate 1; gate 1 approved
+ * elsewhere moves the page on through the Director to gate 2; the Researcher's call opens in
+ * the LLM call viewer; the run is cancelled from the page.
+ */
+async function runPageLiveCheck(page: Page, runs: readonly RunDto[]): Promise<void> {
+  console.log('Run page (live, no reload):');
+  const created = await startRunViaApi(runs, {
+    autoApprove: { research: false, beat_sheet: false, scenes: false, draft: false },
+  });
+  await openLive(page, created.id);
+  const activity = '[data-testid="run-activity"]';
+  const seen: string[] = [];
+  await watchText(page, activity, seen, (t) => t.includes('waiting at G1'));
+
+  await page.getByTestId('advanced').locator('summary').click();
+  await page.getByTestId('rerun-from').selectOption('research');
+  await page.getByTestId('rerun').click();
+  const visits = await page
+    .locator('[data-step="research"] [data-testid="step-visits"]')
+    .filter({ hasText: 'ran 2×' })
+    .waitFor({ timeout: LIVE_TIMEOUT_MS })
+    .then(() => true)
+    .catch(() => false);
+  const back = await watchText(page, activity, seen, (t) => t.includes('waiting at G1'));
+  check(visits && back, `rerun from research on the page: research ran 2×, back at gate 1`);
+
+  await approveResearch(created.id);
+  const reached = await watchText(page, activity, seen, (t) => t.includes('waiting at G2'));
+  check(reached, `run ${created.id}'s page moved live: ${seen.join(' → ')}`);
+  const steps = await timelineSteps(page);
+  check(
+    steps === 'ingest,research,gate_research,direct,gate_beat_sheet',
+    `its timeline lists each step entered: ${steps}`,
+  );
+  await tallShot(page, 'run-live');
+
+  await page.locator('[data-step="research"] [data-testid="timeline-toggle"]').click();
+  await page.getByTestId('llm-call-row').first().click();
+  await page.getByTestId('llm-call-response').waitFor();
+  const response = (await page.getByTestId('llm-call-response').textContent()) ?? '';
+  const messages = await page.getByTestId('llm-call-message').count();
+  const cost = (await page.getByTestId('llm-call-cost').textContent())?.trim() ?? '';
+  check(
+    response.includes('"mechanism"') && messages >= 2,
+    `the LLM viewer shows the recorded Researcher call: ${messages} messages, its answer, ${cost}`,
+  );
+  await page.getByTestId('llm-call-viewer').scrollIntoViewIfNeeded();
+  await shot(page, 'run-llm-call');
+
+  await page.getByTestId('cancel').click();
+  await page.getByTestId('cancel-confirm').click();
+  const cancelled = await page
+    .locator('[data-testid="run-banner"][data-kind="cancelled"]')
+    .waitFor({ timeout: LIVE_TIMEOUT_MS })
+    .then(() => true)
+    .catch(() => false);
+  const status = await textOf(page, '[data-testid="run-status"]');
+  check(cancelled && status === 'cancelled', `cancel from the page: the run is ${status ?? '?'}`);
+  check(await neverReloaded(page), 'the run page never reloaded');
+}
+
+/**
+ * A run with a cap below the Director's cost (research goes through with nothing spent yet, the
+ * Director's call is stopped) pauses at `direct`; raising the cap from the banner sends it on to
+ * gate 2, without a reload.
+ */
+async function runPageCapCheck(page: Page, runs: readonly RunDto[]): Promise<void> {
+  console.log('Run page, cost cap (live, no reload):');
+  const capped = await startRunViaApi(runs, {
+    autoApprove: { research: true, beat_sheet: false, scenes: false, draft: false },
+    budget: { maxRunUsd: 0.000001 },
+  });
+  await openLive(page, capped.id);
+  const seen: string[] = [];
+  const paused = await watchText(page, '[data-testid="run-activity"]', seen, (t) =>
+    t.includes('paused at direct'),
+  );
+  check(paused, `run ${capped.id} paused at the cap: ${seen.join(' → ')}`);
+  await tallShot(page, 'run-paused');
+  const offered = await page.getByTestId('cap-input').inputValue();
+  await page.getByTestId('raise-cap').click();
+  const resumed = await watchText(page, '[data-testid="run-activity"]', seen, (t) =>
+    t.includes('waiting at G2'),
+  );
+  check(resumed, `raising the cap to $${offered} from the banner resumed it: ${seen.join(' → ')}`);
+  await tallShot(page, 'run-resumed');
+  check(await neverReloaded(page), 'the run page never reloaded');
+}
+
 /** A raw request to the server's own port, with exactly these headers. */
 function rawStatus(path: string, headers: Record<string, string>): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -329,6 +537,8 @@ async function main(): Promise<number> {
     await screenshots(page, runs);
     await liveCheck(page, runs);
     await newRunCheck(page);
+    await runPageLiveCheck(page, runs);
+    await runPageCapCheck(page, runs);
     await localOnlyCheck();
   } finally {
     await browser.close();

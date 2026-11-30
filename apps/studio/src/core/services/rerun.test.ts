@@ -7,7 +7,7 @@ import { series } from '../db/schema.ts';
 import { createTopic } from '../db/repositories/topics.ts';
 import { createTestDb, TEST_APP_SETTINGS, type TestDb } from '../db/testing.ts';
 import { ConflictError } from '../errors.ts';
-import { nextGate, rerunRequests, rerunRun } from './run-control.ts';
+import { nextGate, rerunRefusal, rerunRequests, rerunRun, type RerunState } from './run-control.ts';
 
 let t: TestDb;
 
@@ -77,5 +77,37 @@ describe('rerunRun', () => {
     expect(nextGate('generate')).toBe('scenes');
     expect(nextGate('draft')).toBe('draft');
     expect(nextGate('final')).toBeNull();
+  });
+});
+
+describe('rerunRefusal', () => {
+  const AT_G2: RerunState = {
+    runId: 3,
+    status: 'awaiting_review',
+    pipelineStep: 'gate_beat_sheet',
+    busy: false,
+    isParent: false,
+    parentRunId: null,
+  };
+
+  it('allows a step the run reached, and says why for one it has not', () => {
+    expect(rerunRefusal(AT_G2, 'research')).toBeNull();
+    expect(rerunRefusal(AT_G2, 'direct')).toBeNull();
+    expect(rerunRefusal(AT_G2, 'script')).toBe(
+      'Run 3 has not reached script yet (it is at gate_beat_sheet).',
+    );
+    expect(rerunRefusal({ ...AT_G2, status: 'done', pipelineStep: 'done' }, 'final')).toBeNull();
+  });
+
+  it('refuses a busy, paused or cancelled run, and the wrong half of a parted video', () => {
+    expect(rerunRefusal({ ...AT_G2, busy: true }, 'research')).toMatch(/is busy/);
+    expect(rerunRefusal({ ...AT_G2, status: 'paused' }, 'research')).toMatch(/is busy/);
+    expect(rerunRefusal({ ...AT_G2, status: 'cancelled' }, 'research')).toMatch(/cancelled/);
+    expect(rerunRefusal({ ...AT_G2, status: 'done', isParent: true }, 'script')).toMatch(
+      /split into parts: rerun script on a part/,
+    );
+    expect(rerunRefusal({ ...AT_G2, status: 'done', parentRunId: 1 }, 'direct')).toMatch(
+      /is a part: rerun direct on its parent, run 1/,
+    );
   });
 });

@@ -1,7 +1,10 @@
 import {
   GATE_IDS,
+  RERUN_STEPS,
   type GateId,
   type PipelineStepId,
+  type RerunStep,
+  type RunStatus,
   type StepRequests,
 } from '@explainer-studio/shared';
 import type { Db, Executor } from '../db/client.ts';
@@ -99,20 +102,6 @@ function reopenParent(tx: Executor, part: Run): void {
 
 // --- Rerun (`resume --from` / `--only`, P1C.9b) -------------------------------------------------
 
-/** Steps a run can be sent back to: each agent's step and each render. */
-export const RERUN_STEPS = [
-  'ingest',
-  'research',
-  'direct',
-  'script',
-  'generate',
-  'curate',
-  'stills',
-  'draft',
-  'final',
-] as const satisfies readonly PipelineStepId[];
-export type RerunStep = (typeof RERUN_STEPS)[number];
-
 export interface RerunOptions {
   readonly from: RerunStep;
   /**
@@ -159,31 +148,57 @@ export function rerunRunIn(
 }
 
 function assertRerunnable(tx: Executor, run: Run, from: RerunStep): void {
-  if (run.status === 'cancelled') {
-    throw new ConflictError(`Run ${run.id} was cancelled: start a new run instead.`);
+  const refusal = rerunRefusal(rerunState(tx, run), from);
+  if (refusal) throw new ConflictError(refusal);
+}
+
+/** What decides whether a run can be sent back to a step. */
+export interface RerunState {
+  readonly runId: number;
+  readonly status: RunStatus;
+  readonly pipelineStep: PipelineStepId;
+  /** A job of the run is queued or running. */
+  readonly busy: boolean;
+  /** The run is split into parts. */
+  readonly isParent: boolean;
+  /** The run's parent, for a part. */
+  readonly parentRunId: number | null;
+}
+
+export function rerunState(tx: Executor, run: Run): RerunState {
+  return {
+    runId: run.id,
+    status: run.status,
+    pipelineStep: run.pipelineStep,
+    busy: listRunJobs(tx, run.id).some((j) => j.status === 'queued' || j.status === 'running'),
+    isParent: listPartRuns(tx, run.id).length > 0,
+    parentRunId: run.parentRunId,
+  };
+}
+
+/** Pure: why the run cannot be sent back to `from` now, or null when it can. */
+export function rerunRefusal(state: RerunState, from: RerunStep): string | null {
+  const id = state.runId;
+  if (state.status === 'cancelled') return `Run ${id} was cancelled: start a new run instead.`;
+  if (state.busy || state.status === 'paused') {
+    return `Run ${id} is busy (${state.status} at ${state.pipelineStep}): wait for it, or cancel it.`;
   }
-  const busy = listRunJobs(tx, run.id).filter(
-    (j) => j.status === 'queued' || j.status === 'running',
-  );
-  if (busy.length > 0 || run.status === 'paused') {
-    throw new ConflictError(
-      `Run ${run.id} is busy (${run.status} at ${run.pipelineStep}): wait for it, or cancel it.`,
-    );
+  if (state.isParent && isAfter(from, 'split')) {
+    return `Run ${id} is split into parts: rerun ${from} on a part.`;
   }
-  const isParent = listPartRuns(tx, run.id).length > 0;
-  if (isParent && isAfter(from, 'split')) {
-    throw new ConflictError(`Run ${run.id} is split into parts: rerun ${from} on a part.`);
+  if (state.parentRunId !== null && !isAfter(from, 'split')) {
+    return `Run ${id} is a part: rerun ${from} on its parent, run ${state.parentRunId}.`;
   }
-  if (run.parentRunId !== null && !isAfter(from, 'split')) {
-    throw new ConflictError(
-      `Run ${run.id} is a part: rerun ${from} on its parent, run ${run.parentRunId}.`,
-    );
+  if (state.status !== 'done' && isAfter(from, state.pipelineStep)) {
+    return `Run ${id} has not reached ${from} yet (it is at ${state.pipelineStep}).`;
   }
-  if (run.status !== 'done' && isAfter(from, run.pipelineStep)) {
-    throw new ConflictError(
-      `Run ${run.id} has not reached ${from} yet (it is at ${run.pipelineStep}).`,
-    );
-  }
+  return null;
+}
+
+/** Each step the run could be sent back to, with why not when it cannot. */
+export function rerunOptions(tx: Executor, run: Run) {
+  const state = rerunState(tx, run);
+  return RERUN_STEPS.map((step) => ({ step, refusal: rerunRefusal(state, step) }));
 }
 
 /** Pure: what the rerun's jobs get besides their usual payload. */

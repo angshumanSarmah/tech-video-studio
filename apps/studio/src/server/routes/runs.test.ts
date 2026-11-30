@@ -177,8 +177,19 @@ describe('GET /api/runs', () => {
     const res = await s.app.request(`/api/runs/${run.id}`);
     const detail = RunDetailDtoSchema.parse(await res.json());
 
-    expect(detail).toEqual({ ...run, lastEventId: latestEventId(s.db, { runId: run.id }) });
+    expect(detail).toMatchObject({ ...run, lastEventId: latestEventId(s.db, { runId: run.id }) });
     expect(detail.lastEventId).toBeGreaterThan(0);
+    // What the run page draws from (Phase 1D U3).
+    expect(detail.timeline.map((step) => step.step)).toEqual(['ingest']);
+    expect(detail.timeline[0]).toMatchObject({ kind: 'job', current: true });
+    expect(detail.upcoming[0]).toBe('research');
+    expect(detail.cost).toEqual({
+      totalUsd: 0,
+      byRole: [],
+      video: { capRunId: run.id, spentUsd: 0, capUsd: detail.resolvedSettings.budget.maxRunUsd },
+    });
+    expect(detail.parts).toEqual([]);
+    expect(detail.rerun.find((o) => o.step === 'ingest')!.refusal).toMatch(/is busy/);
   });
 
   it('estimates nothing before the first export (not a run id)', async () => {

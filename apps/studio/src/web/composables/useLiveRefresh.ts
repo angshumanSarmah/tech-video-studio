@@ -12,6 +12,8 @@ export interface LiveRefreshOptions {
   readonly debounceMs?: number;
   /** Which events call for a reload (default `changesSnapshot`). */
   readonly when?: (event: EventDto) => boolean;
+  /** Sees every event as it arrives (progress shown in place, without a reload). */
+  readonly onEvent?: (event: EventDto) => void;
 }
 
 export const LIVE_REFRESH_DEBOUNCE_MS = 250;
@@ -37,6 +39,7 @@ export function useLiveRefresh(
   const stream = useEventStream(filter, {
     collect: false,
     onEvent: (event) => {
+      options.onEvent?.(event);
       if (when(event)) schedule();
     },
   });

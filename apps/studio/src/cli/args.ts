@@ -22,11 +22,12 @@ import {
   type AvoidNameKind,
   type DisagreementBlocks,
   type ExplanationLevel,
+  RERUN_STEPS,
   type FixField,
   type RegenerateTarget,
+  type RerunStep,
   type VideoFormat,
 } from '@explainer-studio/shared';
-import { RERUN_STEPS, type RerunStep } from '#core/services/run-control.ts';
 
 /**
  * The studio CLI's commands (P1C.9b), parsed from argv. Pure: no I/O; a bad command is a

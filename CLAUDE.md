@@ -1656,6 +1656,24 @@ and the run's own `costUsd` (`RunSummary`, one query with joins and correlated s
 `COST_ESTIMATE_WINDOW` (10) exported videos, a multi-part video once) and
 `GET /api/topics/similar?title=&topicId=` (`similarToTitle`, `#core/services/topic-history.ts`:
 what `similarTopics` finds for a run, before one exists; `topicId` leaves that topic out).
+**Run page (Phase 1D U3):** `GET /api/runs/:id` is the page's snapshot (`RunDetailDtoSchema`,
+shared `api/run-detail.ts`; `getRunDetail`, one read transaction): the run, `lastEventId`,
+`resolvedSettings`, `timeline` and `upcoming`, `cost` (`RunCostDto` plus `video`: `videoBudget`,
+raise on `capRunId`), `parts`, the topic's `sources` and `rerun` (each `RERUN_STEPS` step with
+its `refusal` or null: `rerunRefusal`, pure, the same check `rerunRun` throws as a 409).
+**Timeline** (`#core/services/run-timeline.ts`, `buildTimeline`, pure): folded from the run's
+`run_status` and `job_status` events (`listRunEventsOfTypes`), nothing stored: a `run_status`
+naming a step other than the current one is a visit (status changes repeat the current step); a
+visit's job is the first job seen after it; a new job at a job step whose job ended is another
+visit (a resume). Each step entered, in pipeline order, lists its visits (`enteredAt`,
+`startedAt` = the job's claim, `endedAt`, status, job, error); `current`; `stale` (the run went
+back to an earlier step after its last visit); `upcoming` is the usual path still ahead
+(`mainPath`: single, parent, part). **LLM calls:** `GET /api/runs/:id/llm-calls`
+(`LlmCallSummaryDto`) and `GET /api/llm-calls/:id` (`LlmCallDetailDto`: the prompt file's
+messages, the response file's content, reasoning, finish reason and usage, `unreadable` paths;
+`#core/services/llm-call-view.ts`). `llm_calls` has no job column: a call belongs to its run's
+job that last started running before it was recorded (`callJobIds`; the worker runs one job at a
+time). `POST /api/runs/:id/rerun` (`RerunRequestSchema`: `from`, `only`) is `rerunRun`.
 
 ## Studio CLI (`src/cli`, P1C.9b)
 
@@ -1770,14 +1788,16 @@ src/web/
     - `useJobEvents(jobId)`: full replay of one job, and closes once the job is done or failed.
     - `useRunEvents(runId)`: loads `GET /api/runs/:id`, then streams `?after=<lastEventId>`, so
       a page load never replays history.
-    - `useLiveRefresh(filter, reload)`: a page's one stream (Phase 1D: `{ all: true }` for the
-      runs list, `{ videoId }` for a video). Every event but progress and log calls `reload`,
-      debounced (`LIVE_REFRESH_DEBOUNCE_MS`), and so does the stream opening; events are not
-      kept (`collect: false`).
+    - `useLiveRefresh(filter, reload, { onEvent? })`: a page's one stream (Phase 1D:
+      `{ all: true }` for the runs list, `{ videoId }` for a video). Every event but progress and
+      log calls `reload`, debounced (`LIVE_REFRESH_DEBOUNCE_MS`), and so does the stream opening;
+      events are not kept (`collect: false`); `onEvent` sees each one (the run page shows
+      progress in place).
 - **Pages (Phase 1D, `docs/phase-1d-plan.md`).** `/` opens the Runs list (`RunsView`: sections
   needs you / in progress / finished, parts nested under their video, `lib/run-list.ts`); nav
-  pages not built yet are `PlaceholderView` with `meta.plannedIn` (the U step); `/runs/:id` is
-  `RunView` (its frame; U3 builds it) with the `PlannedPanel`s for P1D.11 and P1D.12. The
+  pages not built yet are `PlaceholderView` with `meta.plannedIn` (the U step), and so is the
+  gate route `/runs/:id/gates/:gate` until U4-U6; `/runs/:id` is `RunView` (below) with the
+  `PlannedPanel`s for P1D.11 and P1D.12. The
   sidebar's `WorkerStatus` polls `GET /api/worker` every 5 s. A 409 is shown with
   `ConflictNotice` (`conflictMessage`): what changed, Reload, and a link back to the run.
   Data-dir files (stills, drafts, exports) are shown through `fileUrl(path, { version })`.
@@ -1792,22 +1812,41 @@ src/web/
   topic is created once and kept, an added source is never sent again, and a failed source stops
   the run from starting until it is fixed or removed. The run's close-topic warnings go to the
   run page in history state (`router.push({ state: { warnings } })`).
+- **Run page** (`RunView`, `/runs/:id`, U3): one `useLiveRefresh({ videoId: root, after })`
+  stream (set once per run, so reloads never reopen it) reloads the snapshot; progress shows in
+  place. `RunBanner` (`runBanner`, `lib/run-page.ts`): a gate to open, the cap to raise (a cap
+  input, `suggestedCap` / `capProblem`, `PUT` on `capRunId`), a failure to resume, a
+  cancellation. `RunTimeline` (step labels and agents, `visitTime`: a job's work, a gate's wait
+  for a review, nothing for transitions; "ran N×"; stale visits dimmed; the upcoming path): a job
+  step expands to `JobDetail` (its log, a `useJobEvents` replay, and its LLM calls) and a call to
+  `LlmCallViewer` (stats, fixes, messages with the system prompt folded, reasoning folded,
+  response). `CostMeter` (the video's spend against its cap, per role), `RunSettingsPanel`
+  (`settingGroups`, `lib/run-settings-view.ts`: the snapshot, each value the run set marked
+  `run`, prices and render presets folded), sources, parts, `RunControls` (cancel, asked once
+  more in the page; Advanced: rerun from an allowed step, `only`, and the refusals by reason).
 - **`ui:seed` / `ui:screens`** (studio scripts). `ui:seed [--data-dir]` builds a scratch data dir
   (default `<DATA_DIR>/ui/seed`; `scripts/ui-scratch.ts` refuses the real `DATA_DIR`, a folder
   above it, or a non-empty folder without its `.ui-seed-scratch` marker, before wiping) with
   dry-run tokenizer runs waiting at G1-G4 and one exported last (an export is variety memory:
   replayed plans after it fail the Director's checks), each driven by its own dry-run worker
-  (fixture TTS, real Remotion), and prints the `pnpm dev` command that serves it.
+  (fixture TTS, real Remotion), then drops the usage kinds the Director's repeat checks read
+  (`device_layout`, `hook`, `pattern_sequence`), so runs started on the seed later can replay
+  the Director too, and prints the `pnpm dev` command that serves it.
   `ui:screens [--data-dir] [--out]` serves it on ports 4321 / 4320 (server, dry-run worker,
   Vite), screenshots the pages into `<DATA_DIR>/ui/screens/` with `playwright-core` in the
   installed Google Chrome (`UI_SCREENS_CHROME` for another binary), checks a run started through
   the API reaches G1 and is cancelled on the open Runs page with no reload, drives New run (the
   close-topic warning, a source refused by the server through one intercepted request, a run
-  submitted on the seeded topic that queues ingest and reaches G1 on Runs), and checks the
-  local-only refusals over the real socket; exit 1 on a failed check. Its worker replays its own
-  recordings (`<scratch>/dry-run/screens/`: the Researcher's once per run it starts, since a
-  dry-run worker replays each recorded answer once). The app scrolls inside `<main>`, so a
-  full-page screenshot is the viewport: scroll what a shot must show into view.
+  submitted on the seeded topic that queues ingest and reaches G1 on Runs), drives the run page
+  with no reload (a run reaches G1, Rerun from research makes it "ran 2×", G1 approved through
+  the API moves it on to G2, the Researcher's call opens in the LLM viewer, Cancel; a run capped
+  below the Director's cost pauses at `direct` and the banner's raise sends it on to G2), and
+  checks the local-only refusals over the real socket; exit 1 on a failed check. Its worker
+  replays its own recordings (`<scratch>/dry-run/screens/`: the Researcher's and the Director's
+  once per call the script causes, since a dry-run worker replays each recorded answer once).
+  The app scrolls inside `<main>`, so a full-page screenshot is the viewport: scroll what a shot
+  must show into view, or `tallShot` (the viewport grown to `<main>`'s content, then a plain
+  viewport shot: a full-page capture after a resize repeats stale tiles).
 - **Pinia stores are setup stores holding server state** (`items`, `loading`, `error`, `load()`)
   that call the API modules. Per-page UI state stays in the component. Folding events into view
   state belongs in pure `lib/` functions (e.g. `summarizeJob`), not in templates.

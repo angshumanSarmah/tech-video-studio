@@ -4,6 +4,15 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
 
 ## Open
 
+- [ ] **P1D U3 — LLM calls by job.** `llm_calls` has no job column; the run page places a call
+      in the run's job that last started running before it (`callJobIds`), which holds because
+      the worker runs one job at a time. If jobs ever run in parallel within a run, add a
+      `job_id` column (append a migration) and pass the job through the LLM client.
+- [ ] **P1D U10 — Seeded usage.** `ui:seed` drops the usage kinds the Director's repeat checks
+      read (`device_layout`, `hook`, `pattern_sequence`) so replayed plans pass after its export;
+      the Memory page's usage view will want them: seed a second topic's export, or a usage
+      summary built from rows the Director never reads, when U10 is built.
+
 - [ ] **Angle tags: background vs off.** On run 1's replay researcher@v4 tagged the fork,
       copy-on-write and overcommit material `background`, not `off` (snapshots keep disk writes
       off the command path), so `off_angle` cannot fire on a persistence beat; director@v5 still

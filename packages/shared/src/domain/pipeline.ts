@@ -72,3 +72,21 @@ export const REGENERATE_TARGETS = [
 ] as const;
 export const RegenerateTargetSchema = z.enum(REGENERATE_TARGETS);
 export type RegenerateTarget = z.infer<typeof RegenerateTargetSchema>;
+
+/**
+ * Steps a run can be sent back to (a rerun, P1C.9b: the CLI's `resume --from`, the run page's
+ * Rerun): each agent's step and each render. Exhaustive.
+ */
+export const RERUN_STEPS = [
+  'ingest',
+  'research',
+  'direct',
+  'script',
+  'generate',
+  'curate',
+  'stills',
+  'draft',
+  'final',
+] as const satisfies readonly PipelineStepId[];
+export const RerunStepSchema = z.enum(RERUN_STEPS);
+export type RerunStep = z.infer<typeof RerunStepSchema>;

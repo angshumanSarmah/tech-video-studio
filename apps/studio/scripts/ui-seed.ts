@@ -1,9 +1,11 @@
 import { join, relative } from 'node:path';
+import { inArray } from 'drizzle-orm';
 import type { GateId, RunSettingsInput } from '@explainer-studio/shared';
 import { loadConfig, type AppConfig } from '#core/config.ts';
 import { closeDatabase, migrationsDirFor, openDatabase, type Db } from '#core/db/client.ts';
 import { prepareDatabase } from '#core/db/prepare.ts';
 import { listRunJobs } from '#core/db/repositories/jobs.ts';
+import { usageHistory } from '#core/db/schema.ts';
 import { getRun, type Run } from '#core/db/repositories/runs.ts';
 import { startRun } from '#core/services/runs.ts';
 import { topicDryRunFixtures, writeDryRunDir } from '#worker/agents/fixture-dry-run.ts';
@@ -35,6 +37,8 @@ interface SeedRun {
 /**
  * The exported run comes last: once a video is exported its usage is variety memory, and the
  * replayed Director plan would then repeat a recent video (`recent_combo_reused`) and fail.
+ * After it, `forgetRepeatMemory` drops what those checks read, so runs started on the seed later
+ * (`ui:screens`, a person in `pnpm dev`) can replay the Director too.
  */
 const SEED_RUNS: readonly SeedRun[] = [
   { label: 'waits at G1 research', auto: [] },
@@ -52,6 +56,21 @@ function settingsFor(run: SeedRun): RunSettingsInput {
     draft: run.auto.includes('draft'),
   };
   return fixtureRunSettings({ autoApprove });
+}
+
+/**
+ * The usage kinds the Director's repeat checks read (`recent_combo_reused`, `structure_repeated`,
+ * `hook_repeated`): dropped from the scratch DB, so the one recorded plan can be replayed again
+ * after the seed's export. The rest of its usage stays (the export still counts for the cost
+ * estimate and the usage summary).
+ */
+const REPEAT_CHECK_KINDS = ['device_layout', 'hook', 'pattern_sequence'] as const;
+
+function forgetRepeatMemory(db: Db): number {
+  return db
+    .delete(usageHistory)
+    .where(inArray(usageHistory.kind, [...REPEAT_CHECK_KINDS]))
+    .run().changes;
 }
 
 /** The seed's config: the scratch dir, the dry-run recordings, no API key. */
@@ -144,6 +163,8 @@ async function main(): Promise<number> {
       const secs = ((Date.now() - started) / 1000).toFixed(0);
       console.log(`  -> ${run.status} at ${run.pipelineStep} (${secs} s)`);
     }
+    const dropped = forgetRepeatMemory(db);
+    console.log(`dropped ${dropped} usage rows the Director's repeat checks read`);
   } finally {
     closeDatabase(db);
   }

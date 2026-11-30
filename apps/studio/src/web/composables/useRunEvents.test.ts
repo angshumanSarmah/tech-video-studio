@@ -1,7 +1,7 @@
 import { flushPromises } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { effectScope } from 'vue';
-import { FakeEventSource, installFakeEventSource, makeRun, stubFetch } from '#web/testing.ts';
+import { FakeEventSource, installFakeEventSource, makeRunDetail, stubFetch } from '#web/testing.ts';
 import { useRunEvents } from './useRunEvents.ts';
 
 beforeEach(installFakeEventSource);
@@ -9,7 +9,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('useRunEvents', () => {
   it('streams only events after the snapshot cursor', async () => {
-    stubFetch({ 'GET /api/runs/3': { ...makeRun({ id: 3 }), lastEventId: 41 } });
+    stubFetch({ 'GET /api/runs/3': makeRunDetail({ id: 3, lastEventId: 41 }) });
     const result = effectScope().run(() => useRunEvents(3))!;
     expect(FakeEventSource.instances).toHaveLength(0);
 

@@ -1,5 +1,7 @@
 import {
   CreateRunRequestSchema,
+  RerunRequestSchema,
+  type LlmCallListResponse,
   UpdateRunSettingsRequestSchema,
   type CostEstimateDto,
   type CreateRunResponse,
@@ -14,7 +16,9 @@ import { z } from 'zod';
 import type { Db } from '#core/db/client.ts';
 import { getRunSummary, listRuns } from '#core/db/repositories/runs.ts';
 import { costEstimate } from '#core/services/cost-estimate.ts';
-import { cancelRun, resumeRun } from '#core/services/run-control.ts';
+import { NotFoundError } from '#core/errors.ts';
+import { runLlmCallSummaries } from '#core/services/llm-call-view.ts';
+import { cancelRun, rerunRun, resumeRun } from '#core/services/run-control.ts';
 import { updateRunSettings } from '#core/services/run-settings.ts';
 import { getRunDetail, startRun } from '#core/services/runs.ts';
 import { toRunDetailDto, toRunDto } from '../dto.ts';
@@ -43,6 +47,21 @@ export function createRunsRoute(db: Db, dataDir: string, appSettings: () => RunS
       const { id } = c.req.valid('param');
       resumeRun(db, dataDir, id);
       return c.json<RunDto>(toRunDto(getRunSummary(db, id)!));
+    })
+    .post(
+      '/:id/rerun',
+      validate('param', RunParamsSchema),
+      validate('json', RerunRequestSchema),
+      (c) => {
+        const { id } = c.req.valid('param');
+        rerunRun(db, dataDir, id, c.req.valid('json'));
+        return c.json<RunDto>(toRunDto(getRunSummary(db, id)!));
+      },
+    )
+    .get('/:id/llm-calls', validate('param', RunParamsSchema), (c) => {
+      const { id } = c.req.valid('param');
+      if (!getRunSummary(db, id)) throw new NotFoundError('Run', id);
+      return c.json<LlmCallListResponse>({ items: runLlmCallSummaries(db, id) });
     })
     .put(
       '/:id/settings',

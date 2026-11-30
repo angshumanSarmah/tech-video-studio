@@ -1,9 +1,13 @@
-import type {
-  EventDto,
-  EventPayload,
-  EventType,
-  RunDto,
-  WorkerStatusDto,
+import {
+  resolveRunSettings,
+  SettingsSchema,
+  type EventDto,
+  type EventPayload,
+  type EventType,
+  type RunDetailDto,
+  type RunDto,
+  type TimelineStep,
+  type WorkerStatusDto,
 } from '@explainer-studio/shared';
 import { vi } from 'vitest';
 
@@ -107,6 +111,52 @@ export function makeRun(overrides: Partial<RunDto> = {}): RunDto {
     lastError: null,
     createdAt: '2026-11-18T10:00:00.000Z',
     updatedAt: '2026-11-18T10:00:00.000Z',
+    ...overrides,
+  };
+}
+
+/** A timeline step with one finished visit (or the given ones). */
+export function makeStep(
+  step: TimelineStep['step'],
+  overrides: Partial<TimelineStep> & { status?: TimelineStep['attempts'][number]['status'] } = {},
+): TimelineStep {
+  const { status = 'done', ...rest } = overrides;
+  return {
+    step,
+    kind: step.startsWith('gate_') ? 'gate' : 'job',
+    attempts: [
+      {
+        enteredAt: '2026-11-18T10:00:00.000Z',
+        startedAt: '2026-11-18T10:00:01.000Z',
+        endedAt: status === 'done' ? '2026-11-18T10:00:13.000Z' : null,
+        status,
+        jobId: step.startsWith('gate_') ? null : 7,
+        error: null,
+      },
+    ],
+    current: false,
+    stale: false,
+    ...rest,
+  };
+}
+
+/** A run page snapshot: the run, default settings, no steps yet. */
+export function makeRunDetail(overrides: Partial<RunDetailDto> = {}): RunDetailDto {
+  const run = makeRun(overrides);
+  return {
+    ...run,
+    lastEventId: 1,
+    resolvedSettings: resolveRunSettings(run.settings, SettingsSchema.parse({})),
+    timeline: [],
+    upcoming: [],
+    cost: {
+      totalUsd: run.costUsd,
+      byRole: [],
+      video: { capRunId: run.id, spentUsd: run.costUsd, capUsd: 0.75 },
+    },
+    parts: [],
+    sources: [],
+    rerun: [],
     ...overrides,
   };
 }

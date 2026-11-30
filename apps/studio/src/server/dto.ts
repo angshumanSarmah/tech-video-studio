@@ -14,7 +14,7 @@ import type {
   SourceDto,
   TopicDto,
 } from '@explainer-studio/shared';
-import { GATE_IDS, type GateId } from '@explainer-studio/shared';
+import { GATE_IDS, type GateId, type ModelRole } from '@explainer-studio/shared';
 import { posix } from 'node:path';
 import { GATE_STEPS } from '#core/orchestrator/pipeline.ts';
 import type { StoredEvent } from '#core/db/repositories/events.ts';
@@ -71,7 +71,21 @@ function waitingGate(r: RunSummary): GateId | null {
 }
 
 export function toRunDetailDto(d: RunDetail): RunDetailDto {
-  return { ...toRunDto(d.run), lastEventId: d.lastEventId };
+  return {
+    ...toRunDto(d.run),
+    lastEventId: d.lastEventId,
+    resolvedSettings: d.run.resolvedSettings,
+    timeline: d.timeline.steps,
+    upcoming: d.timeline.upcoming,
+    cost: {
+      totalUsd: d.run.costUsd,
+      byRole: d.costByRole.map((r) => ({ ...r, role: r.role as ModelRole })),
+      video: { capRunId: d.budget.capRunId, spentUsd: d.budget.spentUsd, capUsd: d.budget.capUsd },
+    },
+    parts: d.parts.map(toRunDto),
+    sources: d.sources.map(toSourceDto),
+    rerun: d.rerun,
+  };
 }
 
 export function toEventDto(e: StoredEvent): EventDto {

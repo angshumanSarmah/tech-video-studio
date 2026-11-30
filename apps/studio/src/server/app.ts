@@ -11,6 +11,7 @@ import {
 import { createFilesRoute } from './routes/files.ts';
 import { createGatesRoute } from './routes/gates.ts';
 import { createHealthRoute } from './routes/health.ts';
+import { createLlmCallsRoute } from './routes/llm-calls.ts';
 import { createMemoryRoute } from './routes/memory.ts';
 import { createAssetsRoute, createRunMissingAssetsRoute } from './routes/assets.ts';
 import { createReferencesRoute } from './routes/references.ts';
@@ -56,6 +57,7 @@ function createApi(deps: AppDeps) {
     .route('/runs', createRunsRoute(deps.db, deps.dataDir, deps.appSettings))
     .route('/runs', createGatesRoute(deps.db, deps.dataDir))
     .route('/runs', createRunMissingAssetsRoute(deps.db, deps.dataDir))
+    .route('/llm-calls', createLlmCallsRoute(deps.db, deps.dataDir))
     .route('/memory', createMemoryRoute(deps.db))
     .route('/references', createReferencesRoute(deps.db, deps.dataDir))
     .route('/assets', createAssetsRoute(deps.db, deps.dataDir))

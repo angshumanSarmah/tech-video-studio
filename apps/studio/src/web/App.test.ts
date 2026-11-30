@@ -4,7 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryHistory } from 'vue-router';
 import App from './App.vue';
 import { createAppRouter } from './router.ts';
-import { installFakeEventSource, makeRun, makeWorker, stubFetch } from './testing.ts';
+import {
+  installFakeEventSource,
+  makeRun,
+  makeRunDetail,
+  makeWorker,
+  stubFetch,
+} from './testing.ts';
 
 beforeEach(installFakeEventSource);
 afterEach(() => vi.unstubAllGlobals());
@@ -70,7 +76,7 @@ describe('App', () => {
     stubFetch({
       ...API,
       'GET /api/runs': { items: [run] },
-      'GET /api/runs/7': { ...run, lastEventId: 3 },
+      'GET /api/runs/7': makeRunDetail({ ...run, lastEventId: 3 }),
     });
     const { router, wrapper } = await mountAt('/runs');
     await wrapper.get('[data-testid="run-row"]').trigger('click');

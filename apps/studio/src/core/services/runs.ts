@@ -8,10 +8,13 @@ import {
 import type { Db, Executor } from '../db/client.ts';
 import { enqueueJob, type Job } from '../db/repositories/jobs.ts';
 import { appendEvent, latestEventId } from '../db/repositories/events.ts';
+import { runCostByRole, type RoleCost } from '../db/repositories/llm-calls.ts';
+import { listTopicSources, type Source } from '../db/repositories/sources.ts';
 import {
   createRun,
   getRun,
   getRunSummary,
+  listPartSummaries,
   setPipelineStep,
   type Run,
   type RunSummary,
@@ -19,6 +22,9 @@ import {
 import { getSeries } from '../db/repositories/series.ts';
 import { getTopic } from '../db/repositories/topics.ts';
 import { NotFoundError } from '../errors.ts';
+import { videoBudget, type VideoBudget } from './budget.ts';
+import { rerunOptions } from './run-control.ts';
+import { runTimeline, type Timeline } from './run-timeline.ts';
 import { similarTopics } from './topic-history.ts';
 
 /** Job type that starts a run's pipeline: source ingestion (`#worker/jobs/ingest.ts`). */
@@ -72,17 +78,33 @@ export interface RunDetail {
   readonly run: RunSummary;
   /** Id of the run's newest event: the SSE cursor that continues from this snapshot. */
   readonly lastEventId: number;
+  readonly timeline: Timeline;
+  readonly costByRole: RoleCost[];
+  readonly budget: VideoBudget;
+  readonly parts: RunSummary[];
+  readonly sources: Source[];
+  readonly rerun: ReturnType<typeof rerunOptions>;
 }
 
 /**
- * Reads a run and its event cursor in one read transaction, so no event can land between the
- * snapshot and the cursor (it would be missed by a client that resumes `after` it).
+ * Reads a run, everything its page shows and its event cursor in one read transaction, so no
+ * event can land between the snapshot and the cursor (it would be missed by a client that
+ * resumes `after` it).
  */
 export function getRunDetail(db: Db, id: number): RunDetail {
   return db.transaction((tx) => {
     const run = getRunSummary(tx, id);
     if (!run) throw new NotFoundError('Run', id);
-    return { run, lastEventId: latestEventId(tx, { runId: id }) };
+    return {
+      run,
+      lastEventId: latestEventId(tx, { runId: id }),
+      timeline: runTimeline(tx, run),
+      costByRole: runCostByRole(tx, id),
+      budget: videoBudget(tx, id)!,
+      parts: listPartSummaries(tx, id),
+      sources: listTopicSources(tx, run.topicId),
+      rerun: rerunOptions(tx, run),
+    };
   });
 }
 

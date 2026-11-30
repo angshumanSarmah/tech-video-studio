@@ -7,6 +7,8 @@ export * from './api/gates.ts';
 export * from './api/health.ts';
 export * from './api/jobs.ts';
 export * from './api/memory.ts';
+export * from './api/llm-calls.ts';
+export * from './api/run-detail.ts';
 export * from './api/runs.ts';
 export * from './api/series.ts';
 export * from './api/settings.ts';

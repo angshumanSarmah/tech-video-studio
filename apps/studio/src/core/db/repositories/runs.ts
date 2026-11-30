@@ -272,6 +272,15 @@ export function getRunSummary(db: Executor, id: number): RunSummary | undefined 
   return row && toRunSummary(row);
 }
 
+/** A multi-part video's parts, by part number. */
+export function listPartSummaries(db: Executor, parentRunId: number): RunSummary[] {
+  return selectSummaries(db)
+    .where(eq(runs.parentRunId, parentRunId))
+    .orderBy(asc(runs.partIndex))
+    .all()
+    .map(toRunSummary);
+}
+
 /** Newest first. */
 export function listRuns(db: Executor): RunSummary[] {
   return selectSummaries(db).orderBy(desc(runs.id)).all().map(toRunSummary);

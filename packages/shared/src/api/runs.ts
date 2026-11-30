@@ -62,12 +62,6 @@ export const CreateRunResponseSchema = RunDtoSchema.extend({
 });
 export type CreateRunResponse = z.infer<typeof CreateRunResponseSchema>;
 
-/** `GET /api/runs/:id`. `lastEventId` is the SSE cursor for this snapshot (0 when no events). */
-export const RunDetailDtoSchema = RunDtoSchema.extend({
-  lastEventId: z.number().int().nonnegative(),
-});
-export type RunDetailDto = z.infer<typeof RunDetailDtoSchema>;
-
 export const RunListResponseSchema = listOf(RunDtoSchema);
 export type RunListResponse = z.infer<typeof RunListResponseSchema>;
 

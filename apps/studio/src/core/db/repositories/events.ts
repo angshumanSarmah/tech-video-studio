@@ -1,4 +1,9 @@
-import { EventBodySchema, type EventBody, type GateId } from '@explainer-studio/shared';
+import {
+  EventBodySchema,
+  type EventBody,
+  type EventType,
+  type GateId,
+} from '@explainer-studio/shared';
 import { and, asc, desc, eq, gt, inArray, max, or, type SQL } from 'drizzle-orm';
 import type { Executor } from '../client.ts';
 import { events, runs } from '../schema.ts';
@@ -92,6 +97,21 @@ export function latestEventId(db: Executor, filter: EventFilter = {}): number {
       .where(filterCondition(db, filter))
       .get()?.id ?? 0
   );
+}
+
+/** A run's events of these types, oldest first (no progress ticks or logs, unless asked for). */
+export function listRunEventsOfTypes(
+  db: Executor,
+  runId: number,
+  types: readonly EventType[],
+): StoredEvent[] {
+  return db
+    .select()
+    .from(events)
+    .where(and(eq(events.runId, runId), inArray(events.type, [...types])))
+    .orderBy(asc(events.id))
+    .all()
+    .map(toStoredEvent);
 }
 
 export type GateEvent = StoredEvent & { type: 'gate' };

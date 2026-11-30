@@ -50,6 +50,18 @@ export function postJson<S extends z.ZodType>(
   });
 }
 
+export function putJson<S extends z.ZodType>(
+  path: string,
+  schema: S,
+  body: unknown,
+): Promise<z.output<S>> {
+  return request(path, schema, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
 /** Message to show for any error thrown by an API call. */
 export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
