@@ -267,8 +267,10 @@ Each step: typecheck, lint, tests, commit and push to main, screenshots where th
    _Acceptance:_ a board-only regenerate of one beat shows its outcome line and only that beat's
    still changes (the other ETags unchanged); a narration edit re-times the beat and comes back;
    approving a missing asset updates every beat using it.
-   _First half done:_ the G3 view without the missing-assets panel (and its acceptance item),
-   which is the second half.
+   _Done._ The missing-assets panel came second. Change from the plan: approving a variant
+   renders the stills again on the same subject, so the `?v=<subjectId>` on still URLs would
+   not change; each still in the gate payload now carries a `version` (its cache key,
+   shortened) and the URLs use it.
 6. **U6: G4 and Exports.** `GET /api/exports`.
    _Acceptance:_ a G4 beat regenerate re-renders only its clip and the player reloads; approve
    final, then the export appears with a thumbnail; MP4 and SRT downloads match the files byte

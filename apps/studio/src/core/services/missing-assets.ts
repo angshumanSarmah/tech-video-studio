@@ -104,7 +104,11 @@ export function runMissingAssets(db: Db, dataDir: string, runId: number): RunMis
       suggestions: rankAssets(query, registry, {
         family: request?.family,
         limit: MISSING_ASSET_SUGGESTIONS,
-      }),
+      }).map((s) => ({
+        ...s,
+        name: registry.get(s.id)?.name ?? s.id,
+        svgPath: assetRow(db, s.id)?.svgPath ?? null,
+      })),
     };
   });
   return { runId, gate, specVersionId, items };
@@ -117,6 +121,14 @@ function draftOf(db: Executor, dataDir: string, row: AssetRow): MissingAssetDto[
     approvable:
       row.status === 'draft' ? row.variants.filter((v) => v.svgPath).map((v) => v.number) : [],
     sheetPath: assetDetail(db, dataDir, row.id).sheetPath,
+    variants: row.variants.map(({ number, round, concept, svgPath, problems }) => ({
+      number,
+      round,
+      concept,
+      svgPath,
+      problems,
+    })),
+    error: row.error,
   };
 }
 

@@ -4,6 +4,7 @@ import { request as httpRequest } from 'node:http';
 import { join, relative } from 'node:path';
 import {
   applyScriptEdits,
+  AssetDetailDtoSchema,
   GateDtoSchema,
   LlmCallDetailDtoSchema,
   LlmCallListResponseSchema,
@@ -15,8 +16,10 @@ import {
   WorkerStatusDtoSchema,
   type GateDto,
   type GateId,
+  type MissingAssetRequest,
   type RenderableVideoSpec,
   type RunDto,
+  type VideoSpec,
 } from '@explainer-studio/shared';
 import { chromium, type Page } from 'playwright-core';
 import { loadConfig } from '#core/config.ts';
@@ -24,9 +27,11 @@ import { closeDatabase, dbPathFor, openDatabase } from '#core/db/client.ts';
 import { listRunJobs } from '#core/db/repositories/jobs.ts';
 import { getRunStep } from '#core/db/repositories/run-steps.ts';
 import { listRunsByStatus } from '#core/db/repositories/runs.ts';
+import { assetRow } from '#core/services/asset-drafts.ts';
 import { readGate } from '#core/services/gates.ts';
 import { latestScript } from '#core/services/script.ts';
 import { ANALYST_RESPONSES_DIR } from '#worker/agents/analyst/testing.ts';
+import { draftAnswer } from '#worker/agents/asset/testing.ts';
 import { boardWithSemantic, reviewOf } from '#worker/agents/curator/testing.ts';
 import { topicDryRunFixtures, writeDryRunDir } from '#worker/agents/fixture-dry-run.ts';
 import { fixtureResponsesDir } from '#worker/agents/fixture-topics.ts';
@@ -51,6 +56,10 @@ import { argValue, assertScratchDir, defaultScratchDir, SCRATCH_MARKER } from '.
  * - G3 (U5): `scenesGateCheck`, on the seeded run waiting there: a board-only regenerate of one
  *   beat shows its outcome line and only that beat's still changes (every other ETag the same);
  *   a narration edit is timed again and the gate comes back on the re-timed beat;
+ * - G3's missing assets (U5): `missingAssetsCheck`, on the same run: a new icon drafted by hand
+ *   and drawn on two boards by an edit shows in the panel (beats, request, variants, sheet,
+ *   suggestions); approving a variant from the page redraws the stills of exactly the beats
+ *   drawing it (b3, b4 on b3's board, b6), on the same subject, the others keeping their ETag;
  * - the local-only check over the real socket: a rebound Host, a foreign Origin (SSE) and a
  *   file outside the served folders are refused.
  * Exits 1 when a check fails.
@@ -103,6 +112,8 @@ function screensDryRunDir(): string {
       ...scenesAnswers(fixtures.generator as Record<string, unknown[]>),
       researcher: repeated('researcher', RESEARCH_REPLAYS),
       director: repeated('director', DIRECTOR_REPLAYS),
+      // G3's missing asset, drafted by hand.
+      asset: [draftAnswer()],
       // G1's proposal: the Analyst's first recorded answer (a Scriptwriter rule).
       analyst: recordedInOrder(join(real.workspaceRoot, ANALYST_RESPONSES_DIR), 'analyst').slice(
         0,
@@ -886,7 +897,8 @@ function quietReview(spec: RenderableVideoSpec) {
 
 /**
  * G3's answers: the regenerated beat's new board (in place of the recording, which would redraw
- * it unchanged), then the Curator's quiet reviews: the regenerate's scoped round, then the edit's.
+ * it unchanged), then the Curator's quiet reviews: the regenerate's scoped round, the narration
+ * edit's and the missing-assets check's icon edit's.
  */
 function scenesAnswers(generator: Record<string, unknown[]>) {
   const plan = scenesPlan();
@@ -899,7 +911,9 @@ function scenesAnswers(generator: Record<string, unknown[]>) {
         boardWithSemantic(plan.spec, G3_BOARD_BEAT, G3_BOARD_ELEMENT, plan.semantic),
       ],
     },
-    curator: [...quietReview(plan.spec), ...quietReview(edited)],
+    // The regenerate's scoped round, the narration edit's, then the icon edit's (a board-only
+    // change: the same narration and drawn values as the narration edit's spec).
+    curator: [...quietReview(plan.spec), ...quietReview(edited), ...quietReview(edited)],
   };
 }
 
@@ -1013,6 +1027,144 @@ async function scenesGateCheck(page: Page, runs: readonly RunDto[]): Promise<voi
   check(await neverReloaded(page), 'the run and gate pages never reloaded');
 }
 
+/** The missing-assets check's cards (beat → element): b3's board continues on b4. */
+const G3_ICON_CARDS: Readonly<Record<string, string>> = { b3: 'merge', b6: 'rare-card' };
+/** The beats whose stills draw the new icon. */
+const G3_ICON_DRAWN = ['b3', 'b4', 'b6'];
+const G3_ICON_DESCRIPTION = 'An open phrasebook: a small book with a speech mark on its cover.';
+
+let iconId: string | null = null;
+
+/** An asset id the scratch library has no row for (phrasebook, else phrasebook_2, ...). */
+function g3IconId(): string {
+  iconId ??= withScratchDb((db) => {
+    for (let n = 1; ; n++) {
+      const id = n === 1 ? 'phrasebook' : `phrasebook_${n}`;
+      if (!assetRow(db, id)) return id;
+    }
+  });
+  return iconId;
+}
+
+/** The spec with each card drawn with `id`, and b3's board asking for it as a board would. */
+function withNewIcon(spec: VideoSpec, id: string): VideoSpec {
+  const request: MissingAssetRequest = {
+    assetId: id,
+    description: G3_ICON_DESCRIPTION,
+    family: 'object',
+    closest: 'globe',
+  };
+  return {
+    ...spec,
+    scenes: spec.scenes?.map((scene) => {
+      const elementId = G3_ICON_CARDS[scene.beatId];
+      if (!elementId) return scene;
+      return {
+        ...scene,
+        elements: scene.elements.map((e) =>
+          e.id === elementId ? { ...e, props: { ...e.props, icon: id } } : e,
+        ),
+        ...(scene.beatId === 'b3' ? { missingAssetRequests: [request] } : {}),
+      };
+    }),
+  };
+}
+
+const postJson = (body: unknown): RequestInit => ({
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify(body),
+});
+
+/** Polls the API until the draft has a round drawn and its sheet rendered. */
+async function waitForDraft(id: string): Promise<boolean> {
+  const deadline = Date.now() + LIVE_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    const asset = await api(`/assets/${id}`, (b) => AssetDetailDtoSchema.parse(b));
+    if (asset.state === 'ready' && asset.sheetPath) return true;
+    if (asset.state === 'failed') return false;
+    await new Promise((resolve) => setTimeout(resolve, 300));
+  }
+  return false;
+}
+
+/**
+ * G3's missing assets (U5), on the run waiting there, the page open since `scenesGateCheck` and
+ * never reloaded: a new icon is drafted by hand (the drafter's job has no run, so it goes first:
+ * the page hears of its run's events only), then an edit draws two cards with it. The panel shows
+ * it with its beats, request, variants, sheet and suggestions; approving a variant from the page
+ * renders the stills again on the same subject, and only the beats drawing it get new ETags.
+ */
+async function missingAssetsCheck(page: Page, runs: readonly RunDto[]): Promise<void> {
+  console.log('G3 missing assets (live, no reload):');
+  const run = runs.find((r) => r.waitingGate === 'scenes');
+  const before = run ? await gateOf(run.id, 'scenes') : null;
+  const spec = before?.content?.gate === 'scenes' ? before.content.spec : null;
+  if (!run || !before?.waiting || !spec) {
+    check(false, 'the G3 run waits there again');
+    return;
+  }
+  const id = g3IconId();
+  await api('/assets/drafts', (b) => b, {
+    ...postJson({ id, name: 'Phrasebook', family: 'object', description: G3_ICON_DESCRIPTION }),
+  });
+  check(await waitForDraft(id), `${id} drafted by hand: its variants and preview sheet`);
+
+  await api(`/runs/${run.id}/gates/scenes`, (b) => b, {
+    ...postJson({ action: 'edit', subjectId: before.subject!.id, content: withNewIcon(spec, id) }),
+  });
+  const back = await waitForNewSubject(run.id, before.subject!.id, 'scenes');
+  const card = page.locator(`[data-testid="missing-asset"][data-asset-id="${id}"]`);
+  const shown = await card
+    .locator('[data-testid="draft-line"][data-state="ready"]')
+    .waitFor({ timeout: LIVE_TIMEOUT_MS })
+    .then(() => true)
+    .catch(() => false);
+  const variants = await card.getByTestId('draft-variant').count();
+  const suggestions = await card.getByTestId('swap-suggestion').count();
+  const beats = (await card.getByTestId('missing-asset-beats').textContent()) ?? '';
+  check(
+    back !== null && shown && variants === 3 && suggestions > 0 && beats.includes('b4'),
+    `the panel shows ${id}: ${variants} variants, ${suggestions} suggestions, "${beats.replace(/\s+/g, ' ').trim()}"`,
+  );
+  await page.getByTestId('missing-assets').scrollIntoViewIfNeeded();
+  await shot(page, 'g3-missing-assets', false);
+  await card.locator('details summary').click();
+  await card.getByTestId('draft-sheet').waitFor();
+  await page.getByTestId('missing-assets').screenshot({ path: join(out, 'g3-missing-sheet.png') });
+  console.log(`  screenshot ${relative(real.workspaceRoot, join(out, 'g3-missing-sheet.png'))}`);
+  if (!back) return;
+
+  const etags = await stillETags(back);
+  await card.getByTestId('approve-variant').first().click();
+  const resolved = page.locator(`[data-testid="resolved-asset"][data-asset-id="${id}"]`);
+  const done = await page
+    .locator(`[data-testid="resolved-asset"][data-asset-id="${id}"][data-done="true"]`)
+    .waitFor({ timeout: LIVE_TIMEOUT_MS })
+    .then(() => true)
+    .catch(() => false);
+  const after = await gateOf(run.id, 'scenes');
+  const changed = changedStills(etags, await stillETags(after)).sort();
+  const followed = await resolved
+    .getByTestId('redraw-beat')
+    .evaluateAll((els) => els.map((el) => el.getAttribute('data-beat-id')).join(','));
+  check(
+    done && followed === G3_ICON_DRAWN.join(','),
+    `the panel followed the stills of ${followed || 'nothing'} as they were drawn again`,
+  );
+  check(
+    after.waiting && after.subject?.id === back.subject?.id,
+    `G3 waits on the same subject (#${after.subject?.id ?? 0})`,
+  );
+  check(
+    changed.join(',') === G3_ICON_DRAWN.join(','),
+    `only ${G3_ICON_DRAWN.join(', ')} changed (ETags): ${changed.join(', ') || 'none'}`,
+  );
+  await page.getByTestId('missing-assets').scrollIntoViewIfNeeded();
+  await shot(page, 'g3-asset-approved', false);
+  check(await neverReloaded(page), 'the gate page never reloaded');
+}
+
 /** A raw request to the server's own port, with exactly these headers. */
 function rawStatus(path: string, headers: Record<string, string>): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -1065,6 +1217,7 @@ async function main(): Promise<number> {
     await researchGateCheck(page, runs);
     await beatSheetGateCheck(page, runs);
     await scenesGateCheck(page, runs);
+    await missingAssetsCheck(page, runs);
     await localOnlyCheck();
   } finally {
     await browser.close();

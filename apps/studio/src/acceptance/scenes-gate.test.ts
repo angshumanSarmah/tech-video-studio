@@ -2,12 +2,16 @@ import {
   applyScriptEdits,
   narrationWords,
   outcomeLine,
+  ResolveMissingAssetResponseSchema,
+  RunMissingAssetsResponseSchema,
   type GateDto,
+  type MissingAssetRequest,
   type RenderableVideoSpec,
 } from '@explainer-studio/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { getRun } from '#core/db/repositories/runs.ts';
 import { getLatestSpecVersion, getSpecVersion } from '#core/db/repositories/spec-versions.ts';
+import { draftAnswer } from '#worker/agents/asset/testing.ts';
 import { boardWithSemantic, reviewOf } from '#worker/agents/curator/testing.ts';
 import { fixtureGeneratedSpec } from '#worker/agents/generator/testing.ts';
 import { decided, gateSpec, Harness } from './harness.ts';
@@ -16,7 +20,9 @@ import { decided, gateSpec, Harness } from './harness.ts';
  * Phase 1D U5's acceptance at G3, through the API the page uses: a board-only regenerate of one
  * beat shows its outcome line and only that beat's still changes (every other still is served
  * with the same ETag); an inline narration edit (`applyScriptEdits`, what the page sends) is
- * timed again and the gate waits on the re-timed version, with the new words timed.
+ * timed again and the gate waits on the re-timed version, with the new words timed. Approving a
+ * missing asset's draft variant redraws the still of every beat that draws it (b3, b4 on b3's
+ * board, b6) and no other: the rest keep their ETag and their still `version`.
  */
 
 const TOPIC = 'tokenizer';
@@ -43,6 +49,31 @@ async function stillETags(gate: GateDto): Promise<Record<string, string>> {
   }
   return tags;
 }
+
+/** The ETags that changed between two reads. */
+function changedKeys(before: Record<string, string>, after: Record<string, string>): string[] {
+  return Object.keys(after).filter((k) => before[k] !== after[k]);
+}
+
+const versionsOf = (gate: GateDto) =>
+  Object.fromEntries(gate.stills.map((s) => [s.beatId, s.version ?? '']));
+
+async function call(method: string, path: string, body?: unknown) {
+  const res = await h.app.request(`/api${path}`, {
+    method,
+    ...(body === undefined
+      ? {}
+      : { body: JSON.stringify(body), headers: { 'content-type': 'application/json' } }),
+  });
+  return { status: res.status, json: (await res.json()) as unknown };
+}
+
+const NEW_ICON: MissingAssetRequest = {
+  assetId: 'phrasebook',
+  description: 'An open phrasebook: a small book with a speech mark on its cover.',
+  family: 'object',
+  closest: 'globe',
+};
 
 const waitingAtScenes = (runId: number) =>
   expect(getRun(h.t.db, runId)).toMatchObject({
@@ -117,5 +148,59 @@ describe('the scenes gate', () => {
     const timed = shown.timing!.beats.find((b) => b.beatId === 'b3')!;
     expect(timed.words.map((w) => w.text)).toEqual(narrationWords(narration));
     expect(back.stills.map((s) => s.beatId)).toContain('b3');
+  });
+
+  it('approving a missing asset redraws every beat that draws it, and only those', async () => {
+    h.useNewIcon({ b3: 'merge', b6: 'rare-card' }, NEW_ICON);
+    const runId = await h.runUntilWaiting(
+      { research: true, beat_sheet: true },
+      { ...QUIET, asset: [draftAnswer()] },
+    );
+    waitingAtScenes(runId);
+    const before = await h.gate(runId, 'scenes');
+    const etags = await stillETags(before);
+    expect(Object.values(versionsOf(before)).every((v) => v.length === 16)).toBe(true);
+
+    // What the panel reads: the id, its beats, the request, the drafted variants and sheet.
+    const listed = RunMissingAssetsResponseSchema.parse(
+      (await call('GET', `/runs/${runId}/missing-assets`)).json,
+    );
+    expect(listed.items).toHaveLength(1);
+    const item = listed.items[0]!;
+    expect(item).toMatchObject({
+      id: NEW_ICON.assetId,
+      beatIds: ['b3', 'b6'],
+      request: { closest: 'globe' },
+      draft: { state: 'ready', approvable: [1, 2, 3], error: null },
+    });
+    expect(item.draft!.variants.map((v) => v.number)).toEqual([1, 2, 3]);
+    for (const path of [item.draft!.sheetPath!, ...item.draft!.variants.map((v) => v.svgPath!)]) {
+      expect((await h.app.request(`/api/files/${path}`)).status, path).toBe(200);
+    }
+    expect(item.suggestions.length).toBeGreaterThan(0);
+    for (const s of item.suggestions) expect(s.svgPath).toBe(`assets/${s.id}.svg`);
+
+    const resolved = await call('POST', `/runs/${runId}/missing-assets/${NEW_ICON.assetId}`, {
+      action: 'approve-draft',
+      variant: 2,
+    });
+    expect(ResolveMissingAssetResponseSchema.parse(resolved.json)).toMatchObject({
+      run: { step: 'stills' },
+      refreshed: [runId],
+    });
+    await h.drain();
+    waitingAtScenes(runId);
+
+    const after = await h.gate(runId, 'scenes');
+    expect(after.subject!.id).toBe(before.subject!.id);
+    const drawing = ['b3', 'b4', 'b6'];
+    expect(h.renders.stills.map((r) => r.inputProps.beatId).sort()).toEqual(drawing);
+    expect(changedKeys(etags, await stillETags(after))).toEqual(drawing);
+    expect(changedKeys(versionsOf(before), versionsOf(after))).toEqual(drawing);
+    const again = RunMissingAssetsResponseSchema.parse(
+      (await call('GET', `/runs/${runId}/missing-assets`)).json,
+    );
+    expect(again.items).toEqual([]);
+    expect(after.badges.filter((b) => b.code === 'asset_missing')).toEqual([]);
   });
 });

@@ -7,6 +7,7 @@ import {
   type EventDto,
   type GateDecisionRequest,
   type GateDto,
+  type MissingAssetRequest,
   type RenderableVideoSpec,
   type RunSettingsInput,
   type Settings,
@@ -171,6 +172,25 @@ export class Harness {
       string,
       DryRunResponse[]
     >;
+  }
+
+  /**
+   * Each named beat's recorded board with one card drawn with a new asset id and the board's
+   * request for it (`cards`: beat id → element id), replayed in place of the recording.
+   */
+  useNewIcon(cards: Readonly<Record<string, string>>, request: MissingAssetRequest): void {
+    for (const [beatId, elementId] of Object.entries(cards)) {
+      const answers = this.recordedBoards()[beatId]!.map((response) => {
+        const board = JSON.parse(response.content ?? '{}') as {
+          elements: { id: string; props: Record<string, unknown> }[];
+          missingAssetRequests?: MissingAssetRequest[];
+        };
+        board.elements.find((e) => e.id === elementId)!.props['icon'] = request.assetId;
+        board.missingAssetRequests = [request];
+        return { ...response, content: JSON.stringify(board) };
+      });
+      this.replaceBoard(beatId, answers);
+    }
   }
 
   private loadRecordings(): void {

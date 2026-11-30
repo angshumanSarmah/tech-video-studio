@@ -374,7 +374,9 @@ writes a `job_status` event in the same transaction (`#core/services/jobs.ts`).
     `blocking` (lines `<code> at <path>: <message>` for gates 1 and 2) and the same as
     `{ path, code, message }` in `blockingIssues` (gates 1 and 2; empty at 3 and 4), `warnings` (research:
     `sources_many`; beat sheet: `hook_repeated` and `topic_similar`, see "Memory"),
-    `regenerated` (below), the stills and draft of that version (data-dir paths, from their manifests, `#core/render-manifests.ts`),
+    `regenerated` (below), the stills and draft of that version (data-dir paths, from their manifests, `#core/render-manifests.ts`;
+    each still with a `version`, its `stillKey` shortened, null while it is drawn again: a
+    still drawn again on the same subject, an asset approved, gets a new URL and no other does),
     and the run's cost in total and per role (`runCostByRole`).
   - `POST` (`decideAtGate`, one transaction with `advanceRun`): only on a gate the run waits at
     (else 409, `ConflictError`). `approve` and `edit` name the `subjectId` they were made on: not
@@ -1885,7 +1887,7 @@ src/web/
   (`outcomeLines`: `↻ b2 board: changed`, `✗ … unchanged: <reason>`; the gate opens on that
   beat), the badges on the whole video, then the beat list (`sceneBeats`: still, headline or
   narration, blocking and advisory counts) beside one beat's `SceneBeatDetail`: its still
-  (`fileUrl` versioned by the subject), narration, headline and tags (editable while the run
+  (`fileUrl` versioned by the still's `version`, else the subject), narration, headline and tags (editable while the run
   waits; tags kept as typed, edge spaces shown as "␣" read-only, `shownTag`), stat cards,
   formula, command and source, its `CuratorBadge`s (problem, evidence lines, fix, plan change
   needed), the last save's findings on it (`issuesByBeat` by `$.script[i]` / `$.scenes[i]` /
@@ -1895,7 +1897,19 @@ src/web/
   together as one gate edit of the whole spec, `applyScriptEdits` (shared
   `spec/script-edits.ts`: narration and headline trimmed, an empty one or a headline the beat
   lacks changes nothing). The action bar's Regenerate reruns every beat (Scriptwriter,
-  Generator). The missing-assets panel is U5's second half.
+  Generator). **Missing assets** (`MissingAssetsPanel`, `MissingAssetCard`, `AssetPicker`,
+  `AssetGlyph`; `lib/missing-assets.ts`, `http/assets.ts`; the gate loads
+  `GET /api/runs/:id/missing-assets` with the gate, a failed read shown in the panel): per id
+  the beats using it and those drawing it through a `continuesPrevious` board (`beatsDrawing`,
+  each opens its beat), the Generator's request, the draft (`draftLine`, every variant's SVG
+  newest round first with its concept or problems, `shownVariants`; the preview sheet folded),
+  the top 3 suggestions and a search of every approved asset (`GET /api/assets?status=approved`,
+  debounced); Approve vN, Swap to, or Skip with a note (`POST …/missing-assets/:assetId`; a 409
+  shown on the card). Glyphs are `<img>`s on a light tile (house SVGs stroke in `currentColor`,
+  black in an image; never inlined). What was resolved on the page stays listed
+  (`Resolution`: the beats drawing it and their still versions then) and follows the stills as
+  the gate reloads: a beat is redrawn once its still's `version` changes (`redrawProgress`); a
+  skip redraws nothing.
 - **`ui:seed` / `ui:screens`** (studio scripts). `ui:seed [--data-dir]` builds a scratch data dir
   (default `<DATA_DIR>/ui/seed`; `scripts/ui-scratch.ts` refuses the real `DATA_DIR`, a folder
   above it, or a non-empty folder without its `.ui-seed-scratch` marker, before wiping) with
@@ -1930,7 +1944,14 @@ src/web/
   edit on b3 is saved, timed again, and the gate comes back on the re-timed version with the
   new words timed; its answers, `scenesAnswers`, are built from the seeded spec before the app
   starts: b6's changed board in place of its recording, which would redraw it unchanged, and
-  the Curator's quiet reviews), and checks the local-only refusals over the real socket; exit 1 on a failed check. Its worker
+  the Curator's quiet reviews), then G3's missing assets on the same run and page
+  (`missingAssetsCheck`: a new icon id the scratch library lacks, `g3IconId`, drafted by hand
+  first (the drafter's job has no run, so the page only hears of its run's events), then a gate
+  edit draws it on b3's merge card (with b3's board asking for it) and b6's rare card; the
+  panel shows its beats (b4 included), variants, sheet and suggestions; Approve from the page
+  renders the stills again on the same subject, the panel follows them, and only b3, b4 and b6
+  get new ETags; the Asset drafter replays `draftAnswer()`, and the Curator a third quiet
+  review), and checks the local-only refusals over the real socket; exit 1 on a failed check. Its worker
   replays its own recordings (`<scratch>/dry-run/screens/`: the Researcher's and the Director's
   once per call the script causes, the Scriptwriter's and the Analyst's once (`RESEARCH_REPLAYS`, `DIRECTOR_REPLAYS`: raise them with a new
   check that causes calls), since a dry-run worker replays each recorded answer once).
@@ -2503,7 +2524,10 @@ flash,pro]` drafts six test requests live per model in scratch data dirs
     badges in `#core/assets/missing-uses.ts`): ids a run's boards use that are not approved
     (logo slots aside), read live from the subject of the gate the run waits at (else its latest
     spec): `runMissingAssets` (`GET /api/runs/:id/missing-assets`: uses, the board's request,
-    the draft's state, approvable variants and sheet, the top 3 `rankAssets` suggestions).
+    the draft's state, approvable variants, every variant (SVG path or problems), its error and
+    sheet, the top 3 `rankAssets` suggestions with name and SVG path). The draft clip and still
+    keys hash each used asset as the render resolves it (shapes, a logo's data URI), so an
+    approval or an SVG change redraws exactly the beats drawing it (`draft-cache.test.ts`).
     Gates 3 and 4 show an advisory `asset_missing` badge per beat and id (Generator), read live;
     the curated report's `unknown_asset` checks and badges are left out there.
     `resolveMissingAsset` (`POST /api/runs/:id/missing-assets/:assetId`, only while the run waits

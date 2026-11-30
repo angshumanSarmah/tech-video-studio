@@ -19,7 +19,6 @@ import { assetRow, DRAFT_ASSET_JOB_TYPE } from '#core/services/asset-drafts.ts';
 import { latestCuration } from '#core/services/curation.ts';
 import { draftAnswer } from '#worker/agents/asset/testing.ts';
 import { curateRound, reviewOf } from '#worker/agents/curator/testing.ts';
-import type { DryRunResponse } from '#worker/llm/dry-run.ts';
 import { decided, Harness } from './harness.ts';
 
 /**
@@ -50,24 +49,8 @@ beforeEach(() => {
 });
 afterEach(() => h.cleanup());
 
-/** One recorded board with a card drawn with the new id, and the board's request for it. */
-function boardWithRequest(beatId: string, elementId: string): DryRunResponse[] {
-  return h.recordedBoards()[beatId]!.map((response) => {
-    const board = JSON.parse(response.content ?? '{}') as {
-      elements: { id: string; props: Record<string, unknown> }[];
-      missingAssetRequests?: MissingAssetRequest[];
-    };
-    const card = board.elements.find((e) => e.id === elementId)!;
-    card.props.icon = ID;
-    board.missingAssetRequests = [REQUEST];
-    return { ...response, content: JSON.stringify(board) };
-  });
-}
-
 function useNewIcon(cards: Readonly<Record<string, string>> = CARDS): void {
-  for (const [beatId, elementId] of Object.entries(cards)) {
-    h.replaceBoard(beatId, boardWithRequest(beatId, elementId));
-  }
+  h.useNewIcon(cards, REQUEST);
 }
 
 async function call<T>(method: string, path: string, body?: unknown) {

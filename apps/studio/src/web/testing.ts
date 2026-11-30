@@ -6,6 +6,7 @@ import {
   type EventDto,
   type DirectorPlan,
   type GateDto,
+  type MissingAssetDto,
   type ResearchNotes,
   type ResearchSourceStat,
   type EventPayload,
@@ -484,8 +485,45 @@ export function makeScenesGate(overrides: Partial<GateDto> = {}, subjectId = 9):
     stills: ['b1', 'b2', 'b3'].map((beatId) => ({
       beatId,
       path: `runs/1/stills/${beatId}.png`,
+      version: `key-${beatId}`,
     })),
     cost: { totalUsd: 0.2, byRole: [{ role: 'curator', costUsd: 0.05, calls: 2 }] },
+    ...overrides,
+  };
+}
+
+/**
+ * A missing id on b2 with the Generator's request, a ready draft (variant 1 passed, 2 and 3
+ * refused) and two approved suggestions.
+ */
+export function makeMissingAsset(overrides: Partial<MissingAssetDto> = {}): MissingAssetDto {
+  return {
+    id: 'phrasebook',
+    uses: [{ beatId: 'b2', path: '$.scenes[1].elements[0].props.icon' }],
+    beatIds: ['b2'],
+    request: { description: 'An open phrasebook.', family: 'object', closest: 'globe' },
+    draft: {
+      status: 'draft',
+      state: 'ready',
+      approvable: [1],
+      sheetPath: 'assets/drafts/phrasebook/sheet-1.png',
+      variants: [
+        {
+          number: 1,
+          round: 1,
+          concept: 'A book with a speech mark',
+          svgPath: 'assets/drafts/phrasebook/r1-v1.svg',
+          problems: [],
+        },
+        { number: 2, round: 1, concept: 'Two pages', svgPath: null, problems: ['Too busy.'] },
+        { number: 3, round: 1, concept: 'A globe', svgPath: null, problems: ['Repeats globe.'] },
+      ],
+      error: null,
+    },
+    suggestions: [
+      { id: 'book', score: 7.2, name: 'Book', svgPath: 'assets/book.svg' },
+      { id: 'globe', score: 5.1, name: 'Globe', svgPath: 'assets/globe.svg' },
+    ],
     ...overrides,
   };
 }

@@ -183,8 +183,10 @@ describe('missing assets in the terminal', () => {
         state: 'ready',
         approvable: [1, 3],
         sheetPath: 'assets/drafts/phrasebook/sheet-1.png',
+        variants: [],
+        error: null,
       },
-      suggestions: [{ id: 'book', score: 7.25 }],
+      suggestions: [{ id: 'book', score: 7.25, name: 'Book', svgPath: 'assets/book.svg' }],
     });
     expect(lines).toEqual([
       '  phrasebook on b6',

@@ -135,6 +135,17 @@ export type DraftJobResponse = z.infer<typeof DraftJobResponseSchema>;
 // ---------------------------------------------------------------------------------------------
 // A run's missing assets (P1C.12 A5)
 
+/** One draft variant as the missing-assets panel shows it. */
+export const MissingAssetVariantDtoSchema = z.strictObject({
+  number: z.number().int().min(1),
+  round: z.number().int().min(1),
+  concept: z.string(),
+  /** Data-dir path of its SVG; null when the sanitizer refused it (see `problems`). */
+  svgPath: z.string().nullable(),
+  problems: z.array(z.string()),
+});
+export type MissingAssetVariantDto = z.infer<typeof MissingAssetVariantDtoSchema>;
+
 export const MissingAssetDtoSchema = z.strictObject({
   id: z.string(),
   /** Each board use: the beat and the JSON path of the id. */
@@ -151,10 +162,22 @@ export const MissingAssetDtoSchema = z.strictObject({
       state: AssetDraftStateSchema,
       approvable: z.array(z.number().int()),
       sheetPath: z.string().nullable(),
+      /** Every variant drawn, every round, oldest first: its SVG (data-dir) or its problems. */
+      variants: z.array(MissingAssetVariantDtoSchema),
+      /** Why its last round has nothing to approve, when it has not. */
+      error: z.string().nullable(),
     })
     .nullable(),
-  /** The approved assets that rank closest (best first). */
-  suggestions: z.array(z.strictObject({ id: z.string(), score: z.number() })),
+  /** The approved assets that rank closest (best first), with what the page draws them from. */
+  suggestions: z.array(
+    z.strictObject({
+      id: z.string(),
+      score: z.number(),
+      name: z.string(),
+      /** Data-dir path of its SVG; null when the row has none. */
+      svgPath: z.string().nullable(),
+    }),
+  ),
 });
 export type MissingAssetDto = z.infer<typeof MissingAssetDtoSchema>;
 

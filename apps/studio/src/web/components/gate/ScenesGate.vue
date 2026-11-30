@@ -5,6 +5,7 @@ import {
   type FixField,
   type GateContent,
   type GateDto,
+  type MissingAssetDto,
   type ScriptEdit,
   type ScriptEdits,
 } from '@explainer-studio/shared';
@@ -15,9 +16,11 @@ import {
   outcomeLines,
   sceneBeats,
   videoBadges,
+  type SceneBeat,
   type ShownIssue,
 } from '#web/lib/scenes-gate.ts';
 import CuratorBadge from './CuratorBadge.vue';
+import MissingAssetsPanel from './MissingAssetsPanel.vue';
 import SceneBeatDetail from './SceneBeatDetail.vue';
 
 /**
@@ -26,6 +29,8 @@ import SceneBeatDetail from './SceneBeatDetail.vue';
  * headline and tag edits are kept per beat and saved together as one gate edit of the whole
  * spec (`applyScriptEdits`): the run re-times, curates and renders the stills again, then waits
  * here on the new version. A beat regenerate goes back with the note box's text as feedback.
+ * The missing-assets panel resolves each id the library lacks; stills are versioned by what they
+ * were drawn from, so the ones it redraws (and only those) refresh in place.
  */
 type SpecSubject = Extract<GateContent, { gate: 'scenes' | 'draft' }>['spec'];
 
@@ -37,11 +42,17 @@ const props = defineProps<{
   feedback: string;
   canAct: boolean;
   busy: boolean;
+  runId: number;
+  /** The run's missing assets, read with the gate. */
+  missing: readonly MissingAssetDto[];
+  missingError: string | null;
 }>();
 const edits = defineModel<ScriptEdits>('edits', { required: true });
 const emit = defineEmits<{
   save: [spec: SpecSubject];
   regenerate: [beatId: string, fields: FixField[]];
+  /** A missing asset was resolved: reload the gate and its missing assets. */
+  assetsChanged: [];
 }>();
 
 const spec = computed(() => props.content.spec);
@@ -66,8 +77,14 @@ const selected = computed(
   () => beats.value.find((b) => b.beatId === selectedId.value) ?? beats.value[0] ?? null,
 );
 
-function stillUrl(path: string | null): string | null {
-  return path && props.gate.subject ? fileUrl(path, { version: props.gate.subject.id }) : null;
+/**
+ * A still's URL, versioned by what it was drawn from: a still drawn again on the same subject
+ * (an asset approved) gets a new URL, the others keep theirs (and the browser's copy).
+ */
+function stillUrl(beat: SceneBeat): string | null {
+  const subject = props.gate.subject;
+  if (!beat.stillPath || !subject) return null;
+  return fileUrl(beat.stillPath, { version: beat.stillVersion ?? subject.id });
 }
 
 function setEdit(beatId: string, edit: ScriptEdit) {
@@ -133,6 +150,17 @@ function save() {
       </ul>
     </section>
 
+    <MissingAssetsPanel
+      :run-id="runId"
+      :items="missing"
+      :spec="spec"
+      :gate="gate"
+      :can-act="canAct && !busy"
+      :load-error="missingError"
+      @changed="emit('assetsChanged')"
+      @select-beat="(beatId) => (selectedId = beatId)"
+    />
+
     <div class="grid gap-4 md:grid-cols-[12rem_minmax(0,1fr)]">
       <ol class="space-y-1.5" data-testid="scene-beats">
         <li v-for="beat in beats" :key="beat.beatId">
@@ -148,8 +176,8 @@ function save() {
             @click="selectedId = beat.beatId"
           >
             <img
-              v-if="stillUrl(beat.stillPath)"
-              :src="stillUrl(beat.stillPath)!"
+              v-if="stillUrl(beat)"
+              :src="stillUrl(beat)!"
               alt=""
               class="aspect-[9/16] w-12 shrink-0 rounded-sm border border-line bg-canvas object-contain"
               data-testid="scene-beat-still"
@@ -184,7 +212,7 @@ function save() {
         v-if="selected"
         :key="selected.beatId"
         :beat="selected"
-        :still-url="stillUrl(selected.stillPath)"
+        :still-url="stillUrl(selected)"
         :edit="edits[selected.beatId]"
         :editable="canAct"
         :issues="issues.get(selected.beatId) ?? []"

@@ -115,8 +115,15 @@ export const GateDtoSchema = z.object({
    * repair has not run.
    */
   regenerated: RegenerateOutcomeSchema.nullable(),
-  /** A still per beat of the subject version (data-dir relative); empty when none shows it. */
-  stills: z.array(z.object({ beatId: z.string(), path: z.string() })),
+  /**
+   * A still per beat of the subject version (data-dir relative); empty when none shows it.
+   * `version` names what the still was drawn from (its cache key, shortened), so a still drawn
+   * again on the same subject (an asset approved) gets a new URL and no other still does; null
+   * while it is being drawn again, or for a manifest from before the still cache.
+   */
+  stills: z.array(
+    z.object({ beatId: z.string(), path: z.string(), version: z.string().nullable() }),
+  ),
   /** The joined draft of the subject version (data-dir relative), when it exists. */
   draftPath: z.string().nullable(),
   cost: RunCostDtoSchema,

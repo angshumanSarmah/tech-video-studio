@@ -63,7 +63,7 @@ export interface GateView {
   readonly blockingIssues: GateIssue[];
   readonly warnings: GateIssue[];
   readonly regenerated: RegenerateOutcome | null;
-  readonly stills: { beatId: string; path: string }[];
+  readonly stills: { beatId: string; path: string; version: string | null }[];
   readonly draftPath: string | null;
   readonly cost: RunCost;
 }
@@ -241,6 +241,9 @@ const plainIssue = (issue: { path: string; code: string; message: string }): Gat
   message: issue.message,
 });
 
+/** Hex characters of a still's cache key that name its version in the gate payload. */
+const STILL_VERSION_CHARS = 16;
+
 /** The stills, when the last stills render was of this version. */
 function stillsOf(dataDir: string, runId: number, specVersionId: number) {
   const manifest = readManifestIfPresent(dataDir, stillsManifestPath(runId), StillsManifestSchema);
@@ -248,6 +251,7 @@ function stillsOf(dataDir: string, runId: number, specVersionId: number) {
   return Object.keys(manifest.frames).map((beatId) => ({
     beatId,
     path: beatStillPath(runId, beatId),
+    version: manifest.keys?.[beatId]?.slice(0, STILL_VERSION_CHARS) ?? null,
   }));
 }
 

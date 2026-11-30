@@ -3,6 +3,7 @@ import {
   applyScriptEdits,
   type GateDto,
   type MemoryRuleDto,
+  type MissingAssetDto,
 } from '@explainer-studio/shared';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { createPinia } from 'pinia';
@@ -16,6 +17,7 @@ import {
   makeEvent,
   makeBeatSheetGate,
   makeBeatSheetPlan,
+  makeMissingAsset,
   makeResearchGate,
   makeRunDetail,
   makeScenesGate,
@@ -493,12 +495,28 @@ const AT_G3 = makeRunDetail({
   waitingGate: 'scenes',
 });
 
+const MISSING_URL = '/api/runs/1/missing-assets';
+
+const missingList = (items: MissingAssetDto[]) => ({
+  runId: 1,
+  gate: 'scenes',
+  specVersionId: 9,
+  items,
+});
+
+/** Answers each request with the next response in turn (the last one again after that). */
+function inTurn(...responses: unknown[]) {
+  let served = 0;
+  return () => Response.json(responses[Math.min(served++, responses.length - 1)]);
+}
+
 function g3Api(extra: Record<string, unknown> = {}) {
   return stubFetch({
     'GET /api/worker': WORKER,
     'GET /api/runs/1': AT_G3,
     [`GET ${G3_URL}`]: makeScenesGate(),
     'GET /api/memory/rules?status=active': { items: [] },
+    [`GET ${MISSING_URL}`]: missingList([]),
     ...extra,
   });
 }
@@ -525,7 +543,7 @@ describe('GateView at G3', () => {
     expect(listed(wrapper, 'b2').get('[data-testid="count-blocking"]').text()).toBe('1 blocking');
     expect(listed(wrapper, 'b2').get('[data-testid="count-advisory"]').text()).toBe('1 advisory');
     expect(listed(wrapper, 'b1').get('[data-testid="scene-beat-still"]').attributes('src')).toBe(
-      '/api/files/runs/1/stills/b1.png?v=9',
+      '/api/files/runs/1/stills/b1.png?v=key-b1',
     );
     expect(listed(wrapper, 'b4').find('[data-testid="scene-beat-still"]').exists()).toBe(false);
     expect(wrapper.get('[data-testid="video-badges"]').text()).toContain('video_over_target');
@@ -536,7 +554,7 @@ describe('GateView at G3', () => {
     const b2 = detail(wrapper);
     expect(b2.attributes('data-beat-id')).toBe('b2');
     expect(b2.get('[data-testid="beat-still"]').attributes('src')).toBe(
-      '/api/files/runs/1/stills/b2.png?v=9',
+      '/api/files/runs/1/stills/b2.png?v=key-b2',
     );
     expect(b2.get('[data-testid="beat-stat-card"]').text()).toContain('30 s job timeout');
     expect(b2.get('[data-testid="beat-source"]').text()).toBe('Invented queue docs');
@@ -678,5 +696,169 @@ describe('GateView at G3', () => {
     );
     await listed(wrapper, 'b2').trigger('click');
     expect(detail(wrapper).get('[data-testid="beat-tags-text"]').text()).toBe('␣Paris · worker');
+  });
+});
+
+describe('GateView at G3: missing assets', () => {
+  const RESOLVE_URL = `${MISSING_URL}/phrasebook`;
+  const resolvedRun = { action: 'approve-draft', run: { status: 'running', step: 'stills' } };
+  /** Gate 3 with b2's still at another version (null: being drawn again). */
+  const withB2Still = (version: string | null) =>
+    makeScenesGate({
+      stills: ['b1', 'b2', 'b3'].map((beatId) => ({
+        beatId,
+        path: `runs/1/stills/${beatId}.png`,
+        version: beatId === 'b2' ? version : `key-${beatId}`,
+      })),
+    });
+  const card = (wrapper: VueWrapper) =>
+    wrapper.get('[data-testid="missing-asset"][data-asset-id="phrasebook"]');
+
+  it('shows each id with its beats, request, draft variants, sheet and suggestions', async () => {
+    g3Api({ [`GET ${MISSING_URL}`]: missingList([makeMissingAsset()]) });
+    const wrapper = await mountScenes();
+    const item = card(wrapper);
+    expect(item.get('[data-testid="missing-asset-beats"]').text()).toContain('b2');
+    expect(item.get('[data-testid="missing-asset-request"]').text()).toContain(
+      'An open phrasebook.',
+    );
+    expect(item.get('[data-testid="draft-line"]').attributes('data-state')).toBe('ready');
+    const variants = item.findAll('[data-testid="draft-variant"]');
+    expect(variants.map((v) => v.attributes('data-variant'))).toEqual(['1', '2', '3']);
+    expect(variants[0]!.get('img').attributes('src')).toBe(
+      '/api/files/assets/drafts/phrasebook/r1-v1.svg',
+    );
+    expect(variants[1]!.text()).toContain('Too busy.');
+    expect(item.findAll('[data-testid="approve-variant"]').map((b) => b.text())).toEqual([
+      'Approve v1',
+    ]);
+    expect(item.get('[data-testid="draft-sheet"]').attributes('src')).toBe(
+      '/api/files/assets/drafts/phrasebook/sheet-1.png',
+    );
+    expect(
+      item.findAll('[data-testid="swap-suggestion"]').map((b) => b.attributes('data-asset-id')),
+    ).toEqual(['book', 'globe']);
+
+    // A beat named on the card opens it.
+    await item.get('[data-testid="missing-asset-beats"] button').trigger('click');
+    expect(detail(wrapper).attributes('data-beat-id')).toBe('b2');
+  });
+
+  it('approving a variant follows the stills as they are drawn again', async () => {
+    const fetchMock = g3Api({
+      [`GET ${MISSING_URL}`]: inTurn(missingList([makeMissingAsset()]), missingList([])),
+      [`GET ${G3_URL}`]: inTurn(makeScenesGate(), withB2Still(null), withB2Still('key-b2-new')),
+      [`POST ${RESOLVE_URL}`]: { ...resolvedRun, refreshed: [1] },
+    });
+    const wrapper = await mountScenes();
+    await card(wrapper).get('[data-testid="approve-variant"]').trigger('click');
+    await flushPromises();
+    expect(sent(fetchMock, `POST ${RESOLVE_URL}`)).toEqual([
+      { action: 'approve-draft', variant: 1 },
+    ]);
+    // The id is approved: no card any more, a line following b2's still instead.
+    expect(wrapper.find('[data-testid="missing-asset"]').exists()).toBe(false);
+    const resolved = () => wrapper.get('[data-testid="resolved-asset"]');
+    expect(resolved().text()).toContain('phrasebook: variant 1 approved into the library.');
+    expect(resolved().get('[data-testid="redraw-beat"]').attributes('data-redrawn')).toBe('false');
+    expect(listed(wrapper, 'b2').get('img').attributes('src')).toBe(
+      '/api/files/runs/1/stills/b2.png?v=9',
+    );
+
+    // The stills job's events reload the gate: b2's still has a new version, the others not.
+    FakeEventSource.instances.find((s) => s.url.includes('videoId=1'))!.open();
+    await vi.waitFor(() => expect(resolved().attributes('data-done')).toBe('true'));
+    expect(resolved().text()).toContain('Stills drawn again: b2.');
+    expect(listed(wrapper, 'b2').get('img').attributes('src')).toBe(
+      '/api/files/runs/1/stills/b2.png?v=key-b2-new',
+    );
+    expect(listed(wrapper, 'b1').get('img').attributes('src')).toBe(
+      '/api/files/runs/1/stills/b1.png?v=key-b1',
+    );
+  });
+
+  it('swaps to a suggestion or to any approved asset found by words', async () => {
+    const fetchMock = g3Api({
+      [`GET ${MISSING_URL}`]: missingList([makeMissingAsset()]),
+      [`POST ${RESOLVE_URL}`]: { ...resolvedRun, action: 'swap', refreshed: [] },
+      'GET /api/assets?status=approved&q=open+book': {
+        items: [
+          {
+            id: 'book_open',
+            name: 'Book open',
+            family: 'object',
+            status: 'approved',
+            state: 'approved',
+            tags: [],
+            aliases: [],
+            description: null,
+            licence: 'ISC',
+            source: 'lucide',
+            svgPath: 'assets/book_open.svg',
+          },
+        ],
+      },
+    });
+    const wrapper = await mountScenes();
+    await card(wrapper)
+      .get('[data-testid="swap-suggestion"][data-asset-id="globe"]')
+      .trigger('click');
+    await flushPromises();
+    await card(wrapper).get('[data-testid="swap-other"]').trigger('click');
+    await card(wrapper).get('[data-testid="asset-search"]').setValue('open book');
+    await vi.waitFor(() =>
+      expect(card(wrapper).find('[data-testid="asset-search-result"]').exists()).toBe(true),
+    );
+    await card(wrapper).get('[data-testid="asset-search-result"]').trigger('click');
+    await flushPromises();
+    expect(sent(fetchMock, `POST ${RESOLVE_URL}`)).toEqual([
+      { action: 'swap', to: 'globe' },
+      { action: 'swap', to: 'book_open' },
+    ]);
+  });
+
+  it('skips with a note; a 409 is shown on the card', async () => {
+    const fetchMock = g3Api({
+      [`GET ${MISSING_URL}`]: missingList([makeMissingAsset()]),
+      [`POST ${RESOLVE_URL}`]: inTurn({
+        ...resolvedRun,
+        action: 'skip',
+        run: { status: 'awaiting_review', step: 'gate_scenes' },
+        refreshed: [],
+      }),
+    });
+    const wrapper = await mountScenes();
+    await card(wrapper).get('[data-testid="skip-note"]').setValue(' Later. ');
+    await card(wrapper).get('[data-testid="skip-asset"]').trigger('click');
+    await flushPromises();
+    expect(sent(fetchMock, `POST ${RESOLVE_URL}`)).toEqual([{ action: 'skip', note: 'Later.' }]);
+    expect(wrapper.get('[data-testid="resolved-asset"]').text()).toMatch(/^phrasebook: skipped/);
+    // Still missing: the card stays for a later decision.
+    expect(wrapper.find('[data-testid="missing-asset"]').exists()).toBe(true);
+
+    fetchMock.mockImplementationOnce(() =>
+      Promise.resolve(
+        Response.json(
+          {
+            error: {
+              code: 'conflict',
+              message: 'Run 1 is not waiting at the scenes or draft gate.',
+            },
+          },
+          { status: 409 },
+        ),
+      ),
+    );
+    await card(wrapper).get('[data-testid="skip-asset"]').trigger('click');
+    await flushPromises();
+    expect(card(wrapper).get('[data-testid="missing-asset-error"]').text()).toContain(
+      'not waiting at the scenes or draft gate',
+    );
+  });
+
+  it('nothing missing: no panel', async () => {
+    g3Api();
+    const wrapper = await mountScenes();
+    expect(wrapper.find('[data-testid="missing-assets"]').exists()).toBe(false);
   });
 });

@@ -5,6 +5,7 @@ import {
   type GateDto,
   type FixField,
   type GateId,
+  type MissingAssetDto,
   type RegenerateTarget,
   type RunDetailDto,
 } from '@explainer-studio/shared';
@@ -25,6 +26,7 @@ import { useGateDraft } from '#web/composables/useGateDraft.ts';
 import { useLiveRefresh } from '#web/composables/useLiveRefresh.ts';
 import { ApiRequestError, errorMessage } from '#web/http/client.ts';
 import type { EventStreamFilter } from '#web/http/events.ts';
+import { getRunMissingAssets } from '#web/http/assets.ts';
 import { decideGate, getGate } from '#web/http/gates.ts';
 import { getRun } from '#web/http/runs.ts';
 import { conflictMessage } from '#web/lib/api-errors.ts';
@@ -59,6 +61,9 @@ const planned = computed(() => (gateId.value ? plannedGateView(gateId.value) : n
 const gate = shallowRef<GateDto | null>(null);
 const run = shallowRef<RunDetailDto | null>(null);
 const loadError = ref<string | null>(null);
+/** G3's missing assets, read with the gate (a failed read shows in the panel, not the page). */
+const missing = shallowRef<readonly MissingAssetDto[]>([]);
+const missingError = ref<string | null>(null);
 const filter = ref<EventStreamFilter | null>(null);
 
 const draft = useGateDraft(runId, gateId, () => gate.value?.subject?.id ?? null);
@@ -76,10 +81,18 @@ async function load() {
   const which = gateId.value;
   if (!which || planned.value) return;
   try {
-    const [loadedGate, loadedRun] = await Promise.all([getGate(id, which), getRun(id)]);
+    const [loadedGate, loadedRun, loadedMissing] = await Promise.all([
+      getGate(id, which),
+      getRun(id),
+      which === 'scenes' ? loadMissing(id) : null,
+    ]);
     if (id !== runId.value || which !== gateId.value) return;
     gate.value = loadedGate;
     run.value = loadedRun;
+    if (loadedMissing) {
+      missing.value = loadedMissing.items;
+      missingError.value = loadedMissing.error;
+    }
     loadError.value = null;
     filter.value ??= {
       videoId: loadedRun.parentRunId ?? loadedRun.id,
@@ -91,12 +104,22 @@ async function load() {
   }
 }
 
+async function loadMissing(id: number) {
+  try {
+    return { items: (await getRunMissingAssets(id)).items, error: null };
+  } catch (e) {
+    return { items: missing.value, error: errorMessage(e) };
+  }
+}
+
 watch(
   [runId, gateId],
   () => {
     gate.value = null;
     run.value = null;
     filter.value = null;
+    missing.value = [];
+    missingError.value = null;
     draft.forget();
     proposals.value = [];
     void load();
@@ -277,8 +300,12 @@ function saveEdit(content: unknown) {
             :feedback="notes"
             :can-act="canAct"
             :busy="busy"
+            :run-id="runId"
+            :missing="missing"
+            :missing-error="missingError"
             @save="saveEdit"
             @regenerate="regenerateBeat"
+            @assets-changed="load"
           />
           <p v-else-if="!gate.content" class="text-sm text-ink-faint">Nothing to review yet.</p>
         </div>

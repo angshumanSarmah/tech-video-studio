@@ -31,6 +31,8 @@ export interface SceneBeat {
   readonly script: BeatScript | null;
   /** Data-dir path of the beat's still of this version; null while none shows it. */
   readonly stillPath: string | null;
+  /** What the still was drawn from (its URL version): changes only when it is drawn again. */
+  readonly stillVersion: string | null;
   readonly badges: readonly GateBadge[];
   readonly counts: BadgeCounts;
 }
@@ -45,13 +47,15 @@ export function sceneBeats(spec: VideoSpec, gate: Pick<GateDto, 'badges' | 'stil
   const chapters = new Map(spec.story.chapters.map((c) => [c.id, c.title]));
   return spec.story.beats.map((beat, index) => {
     const badges = gate.badges.filter((b) => b.beatId === beat.id);
+    const still = gate.stills.find((s) => s.beatId === beat.id);
     return {
       beatId: beat.id,
       index,
       intent: beat.intent,
       chapterTitle: chapters.get(beat.chapterId) ?? null,
       script: spec.script?.find((s) => s.beatId === beat.id) ?? null,
-      stillPath: gate.stills.find((s) => s.beatId === beat.id)?.path ?? null,
+      stillPath: still?.path ?? null,
+      stillVersion: still?.version ?? null,
       badges,
       counts: badgeCounts(badges),
     };
