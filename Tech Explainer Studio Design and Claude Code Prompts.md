@@ -1549,6 +1549,33 @@ malicious SVG is rejected; the run pauses and resumes after approval; refine cre
 
 Goal: you can start a run, watch it, review and edit at every gate, preview, and export, all from the browser. Each prompt lists the API endpoints it needs. Any that don't exist yet are added in the same prompt as thin Hono handlers with Zod-validated input from packages/shared, calling services in core; no heavy work in handlers.
 
+**Phase 1D decisions (from the plan)**
+
+```text
+Build order: U1 shell, file route, runs list -> U2 New run -> U3 Run page -> U4 gate frame, G1, G2
+-> U5 G3 (with the missing-assets panel) -> U6 G4 and Exports -> U7 Settings -> U8 one real topic
+made entirely from the UI. Then the reliability eval batch. Then U9 Assets, U10 Memory,
+U11 References and Backlog.
+Endpoints: reuse existing ones where they already do the job (source retry = G1 regenerate on a
+source; spec GET/PUT = the gate payload and its edit decision; beat regenerate = gate regenerate;
+render-final = approve at G4; draft = the G4 payload plus the file route). New: GET /api/files/*,
+GET /api/worker, POST /api/runs/:id/rerun, GET /api/topics/similar?title=, PUT /api/channel,
+GET /api/runs/estimate, GET/PUT /api/settings, GET /api/exports, LLM-call endpoints.
+Security: the server binds to 127.0.0.1 and refuses requests whose Host or Origin is not the app's
+own (blocks other websites and DNS rebinding). The file route serves only listed data-dir folders,
+with Range/206, ETag and ?download=1; it never serves config/, studio.db* or runs/*/llm/. The API
+key appears in no response.
+UI: no component, chart or editor library; JSON edit is a textarea with parse errors by line and
+the server's issues by path. One SSE stream per page (video filter); events trigger a debounced
+refetch. A 409 keeps the user's edit and notes, saved per run, gate and subject.
+Deferred until real use shows a need: the schema-driven form editor and GET /api/catalogue, the
+spec diff, export metadata (title, description, hashtags), which needs its own prompt written into
+this doc first.
+U8 is a reliability check, not a polish pass: gate decisions as a typical user would make them;
+UI bugs are fixed; pipeline or output defects are logged in docs/TODO.md, not tuned in U8. Cost is
+judged against the measured $0.34-0.40 per Short and the $0.75 cap.
+```
+
 **P1D.1 New run**
 
 ```text
