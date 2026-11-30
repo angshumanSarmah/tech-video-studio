@@ -362,7 +362,9 @@ writes a `job_status` event in the same transaction (`#core/services/jobs.ts`).
 - **Gate API** (step 4; `#core/services/gates.ts`, `gate-decisions.ts`, `gate-edits.ts`,
   `run-settings.ts`; routes `server/routes/gates.ts`; shapes `shared/api/gates.ts`):
   - `GET /api/runs/:id/gates/:gate` (`readGate`): the row, `waiting` (the run is
-    `awaiting_review` at that gate step), the subject (`{ kind: step | spec_version, id }`) and
+    `awaiting_review` at that gate step), the subject (`{ kind: step | spec_version, id,
+version }`: a step's `version` is its place among the run's finished attempts at that
+    stage, `stepVersion`, `stepSubjectDto`; an edit's `saved` is the same shape) and
     its content (research: the notes and `sources`, one `ResearchSourceStat` per source read,
     its characters, chunks and chunks sent, fetch date (`extractedAt`), the chunks the token
     budget left out (`read.omittedChunks`) and its text's data-dir path (`read.textPath`), then
@@ -1845,11 +1847,16 @@ src/web/
 - **Gate page** (`GateView`, `/runs/:id/gates/:gate`, U4): the shared frame, then each gate's
   body (G1 `ResearchGate`, G2 `BeatSheetGate`, G3 `ScenesGate`; G4 says where it is planned,
   `plannedGateView`). Frame
-  (`components/gate/`, `lib/gate-view.ts`): `GateHeader` (run, gate, subject, state, cost per
-  role), `RunBanner` for a paused, failed or cancelled run, `GateFindings` (blocking reasons
-  from `blockingIssues`, then warnings in `orderedWarnings` order; a path jumps to its item,
-  `issueAnchorId`: items carry `item-<list>-<n>` ids; a plan's `$.story.` is read through, so
-  `$.story.beats[3]` is `item-beats-3`), `GateDecisionPanel` (notes, sent as
+  (`components/gate/`, `lib/gate-view.ts`): `GateHeader` (run, gate, the subject as
+  "research version 3" / "scenes version 5", `subjectLabel`, its raw ids only in the tooltip,
+  `subjectTitle`; state, cost per role), `RunBanner` for a paused, failed or cancelled run,
+  `GateFindings` (blocking reasons from `blockingIssues`, then warnings in `orderedWarnings`
+  order). **The UI never shows a JSON path:** a finding names its item in words
+  (`findingLabel`: "Open question 2", "Fact 7", "Source 2", "Beat b4 · board", beats by id per
+  list from `subjectBeatIds`), the path only in the `title` tooltip, in the findings band, G3's
+  save findings, the decision panel and the JSON edit box. A finding jumps to its item
+  (`issueAnchorId`: items carry `item-<list>-<n>` ids, else its list's `item-<list>`; a plan's
+  `$.story.` is read through, so `$.story.beats[3]` is `item-beats-3`), `GateDecisionPanel` (notes, sent as
   `notes` or a regenerate's `feedback`, `noteFields`; "Also propose a style rule"; Approve,
   Edit (JSON), Regenerate (`regenerateOptions`), Reject asked once more; `JsonEditBox`: the
   whole subject, `editableSubject`, parsed as typed with the broken line and column from
@@ -1870,7 +1877,11 @@ src/web/
   why, the extracted text, Re-fetch: `regenerate` `target: source` with the note as feedback),
   open questions (a disagreement names its numbers), facts and numbers grouped by the source
   of their first citation (`groupBySource`), mechanism, glossary, analogies and the rest; each
-  cited chunk opens with its text and source link (`CitedChunks`).
+  cited chunk folds to one line, the sentence(s) that best match the citing item
+  (`matchingExcerpt`, `lib/research-gate.ts`: content-word overlap, the best sentence plus a
+  neighbour that also shares words when the two stay under 400 characters; the opening when
+  none does), and opens to the whole chunk with those sentences marked and its source link
+  (`CitedChunks`).
   G2 (`BeatSheetGate`, `lib/beat-sheet.ts`): the plan at a glance (format, hook, devices, hero
   metric, running example, the planted question and where it is asked and answered, rejected
   alternative, ending), then each video (`planVideos`: the plan, or each part with its title
@@ -1887,7 +1898,8 @@ src/web/
   (`outcomeLines`: `↻ b2 board: changed`, `✗ … unchanged: <reason>`; the gate opens on that
   beat), the badges on the whole video, then the beat list (`sceneBeats`: still, headline or
   narration, blocking and advisory counts) beside one beat's `SceneBeatDetail`: its still
-  (`fileUrl` versioned by the still's `version`, else the subject), narration, headline and tags (editable while the run
+  (`fileUrl` versioned by the still's `version`, else the subject; it and each list thumbnail
+  open full size in `StillOverlay`, closed by Esc or a click), narration, headline and tags (editable while the run
   waits; tags kept as typed, edge spaces shown as "␣" read-only, `shownTag`), stat cards,
   formula, command and source, its `CuratorBadge`s (problem, evidence lines, fix, plan change
   needed), the last save's findings on it (`issuesByBeat` by `$.script[i]` / `$.scenes[i]` /
@@ -1945,7 +1957,9 @@ src/web/
   new words timed; its answers, `scenesAnswers`, are built from the seeded spec before the app
   starts: b6's changed board in place of its recording, which would redraw it unchanged, and
   the Curator's quiet reviews), then G3's missing assets on the same run and page
-  (`missingAssetsCheck`: a new icon id the scratch library lacks, `g3IconId`, drafted by hand
+  (then `stillOverlayCheck`: the overlay from the detail and a thumbnail, Esc and click close it,
+  no JSON path on G3; G1's `readabilityCheck` and G2 check findings by name, no path on the
+  page, chunk excerpts not the opening, version labels in headers) (`missingAssetsCheck`: a new icon id the scratch library lacks, `g3IconId`, drafted by hand
   first (the drafter's job has no run, so the page only hears of its run's events), then a gate
   edit draws it on b3's merge card (with b3's board asking for it) and b6's rare card; the
   panel shows its beats (b4 included), variants, sheet and suggestions; Approve from the page

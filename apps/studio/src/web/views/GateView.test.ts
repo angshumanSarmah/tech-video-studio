@@ -94,7 +94,9 @@ describe('GateView at G1', () => {
     const wrapper = await mountResearch();
 
     expect(wrapper.get('[data-testid="gate-label"]').text()).toBe('G1 research');
-    expect(wrapper.get('[data-testid="gate-subject"]').text()).toBe('reviews step #3');
+    const subject = wrapper.get('[data-testid="gate-subject"]');
+    expect(subject.text()).toBe('reviews research version 3');
+    expect(subject.attributes('title')).toBe('run step #3');
     expect(wrapper.get('[data-testid="gate-state"]').text()).toBe('waiting for your review');
     const findings = wrapper.get('[data-testid="gate-findings"]');
     const blocking = findings.findAll('[data-testid="blocking-issue"]');
@@ -107,6 +109,11 @@ describe('GateView at G1', () => {
     const html = wrapper.html();
     expect(html.indexOf('gate-findings')).toBeLessThan(html.indexOf('research-gate'));
 
+    // Findings name their item in words; the JSON path is only the tooltip.
+    const jump = blocking[0]!.get('[data-testid="issue-jump"]');
+    expect(jump.text()).toBe('Open question 1 ↓');
+    expect(jump.attributes('title')).toBe('$.openQuestions[0]');
+    expect(findings.text()).not.toContain('$.');
     // The reason jumps to the open question it names, which names its numbers.
     const question = wrapper.get('#item-openQuestions-0');
     expect(question.attributes('data-reason')).toBe('disagreement');
@@ -138,6 +145,17 @@ describe('GateView at G1', () => {
     // Pasted text has no page: its link is the extracted text, served by the file route.
     expect(chunk.get('[data-testid="chunk-source-link"]').attributes('href')).toMatch(
       /^\/api\/files\/topics\/1\/sources\/2\//,
+    );
+    // The excerpt is the sentence matching the fact, not the chunk's opening; open, it is marked.
+    const polled = wrapper.get('#item-facts-0 [data-testid="cited-chunk"]');
+    expect(polled.get('[data-testid="chunk-excerpt"]').text()).toBe(
+      'Workers poll the queue for the oldest job.',
+    );
+    expect(polled.get('[data-testid="chunk-match"]').text()).toBe(
+      'Workers poll the queue for the oldest job.',
+    );
+    expect(polled.get('[data-testid="chunk-text"]').text()).toContain(
+      'Jobs wait in arrival order.',
     );
     const pageChunk = wrapper.get('#item-facts-0 [data-testid="chunk-source-link"]');
     expect(pageChunk.attributes('href')).toBe('https://queue.example.com/1');
@@ -199,9 +217,11 @@ describe('GateView at G1', () => {
     await notice.get('[data-testid="conflict-reload"]').trigger('click');
     await vi.waitFor(() => expect(gateLoads(fetchMock)).toBe(loads + 1));
     await flushPromises();
-    expect(wrapper.get('[data-testid="gate-subject"]').text()).toBe('reviews step #4');
+    expect(wrapper.get('[data-testid="gate-subject"]').text()).toBe('reviews research version 4');
     expect(box().value).toBe('The timeout needs one number');
-    expect(wrapper.get('[data-testid="draft-stale"]').text()).toContain('subject #3');
+    const stale = wrapper.get('[data-testid="draft-stale"]');
+    expect(stale.text()).toContain('the gate reviews research version 4 now');
+    expect(stale.attributes('title')).toBe('Written on subject #3');
   });
 
   it('keeps what was typed across a page load', async () => {
@@ -253,9 +273,7 @@ describe('GateView at G1', () => {
       { action: 'edit', subjectId: 3, content: edited },
     ]);
     const issues = wrapper.findAll('[data-testid="json-issue"]');
-    expect(issues.map((i) => i.text())).toEqual([
-      '$.facts[0].statementToo small: expected 1 character',
-    ]);
+    expect(issues.map((i) => i.text())).toEqual(['Fact 1Too small: expected 1 character']);
     expect((wrapper.get('[data-testid="json-text"]').element as HTMLTextAreaElement).value).toBe(
       JSON.stringify(edited),
     );
@@ -401,7 +419,7 @@ describe('GateView at G2', () => {
       [`POST ${G2_URL}`]: () =>
         decided({
           run: { status: 'awaiting_review', step: 'gate_beat_sheet' },
-          saved: { kind: 'step', id: 6 },
+          saved: { kind: 'step', id: 6, version: 6 },
         }),
     });
     const wrapper = await mountBeatSheet();
@@ -427,7 +445,7 @@ describe('GateView at G2', () => {
     ]);
     expect(expected.meta.targetLengthSec).toBe(63);
     expect(wrapper.get('[data-testid="decision-result"]').text()).toBe(
-      'Saved your edit as step #6: the run is awaiting review at gate beat sheet.',
+      'Saved your edit as beat sheet version 6: the run is awaiting review at gate beat sheet.',
     );
     expect(wrapper.find('[data-testid="inline-edit-bar"]').exists()).toBe(false);
     expect(sessionStorage.getItem('gate-draft:1:beat_sheet')).toBeNull();
@@ -613,12 +631,14 @@ describe('GateView at G3', () => {
       { action: 'edit', subjectId: 9, content: expected },
     ]);
     expect(wrapper.get('[data-testid="decision-result"]').text()).toBe(
-      'Saved your edit as spec v5: the run is running at edit retime.',
+      'Saved your edit as scenes version 5: the run is running at edit retime.',
     );
     expect(wrapper.find('[data-testid="inline-edit-bar"]').exists()).toBe(false);
     await listed(wrapper, 'b1').trigger('click');
     const issue = detail(wrapper).get('[data-testid="beat-edit-issue"]');
     expect(issue.attributes('data-code')).toBe('anchor_word_removed');
+    expect(issue.text()).toContain('Beat b1 · board');
+    expect(issue.text()).not.toContain('$.');
   });
 
   it('regenerates one beat: preselected from the feedback, saying which agents run', async () => {
@@ -685,6 +705,30 @@ describe('GateView at G3', () => {
     // The action bar reruns every beat.
     expect(wrapper.find('[data-testid="regenerate-generator"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="regenerate-scriptwriter"]').exists()).toBe(true);
+  });
+
+  it('opens a still full size from the detail or a thumbnail; Esc or a click closes it', async () => {
+    g3Api();
+    const wrapper = await mountScenes();
+    const overlay = () => document.body.querySelector('[data-testid="still-overlay"]');
+    expect(overlay()).toBeNull();
+    await detail(wrapper).get('[data-testid="beat-still-open"]').trigger('click');
+    expect(overlay()?.querySelector('img')?.getAttribute('src')).toBe(
+      '/api/files/runs/1/stills/b1.png?v=key-b1',
+    );
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await flushPromises();
+    expect(overlay()).toBeNull();
+
+    await listed(wrapper, 'b3').get('[data-testid="scene-beat-still"]').trigger('click');
+    expect(overlay()?.querySelector('img')?.getAttribute('src')).toBe(
+      '/api/files/runs/1/stills/b3.png?v=key-b3',
+    );
+    expect(detail(wrapper).attributes('data-beat-id')).toBe('b3');
+    (overlay() as HTMLElement).click();
+    await flushPromises();
+    expect(overlay()).toBeNull();
+    wrapper.unmount();
   });
 
   it('shows the script read-only once the run has left the gate', async () => {

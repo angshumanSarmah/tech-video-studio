@@ -4,14 +4,13 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
 
 ## Open
 
+- [ ] **Eval batch — Vertical fill of boards.** Boards seem to fill only the top ~60% of the
+      frame, the lower part empty except the caption (seen on b1 and b6 of the tokenizer
+      fixture). Measure the vertical fill per still across the eval runs before changing layout.
 - [ ] **P1D U3 — LLM calls by job.** `llm_calls` has no job column; the run page places a call
       in the run's job that last started running before it (`callJobIds`), which holds because
       the worker runs one job at a time. If jobs ever run in parallel within a run, add a
       `job_id` column (append a migration) and pass the job through the LLM client.
-- [ ] **P1D U5 — Still URLs per still.** G3 versions every still URL by the gate's subject
-      (`?v=<spec version id>`), so after a one-beat change the browser fetches every still again
-      (the files and ETags of the others are unchanged, `stillKey`). Carry each still's cache key
-      in the gate payload's `stills` and version by it if a gate with many beats feels slow.
 - [ ] **P1D U5 — Inline edits of stat cards and the source line.** G3 edits narration, headline
       and tags in place; stat cards, the source line, the formula and the command go through the
       JSON edit. Add them inline if real reviews keep needing them.

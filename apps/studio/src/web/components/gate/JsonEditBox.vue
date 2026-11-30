@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { findingLabel, type BeatIndex } from '#web/lib/gate-view.ts';
 import { parseJsonDraft } from '#web/lib/json-draft.ts';
 
 /**
@@ -12,6 +13,8 @@ defineProps<{
   issues: readonly { path: string; message: string }[];
   busy: boolean;
   canSave: boolean;
+  /** Names the beats a path points at ("Beat b4"); the path itself is only a tooltip. */
+  beats?: BeatIndex;
 }>();
 const emit = defineEmits<{ save: [value: unknown]; cancel: [] }>();
 
@@ -43,7 +46,9 @@ function save() {
       >
         <li class="label-mono text-problem">Not saved: fix these</li>
         <li v-for="(issue, i) in issues" :key="i" class="text-xs" data-testid="json-issue">
-          <span class="block font-mono text-problem">{{ issue.path }}</span>
+          <span class="block font-mono text-problem" :title="issue.path">{{
+            findingLabel(issue.path, beats)
+          }}</span>
           <span class="text-ink">{{ issue.message }}</span>
         </li>
       </ul>

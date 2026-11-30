@@ -85,6 +85,83 @@ export function excerpt(text: string, max = 280): string {
   return `${(space > max * 0.6 ? cut.slice(0, space) : cut).trimEnd()}…`;
 }
 
+/** Words too common to say a sentence is about an item. */
+const STOPWORDS = new Set(
+  (
+    'the and for are but not you all any can had her was one our out has have that with this ' +
+    'from they will would there their what about which when your them than then into its also ' +
+    'more most some such only other each these those been were being does just over very how ' +
+    'why who may might could should while where after before because between through'
+  ).split(' '),
+);
+
+/** An item's content words (lower case, plain plural folded): what a sentence is matched on. */
+export function contentWords(text: string): Set<string> {
+  const found = new Set<string>();
+  for (const raw of text.toLowerCase().match(/[a-z0-9]+/g) ?? []) {
+    if (raw.length < 3 && !/\d/.test(raw)) continue;
+    if (STOPWORDS.has(raw)) continue;
+    found.add(raw.length > 3 && raw.endsWith('s') && !raw.endsWith('ss') ? raw.slice(0, -1) : raw);
+  }
+  return found;
+}
+
+/**
+ * The chunk's sentences with their offsets: split after . ! ? before a space, and at blank lines
+ * (headings, paragraphs). A single line break is not an end: sources are often hard-wrapped.
+ */
+export function sentenceSpans(text: string): { start: number; end: number }[] {
+  const spans: { start: number; end: number }[] = [];
+  let start = 0;
+  for (const m of text.matchAll(/[.!?]+["')\]]*\s+|\n[ \t]*\n\s*/g)) {
+    const end = m.index + m[0].length;
+    if (text.slice(start, end).trim()) spans.push({ start, end });
+    start = end;
+  }
+  if (text.slice(start).trim()) spans.push({ start, end: text.length });
+  return spans;
+}
+
+/** The longest excerpt two sentences make before the second is left out. */
+const EXCERPT_MAX_CHARS = 400;
+
+export interface MatchingExcerpt {
+  /** Offsets of the matching sentence(s) in the chunk's text. */
+  readonly start: number;
+  readonly end: number;
+  /** Those sentences on one line. */
+  readonly text: string;
+}
+
+/**
+ * The sentence of a chunk that shares the most content words with the item citing it, joined by
+ * a neighbour that also shares some when the two stay short; the chunk's first sentence when none
+ * shares any. Word overlap only: enough to show why the item cites it.
+ */
+export function matchingExcerpt(chunkText: string, itemText: string): MatchingExcerpt {
+  const spans = sentenceSpans(chunkText);
+  if (spans.length === 0) return { start: 0, end: 0, text: '' };
+  const wanted = contentWords(itemText);
+  const scores = spans.map(({ start, end }) => {
+    const words = contentWords(chunkText.slice(start, end));
+    return [...wanted].filter((w) => words.has(w)).length;
+  });
+  const best = scores.reduce((top, score, i) => (score > scores[top]! ? i : top), 0);
+  let { start, end } = spans[best]!;
+  if (scores[best]! > 0) {
+    const neighbours = [best - 1, best + 1]
+      .filter((i) => (scores[i] ?? 0) > 0)
+      .sort((a, b) => scores[b]! - scores[a]!);
+    const next = neighbours[0];
+    if (next !== undefined) {
+      const span = spans[next]!;
+      const joined = { start: Math.min(start, span.start), end: Math.max(end, span.end) };
+      if (joined.end - joined.start <= EXCERPT_MAX_CHARS) ({ start, end } = joined);
+    }
+  }
+  return { start, end, text: chunkText.slice(start, end).replace(/\s+/g, ' ').trim() };
+}
+
 const THIN_TEXT: Record<SourceThinReason, string> = {
   points_at_image: 'points at a diagram it does not contain',
   mostly_boilerplate: 'mostly links and site furniture',

@@ -19,9 +19,11 @@ import {
   type SceneBeat,
   type ShownIssue,
 } from '#web/lib/scenes-gate.ts';
+import { subjectBeatIds } from '#web/lib/gate-view.ts';
 import CuratorBadge from './CuratorBadge.vue';
 import MissingAssetsPanel from './MissingAssetsPanel.vue';
 import SceneBeatDetail from './SceneBeatDetail.vue';
+import StillOverlay from './StillOverlay.vue';
 
 /**
  * G3's body (Phase 1D U5): the last beat regenerate's outcome lines, the badges on the whole
@@ -62,6 +64,15 @@ const outcomes = computed(() => outcomeLines(props.gate.regenerated));
 const changed = computed(() => changedScriptEdits(spec.value.script, edits.value));
 const changedCount = computed(() => Object.keys(changed.value).length);
 const issues = computed(() => issuesByBeat(spec.value, props.issues));
+const beatIndex = computed(() => subjectBeatIds(props.content));
+
+/** The still shown full size (the detail's or a list thumbnail), if any. */
+const zoomed = ref<{ src: string; label: string } | null>(null);
+
+function zoom(beat: SceneBeat) {
+  const src = stillUrl(beat);
+  if (src) zoomed.value = { src, label: `Still of ${beat.beatId}` };
+}
 
 /** The beat shown: the one a regenerate was about, else the first. */
 const selectedId = ref<string | null>(null);
@@ -179,8 +190,10 @@ function save() {
               v-if="stillUrl(beat)"
               :src="stillUrl(beat)!"
               alt=""
-              class="aspect-[9/16] w-12 shrink-0 rounded-sm border border-line bg-canvas object-contain"
+              title="Open full size"
+              class="aspect-[9/16] w-12 shrink-0 cursor-zoom-in rounded-sm border border-line bg-canvas object-contain"
               data-testid="scene-beat-still"
+              @click="zoom(beat)"
             />
             <span
               v-else
@@ -216,12 +229,15 @@ function save() {
         :edit="edits[selected.beatId]"
         :editable="canAct"
         :issues="issues.get(selected.beatId) ?? []"
+        :beat-index="beatIndex"
         :feedback="feedback"
         :can-act="canAct"
         :busy="busy"
         @edit="(edit) => setEdit(selected!.beatId, edit)"
         @regenerate="(fields) => emit('regenerate', selected!.beatId, fields)"
+        @zoom="zoom(selected!)"
       />
     </div>
+    <StillOverlay v-if="zoomed" :src="zoomed.src" :label="zoomed.label" @close="zoomed = null" />
   </div>
 </template>

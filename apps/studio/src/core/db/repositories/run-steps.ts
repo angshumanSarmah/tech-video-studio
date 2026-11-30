@@ -1,5 +1,5 @@
 import type { SpecAuthor, Stage } from '@explainer-studio/shared';
-import { and, desc, eq, isNull } from 'drizzle-orm';
+import { and, count, desc, eq, isNull, lte } from 'drizzle-orm';
 import type { Executor } from '../client.ts';
 import { runSteps } from '../schema.ts';
 
@@ -127,4 +127,25 @@ export function stageSteps(db: Executor, runId: number, stage: Stage): RunStep[]
     .where(and(eq(runSteps.runId, runId), eq(runSteps.stage, stage), isNull(runSteps.beatId)))
     .orderBy(desc(runSteps.id))
     .all();
+}
+
+/**
+ * The step's version among its run's finished whole-stage attempts at its stage, from 1 (the
+ * gate header's "research version 3"); 0 for a step that is not one of them.
+ */
+export function stepVersion(db: Executor, step: Pick<RunStep, 'id' | 'runId' | 'stage'>): number {
+  const row = db
+    .select({ n: count() })
+    .from(runSteps)
+    .where(
+      and(
+        eq(runSteps.runId, step.runId),
+        eq(runSteps.stage, step.stage),
+        eq(runSteps.status, 'done'),
+        isNull(runSteps.beatId),
+        lte(runSteps.id, step.id),
+      ),
+    )
+    .get();
+  return row?.n ?? 0;
 }

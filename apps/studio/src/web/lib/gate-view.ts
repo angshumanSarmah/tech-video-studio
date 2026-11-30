@@ -16,9 +16,109 @@ import { gateLabel } from './run-list.ts';
  * can rerun.
  */
 
-/** "research step #12", "spec v7". */
-export function subjectLabel(subject: GateSubjectDto): string {
-  return subject.kind === 'step' ? `step #${subject.id}` : `spec v${subject.version}`;
+/** What a gate's subject is a version of, in words. */
+const SUBJECT_NOUNS: Record<GateId, string> = {
+  research: 'research',
+  beat_sheet: 'beat sheet',
+  scenes: 'scenes',
+  draft: 'draft',
+};
+
+/** "research version 3", "scenes version 5": its version in the run, never a raw id. */
+export function subjectLabel(subject: GateSubjectDto, gate: GateId): string {
+  return `${SUBJECT_NOUNS[gate]} version ${subject.version}`;
+}
+
+/** The raw ids, for a tooltip: "run step #12", "spec version #40 (v7)". */
+export function subjectTitle(subject: GateSubjectDto): string {
+  return subject.kind === 'step'
+    ? `run step #${subject.id}`
+    : `spec version #${subject.id} (v${subject.version})`;
+}
+
+/** Items of a list, by their list's key, as a reviewer names them ("Open question 2"). */
+const ITEM_NOUNS: Record<string, string> = {
+  openQuestions: 'Open question',
+  facts: 'Fact',
+  numbers: 'Number',
+  sources: 'Source',
+  glossary: 'Glossary term',
+  analogies: 'Analogy',
+  misconceptions: 'Misconception',
+  tradeOffs: 'Trade-off',
+  rejectedAlternatives: 'Rejected alternative',
+  failureModes: 'Failure mode',
+  hooks: 'Hook',
+  chapters: 'Chapter',
+  parts: 'Part',
+};
+
+/** Whole sections whose key does not read well as words. */
+const SECTION_NAMES: Record<string, string> = {
+  meta: 'Title and format',
+  plainSummary: 'Plain summary',
+  tradeOffs: 'Trade-offs',
+};
+
+/** Lists with one entry per beat: their index names a beat. */
+const BEAT_LISTS = new Set(['beats', 'script', 'scenes']);
+
+/** Each per-beat list's beat ids in its own order (`subjectBeatIds`). */
+export type BeatIndex = Partial<Record<'beats' | 'script' | 'scenes', readonly string[]>>;
+
+/** `plantedQuestion` → "Planted question". */
+function words(key: string): string {
+  const spaced = key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
+/** What part of a beat a path under it names: its board, a script field, a plan field. */
+function beatPart(list: string, rest: string): string | null {
+  if (list === 'scenes') return 'board';
+  const field = /^\.([A-Za-z]+)/.exec(rest)?.[1];
+  return field ? words(field).toLowerCase() : null;
+}
+
+/**
+ * A finding's place on the page in words, never its JSON path (keep that for a tooltip):
+ * `$.openQuestions[1]` → "Open question 2", `$.facts[6].statement` → "Fact 7",
+ * `$.story.beats[3].intent` → "Beat b4 · intent" (ids from `beats`, each list in its order),
+ * `$.scenes[0].events[0]` → "Beat b1 · board", `$.meta.title` → "Title", `$` → "The whole".
+ */
+export function findingLabel(path: string, beats: BeatIndex = {}): string {
+  const match = /^\$(?:\.story)?(?:\.([A-Za-z]+)(?:\[(\d+)\])?)?(.*)$/.exec(path);
+  const [, key, index, rest = ''] = match ?? [];
+  if (!key) return 'The whole';
+  const n = index === undefined ? null : Number(index);
+  if (BEAT_LISTS.has(key) && n !== null) {
+    const part = beatPart(key, rest);
+    const id = beats[key as keyof BeatIndex]?.[n];
+    return `Beat ${id ?? n + 1}${part ? ` · ${part}` : ''}`;
+  }
+  if (key === 'meta') {
+    const field = /^\.([A-Za-z]+)/.exec(rest)?.[1];
+    return field ? words(field) : SECTION_NAMES.meta!;
+  }
+  if (key === 'mechanism') {
+    const step = /^\.steps\[(\d+)\]/.exec(rest)?.[1];
+    return step === undefined ? 'Mechanism' : `Mechanism step ${Number(step) + 1}`;
+  }
+  if (n !== null) return `${ITEM_NOUNS[key] ?? words(key)} ${n + 1}`;
+  return SECTION_NAMES[key] ?? words(key);
+}
+
+/** The beat ids of what a gate reviews, per list (findings name beats by index). */
+export function subjectBeatIds(content: GateDto['content'] | null | undefined): BeatIndex {
+  if (content?.gate === 'beat_sheet') return { beats: content.plan.story.beats.map((b) => b.id) };
+  if (content?.gate === 'scenes' || content?.gate === 'draft') {
+    const { spec } = content;
+    return {
+      beats: spec.story.beats.map((b) => b.id),
+      script: (spec.script ?? []).map((b) => b.beatId),
+      scenes: (spec.scenes ?? []).map((s) => s.beatId),
+    };
+  }
+  return {};
 }
 
 /** Where the gate stands: waiting for you, decided (by whom, carried from where), or not yet. */
@@ -149,6 +249,7 @@ export function decisionLine(
   action: 'approve' | 'reject' | 'edit' | 'regenerate',
   run: { status: string; step: string },
   saved: GateSubjectDto | null,
+  gate: GateId,
 ): string {
   const where = `the run is ${run.status.replace('_', ' ')} at ${run.step.replaceAll('_', ' ')}`;
   switch (action) {
@@ -160,7 +261,7 @@ export function decisionLine(
       return `Sent back: ${where}.`;
     case 'edit':
       return saved
-        ? `Saved your edit as ${subjectLabel(saved)}: ${where}.`
+        ? `Saved your edit as ${subjectLabel(saved, gate)}: ${where}.`
         : `Your edit changed nothing, so nothing was saved: ${where}.`;
   }
 }

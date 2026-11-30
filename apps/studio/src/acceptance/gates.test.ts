@@ -118,7 +118,7 @@ describe('the beat-sheet gate, through the API', () => {
       inputPath: before.step.inputPath,
     });
     const gate = await h.gate(runId, 'beat_sheet');
-    expect(gate.subject).toEqual({ kind: 'step', id: step.id });
+    expect(gate.subject).toEqual({ kind: 'step', id: step.id, version: 2 });
     expect(gate.content).toMatchObject({ plan: { meta: { title: plan.meta.title } } });
 
     const invalid = await h.post(runId, 'beat_sheet', {

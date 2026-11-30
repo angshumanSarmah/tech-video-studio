@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { GateDto, RunDetailDto } from '@explainer-studio/shared';
 import { formatUsd, gateLabel } from '#web/lib/run-list.ts';
-import { gateStateLine, subjectLabel } from '#web/lib/gate-view.ts';
+import { gateStateLine, subjectLabel, subjectTitle } from '#web/lib/gate-view.ts';
 
 /** The gate's header: run and gate, what it reviews, where it stands, the run's cost per role. */
 defineProps<{ gate: GateDto; run: RunDetailDto | null }>();
@@ -16,8 +16,13 @@ defineProps<{ gate: GateDto; run: RunDetailDto | null }>();
       data-testid="gate-run-link"
       >run #{{ gate.runId }}<template v-if="run"> · {{ run.series.label }}</template></RouterLink
     >
-    <span v-if="gate.subject" class="font-mono text-sm text-ink-muted" data-testid="gate-subject">
-      reviews {{ subjectLabel(gate.subject) }}
+    <span
+      v-if="gate.subject"
+      class="font-mono text-sm text-ink-muted"
+      :title="subjectTitle(gate.subject)"
+      data-testid="gate-subject"
+    >
+      reviews {{ subjectLabel(gate.subject, gate.gate) }}
     </span>
     <span
       class="label-mono rounded-sm border px-1.5 py-0.5"

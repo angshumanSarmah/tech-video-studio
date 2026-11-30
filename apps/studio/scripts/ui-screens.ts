@@ -56,6 +56,9 @@ import { argValue, assertScratchDir, defaultScratchDir, SCRATCH_MARKER } from '.
  * - G3 (U5): `scenesGateCheck`, on the seeded run waiting there: a board-only regenerate of one
  *   beat shows its outcome line and only that beat's still changes (every other ETag the same);
  *   a narration edit is timed again and the gate comes back on the re-timed beat;
+ * - readability: findings by name, never a JSON path, cited chunks folded to their matching
+ *   sentence (`readabilityCheck`, G1), version labels in gate headers, G3's still overlay
+ *   (`stillOverlayCheck`);
  * - G3's missing assets (U5): `missingAssetsCheck`, on the same run: a new icon drafted by hand
  *   and drawn on two boards by an edit shows in the panel (beats, request, variants, sheet,
  *   suggestions); approving a variant from the page redraws the stills of exactly the beats
@@ -599,7 +602,7 @@ async function regenerateFromPage(
   const shown = next
     ? await page
         .getByTestId('gate-subject')
-        .filter({ hasText: `step #${next.subject!.id}` })
+        .filter({ hasText: `research version ${next.subject!.version}` })
         .waitFor({ timeout: LIVE_TIMEOUT_MS })
         .then(() => true)
         .catch(() => false)
@@ -610,6 +613,66 @@ async function regenerateFromPage(
 /** The job types a run queued, in order, from the scratch DB. */
 function jobTypes(runId: number): string[] {
   return withScratchDb((db) => listRunJobs(db, runId).map((j) => j.type));
+}
+
+/** Whether the open gate page shows a JSON path anywhere (it must not: only in tooltips). */
+const showsJsonPath = (page: Page) =>
+  page.locator('main').evaluate((main) => /\$\.|\$\[/.test((main as HTMLElement).innerText));
+
+/**
+ * G1's readability: findings link to their items by name, no JSON path shows on the page, and
+ * a cited chunk folds to the sentence that matches its item (marked when opened), which for at
+ * least one chunk is not the chunk's opening.
+ */
+async function readabilityCheck(page: Page): Promise<void> {
+  const link = (await page.getByTestId('issue-jump').first().textContent()) ?? '';
+  const tooltip = (await page.getByTestId('issue-jump').first().getAttribute('title')) ?? '';
+  check(
+    !link.includes('$') && tooltip.startsWith('$') && !(await showsJsonPath(page)),
+    `findings link by name ("${link.trim()}"), the path only in the tooltip (${tooltip})`,
+  );
+  const excerpts = await page.getByTestId('cited-chunk').evaluateAll((chunks) =>
+    chunks.map((c) => {
+      const excerpt = c.querySelector('[data-testid="chunk-excerpt"]')?.textContent?.trim() ?? '';
+      const text = c.querySelector('[data-testid="chunk-text"]')?.textContent ?? '';
+      return {
+        excerpt,
+        opening: text.replace(/\s+/g, ' ').trim().startsWith(excerpt),
+        // It starts where a sentence does: the chunk's start, a sentence end, a blank line.
+        sentenceStart: (() => {
+          const head = excerpt
+            .slice(0, 30)
+            .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+            .replace(/\s+/g, '\\s+');
+          const at = text.search(new RegExp(head));
+          const before = at < 0 ? null : text.slice(0, at);
+          return before !== null && /(^\s*|[.!?]["')\]]*\s+|\n[ \t]*\n\s*)$/.test(before);
+        })(),
+      };
+    }),
+  );
+  const notOpening = excerpts.filter((e) => e.excerpt && !e.opening).length;
+  const midSentence = excerpts.filter((e) => !e.sentenceStart).map((e) => e.excerpt.slice(0, 40));
+  check(
+    excerpts.length > 0 && notOpening > 0 && midSentence.length === 0,
+    `cited chunks fold to their matching sentence: ${notOpening} of ${excerpts.length} not the chunk's opening, ${midSentence.length} starting mid-sentence${midSentence.length ? `: ${midSentence.join(' | ')}` : ''}`,
+  );
+  const shown = page
+    .getByTestId('cited-chunk')
+    .filter({ has: page.getByTestId('chunk-match') })
+    .first();
+  await shown.locator('summary').click();
+  await shown.scrollIntoViewIfNeeded();
+  const markVisible = await shown.getByTestId('chunk-text').evaluate((box) => {
+    const mark = box.querySelector('[data-testid="chunk-match"]');
+    if (!mark) return false;
+    const b = box.getBoundingClientRect();
+    const m = mark.getBoundingClientRect();
+    return m.top >= b.top - 1 && m.top < b.bottom;
+  });
+  check(markVisible, 'an opened chunk shows its marked sentence inside the box');
+  await shot(page, 'g1-cited-chunk', false);
+  await shown.locator('summary').click();
 }
 
 const FEEDBACK_HEADING = '## FEEDBACK';
@@ -647,6 +710,7 @@ async function researchGateCheck(page: Page, runs: readonly RunDto[]): Promise<v
     `run ${run.id} (auto-approve on) stopped at G1 on the disagreement, shown at the top: ${reason.slice(0, 90)}…`,
   );
   await shot(page, 'g1-disagreement', false);
+  await readabilityCheck(page);
 
   const refetch = await regenerateFromPage(page, run.id, REFETCH_NOTE, () =>
     page.getByTestId('refetch').first().click(),
@@ -690,14 +754,14 @@ async function researchGateCheck(page: Page, runs: readonly RunDto[]): Promise<v
   const kept = (await page.getByTestId('gate-notes').inputValue()) === STALE_NOTE;
   check(
     moved !== null && notice && kept,
-    `a stale approve (the gate moved to step #${moved?.subject?.id ?? '?'}) shows the 409 notice and keeps the notes`,
+    `a stale approve (the gate moved to research version ${moved?.subject?.version ?? '?'}) shows the 409 notice and keeps the notes`,
   );
   await shot(page, 'g1-conflict', false);
   await page.unroute(gateUrl);
   await page.getByTestId('conflict-reload').click();
   const reloaded = await page
     .getByTestId('gate-subject')
-    .filter({ hasText: `step #${moved?.subject?.id ?? 0}` })
+    .filter({ hasText: `research version ${moved?.subject?.version ?? 0}` })
     .waitFor({ timeout: 10_000 })
     .then(() => true)
     .catch(() => false);
@@ -817,7 +881,7 @@ async function beatSheetGateCheck(page: Page, runs: readonly RunDto[]): Promise<
   const plan = saved?.content?.gate === 'beat_sheet' ? saved.content.plan : null;
   await page
     .getByTestId('gate-subject')
-    .filter({ hasText: `step #${saved?.subject?.id ?? 0}` })
+    .filter({ hasText: `beat sheet version ${saved?.subject?.version ?? 0}` })
     .waitFor({ timeout: 10_000 })
     .catch(() => undefined);
   const shown = await page
@@ -830,9 +894,14 @@ async function beatSheetGateCheck(page: Page, runs: readonly RunDto[]): Promise<
       plan.story.beats[2]?.targetSec === third!.targetSec + 1 &&
       shown === intent &&
       bar === 0,
-    `the edit is the user's plan (step #${saved?.subject?.id ?? '?'}), and the gate reviews it`,
+    `the edit is the user's plan (beat sheet version ${saved?.subject?.version ?? '?'}), and the gate reviews it`,
   );
   await shot(page, 'g2-saved', false);
+  const subject = (await page.getByTestId('gate-subject').textContent())?.trim() ?? '';
+  check(
+    !(await showsJsonPath(page)) && /^reviews beat sheet version \d+$/.test(subject),
+    `G2 shows no JSON path; its header reads "${subject}"`,
+  );
 
   await capAfterScript(run.id);
   await page.getByTestId('approve').click();
@@ -1011,7 +1080,7 @@ async function scenesGateCheck(page: Page, runs: readonly RunDto[]): Promise<voi
   const version = back?.subject?.kind === 'spec_version' ? back.subject.version : 0;
   await page
     .getByTestId('gate-subject')
-    .filter({ hasText: `spec v${version}` })
+    .filter({ hasText: `scenes version ${version}` })
     .waitFor({ timeout: 10_000 })
     .catch(() => undefined);
   await sceneBeat(page, G3_EDIT_BEAT).click();
@@ -1021,9 +1090,10 @@ async function scenesGateCheck(page: Page, runs: readonly RunDto[]): Promise<voi
     .catch(() => '');
   check(
     timedRight && onPage === plan.narration && back?.waiting === true,
-    `the edit was timed again and G3 came back on spec v${version}, the new words timed`,
+    `the edit was timed again and G3 came back on scenes version ${version}, the new words timed`,
   );
   await shot(page, 'g3-edited', false);
+  await stillOverlayCheck(page);
   check(await neverReloaded(page), 'the run and gate pages never reloaded');
 }
 
@@ -1163,6 +1233,38 @@ async function missingAssetsCheck(page: Page, runs: readonly RunDto[]): Promise<
   await page.getByTestId('missing-assets').scrollIntoViewIfNeeded();
   await shot(page, 'g3-asset-approved', false);
   check(await neverReloaded(page), 'the gate page never reloaded');
+}
+
+/**
+ * G3's still opens full size from the beat's detail and from a list thumbnail; Esc or a click
+ * closes it. No JSON path shows on the page.
+ */
+async function stillOverlayCheck(page: Page): Promise<void> {
+  const overlay = page.getByTestId('still-overlay');
+  await page.getByTestId('beat-still-open').click();
+  await overlay.waitFor({ timeout: 5_000 });
+  const src = (await overlay.locator('img').getAttribute('src')) ?? '';
+  await shot(page, 'g3-still-full', false);
+  await page.keyboard.press('Escape');
+  const escClosed = await overlay
+    .waitFor({ state: 'detached', timeout: 5_000 })
+    .then(() => true)
+    .catch(() => false);
+  await sceneBeat(page, 'b1').getByTestId('scene-beat-still').click();
+  const thumbOpened = await overlay
+    .waitFor({ timeout: 5_000 })
+    .then(() => true)
+    .catch(() => false);
+  await overlay.click();
+  const clickClosed = await overlay
+    .waitFor({ state: 'detached', timeout: 5_000 })
+    .then(() => true)
+    .catch(() => false);
+  check(
+    src.includes('/stills/') && escClosed && thumbOpened && clickClosed,
+    'a still opens full size from the detail and a thumbnail; Esc and a click close it',
+  );
+  check(!(await showsJsonPath(page)), 'G3 shows no JSON path');
 }
 
 /** A raw request to the server's own port, with exactly these headers. */

@@ -1,20 +1,32 @@
 <script setup lang="ts">
 import type { GateDto } from '@explainer-studio/shared';
 import { computed } from 'vue';
-import { blockingReasons, issueAnchorId, orderedWarnings } from '#web/lib/gate-view.ts';
+import {
+  blockingReasons,
+  findingLabel,
+  issueAnchorId,
+  orderedWarnings,
+  type BeatIndex,
+} from '#web/lib/gate-view.ts';
 
 /**
  * The band at the top of a gate: what keeps it from approving itself, then the warnings that
- * never block. A finding whose path names an item on the page jumps to it (and flashes it).
+ * never block. A finding whose path names an item on the page links to it by name ("Open
+ * question 2", "Beat b4"; the JSON path only in its tooltip) and jumps to it (and flashes it);
+ * an item with no element of its own jumps to its list.
  */
-const props = defineProps<{ gate: Pick<GateDto, 'blocking' | 'blockingIssues' | 'warnings'> }>();
+const props = defineProps<{
+  gate: Pick<GateDto, 'blocking' | 'blockingIssues' | 'warnings'>;
+  beats?: BeatIndex;
+}>();
 
 const blocking = computed(() => blockingReasons(props.gate));
 const warnings = computed(() => orderedWarnings(props.gate.warnings));
 
 function jump(path: string | null) {
   const id = path ? issueAnchorId(path) : null;
-  const target = id ? document.getElementById(id) : null;
+  const list = id?.replace(/-\d+$/, '');
+  const target = id ? (document.getElementById(id) ?? document.getElementById(list!)) : null;
   if (!target) return;
   target.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
   target.setAttribute('data-flash', '');
@@ -45,10 +57,11 @@ function jump(path: string | null) {
           v-if="issue.path && issueAnchorId(issue.path)"
           type="button"
           class="label-mono shrink-0 text-ink-faint hover:text-ink"
+          :title="issue.path"
           data-testid="issue-jump"
           @click="jump(issue.path)"
         >
-          {{ issue.path }} ↓
+          {{ findingLabel(issue.path, beats) }} ↓
         </button>
       </li>
     </ul>
@@ -71,9 +84,11 @@ function jump(path: string | null) {
           v-if="issueAnchorId(issue.path)"
           type="button"
           class="label-mono shrink-0 text-ink-faint hover:text-ink"
+          :title="issue.path"
+          data-testid="issue-jump"
           @click="jump(issue.path)"
         >
-          {{ issue.path }} ↓
+          {{ findingLabel(issue.path, beats) }} ↓
         </button>
       </li>
     </ul>

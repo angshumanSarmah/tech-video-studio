@@ -20,7 +20,12 @@ export const GateParamsSchema = z.object({ id: IdParamSchema, gate: GateIdSchema
  * version (scenes, draft). Its `id` is the `subjectId` an approve or an edit names.
  */
 export const GateSubjectDtoSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('step'), id: z.number().int().positive() }),
+  z.object({
+    kind: z.literal('step'),
+    id: z.number().int().positive(),
+    /** Its version among the run's finished attempts at that stage, from 1. */
+    version: z.number().int().positive(),
+  }),
   z.object({
     kind: z.literal('spec_version'),
     id: z.number().int().positive(),

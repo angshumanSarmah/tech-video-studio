@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { RegenerateTarget } from '@explainer-studio/shared';
 import { ref } from 'vue';
-import type { RegenerateOption } from '#web/lib/gate-view.ts';
+import { findingLabel, type BeatIndex, type RegenerateOption } from '#web/lib/gate-view.ts';
 import JsonEditBox from './JsonEditBox.vue';
 
 /**
@@ -18,6 +18,8 @@ defineProps<{
   busy: boolean;
   regenerate: readonly RegenerateOption[];
   issues: readonly { path: string; message: string }[];
+  /** Names the beats an issue's path points at; the path itself is only a tooltip. */
+  beats?: BeatIndex;
 }>();
 const emit = defineEmits<{
   approve: [];
@@ -126,6 +128,7 @@ function reject() {
       v-if="json !== null"
       v-model="json"
       :issues="issues"
+      :beats="beats"
       :busy="busy"
       :can-save="canAct"
       @save="(value) => emit('saveEdit', value)"
@@ -133,7 +136,9 @@ function reject() {
     />
     <ul v-else-if="issues.length" class="space-y-1 text-xs" data-testid="decision-issues">
       <li v-for="(issue, i) in issues" :key="i">
-        <span class="font-mono text-problem">{{ issue.path }}</span>
+        <span class="font-mono text-problem" :title="issue.path">{{
+          findingLabel(issue.path, beats)
+        }}</span>
         <span class="ml-2 text-ink">{{ issue.message }}</span>
       </li>
     </ul>

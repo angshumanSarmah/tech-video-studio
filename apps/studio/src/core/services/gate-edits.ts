@@ -32,7 +32,7 @@ import { advanceRun, moveTo } from '../orchestrator/advance.ts';
 import { OrchestratorStateError } from '../orchestrator/snapshot.ts';
 import { latestDirection } from './direction.ts';
 import { planDeps } from './gate-checks.ts';
-import { currentSubject, readSpecVersion, subjectDto } from './gates.ts';
+import { currentSubject, readSpecVersion, stepSubjectDto, subjectDto } from './gates.ts';
 import { latestResearch } from './research-notes.ts';
 import { saveSpecVersionIn } from './spec-versions.ts';
 
@@ -85,10 +85,11 @@ function editResearch(
   const step = userStep(tx, run, 'research', current.step, (id) =>
     writeDataJson(dataDir, researchNotesPath(run.id, id), notes),
   );
-  onSaved({ kind: 'step', id: step.id });
+  const saved = stepSubjectDto(tx, step.id);
+  onSaved(saved);
   advanceRun(tx, dataDir, run.id);
   return {
-    saved: { kind: 'step', id: step.id },
+    saved,
     issues: researchNotesProblems(notes, citableChunks(current.input)).map(plain),
   };
 }
@@ -108,9 +109,10 @@ function editPlan(
     writeDataJson(dataDir, directPlanPath(run.id, id), plan),
   );
   const issues = planIssues(plan, planDeps(tx, dataDir, run, current.input));
-  onSaved({ kind: 'step', id: step.id });
+  const saved = stepSubjectDto(tx, step.id);
+  onSaved(saved);
   advanceRun(tx, dataDir, run.id);
-  return { saved: { kind: 'step', id: step.id }, issues };
+  return { saved, issues };
 }
 
 /**

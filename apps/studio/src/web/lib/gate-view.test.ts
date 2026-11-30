@@ -5,13 +5,16 @@ import {
   blockingReasons,
   decisionLine,
   editableSubject,
+  findingLabel,
   gateStateLine,
   issueAnchorId,
   noteFields,
   orderedWarnings,
   plannedGateView,
   rulesInEffect,
+  subjectBeatIds,
   subjectLabel,
+  subjectTitle,
 } from './gate-view.ts';
 
 const rule = (id: number, scope: MemoryRuleDto['scope'], status: MemoryRuleDto['status']) =>
@@ -19,8 +22,13 @@ const rule = (id: number, scope: MemoryRuleDto['scope'], status: MemoryRuleDto['
 
 describe('the gate frame', () => {
   it('names the subject and where the gate stands', () => {
-    expect(subjectLabel({ kind: 'step', id: 12 })).toBe('step #12');
-    expect(subjectLabel({ kind: 'spec_version', id: 40, version: 7 })).toBe('spec v7');
+    const step = { kind: 'step', id: 12, version: 3 } as const;
+    const spec = { kind: 'spec_version', id: 40, version: 7 } as const;
+    expect(subjectLabel(step, 'research')).toBe('research version 3');
+    expect(subjectLabel(step, 'beat_sheet')).toBe('beat sheet version 3');
+    expect(subjectLabel(spec, 'scenes')).toBe('scenes version 7');
+    expect(subjectTitle(step)).toBe('run step #12');
+    expect(subjectTitle(spec)).toBe('spec version #40 (v7)');
     expect(gateStateLine(makeResearchGate())).toBe('waiting for your review');
     expect(gateStateLine(makeResearchGate({ waiting: false, status: null }))).toBe(
       'not reached yet',
@@ -67,6 +75,30 @@ describe('the gate frame', () => {
     expect(issueAnchorId('$')).toBeNull();
   });
 
+  it('names a finding’s place in words, never by its path', () => {
+    expect(findingLabel('$.openQuestions[1].question')).toBe('Open question 2');
+    expect(findingLabel('$.facts[6].statement')).toBe('Fact 7');
+    expect(findingLabel('$.sources[1]')).toBe('Source 2');
+    expect(findingLabel('$.numbers[0].value')).toBe('Number 1');
+    expect(findingLabel('$.facts')).toBe('Facts');
+    expect(findingLabel('$.mechanism.steps[1].text')).toBe('Mechanism step 2');
+    expect(findingLabel('$.meta.title')).toBe('Title');
+    expect(findingLabel('$.story.plantedQuestion')).toBe('Planted question');
+    expect(findingLabel('$.parts[1].beatIds')).toBe('Part 2');
+    expect(findingLabel('$')).toBe('The whole');
+    // Beats by id, each list in its own order; by number without ids.
+    const beats = {
+      beats: ['b1', 'b2', 'b3', 'b4'],
+      script: ['b1', 'b2', 'b3', 'b4'],
+      scenes: ['b2'],
+    };
+    expect(findingLabel('$.story.beats[3].intent', beats)).toBe('Beat b4 · intent');
+    expect(findingLabel('$.script[1].narration', beats)).toBe('Beat b2 · narration');
+    expect(findingLabel('$.scenes[0].events[0].at', beats)).toBe('Beat b2 · board');
+    expect(findingLabel('$.story.beats[3]')).toBe('Beat 4');
+    expect(subjectBeatIds(null)).toEqual({});
+  });
+
   it('orders the research warnings: angle gaps, disagreements, thin sources, many sources', () => {
     const issue = (code: string) => ({ path: '$', code, message: code });
     const codes = orderedWarnings(
@@ -101,19 +133,17 @@ describe('the gate frame', () => {
   it('edits the whole subject and says what a decision did', () => {
     const gate = makeResearchGate();
     expect(editableSubject(gate.content!)).toBe((gate.content as { notes: unknown }).notes);
-    expect(decisionLine('approve', { status: 'running', step: 'direct' }, null)).toBe(
+    expect(decisionLine('approve', { status: 'running', step: 'direct' }, null, 'research')).toBe(
       'Approved: the run is running at direct.',
     );
     expect(
       decisionLine(
         'edit',
         { status: 'awaiting_review', step: 'gate_research' },
-        {
-          kind: 'step',
-          id: 9,
-        },
+        { kind: 'step', id: 9, version: 2 },
+        'research',
       ),
-    ).toBe('Saved your edit as step #9: the run is awaiting review at gate research.');
+    ).toBe('Saved your edit as research version 2: the run is awaiting review at gate research.');
   });
 
   it('says which gate views are still to come', () => {

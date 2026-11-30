@@ -36,6 +36,7 @@ import {
   noteFields,
   plannedGateView,
   regenerateOptions,
+  subjectBeatIds,
   subjectLabel,
 } from '#web/lib/gate-view.ts';
 import { formatJsonDraft } from '#web/lib/json-draft.ts';
@@ -134,10 +135,13 @@ const regenerate = computed(() => (gateId.value ? regenerateOptions(gateId.value
 /** The draft was written on another subject than the one shown now. */
 const staleDraft = computed(() => {
   const shown = gate.value?.subject;
-  return draft.subjectId.value !== null && shown && draft.subjectId.value !== shown.id
-    ? { written: draft.subjectId.value, now: subjectLabel(shown) }
+  const which = gateId.value;
+  return draft.subjectId.value !== null && shown && which && draft.subjectId.value !== shown.id
+    ? { written: draft.subjectId.value, now: subjectLabel(shown, which) }
     : null;
 });
+/** Findings name beats by index: their ids, per list, in what the gate reviews. */
+const beats = computed(() => subjectBeatIds(gate.value?.content));
 const plainError = computed(() =>
   actionError.value && !conflictMessage(actionError.value) ? errorMessage(actionError.value) : null,
 );
@@ -152,7 +156,7 @@ async function decide(body: GateDecisionRequest) {
   try {
     const response = await decideGate(runId.value, which, body);
     issues.value = response.issues;
-    result.value = decisionLine(body.action, response.run, response.saved);
+    result.value = decisionLine(body.action, response.run, response.saved, which);
     if (response.proposalJobId !== null) {
       proposals.value = [
         ...proposals.value,
@@ -269,7 +273,7 @@ function saveEdit(content: unknown) {
           >Open the run</RouterLink
         >
       </p>
-      <GateFindings :gate="gate" />
+      <GateFindings :gate="gate" :beats="beats" />
 
       <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
         <div class="min-w-0 space-y-6">
@@ -313,9 +317,10 @@ function saveEdit(content: unknown) {
           <p
             v-if="staleDraft"
             class="rounded border border-focus/50 bg-focus/10 px-3 py-2 text-xs text-ink"
+            :title="`Written on subject #${staleDraft.written}`"
             data-testid="draft-stale"
           >
-            Kept from your earlier review (subject #{{ staleDraft.written }}); the gate reviews
+            Kept from your earlier review of an earlier version; the gate reviews
             {{ staleDraft.now }} now. Read it again before you decide.
           </p>
           <GateDecisionPanel
@@ -326,6 +331,7 @@ function saveEdit(content: unknown) {
             :busy="busy"
             :regenerate="regenerate"
             :issues="issues"
+            :beats="beats"
             @approve="approve"
             @reject="reject"
             @regenerate="regenerateTarget"

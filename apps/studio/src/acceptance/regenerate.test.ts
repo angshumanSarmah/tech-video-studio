@@ -77,9 +77,11 @@ describe('regenerate at the research gate', () => {
     expect(research.step.id).not.toBe(before);
     expect(research.input.feedback).toBe(FEEDBACK);
     expect(prompts(runId, 'researcher').map(hasFeedback)).toEqual([false, true]);
+    // The regenerated notes are the run's second research version.
     expect((await h.gate(runId, 'research')).subject).toEqual({
       kind: 'step',
       id: research.step.id,
+      version: 2,
     });
   });
 

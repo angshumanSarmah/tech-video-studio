@@ -2,11 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { makeResearchNotes, makeSourceStat } from '#web/testing.ts';
 import {
   chunkSourceId,
+  contentWords,
   excerpt,
   fetchDate,
   groupBySource,
+  matchingExcerpt,
   namedNumbers,
   omittedSummary,
+  sentenceSpans,
   sourceHref,
   sourceLabel,
   thinReasons,
@@ -72,6 +75,43 @@ describe('the research view', () => {
       'num-1 = 30 s',
       'num-2 = 90 s',
       'num-9',
+    ]);
+  });
+});
+
+describe('matchingExcerpt', () => {
+  const chunk =
+    'Queues hold jobs in arrival order. The visibility timeout is 30 s by default.\n' +
+    'A worker that crashes leaves its job hidden until the timeout ends. Nothing else is kept.';
+
+  it('picks the sentence sharing the most words with the item, not the opening', () => {
+    const match = matchingExcerpt(chunk, 'A crashed worker’s job stays hidden until its timeout.');
+    expect(match.text).toBe(
+      'The visibility timeout is 30 s by default. A worker that crashes leaves its job hidden until the timeout ends.',
+    );
+    expect(chunk.slice(match.start, match.end)).toContain('A worker that crashes');
+  });
+
+  it('keeps one sentence when its neighbours share nothing, and the opening when none does', () => {
+    expect(matchingExcerpt(chunk, 'Arrival order of queues').text).toBe(
+      'Queues hold jobs in arrival order.',
+    );
+    expect(matchingExcerpt(chunk, 'zebra').text).toBe('Queues hold jobs in arrival order.');
+    expect(matchingExcerpt('', 'anything').text).toBe('');
+  });
+
+  it('splits at sentence ends and blank lines, never inside a number or a wrapped line', () => {
+    const text = '# Heading\n\nIt took 2.5 s. Then the\nqueue stopped.';
+    expect(sentenceSpans(text).map((s) => text.slice(s.start, s.end).trim())).toEqual([
+      '# Heading',
+      'It took 2.5 s.',
+      'Then the\nqueue stopped.',
+    ]);
+    expect([...contentWords('The workers polled 30 jobs')]).toEqual([
+      'worker',
+      'polled',
+      '30',
+      'job',
     ]);
   });
 });

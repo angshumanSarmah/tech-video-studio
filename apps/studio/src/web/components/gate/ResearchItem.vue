@@ -44,6 +44,12 @@ const ANGLE_CLASSES: Record<AngleTag, string> = {
     <template v-for="(line, i) in details ?? []" :key="i">
       <p v-if="line" class="text-xs text-ink-muted">{{ line }}</p>
     </template>
-    <CitedChunks v-if="chunkIds.length" :ids="chunkIds" :chunks="chunks" :sources="sources" />
+    <CitedChunks
+      v-if="chunkIds.length"
+      :ids="chunkIds"
+      :about="[text, ...(details ?? [])].filter(Boolean).join(' ')"
+      :chunks="chunks"
+      :sources="sources"
+    />
   </li>
 </template>

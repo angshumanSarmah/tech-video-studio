@@ -23,6 +23,7 @@ import {
   stillsManifestPath,
 } from '../data-files.ts';
 import type { Executor } from '../db/client.ts';
+import { getRunStep, stepVersion } from '../db/repositories/run-steps.ts';
 import { getGate, type GateSubject } from '../db/repositories/gates.ts';
 import { runCostByRole, runCostUsd } from '../db/repositories/llm-calls.ts';
 import type { Run } from '../db/repositories/runs.ts';
@@ -125,10 +126,17 @@ export const subjectId = (subject: GateSubject): number =>
   subject.specVersionId ?? subject.subjectStepId;
 
 export function subjectDto(db: Executor, subject: GateSubject): GateSubjectDto {
-  if (subject.subjectStepId !== undefined) return { kind: 'step', id: subject.subjectStepId };
+  if (subject.subjectStepId !== undefined) return stepSubjectDto(db, subject.subjectStepId);
   const version = getSpecVersion(db, subject.specVersionId);
   if (!version) throw new OrchestratorStateError(`Spec version ${subject.specVersionId} is gone.`);
   return { kind: 'spec_version', id: version.id, version: version.version };
+}
+
+/** A step subject with its version in the run (the gate header's "research version 3"). */
+export function stepSubjectDto(db: Executor, stepId: number): GateSubjectDto {
+  const step = getRunStep(db, stepId);
+  if (!step) throw new OrchestratorStateError(`Run step ${stepId} is gone.`);
+  return { kind: 'step', id: step.id, version: Math.max(1, stepVersion(db, step)) };
 }
 
 export function runCost(db: Executor, runId: number): RunCost {

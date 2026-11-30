@@ -2,14 +2,18 @@
 import type { CitedChunk, ResearchSourceStat } from '@explainer-studio/shared';
 import { computed } from 'vue';
 import { fileUrl } from '#web/http/files.ts';
-import { chunkSourceId, excerpt, sourceHref, sourceLabel } from '#web/lib/research-gate.ts';
+import { chunkSourceId, matchingExcerpt, sourceHref, sourceLabel } from '#web/lib/research-gate.ts';
 
 /**
- * The chunks an item cites, each folded to its id and first words; open, the chunk's text and a
- * link to its source (the page, or the extracted text of an upload or pasted text).
+ * The chunks an item cites, each folded to one line: the sentence(s) that best match the item
+ * (`matchingExcerpt`: shared words), not the chunk's opening. Open, the whole chunk with those
+ * sentences marked, and a link to its source (the page, or the extracted text of an upload or
+ * pasted text).
  */
 const props = defineProps<{
   ids: readonly string[];
+  /** The citing item's text: what the excerpt is matched on. */
+  about: string;
   chunks: ReadonlyMap<string, CitedChunk>;
   sources: readonly ResearchSourceStat[];
 }>();
@@ -21,9 +25,27 @@ const items = computed(() =>
     const href = source
       ? (sourceHref(source) ?? (source.read ? fileUrl(source.read.textPath) : null))
       : null;
-    return { id, chunk, source, href };
+    const match = chunk ? matchingExcerpt(chunk.text, props.about) : null;
+    const parts =
+      chunk && match
+        ? {
+            before: chunk.text.slice(0, match.start),
+            match: chunk.text.slice(match.start, match.end),
+            after: chunk.text.slice(match.end),
+          }
+        : null;
+    return { id, chunk, source, href, match, parts };
   }),
 );
+
+/** On opening a chunk, scroll its box to the marked sentences (they may sit past the fold). */
+function showMatch(event: Event) {
+  const details = event.currentTarget as HTMLDetailsElement;
+  if (!details.open) return;
+  const box = details.querySelector<HTMLElement>('[data-testid="chunk-text"]');
+  const mark = details.querySelector<HTMLElement>('[data-testid="chunk-match"]');
+  if (box && mark) box.scrollTop = Math.max(0, mark.offsetTop - 8);
+}
 </script>
 
 <template>
@@ -34,20 +56,25 @@ const items = computed(() =>
       class="group rounded-sm border border-line/60 bg-canvas/40"
       data-testid="cited-chunk"
       :data-chunk-id="item.id"
+      @toggle="showMatch"
     >
       <summary class="flex cursor-pointer items-baseline gap-2 px-2 py-0.5 text-xs">
         <span class="label-mono shrink-0 text-concept">{{ item.id }}</span>
-        <span class="truncate text-ink-faint">{{
-          item.chunk ? excerpt(item.chunk.text, 90) : 'not among the chunks sent'
+        <span class="truncate text-ink-faint" data-testid="chunk-excerpt">{{
+          item.match ? item.match.text : 'not among the chunks sent'
         }}</span>
       </summary>
       <div class="space-y-1 border-t border-line/60 px-2 py-1.5">
         <p
-          v-if="item.chunk"
-          class="max-h-48 overflow-y-auto text-xs whitespace-pre-line text-ink-muted"
+          v-if="item.parts"
+          class="relative max-h-48 overflow-y-auto text-xs whitespace-pre-line text-ink-muted"
           data-testid="chunk-text"
         >
-          {{ item.chunk.text }}
+          {{ item.parts.before
+          }}<mark class="rounded-sm bg-focus/15 text-ink" data-testid="chunk-match">{{
+            item.parts.match
+          }}</mark
+          >{{ item.parts.after }}
         </p>
         <p class="label-mono text-ink-faint">
           <a

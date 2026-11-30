@@ -287,7 +287,7 @@ export function makeResearchGate(overrides: Partial<GateDto> = {}, subjectId = 3
     notes: null,
     decidedAt: null,
     waiting: true,
-    subject: { kind: 'step', id: subjectId },
+    subject: { kind: 'step', id: subjectId, version: subjectId },
     content: {
       gate: 'research',
       notes,
@@ -312,7 +312,11 @@ export function makeResearchGate(overrides: Partial<GateDto> = {}, subjectId = 3
       ],
       citedChunks: [
         { id: chunk(1, 1), sourceId: 1, text: 'The default visibility timeout is 30 s.' },
-        { id: chunk(1, 2), sourceId: 1, text: 'Workers poll the queue for the oldest job.' },
+        {
+          id: chunk(1, 2),
+          sourceId: 1,
+          text: 'Jobs wait in arrival order.\nWorkers poll the queue for the oldest job. Nothing else changes.',
+        },
         { id: chunk(2, 1), sourceId: 2, text: 'After the incident we set the timeout to 90 s.' },
       ],
     },

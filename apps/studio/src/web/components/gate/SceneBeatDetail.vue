@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { FixField, ScriptEdit } from '@explainer-studio/shared';
 import { computed } from 'vue';
+import { findingLabel, type BeatIndex } from '#web/lib/gate-view.ts';
 import { shownTag, type SceneBeat, type ShownIssue } from '#web/lib/scenes-gate.ts';
 import CuratorBadge from './CuratorBadge.vue';
 import RegenerateBeat from './RegenerateBeat.vue';
@@ -9,7 +10,8 @@ import RegenerateBeat from './RegenerateBeat.vue';
  * One beat at G3: its still, then its script (narration, headline and tags editable in place
  * while the run waits here; stat cards, formula, command and source as written), what the
  * Curator left on it with evidence and fix, the findings the last save reported on it
- * (`anchor_word_removed` and the like), and "Regenerate this beat".
+ * (`anchor_word_removed` and the like), and "Regenerate this beat". Clicking the still opens it
+ * full size.
  */
 const props = defineProps<{
   beat: SceneBeat;
@@ -17,11 +19,18 @@ const props = defineProps<{
   edit: ScriptEdit | undefined;
   editable: boolean;
   issues: readonly ShownIssue[];
+  /** Names the beat a finding's path points at; the path itself is only a tooltip. */
+  beatIndex: BeatIndex;
   feedback: string;
   canAct: boolean;
   busy: boolean;
 }>();
-const emit = defineEmits<{ edit: [edit: ScriptEdit]; regenerate: [fields: FixField[]] }>();
+const emit = defineEmits<{
+  edit: [edit: ScriptEdit];
+  regenerate: [fields: FixField[]];
+  /** Show the still at full size. */
+  zoom: [];
+}>();
 
 const script = computed(() => props.beat.script);
 const narration = computed(() => props.edit?.narration ?? script.value?.narration ?? '');
@@ -54,13 +63,21 @@ const MAX_TAGS = 3;
 
     <div class="grid gap-4 lg:grid-cols-[14rem_minmax(0,1fr)]">
       <figure class="space-y-1">
-        <img
+        <button
           v-if="stillUrl"
-          :src="stillUrl"
-          :alt="`Still of ${beat.beatId}`"
-          class="aspect-[9/16] w-full rounded-sm border border-line bg-canvas object-contain"
-          data-testid="beat-still"
-        />
+          type="button"
+          class="block w-full cursor-zoom-in"
+          title="Open full size"
+          data-testid="beat-still-open"
+          @click="emit('zoom')"
+        >
+          <img
+            :src="stillUrl"
+            :alt="`Still of ${beat.beatId}`"
+            class="aspect-[9/16] w-full rounded-sm border border-line bg-canvas object-contain"
+            data-testid="beat-still"
+          />
+        </button>
         <p
           v-else
           class="flex aspect-[9/16] w-full items-center justify-center rounded-sm border border-dashed border-line px-3 text-center text-xs text-ink-faint"
@@ -178,7 +195,9 @@ const MAX_TAGS = 3;
         :data-code="issue.code"
       >
         <span v-if="issue.code" class="label-mono mr-1 text-focus">{{ issue.code }}</span>
-        <span class="font-mono text-ink-faint">{{ issue.path }}</span>
+        <span class="font-mono text-ink-faint" :title="issue.path">{{
+          findingLabel(issue.path, beatIndex)
+        }}</span>
         <span class="ml-1 text-ink-muted">{{ issue.message }}</span>
       </li>
     </ul>
