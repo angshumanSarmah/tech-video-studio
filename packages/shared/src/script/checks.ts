@@ -31,7 +31,7 @@ import {
   statCardProblems,
   tagProblems,
 } from './screen-checks.ts';
-import { mainTerm, mentionsTerm } from './terms.ts';
+import { mainTermOf, mentionsTerm } from './terms.ts';
 import { EXAMPLE_MARKERS, hasExampleMarker } from './example-markers.ts';
 import { incidentNames } from './incident-names.ts';
 import { containsPhrase } from '../text/phrase.ts';
@@ -567,13 +567,15 @@ export const TOPIC_DEFINED_BY_BEAT = 2;
 
 /**
  * At the beginner level, the first `TOPIC_DEFINED_BY_BEAT` beats of each video name the topic's
- * main term (`mainTerm`), so the viewer knows what the video is about. Skipped when the plan
- * introduces that term later (`newTerms`): the plan decided where it is named.
+ * main term (`mainTermOf`), so the viewer knows what the video is about. Skipped when the plan
+ * introduces that term later (`newTerms`): the plan decided where it is named. When the topic
+ * title gave no short main term (its subject is a guess), the finding is the advisory
+ * `topic_term_unclear`, which never asks for a phrase word for word.
  */
 function topicProblems(output: ScriptToCheck, ctx: ScriptCheckContext): ScriptProblem[] {
   if (ctx.level !== 'beginner') return [];
   const glossary = ctx.notes.glossary.map((g) => g.term);
-  const term = mainTerm(ctx.plan.meta.title, ctx.topicTitle, glossary);
+  const { term, clear } = mainTermOf(ctx.plan.meta.title, ctx.topicTitle, glossary);
   const indexOf = new Map(output.script.map((s, i) => [s.beatId, i]));
   return planVideos(ctx.plan).flatMap((beatIds) => {
     const early = beatIds.slice(0, TOPIC_DEFINED_BY_BEAT);
@@ -588,6 +590,7 @@ function topicProblems(output: ScriptToCheck, ctx: ScriptCheckContext): ScriptPr
       return i !== undefined && mentionsTerm(output.script[i]!.narration, term);
     });
     if (named) return [];
+    if (!clear) return [unclearTopicProblem(first, early, ctx.topicTitle)];
     return [
       problem(
         ['script', first, 'narration'],
@@ -598,6 +601,18 @@ function topicProblems(output: ScriptToCheck, ctx: ScriptCheckContext): ScriptPr
       ),
     ];
   });
+}
+
+/** The advisory when the topic title names no short main term the check could ask for. */
+function unclearTopicProblem(first: number, early: readonly string[], topicTitle: string) {
+  return problem(
+    ['script', first, 'narration'],
+    'topic_term_unclear',
+    `The topic "${topicTitle}" has no short main term to check for (no glossary term in it, ` +
+      `and its subject is longer than a few words), so this is advisory: make sure ` +
+      `${early.map((id) => `"${id}"`).join(' or ')} say${early.length > 1 ? '' : 's'} in one ` +
+      'plain sentence what the video is about, in your own words.',
+  );
 }
 
 /**

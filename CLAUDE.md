@@ -984,9 +984,14 @@ researchStepId)`, not the newest research), the run's level and pace (`resolvedS
   singular or with `s|es|ed|ing`), `topic_not_defined` (beginner: the first
   `TOPIC_DEFINED_BY_BEAT` (2) beats of each video name `mainTerm`, the longest of the topic's
   subject and glossary terms that `meta.title` names, else the subject; the plan has no
-  main-term field, and the subject is the topic title without its question and framing words,
-  `topicSubject`: "How Redis works" → "Redis"; skipped when a later beat's
-  `newTerms` introduce it) `source_missing` (a planned `source`, or stat cards) `source_changed` (a planned
+  main-term field, and the subject (`topicSubjectOf`) is the longest glossary term the topic
+  title names (plural or singular: "indexes" names "index"), else its noun phrase: the title
+  without its question and framing words, cut before its main verb ("How database indexes make
+  queries fast" → "database indexes", "How Redis works" → "Redis"); a phrase still over
+  `MAX_SUBJECT_WORDS` (3) is cut to 3 words and is a guess, so the finding is the advisory
+  `topic_term_unclear` instead (`SCRIPT_ADVISORY_CODES`), which never asks for a phrase word for
+  word; skipped when a later beat's `newTerms` introduce it; regression:
+  `script/topic-subject.test.ts` on U8 run #4's saved plan, notes and answer) `source_missing` (a planned `source`, or stat cards) `source_changed` (a planned
   `source` is kept word for word, unless it is bare), `source_label_bare` and
   `narration_describes_visuals` (narration naming colours, shapes or on-screen actions, "bar",
   "red", "shown": `visualWords`, `script/visual-words.ts`, whole words, technical terms such as

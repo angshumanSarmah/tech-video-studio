@@ -15,7 +15,9 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
       above the captions. So the empty-looking lower third is mostly the reserved bands, not
       unused board space; a change would have to move the subtitle band or the headline, or
       let sparse boards grow, not re-centre them.
-- [ ] **Found in U8 — Main term is a whole clause.** `topicSubject` strips only question and
+- [x] **Found in U8 — Main term is a whole clause.** Fixed: `topicSubjectOf` prefers a
+      glossary term in the title, else cuts before the main verb (≤ 3 words), else the advisory
+      `topic_term_unclear`. `topicSubject` strips only question and
       framing words, so "How database indexes make queries fast" gives the main term
       "database indexes make queries fast" (the Director's "Why Database Indexes Make Queries
       Fast" names it too). `topic_not_defined` then makes the Scriptwriter say that clause

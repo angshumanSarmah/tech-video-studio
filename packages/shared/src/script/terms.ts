@@ -13,8 +13,12 @@ function escapeRegExp(text: string): string {
 /** An inflection a term's word may carry ("buckets", "fails closed", "limiters"). */
 const INFLECTION = '(?:s|es|ed|ing)?';
 
-/** A plural term word made singular, so the singular matches too ("limiters" → "limiter"). */
+/**
+ * A plural term word made singular, so the singular matches too ("limiters" → "limiter",
+ * "indexes" → "index").
+ */
 function singular(word: string): string {
+  if (word.length > 4 && word.endsWith('xes')) return word.slice(0, -2);
   return word.length > 3 && word.endsWith('s') && !/(?:ss|us|is)$/.test(word)
     ? word.slice(0, -1)
     : word;
@@ -52,21 +56,43 @@ function mentionsForm(text: string, form: string): boolean {
 
 const wordCount = (term: string) => foldTerm(term).split(' ').length;
 
+/** The longest of some terms (by words), the first on a tie; undefined for none. */
+function longest(terms: readonly string[]): string | undefined {
+  return terms.reduce<string | undefined>(
+    (best, term) => (best === undefined || wordCount(term) > wordCount(best) ? term : best),
+    undefined,
+  );
+}
+
+/**
+ * A topic's main term, and whether it is `clear`: a glossary term, or a short noun phrase of the
+ * topic title. Not clear when the title gave no short noun phrase and its subject is a guess
+ * (`topicSubjectOf`); the check that the script names it is then advisory.
+ */
+export interface MainTerm {
+  readonly term: string;
+  readonly clear: boolean;
+}
+
 /**
  * The topic's main term: the longest of the topic's subject and the glossary terms that the
  * video title (the plan's `meta.title`) names (the subject wins a tie, then glossary order), else
- * the subject. The plan has no main-term field of its own. The subject is the topic title without
- * its question and framing words (`topicSubject`: "How Redis works" → "Redis"). Pure.
+ * the subject. The plan has no main-term field of its own. The subject is what the topic title is
+ * about (`topicSubjectOf`: "How Redis works" → "Redis"). Pure.
  */
+export function mainTermOf(
+  title: string,
+  topicTitle: string,
+  glossary: readonly string[],
+): MainTerm {
+  const subject = topicSubjectOf(topicTitle, glossary);
+  const term = longest([subject.term, ...glossary].filter((t) => mentionsTerm(title, t)));
+  return term === undefined || term === subject.term ? subject : { term, clear: true };
+}
+
+/** The main term alone (`mainTermOf`). */
 export function mainTerm(title: string, topicTitle: string, glossary: readonly string[]): string {
-  const subject = topicSubject(topicTitle);
-  const named = [subject, ...glossary].filter((term) => mentionsTerm(title, term));
-  return (
-    named.reduce<string | undefined>(
-      (best, term) => (best === undefined || wordCount(term) > wordCount(best) ? term : best),
-      undefined,
-    ) ?? subject
-  );
+  return mainTermOf(title, topicTitle, glossary).term;
 }
 
 /** Words that open a topic as a question ("how", "what is", "why does"). */
@@ -77,16 +103,52 @@ const LEADING_FRAMING =
 const TRAILING_FRAMING = /\s+(?:works?|explained|really works?|under the hood)$/i;
 
 /**
- * What a topic title is about, without its question and framing words (pure): "How Redis works"
- * → "Redis", "What is a tokenizer?" → "tokenizer", "Rate limiters" → "Rate limiters". The title
- * as it is when nothing would be left.
+ * Verbs a topic title's clause turns on ("indexes make queries fast", "caches fail"): the
+ * subject ends before the first. Only words that are rarely nouns in a tech title ("stores",
+ * "limits" and "caches" are left out).
  */
-export function topicSubject(topicTitle: string): string {
-  const subject = topicTitle
+const MAIN_VERBS = new Set(
+  (
+    'work works make makes keep keeps handle handles help helps let lets use uses get gets ' +
+    'find finds avoid avoids prevent prevents turn turns become becomes fail fails break ' +
+    'breaks decide decides choose chooses stay stays is are was were do does can will should'
+  ).split(' '),
+);
+
+/** Words a capped subject does not end on ("consistent hashing in" → "consistent hashing"). */
+const TRAILING_FUNCTION_WORDS =
+  /\s+(?:a|an|the|in|of|for|with|and|or|to|on|at|by|from|across|into|over|between|per|via|within|without|under)$/i;
+
+/** A main term longer than this is a clause, not a term a narration can say in passing. */
+export const MAX_SUBJECT_WORDS = 3;
+
+/**
+ * What a topic title is about (pure): the longest glossary term it names (case-insensitive,
+ * plural or singular: "indexes" names "index"), else its noun phrase: the title without its
+ * question and framing words, cut before its main verb ("How database indexes make queries fast"
+ * → "database indexes", "How Redis works" → "Redis", "What is a tokenizer?" → "tokenizer"). A
+ * phrase still longer than `MAX_SUBJECT_WORDS` is cut to that many words and is not `clear`.
+ */
+export function topicSubjectOf(topicTitle: string, glossary: readonly string[] = []): MainTerm {
+  const named = longest(glossary.filter((term) => mentionsTerm(topicTitle, term)));
+  if (named !== undefined) return { term: named, clear: true };
+  const framed = topicTitle
     .trim()
     .replace(/[?!.]+$/, '')
     .replace(LEADING_FRAMING, '')
     .replace(TRAILING_FRAMING, '')
     .trim();
-  return subject.length > 0 ? subject : topicTitle.trim();
+  const words = framed.split(/\s+/).filter((w) => w.length > 0);
+  const verb = words.findIndex((w, i) => i > 0 && MAIN_VERBS.has(w.toLowerCase()));
+  const phrase = verb > 0 ? words.slice(0, verb) : words;
+  if (phrase.length === 0) return { term: topicTitle.trim(), clear: false };
+  if (phrase.length <= MAX_SUBJECT_WORDS) return { term: phrase.join(' '), clear: true };
+  let capped = phrase.slice(0, MAX_SUBJECT_WORDS).join(' ');
+  while (TRAILING_FUNCTION_WORDS.test(capped)) capped = capped.replace(TRAILING_FUNCTION_WORDS, '');
+  return { term: capped, clear: false };
+}
+
+/** The subject alone (`topicSubjectOf`). */
+export function topicSubject(topicTitle: string, glossary: readonly string[] = []): string {
+  return topicSubjectOf(topicTitle, glossary).term;
 }

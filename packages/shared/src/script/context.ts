@@ -29,6 +29,8 @@ export const SCRIPT_PROBLEM_CODES = [
   'new_term_missing',
   'new_term_too_early',
   'topic_not_defined',
+  // The topic title gave no short main term: advisory, never a phrase to say word for word.
+  'topic_term_unclear',
   'example_not_labelled',
   'example_tied_to_incident',
   'source_missing',
@@ -46,7 +48,10 @@ export type ScriptProblemCode = (typeof SCRIPT_PROBLEM_CODES)[number];
  * Codes that never fail the Scriptwriter's answer: listed as advisory in a repair turn (`soft`),
  * never the reason for one. The Curator rates them advisory too.
  */
-export const SCRIPT_ADVISORY_CODES: readonly ScriptProblemCode[] = ['narration_describes_visuals'];
+export const SCRIPT_ADVISORY_CODES: readonly ScriptProblemCode[] = [
+  'narration_describes_visuals',
+  'topic_term_unclear',
+];
 
 const ADVISORY: ReadonlySet<string> = new Set(SCRIPT_ADVISORY_CODES);
 

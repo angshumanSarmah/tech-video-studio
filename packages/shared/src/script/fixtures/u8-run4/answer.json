@@ -1,0 +1,91 @@
+{
+  "script": [
+    {
+      "beatId": "beat-1",
+      "narration": "Your table has seven million rows. Why read all of them for eight bytes? That's a full table scan — every row, every time.",
+      "headline": {
+        "text": "Full table scan = every row",
+        "semantic": "concept"
+      },
+      "tags": ["full table scan", "slow at scale"],
+      "statCards": [
+        {
+          "value": "7 million",
+          "label": "rows in the table",
+          "sourceRef": "num-2"
+        }
+      ],
+      "source": "Query Planning"
+    },
+    {
+      "beatId": "beat-2",
+      "narration": "Here's the fix: an index. It's a sorted copy of one column, each value paired with its row's address. Now the engine jumps instead of reading everything.",
+      "headline": {
+        "text": "Index = sorted column plus addresses",
+        "semantic": "concept"
+      },
+      "tags": ["sorted copy", "row pointer"]
+    },
+    {
+      "beatId": "beat-3",
+      "narration": "Searching that copy, each step halves what's left. Ten million entries take a few steps. That's about one million times faster than a scan.",
+      "headline": {
+        "text": "Sorted copy searched by halving",
+        "semantic": "concept"
+      },
+      "tags": ["halve each step"],
+      "statCards": [
+        {
+          "value": "1 million",
+          "label": "faster than a scan",
+          "sourceRef": "num-5"
+        }
+      ],
+      "source": "Query Planning"
+    },
+    {
+      "beatId": "beat-4",
+      "narration": "How do we reach that row? The index entry holds its address, so the engine jumps there. Work grows with the logarithm, not the row count.",
+      "headline": {
+        "text": "Logarithmic reads, not linear",
+        "semantic": "resolution"
+      },
+      "tags": ["jump to the row"]
+    },
+    {
+      "beatId": "beat-5",
+      "narration": "Those leaves sit in arbitrary disk order, so a B-tree — a balanced search tree — routes the search. Real indexes are only four or five levels deep.",
+      "headline": {
+        "text": "B-tree = balanced search tree",
+        "semantic": "concept"
+      },
+      "tags": ["balanced tree", "root to leaf"],
+      "statCards": [
+        {
+          "value": "four or five",
+          "label": "levels, root to leaf",
+          "sourceRef": "num-11"
+        }
+      ],
+      "source": "The Balanced Search Tree in SQL Databases"
+    },
+    {
+      "beatId": "beat-6",
+      "narration": "But every insert, update and delete also lands in the tree. It rebalances to stay even. That upkeep is the price of fast reads.",
+      "headline": {
+        "text": "Every write pays index upkeep",
+        "semantic": "problem"
+      },
+      "tags": ["writes pay upkeep"]
+    },
+    {
+      "beatId": "beat-7",
+      "narration": "The orange price now comes back in a few steps, not a full scan. Keep the index only if you query that column.",
+      "headline": {
+        "text": "Indexes trade write cost for reads",
+        "semantic": "decision"
+      },
+      "tags": ["read fast, write slow"]
+    }
+  ]
+}

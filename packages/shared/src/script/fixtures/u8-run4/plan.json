@@ -1,0 +1,135 @@
+{
+  "meta": {
+    "title": "How Database Indexes Make Queries Fast",
+    "topicClass": "internals",
+    "format": "full",
+    "targetLengthSec": 72
+  },
+  "story": {
+    "devices": ["brute_force_first"],
+    "hook": {
+      "kind": "problem"
+    },
+    "runningExample": "A developer runs SELECT price FROM fruits WHERE name = 'orange' on a table that has grown to 7 million rows.",
+    "chapters": [
+      {
+        "id": "chapter-1",
+        "title": "Full Table Scan"
+      },
+      {
+        "id": "chapter-2",
+        "title": "Indexed Lookup"
+      },
+      {
+        "id": "chapter-3",
+        "title": "B-tree & Write Cost"
+      }
+    ],
+    "beats": [
+      {
+        "id": "beat-1",
+        "chapterId": "chapter-1",
+        "intent": "Show a SELECT looking for one 8-byte value in a 7-million-row table scanning every row, and why that cost scales with rows.",
+        "device": "brute_force_first",
+        "targetSec": 8,
+        "factIds": ["fact-1"],
+        "hookNumberIds": ["num-2", "num-3"],
+        "continuesPrevious": false,
+        "layoutMode": "stacked_list",
+        "suggestedPatternIds": [],
+        "exampleNumbers": false,
+        "newTerms": ["full table scan"]
+      },
+      {
+        "id": "beat-2",
+        "chapterId": "chapter-2",
+        "intent": "Reveal the fix: a sorted copy of one column paired with each row's address, so the search can jump instead of reading everything.",
+        "targetSec": 10,
+        "factIds": ["fact-2", "fact-8"],
+        "continuesPrevious": false,
+        "layoutMode": "two_column",
+        "suggestedPatternIds": [],
+        "exampleNumbers": false,
+        "newTerms": ["index"]
+      },
+      {
+        "id": "beat-3",
+        "chapterId": "chapter-2",
+        "intent": "Walk a halving search through the sorted index to the matching entry, showing steps that grow with the logarithm.",
+        "targetSec": 10,
+        "factIds": ["fact-9", "fact-13", "num-5"],
+        "continuesPrevious": true,
+        "suggestedPatternIds": [],
+        "exampleNumbers": false,
+        "newTerms": []
+      },
+      {
+        "id": "beat-4",
+        "chapterId": "chapter-2",
+        "intent": "Use the address to jump straight to the row in the table, making the cost grow with the logarithm, not the row count.",
+        "targetSec": 10,
+        "factIds": ["fact-9", "fact-11"],
+        "continuesPrevious": true,
+        "suggestedPatternIds": [],
+        "exampleNumbers": false,
+        "newTerms": []
+      },
+      {
+        "id": "beat-5",
+        "chapterId": "chapter-3",
+        "intent": "Show the balanced search tree: root, branch, leaf nodes, with only four or five levels to reach millions of rows.",
+        "targetSec": 10,
+        "factIds": ["fact-21", "fact-22", "num-11"],
+        "continuesPrevious": false,
+        "layoutMode": "stacked_list",
+        "suggestedPatternIds": [],
+        "exampleNumbers": false,
+        "newTerms": ["B-tree"]
+      },
+      {
+        "id": "beat-6",
+        "chapterId": "chapter-3",
+        "intent": "Show every write now mirrored into the index and the tree rebalanced, the price paid for fast reads.",
+        "targetSec": 9,
+        "factIds": ["fact-6", "fact-23"],
+        "continuesPrevious": true,
+        "suggestedPatternIds": [],
+        "exampleNumbers": false,
+        "newTerms": []
+      },
+      {
+        "id": "beat-7",
+        "chapterId": "chapter-3",
+        "intent": "Close on the three-line spec card: index is a sorted copy with row pointers, reads are O(log N), writes pay maintenance.",
+        "targetSec": 8,
+        "factIds": ["fact-6"],
+        "continuesPrevious": true,
+        "suggestedPatternIds": [],
+        "exampleNumbers": false,
+        "newTerms": []
+      }
+    ],
+    "plantedQuestion": {
+      "text": "How can we skip to the matching rows without reading all 7 million?",
+      "beatId": "beat-1",
+      "payoffBeatId": "beat-4"
+    },
+    "rejectedAlternative": {
+      "beatId": "beat-1",
+      "summary": "Let the query scan the whole table for one row.",
+      "chosenBeatId": "beat-2"
+    },
+    "ending": {
+      "kind": "spec_card_ending",
+      "cta": "Share this with someone still scanning whole tables.",
+      "specCard": {
+        "lines": [
+          "Sorted copy of one column + row address",
+          "Reads: O(log N) via balanced tree",
+          "Writes: every change updates it"
+        ]
+      }
+    },
+    "missingPrimitiveRequests": []
+  }
+}
