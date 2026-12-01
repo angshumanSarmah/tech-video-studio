@@ -1,611 +1,106 @@
 {
   "mechanism": {
-    "summary": "Without an index the engine reads every row and tests the column value, a full table scan whose cost grows with the row count. With an index it instead walks a balanced B-tree from the root down to a leaf in a few steps, takes the row address stored next to the indexed value, and jumps to the row itself, so the cost grows only with the logarithm of the row count. Every insert, update and delete must also be applied to the index while keeping the tree balanced, which is the price paid on writes.",
-    "sourceChunkIds": [
-      "source-9#chunk-1",
-      "source-10#chunk-3",
-      "source-10#chunk-5",
-      "source-11#chunk-2"
-    ],
+    "summary": "<mechanism>",
+    "sourceChunkIds": ["source-1#chunk-1"],
     "steps": [
       {
-        "text": "A query arrives asking for rows whose column equals a constant value, for example id = constant.",
-        "sourceChunkIds": ["source-9#chunk-1"]
-      },
-      {
-        "text": "With no preparation the engine reads the whole table row by row and checks the column; this is a full table scan, proportional to the number of rows.",
-        "sourceChunkIds": ["source-9#chunk-1", "source-10#chunk-3"]
-      },
-      {
-        "text": "With an index, traversal starts at the B-tree root and follows entries in ascending order until one is greater than or equal to the search value, then descends.",
-        "sourceChunkIds": ["source-11#chunk-2"]
-      },
-      {
-        "text": "The descent repeats level by level until a leaf node is reached; because the tree is balanced, every key is reached in the same number of steps.",
-        "sourceChunkIds": ["source-11#chunk-1", "source-11#chunk-2"]
-      },
-      {
-        "text": "Index entries hold the indexed column value followed by the rowid, and leaf entries are linked in sorted order, so matching values sit next to each other.",
-        "sourceChunkIds": ["source-10#chunk-4", "source-11#chunk-1"]
-      },
-      {
-        "text": "The engine reads the rowid from the index entry and does a second binary search on the original table to fetch the row and its other columns.",
-        "sourceChunkIds": ["source-10#chunk-5"]
-      },
-      {
-        "text": "For several matching rows the engine keeps advancing through the index instead of searching again, which is cheap because the next entry is usually on the same page.",
-        "sourceChunkIds": ["source-10#chunk-6"]
-      },
-      {
-        "text": "A covering index also stores the columns the query returns, so the second lookup on the table is skipped entirely.",
-        "sourceChunkIds": ["source-10#chunk-11"]
-      },
-      {
-        "text": "Every insert, delete and update is also applied to the index and the tree is rebalanced, which is the maintenance overhead on writes.",
-        "sourceChunkIds": ["source-9#chunk-4", "source-11#chunk-2"]
-      },
-      {
-        "text": "The planner decides per query whether to use an index at all, based on statistics that ANALYZE keeps up to date.",
-        "sourceChunkIds": ["source-9#chunk-2", "source-10#chunk-8"]
+        "text": "<step>",
+        "sourceChunkIds": ["source-1#chunk-1"]
       }
     ]
   },
-  "plainSummary": "Without an index, the database reads every row to find a match. An index is a sorted copy of one column, plus each row's address. The database searches that sorted list in a few steps, then jumps to the row. Keeping the sorted copy current makes every insert, update and delete do extra work. So an unused index costs you writes and buys nothing.",
+  "plainSummary": "<plain summary>",
   "analogies": [
     {
-      "analogy": "A book with an alphabetical index at the back: you look up the term, get a page number, and flip straight to that page instead of reading the whole book.",
-      "matches": "The index entries are sorted by the thing you search for and carry a pointer to where the real content sits, exactly like an index entry holding a value plus a rowid.",
-      "breaksDown": "The book index is written once and never changes; a database index is rewritten on every insert, update and delete, and the pointer must stay correct, which is where the write cost comes from."
-    },
-    {
-      "analogy": "A warehouse with an aisle map: the map tells you which shelf holds each item, so a picker walks to the shelf instead of walking every aisle.",
-      "matches": "The map is ordered by item name and gives a location, and the picker then does a short second trip to the shelf, like the index search followed by the row lookup.",
-      "breaksDown": "Nothing on a printed warehouse map changes when stock moves, while a database index must be edited on every delivery so the tree stays balanced."
+      "analogy": "<analogy>",
+      "matches": "<matches>",
+      "breaksDown": "<breaks down>"
     }
   ],
   "glossary": [
     {
       "term": "index",
-      "plainMeaning": "A separate structure that keeps one column's values in sorted order, each paired with a pointer to its row.",
-      "sourceChunkIds": ["source-9#chunk-1", "source-10#chunk-4"]
+      "plainMeaning": "<plain meaning>",
+      "sourceChunkIds": ["source-1#chunk-1"]
     },
     {
       "term": "full table scan",
-      "plainMeaning": "Reading every row of the table and testing the column value, so work grows with the row count.",
-      "sourceChunkIds": ["source-10#chunk-3", "source-9#chunk-1"]
+      "plainMeaning": "<plain meaning>",
+      "sourceChunkIds": ["source-1#chunk-1"]
     },
     {
       "term": "sequential table scan",
-      "plainMeaning": "Reading the table's rows in storage order from start to end; the planner compares its cost against using an index.",
-      "sourceChunkIds": ["source-9#chunk-2"]
+      "plainMeaning": "<plain meaning>",
+      "sourceChunkIds": ["source-1#chunk-1"]
     },
     {
       "term": "rowid",
-      "plainMeaning": "A unique integer key for a row; index entries store it so the engine can find the actual row.",
-      "sourceChunkIds": ["source-10#chunk-2", "source-10#chunk-4"]
+      "plainMeaning": "<plain meaning>",
+      "sourceChunkIds": ["source-1#chunk-1"]
     },
     {
       "term": "binary search",
-      "plainMeaning": "Repeatedly halving a sorted range to find a value, so steps grow with the logarithm of the size, not the size.",
-      "sourceChunkIds": ["source-10#chunk-3", "source-10#chunk-5"]
+      "plainMeaning": "<plain meaning>",
+      "sourceChunkIds": ["source-1#chunk-1"]
     },
     {
       "term": "B-tree",
-      "plainMeaning": "A balanced search tree with root, branch and leaf nodes, where every element sits the same distance from the root; balanced, not binary.",
-      "sourceChunkIds": ["source-11#chunk-1", "source-11#chunk-2"]
+      "plainMeaning": "<plain meaning>",
+      "sourceChunkIds": ["source-1#chunk-1"]
     },
     {
       "term": "tree depth",
-      "plainMeaning": "How many levels a B-tree has between root and leaf; it grows very slowly as rows are added.",
-      "sourceChunkIds": ["source-11#chunk-2"]
+      "plainMeaning": "<plain meaning>",
+      "sourceChunkIds": ["source-1#chunk-1"]
     },
     {
       "term": "query planner",
-      "plainMeaning": "The part of the database that picks how to run a statement, for example index lookup or full scan.",
-      "sourceChunkIds": ["source-10#chunk-1", "source-9#chunk-2"]
+      "plainMeaning": "<plain meaning>",
+      "sourceChunkIds": ["source-1#chunk-1"]
     },
     {
       "term": "multi-column index",
-      "plainMeaning": "An index on several columns, ordered by the first column and using the next column to break ties.",
-      "sourceChunkIds": ["source-10#chunk-9"]
+      "plainMeaning": "<plain meaning>",
+      "sourceChunkIds": ["source-1#chunk-1"]
     },
     {
       "term": "covering index",
-      "plainMeaning": "An index that also contains the columns the query returns, so the table itself never has to be read.",
-      "sourceChunkIds": ["source-10#chunk-11"]
+      "plainMeaning": "<plain meaning>",
+      "sourceChunkIds": ["source-1#chunk-1"]
     },
     {
       "term": "ANALYZE",
-      "plainMeaning": "A command that collects statistics about the data so the planner can choose between indexes sensibly.",
-      "sourceChunkIds": ["source-10#chunk-8", "source-9#chunk-2"]
+      "plainMeaning": "<plain meaning>",
+      "sourceChunkIds": ["source-1#chunk-1"]
     },
     {
       "term": "heap-only tuple",
-      "plainMeaning": "A PostgreSQL storage detail the sources mention only as something an index can prevent; they do not explain the mechanism.",
-      "sourceChunkIds": ["source-9#chunk-4"]
+      "plainMeaning": "<plain meaning>",
+      "sourceChunkIds": ["source-1#chunk-1"]
     }
   ],
   "facts": [
     {
       "id": "fact-1",
-      "statement": "Without advance preparation, a query of the form SELECT content FROM table WHERE id = constant forces the system to scan the entire table row by row; with few matching rows this is clearly inefficient.",
-      "sourceChunkIds": ["source-9#chunk-1"],
-      "confidence": "high",
-      "angle": "serves"
-    },
-    {
-      "id": "fact-2",
-      "statement": "If the system maintains an index on that column, it can locate matching rows by a more efficient method, for instance walking only a few levels deep into a search tree.",
-      "sourceChunkIds": ["source-9#chunk-1"],
-      "confidence": "high",
-      "angle": "serves"
-    },
-    {
-      "id": "fact-3",
-      "statement": "An index is created with CREATE INDEX name ON table (column), can be dropped at any time, and from then on the system updates it automatically when the table changes.",
-      "sourceChunkIds": ["source-9#chunk-2"],
-      "confidence": "high",
-      "angle": "background"
-    },
-    {
-      "id": "fact-4",
-      "statement": "The system uses an index in a query only when it thinks that is more efficient than a sequential table scan, which is why statistics refreshed by ANALYZE matter.",
-      "sourceChunkIds": ["source-9#chunk-2"],
-      "confidence": "high",
-      "angle": "serves"
-    },
-    {
-      "id": "fact-5",
-      "statement": "Indexes also help UPDATE and DELETE commands with search conditions, and can significantly speed up joins when the indexed column is part of the join condition.",
-      "sourceChunkIds": ["source-9#chunk-2"],
-      "confidence": "high",
-      "angle": "background"
-    },
-    {
-      "id": "fact-6",
-      "statement": "After an index exists, the system must keep it synchronized with the table, which adds overhead to every data manipulation operation; indexes can also prevent the creation of heap-only tuples, so seldom-used indexes should be removed.",
-      "sourceChunkIds": ["source-9#chunk-4"],
-      "confidence": "high",
-      "angle": "serves"
-    },
-    {
-      "id": "fact-7",
-      "statement": "Creating an index on a large table can take a long time; by default reads may run in parallel with the build but writes are blocked until it finishes, which in production is often unacceptable.",
-      "sourceChunkIds": ["source-9#chunk-3"],
-      "confidence": "high",
-      "angle": "serves"
-    },
-    {
-      "id": "fact-8",
-      "statement": "An index is a second structure similar to the table but storing the indexed column in front of the rowid, with all rows in content order; rowid breaks ties so every index entry is unique.",
-      "sourceChunkIds": ["source-10#chunk-4"],
-      "confidence": "high",
-      "angle": "serves"
-    },
-    {
-      "id": "fact-9",
-      "statement": "An indexed lookup does a binary search on the index to get the rowid, then a second binary search on the original table to fetch the row; on a large table this is still much faster than a full scan.",
-      "sourceChunkIds": ["source-10#chunk-5"],
-      "confidence": "high",
-      "angle": "serves"
-    },
-    {
-      "id": "fact-10",
-      "statement": "The problem with rowid lookups is that applications search by value, not by key, which is what an index on that value fixes.",
-      "sourceChunkIds": ["source-10#chunk-4"],
-      "confidence": "high",
-      "angle": "serves"
-    },
-    {
-      "id": "fact-11",
-      "statement": "For K output rows out of N table rows the cost of an indexed lookup is proportional to (K+1)*logN, because advancing to the next index row costs almost nothing compared with a binary search.",
-      "sourceChunkIds": ["source-10#chunk-6"],
-      "confidence": "high",
-      "angle": "serves"
-    },
-    {
-      "id": "fact-12",
-      "statement": "A full table scan on a table of 7 million rows might read megabytes of content in order to find a single 8-byte number, while on the source's 7-row example table a scan is acceptable.",
-      "sourceChunkIds": ["source-10#chunk-3"],
-      "confidence": "high",
-      "angle": "serves"
-    },
-    {
-      "id": "fact-13",
-      "statement": "Because rows are stored in rowid order, a rowid lookup is a binary search whose cost is proportional to logN rather than N; with 10 million elements that is on the order of N/logN, or about 1 million times faster.",
-      "sourceChunkIds": ["source-10#chunk-3"],
-      "confidence": "high",
-      "angle": "serves"
-    },
-    {
-      "id": "fact-14",
-      "statement": "A multi-column index puts all indexed columns in front of the rowid; the left-most column orders the entries and each following column breaks ties, so it can satisfy all AND-connected terms in one search.",
-      "sourceChunkIds": ["source-10#chunk-9"],
-      "confidence": "high",
-      "angle": "serves"
-    },
-    {
-      "id": "fact-15",
-      "statement": "With a single-column index the orange lookup costs an estimated 3 binary searches and wastes one on a row that is filtered out; a two-column index on both AND terms is described as needing only 2, with no dead ends.",
-      "sourceChunkIds": ["source-10#chunk-6", "source-10#chunk-7", "source-10#chunk-9"],
-      "confidence": "high",
-      "angle": "serves"
-    },
-    {
-      "id": "fact-16",
-      "statement": "A covering index also holds the columns the query outputs, so the original table is never consulted; the source calls this a constant-factor improvement measured in the difference between 1 microsecond and 2 microseconds, unlikely to be noticed for most queries.",
-      "sourceChunkIds": ["source-10#chunk-11"],
-      "confidence": "high",
-      "angle": "serves"
-    },
-    {
-      "id": "fact-17",
-      "statement": "The source contrasts a covering index's gain with the one-million-fold increase seen when the table was first indexed.",
-      "sourceChunkIds": ["source-10#chunk-11"],
-      "confidence": "high",
-      "angle": "serves"
-    },
-    {
-      "id": "fact-18",
-      "statement": "A schema should never contain two indexes where one is a prefix of the other; the longer index can serve the shorter index's queries, so the shorter one should be dropped.",
-      "sourceChunkIds": ["source-10#chunk-10"],
-      "confidence": "high",
-      "angle": "serves"
-    },
-    {
-      "id": "fact-19",
-      "statement": "SQL is declarative: the planner chooses among many possible algorithms and needs indexes, which programmers normally have to add; rarely it picks a suboptimal plan and hints can be given.",
-      "sourceChunkIds": ["source-10#chunk-1"],
-      "confidence": "high",
-      "angle": "background"
-    },
-    {
-      "id": "fact-20",
-      "statement": "Without ANALYZE statistics the choice between two usable indexes is arbitrary; with statistics SQLite knows which index narrows the search most and picks it, and indexes should never change the answer, only the speed.",
-      "sourceChunkIds": ["source-10#chunk-8"],
-      "confidence": "high",
-      "angle": "background"
-    },
-    {
-      "id": "fact-21",
-      "statement": "Leaf nodes of an index are stored in arbitrary disk order, so a second structure, a balanced B-tree, is needed to find the right leaf quickly; branch entries hold the biggest value in each leaf they point to.",
-      "sourceChunkIds": ["source-11#chunk-1"],
-      "confidence": "high",
-      "angle": "serves"
-    },
-    {
-      "id": "fact-22",
-      "statement": "Tree depth grows very slowly compared with the number of leaf nodes: real-world indexes with millions of records have a tree depth of four or five, and a depth of six is hardly ever seen.",
-      "sourceChunkIds": ["source-11#chunk-2"],
-      "confidence": "high",
-      "angle": "serves"
-    },
-    {
-      "id": "fact-23",
-      "statement": "The database maintains the tree automatically, applying every insert, delete and update and keeping the balance, which causes maintenance overhead for write operations.",
-      "sourceChunkIds": ["source-11#chunk-2"],
-      "confidence": "high",
-      "angle": "serves"
-    },
-    {
-      "id": "fact-24",
-      "statement": "If any one OR-connected term in a WHERE clause is unindexed, SQLite may as well do a full table scan on the original table instead of combining index results.",
-      "sourceChunkIds": ["source-10#chunk-12"],
-      "confidence": "high",
-      "angle": "background"
-    },
-    {
-      "id": "fact-25",
-      "statement": "Indexes can also satisfy ORDER BY; an index scan delivers rows already ordered without accumulating the whole result set in temporary storage, which matters more than saving CPU.",
-      "sourceChunkIds": ["source-10#chunk-14", "source-10#chunk-15"],
-      "confidence": "high",
-      "angle": "off"
-    },
-    {
-      "id": "fact-26",
-      "statement": "The same principles apply to WITHOUT ROWID tables, where the primary key replaces the rowid as the key in tables and indexes.",
-      "sourceChunkIds": ["source-10#chunk-19"],
-      "confidence": "high",
-      "angle": "off"
+      "statement": "<fact>",
+      "sourceChunkIds": ["source-1#chunk-1"],
+      "confidence": "high"
     }
   ],
-  "numbers": [
-    {
-      "id": "num-1",
-      "value": "7",
-      "unit": "rows",
-      "context": "Size of the example FruitsForSale table, where the source says a full table scan is acceptable.",
-      "sourceChunkId": "source-10#chunk-3",
-      "angle": "background"
-    },
-    {
-      "id": "num-2",
-      "value": "7 million",
-      "unit": "rows",
-      "context": "Table size at which the source says a full table scan might read megabytes of content to find one value.",
-      "sourceChunkId": "source-10#chunk-3",
-      "angle": "serves"
-    },
-    {
-      "id": "num-3",
-      "value": "8",
-      "unit": "bytes",
-      "context": "Size of the single number (the price) the source says a full scan may read megabytes to find.",
-      "sourceChunkId": "source-10#chunk-3",
-      "angle": "serves"
-    },
-    {
-      "id": "num-4",
-      "value": "10 million",
-      "unit": "elements",
-      "context": "Table size used for the estimate that a rowid binary search is on the order of N/logN faster than a full scan.",
-      "sourceChunkId": "source-10#chunk-3",
-      "angle": "serves"
-    },
-    {
-      "id": "num-5",
-      "value": "1 million",
-      "unit": "times faster",
-      "context": "Approximate speed-up of a rowid lookup over a full scan for a table of 10 million elements.",
-      "sourceChunkId": "source-10#chunk-3",
-      "angle": "serves"
-    },
-    {
-      "id": "num-6",
-      "value": "3",
-      "unit": "binary searches",
-      "context": "Estimated total cost of the California-oranges query using only the single-column fruit index, including the wasted search on a rejected row.",
-      "sourceChunkId": "source-10#chunk-6",
-      "angle": "serves"
-    },
-    {
-      "id": "num-7",
-      "value": "2",
-      "unit": "binary searches",
-      "context": "Cost the source gives for the California-oranges query with a two-column index on fruit and state: one search in the index, one in the table.",
-      "sourceChunkId": "source-10#chunk-9",
-      "angle": "serves"
-    },
-    {
-      "id": "num-8",
-      "value": "1",
-      "unit": "microsecond",
-      "context": "Lower end of the example query-time difference the source uses to argue a covering index gain is rarely noticed.",
-      "sourceChunkId": "source-10#chunk-11",
-      "angle": "serves"
-    },
-    {
-      "id": "num-9",
-      "value": "2",
-      "unit": "microseconds",
-      "context": "Upper end of the same example query-time difference between using and not using a covering index.",
-      "sourceChunkId": "source-10#chunk-11",
-      "angle": "serves"
-    },
-    {
-      "id": "num-10",
-      "value": "one-million-fold",
-      "unit": "",
-      "context": "Size of the speed-up seen when the table was first indexed, which the source contrasts with a covering index's constant-factor gain.",
-      "sourceChunkId": "source-10#chunk-11",
-      "angle": "serves"
-    },
-    {
-      "id": "num-11",
-      "value": "four or five",
-      "unit": "tree depth levels",
-      "context": "Typical B-tree depth for real-world indexes with millions of records.",
-      "sourceChunkId": "source-11#chunk-2",
-      "angle": "serves"
-    },
-    {
-      "id": "num-12",
-      "value": "six",
-      "unit": "tree depth levels",
-      "context": "Tree depth the source says is hardly ever seen in practice.",
-      "sourceChunkId": "source-11#chunk-2",
-      "angle": "background"
-    }
-  ],
-  "tradeOffs": [
-    {
-      "choice": "Keep an index on a column the queries filter on",
-      "gains": "Queries can reach matching rows through the tree instead of reading the whole table, and the index also serves UPDATE, DELETE and join lookups.",
-      "costs": "Every insert, update and delete must also be applied to the index to keep it synchronized, and indexes can prevent the creation of heap-only tuples.",
-      "sourceChunkIds": ["source-9#chunk-2", "source-9#chunk-4", "source-11#chunk-2"],
-      "angle": "serves"
-    },
-    {
-      "choice": "Use one two-column index instead of two single-column indexes",
-      "gains": "All AND-connected terms are satisfied in one search with no wasted lookups, and the wider index still answers queries that use only its first column.",
-      "costs": "The narrower index becomes redundant and should be dropped, so the schema must be pruned deliberately rather than by adding columns blindly.",
-      "sourceChunkIds": ["source-10#chunk-9", "source-10#chunk-10"],
-      "angle": "serves"
-    },
-    {
-      "choice": "Add output columns to make a covering index",
-      "gains": "The table lookup disappears, which the source says cuts the work roughly in half and avoids accumulating a result set.",
-      "costs": "The gain is only a constant factor, far smaller than the jump from a full scan to an indexed lookup, so for most queries the saved time is negligible.",
-      "sourceChunkIds": ["source-10#chunk-11"],
-      "angle": "serves"
-    },
-    {
-      "choice": "Create the index with the default behaviour",
-      "gains": "Reads can continue on the table in parallel while the index is being built.",
-      "costs": "Writes are blocked until the build finishes, which for a large table can take a long time and is often unacceptable in production; the concurrent build option has its own caveats.",
-      "sourceChunkIds": ["source-9#chunk-3"],
-      "angle": "serves"
-    },
-    {
-      "choice": "Use an index to satisfy ORDER BY instead of sorting afterwards",
-      "gains": "Rows come out already ordered without gathering the whole result in temporary storage, so temporary space use drops sharply.",
-      "costs": "When each row still needs a table lookup the total cost is NlogN, the same as a separate sort, so the CPU saving alone can be zero.",
-      "sourceChunkIds": ["source-10#chunk-15"],
-      "angle": "off"
-    }
-  ],
-  "rejectedAlternatives": [
-    {
-      "alternative": "Let a selective query scan the whole table",
-      "reason": "When only a few rows (perhaps zero or one) match, reading every row to find them is clearly inefficient, and on a huge table it reads megabytes to find one small value.",
-      "sourceChunkIds": ["source-9#chunk-1", "source-10#chunk-3"],
-      "angle": "serves"
-    },
-    {
-      "alternative": "Keep both the single-column index and the wider index that has it as a prefix",
-      "reason": "The wider index contains all the same information and can answer the single-column query while ignoring the extra column, so the shorter index is redundant and should be dropped.",
-      "sourceChunkIds": ["source-10#chunk-10"],
-      "angle": "serves"
-    },
-    {
-      "alternative": "Combine index results for OR-connected terms when one term has no index",
-      "reason": "If even a single OR term is unindexed a full table scan is needed for it anyway, so the engine may as well scan the original table in one pass instead of doing unions and follow-on lookups.",
-      "sourceChunkIds": ["source-10#chunk-12"],
-      "angle": "background"
-    },
-    {
-      "alternative": "Intersect several indexes for AND-connected terms",
-      "reason": "Many database engines do this, but the performance gain over using a single index is slight, so SQLite does not implement it, leaving it as a possible future enhancement.",
-      "sourceChunkIds": ["source-10#chunk-13"],
-      "angle": "off"
-    },
-    {
-      "alternative": "Give the planner explicit hints as a default habit",
-      "reason": "The planner usually does a good job on its own; hints are for the rare cases where it makes a suboptimal algorithm choice.",
-      "sourceChunkIds": ["source-10#chunk-1"],
-      "angle": "background"
-    }
-  ],
-  "misconceptions": [
-    {
-      "belief": "Adding an index is free for reads and harmless otherwise.",
-      "correction": "An index must be kept synchronized with the table on every insert, update and delete, and it can prevent heap-only tuples, so indexes that are seldom used should be removed.",
-      "sourceChunkIds": ["source-9#chunk-4", "source-11#chunk-2"],
-      "angle": "serves"
-    },
-    {
-      "belief": "If an index exists, the database will use it.",
-      "correction": "The planner uses an index only when it estimates that is cheaper than a sequential table scan, and stale statistics from not running ANALYZE can make its choice arbitrary.",
-      "sourceChunkIds": ["source-9#chunk-2", "source-10#chunk-8"],
-      "angle": "serves"
-    },
-    {
-      "belief": "More indexes always mean faster queries.",
-      "correction": "Two indexes where one is a prefix of the other are redundant: the longer one answers the same queries, and keeping both only adds write overhead.",
-      "sourceChunkIds": ["source-10#chunk-10", "source-9#chunk-4"],
-      "angle": "serves"
-    },
-    {
-      "belief": "A covering index is a dramatic optimisation like indexing the table for the first time.",
-      "correction": "It removes the table lookup, which the source calls a constant-factor improvement, roughly doubling speed, against the one-million-fold gain of going from full scan to index.",
-      "sourceChunkIds": ["source-10#chunk-11"],
-      "angle": "serves"
-    },
-    {
-      "belief": "A B-tree is a binary tree.",
-      "correction": "A B-tree is a balanced tree, not a binary tree: the distance from root to leaf is the same everywhere, which is what keeps the number of steps equal for all keys.",
-      "sourceChunkIds": ["source-11#chunk-2"],
-      "angle": "serves"
-    },
-    {
-      "belief": "Index lookups get slower in proportion to table size.",
-      "correction": "Tree depth grows very slowly, so indexes with millions of records still have a depth of four or five and a depth of six is hardly ever seen.",
-      "sourceChunkIds": ["source-11#chunk-2"],
-      "angle": "serves"
-    },
-    {
-      "belief": "An index can change which rows a query returns.",
-      "correction": "Indexes should never change the answer, only help the engine reach the same answer more quickly; different indexes may examine different rows on the way there.",
-      "sourceChunkIds": ["source-10#chunk-8"],
-      "angle": "background"
-    }
-  ],
-  "failureModes": [
-    {
-      "kind": "failure_mode",
-      "description": "Building an index on a large table with the default behaviour blocks all writes (INSERT, UPDATE, DELETE) until the build finishes; because the build can take a long time, this is often unacceptable in production and needs the separate concurrent-build option with its caveats.",
-      "sourceChunkIds": ["source-9#chunk-3"],
-      "angle": "serves"
-    },
-    {
-      "kind": "failure_mode",
-      "description": "Every write pays index maintenance: the database applies each insert, delete and update to the index and keeps the tree balanced. Indexes that are never used still charge this on every write and can also block heap-only tuples.",
-      "sourceChunkIds": ["source-11#chunk-2", "source-9#chunk-4"],
-      "angle": "serves"
-    },
-    {
-      "kind": "edge_case",
-      "description": "If a WHERE clause has OR-connected terms and even one of them is unindexed, index-by-union stops being worthwhile and the engine falls back to a full table scan, so the existing indexes buy nothing for that query.",
-      "sourceChunkIds": ["source-10#chunk-12"],
-      "angle": "background"
-    },
-    {
-      "kind": "failure_mode",
-      "description": "Without fresh ANALYZE statistics the choice of index is arbitrary, and the planner can pick a suboptimal plan; with statistics it can at least compare how far each index narrows the search.",
-      "sourceChunkIds": ["source-10#chunk-8", "source-10#chunk-1"],
-      "angle": "serves"
-    },
-    {
-      "kind": "edge_case",
-      "description": "A two-column index helps only when the WHERE terms are connected by AND; for OR-connected terms on the same columns it is not useful, and without an index on every OR term the engine falls back to scanning.",
-      "sourceChunkIds": ["source-10#chunk-11", "source-10#chunk-12"],
-      "angle": "background"
-    }
-  ],
+  "numbers": [],
+  "tradeOffs": [],
+  "rejectedAlternatives": [],
+  "misconceptions": [],
+  "failureModes": [],
   "hooks": [
     {
-      "situation": "Your table holds 7 million rows and the query returns a single row, but without an index the engine reads megabytes to find an 8-byte number.",
-      "sourceChunkIds": ["source-10#chunk-3"]
+      "situation": "<hook>",
+      "sourceChunkIds": ["source-1#chunk-1"]
     },
     {
-      "situation": "An index over millions of records is only four or five levels deep, yet every insert you run now has to update it as well.",
-      "sourceChunkIds": ["source-11#chunk-2"]
-    },
-    {
-      "situation": "You add a covering index expecting a big win and measure 1 microsecond against 2 microseconds.",
-      "sourceChunkIds": ["source-10#chunk-11"]
-    },
-    {
-      "situation": "Indexing each AND column separately still costs an estimated 3 binary searches; one index over both columns is described as needing 2.",
-      "sourceChunkIds": ["source-10#chunk-6", "source-10#chunk-9"]
+      "situation": "<hook>",
+      "sourceChunkIds": ["source-1#chunk-1"]
     }
   ],
-  "openQuestions": [
-    {
-      "question": "How much latency does one extra index actually add to a single INSERT or UPDATE? The sources say only that it adds overhead.",
-      "reason": "not_covered",
-      "sourceChunkIds": [],
-      "angle": "serves"
-    },
-    {
-      "question": "How many index entries fit in one tree node or page, and therefore what the fan-out per level is? The sources give tree depth only, not node capacity.",
-      "reason": "not_covered",
-      "sourceChunkIds": [],
-      "angle": "background"
-    },
-    {
-      "question": "How costly is the second lookup from index entry to table row when the row is not on the same page, for example on disk? The sources note only that advancing within the index is usually cheap.",
-      "reason": "not_covered",
-      "sourceChunkIds": [],
-      "angle": "serves"
-    },
-    {
-      "question": "Which index structure does PostgreSQL use by default? The PostgreSQL chunks say only that an index may be a search tree, while the tree anatomy comes from a separate source.",
-      "reason": "not_covered",
-      "sourceChunkIds": [],
-      "angle": "serves"
-    },
-    {
-      "question": "What do the planner's cost estimates actually consist of, and how are index cost and sequential scan cost computed and compared?",
-      "reason": "not_covered",
-      "sourceChunkIds": [],
-      "angle": "background"
-    },
-    {
-      "question": "What are the specific caveats of building an index concurrently, which PostgreSQL mentions without listing?",
-      "reason": "not_covered",
-      "sourceChunkIds": [],
-      "angle": "off"
-    }
-  ]
+  "openQuestions": []
 }

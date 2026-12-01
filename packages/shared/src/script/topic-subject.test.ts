@@ -52,10 +52,12 @@ describe('topicSubject: a short noun phrase, never a clause', () => {
 });
 
 /**
- * U8 run #4 ("How database indexes make queries fast"): its first plan (step 94), research notes
- * (step 93) and the Scriptwriter's first answer of its second try (step 96, call 106), which
- * failed on `topic_not_defined` (plus the advisory `narration_describes_visuals`): the main term
- * was the whole clause "database indexes make queries fast", and beat 2 says "an index".
+ * U8 run #4 ("How database indexes make queries fast"), trimmed to what the topic check reads:
+ * the first plan's title, beats, lengths and new terms (step 94), the notes' glossary terms
+ * (step 93) and the narration of beats 1 and 2 from the Scriptwriter's answer that failed on
+ * `topic_not_defined` (step 96, call 106); everything else is a placeholder. The main term was the
+ * whole clause "database indexes make queries fast", and beat 2 says "an index". Only the topic
+ * check is asserted: the trimmed notes hold no numbers, so the number checks fire on the rest.
  */
 describe('U8 run #4: the main term is no longer a title clause', () => {
   const ctx = {
@@ -73,10 +75,9 @@ describe('U8 run #4: the main term is no longer a title clause', () => {
     });
   });
 
-  it('passes the answer that failed for not saying the clause', () => {
+  it('passes the topic check on the answer that failed for not saying the clause', () => {
     const problems = scriptProblems(ScriptwriterOutputSchema.parse(answer), ctx);
-    expect(problems.filter((p) => !isScriptAdvisory(p.code))).toEqual([]);
-    expect(problems.map((p) => p.code)).toEqual(['narration_describes_visuals']);
+    expect(problems.filter((p) => p.code.startsWith('topic_'))).toEqual([]);
   });
 
   it('downgrades to an advisory when the title has no short main term', () => {
