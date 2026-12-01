@@ -15,6 +15,8 @@ import {
   regenerateRunsLine,
   RunDetailDtoSchema,
   RunListResponseSchema,
+  SeriesListResponseSchema,
+  SettingsDtoSchema,
   WorkerStatusDtoSchema,
   type GateDto,
   type GateId,
@@ -96,6 +98,8 @@ const scratch = assertScratchDir(
 );
 const out = argValue(process.argv, '--out') ?? join(real.dataDir, 'ui', 'screens');
 const failures: string[] = [];
+/** Settings' Test voice plays its sample without a click on the player. */
+const AUDIO_ARGS = ['--autoplay-policy=no-user-gesture-required'];
 
 function check(ok: boolean, what: string): void {
   console.log(`  ${ok ? '✓' : '✗'} ${what}`);
@@ -279,7 +283,7 @@ async function screenshots(page: Page, runs: readonly RunDto[]): Promise<void> {
     runs.find((r) => r.status === 'done'),
     'run-page-done',
   );
-  await page.goto(`${BASE}/settings`);
+  await page.goto(`${BASE}/memory`);
   await page.getByTestId('placeholder').waitFor();
   await shot(page, 'placeholder');
 }
@@ -1507,6 +1511,122 @@ async function draftGateCheck(page: Page, runs: readonly RunDto[]): Promise<void
   check(back, `run ${run.id} waits at G4 again for the next ui:screens`);
 }
 
+const SETTINGS_LONG_LABEL = 'DISTRIBUTED SYSTEMS AND DATABASES';
+const SETTINGS_PACE = '2.8';
+
+const putJsonInit = (body: unknown): RequestInit => ({
+  method: 'PUT',
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify(body),
+});
+
+const readSettingsDto = () => api('/settings', (b) => SettingsDtoSchema.parse(b));
+const resolvedOf = (runId: number) =>
+  api(`/runs/${runId}`, (b) => RunDetailDtoSchema.parse(b).resolvedSettings);
+
+/**
+ * U7: Settings. A model and a pace saved from the page reach a run started after (and not one
+ * started before); a series label too long for the HUD is refused with its room on the page;
+ * Test voice plays the worker's sample; a save naming a key is refused and changes nothing. The
+ * settings and the series are put back afterwards, so the next ui:screens starts the same.
+ */
+async function settingsCheck(page: Page, runs: readonly RunDto[]): Promise<void> {
+  console.log('Settings check:');
+  const original = (await readSettingsDto()).settings;
+  const series = await api('/series', (b) => SeriesListResponseSchema.parse(b).items);
+  const older = runs.find((r) => r.waitingGate === 'research') ?? runs[0]!;
+  try {
+    await page.goto(`${BASE}/settings`);
+    await page.getByTestId('api-key-status').waitFor();
+    await tallShot(page, 'settings');
+    const keyText = (await textOf(page, '[data-testid="api-key"]')) ?? '';
+    check(
+      keyText.includes('not edited here'),
+      `the key shows only its status: "${keyText.slice(0, 60)}…"`,
+    );
+    check((await page.getByTestId('api-key').locator('input').count()) === 0, 'no key input');
+
+    await page.locator('#setting-llm-models-director').selectOption('deepseek-flash');
+    await page.locator('#setting-video-wordsPerSec').fill(SETTINGS_PACE);
+    await page.getByTestId('settings-save').click();
+    await page.getByTestId('settings-saved').waitFor();
+    const saved = (await readSettingsDto()).settings;
+    check(
+      saved.llm.models.director === 'deepseek-flash' && saved.video.wordsPerSec === 2.8,
+      `saved: director ${saved.llm.models.director}, ${saved.video.wordsPerSec} words/s`,
+    );
+    const { topicId, seriesId } = older;
+    const next = await api('/runs', (b) => b as RunDto, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ topicId, seriesId }),
+    });
+    const [after, before] = await Promise.all([resolvedOf(next.id), resolvedOf(older.id)]);
+    await api(`/runs/${next.id}/cancel`, (b) => b, { method: 'POST' });
+    check(
+      after.llm.models.director === 'deepseek-flash' && after.video.wordsPerSec === 2.8,
+      `the next run's snapshot: director ${after.llm.models.director}, ${after.video.wordsPerSec} words/s`,
+    );
+    check(
+      before.llm.models.director === original.llm.models.director,
+      `run ${older.id}, started before, keeps director ${before.llm.models.director}`,
+    );
+
+    const card = page.getByTestId('series-ai');
+    await card.getByTestId('series-label').fill(SETTINGS_LONG_LABEL);
+    await card.getByTestId('series-save').click();
+    await card.getByTestId('series-refusal').waitFor();
+    const refusal = (await card.getByTestId('series-refusal').textContent()) ?? '';
+    check(
+      /leaves \d+ px \(about \d+ characters\) for the video title/.test(refusal),
+      `a too-long series label is refused with its room: "${refusal.slice(0, 90)}…"`,
+    );
+    await card.scrollIntoViewIfNeeded();
+    await shot(page, 'settings-series-refused', false);
+    const stored = await api('/series', (b) => SeriesListResponseSchema.parse(b).items);
+    check(stored.find((s) => s.tag === 'ai')?.label === 'AI', 'the refused label was not saved');
+
+    await page.getByTestId('test-voice-button').scrollIntoViewIfNeeded();
+    await page.getByTestId('test-voice-button').click();
+    const audio = page.getByTestId('test-voice-audio');
+    await audio.waitFor({ timeout: LIVE_TIMEOUT_MS });
+    const played = await audio.evaluate(async (el: HTMLAudioElement) => {
+      const loaded = await new Promise<string>((done) => {
+        if (el.readyState >= 1) return done('ok');
+        el.addEventListener('loadedmetadata', () => done('ok'));
+        el.addEventListener('error', () => done(`media error ${el.error?.code ?? '?'}`));
+        setTimeout(() => done('not loaded after 10 s'), 10_000);
+      });
+      if (loaded !== 'ok') return { loaded, duration: 0, time: 0 };
+      await el.play().catch(() => undefined);
+      await new Promise((r) => setTimeout(r, 400));
+      return { loaded, duration: el.duration, time: el.currentTime };
+    });
+    check(
+      played.duration > 0 && played.time > 0,
+      `Test voice plays (${played.loaded}): ${played.duration.toFixed(1)} s sample, at ${played.time.toFixed(2)} s`,
+    );
+    await shot(page, 'settings-test-voice', false);
+
+    const before2 = JSON.stringify((await readSettingsDto()).settings);
+    const keyed = await fetch(
+      `${BASE}/api/settings`,
+      putJsonInit({ settings: { ...original, llm: { ...original.llm, apiKey: 'sk-from-ui' } } }),
+    );
+    const after2 = JSON.stringify((await readSettingsDto()).settings);
+    check(
+      keyed.status === 400 && before2 === after2,
+      `a save naming a key: ${keyed.status}, nothing changed`,
+    );
+  } finally {
+    await api('/settings', (b) => b, putJsonInit({ settings: original }));
+    for (const s of series) {
+      const { name, label, accentColour } = s;
+      await api(`/series/${s.id}`, (b) => b, putJsonInit({ name, label, accentColour }));
+    }
+  }
+}
+
 /** A raw request to the server's own port, with exactly these headers. */
 function rawStatus(path: string, headers: Record<string, string>): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -1541,8 +1661,8 @@ async function main(): Promise<number> {
   const children = startApp();
   const browser = await chromium.launch(
     process.env['UI_SCREENS_CHROME']
-      ? { executablePath: process.env['UI_SCREENS_CHROME'] }
-      : { channel: 'chrome' },
+      ? { executablePath: process.env['UI_SCREENS_CHROME'], args: AUDIO_ARGS }
+      : { channel: 'chrome', args: AUDIO_ARGS },
   );
   try {
     await waitForApp();
@@ -1561,6 +1681,7 @@ async function main(): Promise<number> {
     await scenesGateCheck(page, runs);
     await missingAssetsCheck(page, runs);
     await draftGateCheck(page, runs);
+    await settingsCheck(page, runs);
     await localOnlyCheck();
   } finally {
     await browser.close();

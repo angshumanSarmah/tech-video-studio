@@ -1708,6 +1708,25 @@ time). `POST /api/runs/:id/rerun` (`RerunRequestSchema`: `from`, `only`) is `rer
 **Exports (U6):** `GET /api/exports[?runId=]` (`ExportListResponseSchema`, newest first;
 `listExportSummaries`, one query with the run's topic, series and part): each export's MP4, SRT
 and poster as data-dir paths, served (and downloaded with `?download=1`) by the file route.
+**Settings (U7):** `PUT /api/settings` (`UpdateSettingsRequestSchema`: the whole settings as
+`GET` sent them; **any `llm.apiKey` field is refused**, 400 with `API_KEY_NOT_EDITABLE`, nothing
+written; `nextAppSettings`, `#core/services/app-settings.ts`, carries the stored key over and
+`AppDeps.saveSettings`, default `saveConfig`, writes it). The key is set only in `.env` or by hand
+in config.json; the UI shows `apiKey: { set, source }` only. A save reaches runs started after
+it (their snapshot); machine settings when a process starts. `GET|PUT /api/pronunciations`
+(`pronunciationsState`, `savePronunciations`: validated, sorted, atomic). `GET|PUT /api/channel`
+(the handle, `@` + 3-30 of `[A-Za-z0-9._-]`, or null) and `PUT /api/series/:id` (name, label,
+accent `#rrggbb`; the tag stays): both checked by `hudIdentityProblems` (renderer
+`hud/identity-checks.ts`, pure: the card header's and the strip's bottom rows with SHEET 9/9
+and PART 6/6 at their widest, and the subject line, which must leave `MIN_TITLE_ROOM_CHARS`
+(30) for the title; bar themes the top bar) in the default video theme
+(`#core/services/channel-series.ts`): a 400 `text_truncated` issue with the room, nothing
+saved; a handle is checked with every series label. `POST /api/settings/test-voice`
+(`TestVoiceRequestSchema`: an installed voice, `TTS_VOICE_IDS`, kept equal to
+`models.lock.json` by a test, and a speed; 202 `{ jobId, wavPath }`): a `test_voice` job (no
+run, `failsRun: false`, `jobs/test-voice.ts`) reads `TEST_VOICE_SENTENCE` through the
+dictionary into `testVoicePath(voice, speed)` (`tts/voice-samples/`, served). Acceptance:
+`acceptance/settings.test.ts`.
 
 ## Studio CLI (`src/cli`, P1C.9b)
 
@@ -1951,6 +1970,14 @@ src/web/
   (`{ all: true }`), each with its poster, title (the video's, else the topic's), series, part,
   length and cost, Download MP4 / SRT (`?download=1`), Copy title, and its run; `#export-<id>`
   (G4's link) scrolls to it and marks it.
+- **Settings** (`SettingsView`, `/settings`, U7; `lib/settings-view.ts`, `components/settings/`):
+  the API key's status and where to change it (no input), then the settings as one draft saved
+  whole: `settingGroups` lists the fields (video defaults, narration with Test voice, models,
+  research / cost / assets; Advanced: render, the LLM endpoint and machine settings marked
+  "restart", the price table with Add model); problems by field name (`draftIssues`,
+  `serverIssues`; never a path). Channel handle and series (`ChannelSeriesPanel`: each saved on
+  its own, a refusal's room shown under it) and the pronunciation table (`PronunciationsPanel`,
+  `pronunciationRecord`).
 - **`ui:seed` / `ui:screens`** (studio scripts). `ui:seed [--data-dir]` builds a scratch data dir
   (default `<DATA_DIR>/ui/seed`; `scripts/ui-scratch.ts` refuses the real `DATA_DIR`, a folder
   above it, or a non-empty folder without its `.ui-seed-scratch` marker, before wiping) with
@@ -2000,7 +2027,11 @@ src/web/
   export; Exports shows it with its poster, and its MP4 and SRT download byte for byte as on
   disk; then the run is sent back to G4 (`rerun --from draft`, after `forgetRepeatMemory`, now
   in `ui-scratch.ts`), so the seed serves again; its answers are in `scenesAnswers` too: b6's
-  board queued after G3's, a fourth quiet review), and checks the local-only refusals over the
+  board queued after G3's, a fourth quiet review), then Settings (`settingsCheck`: a director
+  model and a pace saved from the page reach a run started after and not one started before; a
+  too-long series label refused with its room on the page; Test voice plays the worker's
+  sample, Chrome started with autoplay allowed; a save naming a key refused with nothing
+  changed; settings and series put back after), and checks the local-only refusals over the
   real socket; exit 1 on a failed check. Its worker
   replays its own recordings (`<scratch>/dry-run/screens/`: the Researcher's and the Director's
   once per call the script causes, the Scriptwriter's and the Analyst's once (`RESEARCH_REPLAYS`, `DIRECTOR_REPLAYS`: raise them with a new

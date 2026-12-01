@@ -21,6 +21,9 @@ export const EXPLANATION_LEVELS = ['beginner', 'intermediate', 'expert'] as cons
 export const ExplanationLevelSchema = z.enum(EXPLANATION_LEVELS);
 export type ExplanationLevel = z.infer<typeof ExplanationLevelSchema>;
 
+/** Most parts a multi-part video may have (`maxParts`'s upper bound; the HUD's PART n/N). */
+export const MAX_PARTS_LIMIT = 6;
+
 /** App defaults for the values agent prompts are filled with (`{{name}}` in the prompt files). */
 export const DEFAULT_VIDEO_SETTINGS = {
   lengthMinSec: 45,
@@ -42,7 +45,7 @@ const videoFields = {
   lengthReasonAboveSec: VideoLengthSecSchema,
   /** Whether a big topic may be split into parts (each its own video). */
   allowParts: z.boolean(),
-  maxParts: z.number().int().min(2).max(6),
+  maxParts: z.number().int().min(2).max(MAX_PARTS_LIMIT),
   /**
    * The Scriptwriter's narration pace: words per second of each beat's narration audio (pauses
    * between beats excluded). 2.56 is Kokoro's measured rate for the default voice at speed 1.0,

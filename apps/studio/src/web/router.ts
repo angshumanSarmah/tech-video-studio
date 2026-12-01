@@ -57,8 +57,8 @@ export const routes = [
   {
     path: '/settings',
     name: 'settings',
-    component: PlaceholderView,
-    meta: { title: 'Settings', plannedIn: 'U7' },
+    component: () => import('#web/views/SettingsView.vue'),
+    meta: { title: 'Settings' },
   },
 ] satisfies RouteRecordRaw[];
 

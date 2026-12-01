@@ -78,6 +78,9 @@ export class Harness {
     db: this.t.db,
     dataDir: this.t.dataDir,
     appSettings: () => this.settings,
+    saveSettings: (settings) => {
+      this.settings = settings;
+    },
     localOnly: false,
   });
   /** The last drain's fake renderer requests. */

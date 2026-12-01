@@ -1564,7 +1564,8 @@ GET /api/runs/estimate, GET/PUT /api/settings, GET /api/exports, LLM-call endpoi
 Security: the server binds to 127.0.0.1 and refuses requests whose Host or Origin is not the app's
 own (blocks other websites and DNS rebinding). The file route serves only listed data-dir folders,
 with Range/206, ETag and ?download=1; it never serves config/, studio.db* or runs/*/llm/. The API
-key appears in no response.
+key appears in no response and is never set through the API: Settings shows only whether it is
+set and where from (.env or config.json); PUT /api/settings refuses any key field.
 UI: no component, chart or editor library; JSON edit is a textarea with parse errors by line and
 the server's issues by path. One SSE stream per page (video filter); events trigger a debounced
 refetch. A 409 keeps the user's edit and notes, saved per run, gate and subject.
@@ -1682,7 +1683,8 @@ Acceptance: adding a reference creates backlog entries for its missing primitive
 ```text
 Build Memory: proposed style rules (accept, edit, reject), active rules by scope (toggle, delete),
 usage history charts (devices/layouts/patterns over the last N videos).
-Build Settings: LLM base URL/key (masked), model per role, price table, request timeout (under
+Build Settings: LLM base URL, API key status (set or not, from .env or config.json; not editable),
+model per role, price table, request timeout (under
 an "Advanced" section), TTS voice and speed with a
 "test voice" button, pacing (beat gap, landing hold, end tail, Scriptwriter words per second),
 video length (min, max, the "needs a reason" threshold; the 170 s hard cap shown read-only), parts
@@ -1690,8 +1692,8 @@ video length (min, max, the "needs a reason" threshold; the 170 s hard cap shown
 series names, tags and accent colours. Validate the channel handle and series labels against
 their HUD cell widths on save (text_truncated), so they can never be cut off in a video.
 Endpoints: GET /api/memory/rules, PATCH /api/memory/rules/:id, GET /api/memory/usage,
-GET/PUT /api/settings (API key never returned: masked in GET, a masked value in PUT means unchanged;
-show when DEEPSEEK_API_KEY in .env overrides it), POST /api/settings/test-voice,
+GET/PUT /api/settings (API key never returned or accepted: GET says whether it is set and from
+where, PUT refuses a key field), POST /api/settings/test-voice,
 GET/PUT /api/pronunciations, GET/PUT /api/series/:id (label, tag, accent colour).
 Acceptance: changing the model for a role takes effect on the next run; changing pace, length or
 parts defaults changes the next run's prompts (their filled-in values) without editing a prompt;

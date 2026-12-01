@@ -9,6 +9,7 @@ export { specLayout, specLayoutWarnings, type SpecLayout } from '../layout/spec-
 export { TEXT_TRUNCATED } from '../layout/text-fit.ts';
 export { hudTextWarnings } from '../hud/hud-text-checks.ts';
 export { titleRoomChars } from '../hud/title-room.ts';
+export * from '../hud/identity-checks.ts';
 export type { HudContext } from '../hud/hud-slots.ts';
 // Subtitles (P1B.3): the cues the video draws, for the SRT writer, and their warnings.
 export { buildSubtitleCues, type CueWord, type SubtitleCue } from '../subtitles/cues.ts';

@@ -196,6 +196,14 @@ export function ttsVoiceSamplesDir(): string {
 }
 
 /**
+ * Settings' "Test voice" sample (`test_voice`, Phase 1D U7): one file per voice and speed,
+ * overwritten by each test (the dictionary may have changed since). Served by the file route.
+ */
+export function testVoicePath(voice: string, speed: number): string {
+  return posix.join(ttsVoiceSamplesDir(), `test-${voice}-${speed.toFixed(2)}.wav`);
+}
+
+/**
  * One LLM call's prompt and response files (`llm_calls.prompt_path` / `response_path`): under
  * the run, or under `llm/` for calls outside a run. `callKey` is unique per call (time + random),
  * so retries and reruns never overwrite an earlier call's files.
@@ -286,6 +294,20 @@ export function writeDataText(dataDir: string, relPath: string, text: string): s
 export function writeDataFileOnce(dataDir: string, relPath: string, bytes: Uint8Array): string {
   const abs = resolveDataPath(dataDir, relPath);
   if (existsSync(abs)) return relPath;
+  mkdirSync(dirname(abs), { recursive: true });
+  const partial = `${abs}.partial`;
+  writeFileSync(partial, bytes);
+  renameSync(partial, abs);
+  return relPath;
+}
+
+/** Writes (or replaces) bytes through a `.partial` file and a rename, so no reader sees half. */
+export function writeDataFileAtomically(
+  dataDir: string,
+  relPath: string,
+  bytes: Uint8Array,
+): string {
+  const abs = resolveDataPath(dataDir, relPath);
   mkdirSync(dirname(abs), { recursive: true });
   const partial = `${abs}.partial`;
   writeFileSync(partial, bytes);

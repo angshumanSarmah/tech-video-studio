@@ -288,6 +288,15 @@ Each step: typecheck, lint, tests, commit and push to main, screenshots where th
    _Acceptance:_ a model change reaches only the next run's snapshot; a pace change shows in the
    next run's prompt values; a too-long series label is refused with its room; the test voice
    plays; the key appears in no response (a test).
+   _Done._ Changes from the plan: the API key is not editable in the UI (no masked value):
+   Settings shows whether it is set and from where (.env or config.json) with a note on where to
+   change it, and `PUT /api/settings` refuses any key field (400, nothing written; a test).
+   The label and handle are checked in the default video theme (the one renders and the
+   Curator use; `blueprint-dark` is parked), at their widest company (SHEET 9/9, PART 6/6), and
+   a label must leave the subject line `MIN_TITLE_ROOM_CHARS` (30) for the title. A series'
+   tag stays read-only (the CLI's `--series` and fixtures use it). `GET /api/channel` was added
+   beside `PUT`. Test voice plays only the installed voices (`TTS_VOICE_IDS`, kept equal to
+   `models.lock.json` by a test).
 8. **U8: a real topic, entirely from the UI.** The last core step.
    - A live run driven through the browser with Playwright, clicks only: no CLI or direct API
      calls.

@@ -1,5 +1,6 @@
 import type { Settings } from '@explainer-studio/shared';
 import { Hono } from 'hono';
+import { saveConfig } from '#core/config.ts';
 import type { Db } from '#core/db/client.ts';
 import { apiError, handleError } from './errors.ts';
 import { createDevRoute } from './routes/dev.ts';
@@ -17,7 +18,8 @@ import { createMemoryRoute } from './routes/memory.ts';
 import { createAssetsRoute, createRunMissingAssetsRoute } from './routes/assets.ts';
 import { createReferencesRoute } from './routes/references.ts';
 import { createRunsRoute } from './routes/runs.ts';
-import { createSeriesRoute } from './routes/series.ts';
+import { createPronunciationsRoute } from './routes/pronunciations.ts';
+import { createChannelRoute, createSeriesRoute } from './routes/series.ts';
 import { createSettingsRoute } from './routes/settings.ts';
 import { createTopicsRoute } from './routes/topics.ts';
 import { createWorkerRoute } from './routes/worker.ts';
@@ -33,6 +35,11 @@ export interface AppDeps {
    * and by `GET /api/settings`.
    */
   readonly appSettings: () => Settings;
+  /**
+   * Writes the settings Settings saved (`PUT /api/settings`, the stored key carried over).
+   * Default: `<dataDir>/config.json` (`saveConfig`), which `appSettings` reads in the server.
+   */
+  readonly saveSettings?: (settings: Settings) => void;
   /** `DEEPSEEK_API_KEY` is set in the environment (it wins over a stored key). */
   readonly apiKeyFromEnv?: boolean;
   readonly uptimeSeconds?: () => number;
@@ -53,7 +60,17 @@ function createApi(deps: AppDeps) {
   const api = new Hono()
     .route('/health', createHealthRoute(deps.uptimeSeconds ?? (() => process.uptime())))
     .route('/series', createSeriesRoute(deps.db))
-    .route('/settings', createSettingsRoute(deps.appSettings, deps.apiKeyFromEnv ?? false))
+    .route('/channel', createChannelRoute(deps.db))
+    .route('/pronunciations', createPronunciationsRoute(deps.dataDir))
+    .route(
+      '/settings',
+      createSettingsRoute({
+        db: deps.db,
+        appSettings: deps.appSettings,
+        saveSettings: deps.saveSettings ?? ((settings) => saveConfig(settings, deps.dataDir)),
+        apiKeyFromEnv: deps.apiKeyFromEnv ?? false,
+      }),
+    )
     .route('/topics', createTopicsRoute(deps.db, deps.dataDir))
     .route('/runs', createRunsRoute(deps.db, deps.dataDir, deps.appSettings))
     .route('/runs', createGatesRoute(deps.db, deps.dataDir))

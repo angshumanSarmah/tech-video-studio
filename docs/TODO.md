@@ -125,9 +125,10 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
       theirs (`recordRunSources` never overwrites a pin).
 - [x] **P1D.1 — Pasted text as a source.** Done: the `text` source kind (P1C.2), and the New
       run page's paste box (U2) sends it with its title.
-- [ ] **P1D U7 — Settings key on save.** `GET /api/settings` (U2) sends no key, not even a masked
-      one (`apiKey: { set, source }`), so U7's `PUT` cannot use "a masked value means unchanged":
-      send `llm.apiKey` only when the person types a new one, keep the stored key otherwise.
+- [x] **P1D U7 — Settings key on save.** Done in U7, differently: the key is not editable in the
+      UI at all. Settings shows whether one is set and where from (.env or config.json) with a
+      note on where to change it; `PUT /api/settings` refuses any `llm.apiKey` field (400,
+      nothing written) and carries the stored key over on every save.
 - [ ] **P1C.2 — Hidden-content gaps.** `removeHiddenContent` does not see external stylesheets
       (not fetched: no crawling), width-conditional `@media` rules, `opacity: 0` (kept on purpose:
       scroll-reveal and SSR animation libraries start visible text there), off-screen
@@ -156,9 +157,10 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
       `tag`s in a `pipeline` (the word, then the chunks stacked as stages, then the ids) and
       records the request in `story.missingPrimitiveRequests`. A real strip would draw the word
       with token boundaries over it and each id under its chunk, in one row.
-- [ ] **HUD — Series cell in the card header.** The header variant's first bottom cell ellipsizes
-      the series label, which is run data (the `series` row), not spec text, so
-      `hudTextWarnings` does not check it. Check it when series are edited (Studio settings).
+- [x] **HUD — Series cell in the card header.** Done in U7: `hudIdentityProblems` (renderer
+      `hud/identity-checks.ts`) checks the label and handle against the card header's and the
+      strip's bottom rows at their widest company and the subject line's title room; series and
+      channel saves are refused with the room.
 - [ ] **Renderer — Text that spills past its box.** `command_bubble`, `tag`, `connector` labels,
       `conveyor_queue` items and others draw `nowrap` text without clipping, so text wider than
       the box overflows visibly instead of being cut. Hints size them from the average advance;
@@ -254,8 +256,8 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
 - [ ] **P1C.9 — Cost cap overshoot.** Calls already in flight when the cap is reached still
       finish (each LLM client checks before a request), so a video can end slightly over its
       cap. A reservation per request (its expected cost) would bound it.
-- [ ] **P1B.1 — Pronunciation editing.** `readPronunciations` only reads. Settings (GET/PUT
-      `/api/pronunciations`) needs a `savePronunciations` (atomic, validated) in core. Keys are
+- [ ] **P1B.1 — Pronunciation editing.** Editing done in U7 (`savePronunciations`,
+      `GET|PUT /api/pronunciations`, Settings' table). Still open: keys are
       single tokens; multi-word keys ("Kafka Streams") and misaki's inline IPA override
       (`[Redis](/ɹˈɛdɪs/)`, exact where a respelling is not) are not supported yet.
 - [ ] **P1B.1 — Symbols and currency.** A `$` or `₹` token has no phonemes of its own (misaki
@@ -297,10 +299,9 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
 - [ ] **P1C.1 — Off-peak holidays.** DeepSeek treats Chinese public holidays as off-peak in full;
       the price table only models weekday peak windows, so cost is slightly overestimated on
       those days. Add a holiday list only if the difference matters.
-- [ ] **P1D.8 — Settings API.** Never return `llm.apiKey` to the browser; mask it in the GET
-      response and treat a masked value in PUT as "unchanged". Show when `DEEPSEEK_API_KEY` in
-      `.env` overrides the stored key. Save via `saveConfig()` from `#core/config.ts`, passing
-      settings (not the resolved `AppConfig`, which carries the env key).
+- [x] **P1D.8 — Settings API.** Done in U7: the key is never returned (GET says only whether it
+      is set, from .env or config.json) and never accepted (PUT refuses a key field); saves go
+      through `saveConfig()` with the settings, the stored key carried over.
 - [ ] **P1B.3 — Delete `src/dev/`.** `DevSubtitles` is the last temporary layer in the renderer.
       P1B.3 replaces it and deletes `src/dev/`; `src/dev/dev-layers.test.ts` fails once
       `src/subtitles/` exists and anything outside `src/dev` still uses it (keep the subtitle

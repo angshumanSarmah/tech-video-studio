@@ -20,6 +20,7 @@ export * from './config/env.ts';
 export * from './config/llm.ts';
 export * from './config/pronunciations.ts';
 export * from './config/settings.ts';
+export * from './config/tts-voices.ts';
 export * from './config/video.ts';
 export * from './curator/index.ts';
 export * from './domain/asset-drafts.ts';
