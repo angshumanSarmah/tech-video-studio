@@ -200,8 +200,8 @@ function save() {
               class="aspect-[9/16] w-12 shrink-0 rounded-sm border border-dashed border-line"
             />
             <span class="min-w-0 flex-1 space-y-0.5">
-              <span class="flex items-center gap-1.5">
-                <span class="label-mono text-ink">{{ beat.beatId }}</span>
+              <span class="flex flex-wrap items-center gap-x-1.5">
+                <span class="label-mono min-w-0 break-all text-ink">{{ beat.beatId }}</span>
                 <span v-if="changed[beat.beatId]" class="label-mono text-focus">edited</span>
               </span>
               <span class="line-clamp-2 block text-xs text-ink-muted">
