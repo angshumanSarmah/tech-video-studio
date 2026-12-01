@@ -69,7 +69,7 @@ const emit = defineEmits<{ refetch: [sourceId: number] }>();
               </div>
               <p
                 v-if="source.title && source.title !== source.origin"
-                class="truncate text-xs text-ink-faint"
+                class="text-xs break-all text-ink-faint"
               >
                 {{ source.origin }}
               </p>
