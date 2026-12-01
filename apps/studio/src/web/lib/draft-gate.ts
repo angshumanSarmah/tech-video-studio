@@ -143,9 +143,9 @@ export function finalState(
   return { kind: 'rendering', jobId: step?.attempts.at(-1)?.jobId ?? null };
 }
 
-/** "1:05" for a playback time or a length. */
+/** "1:05" for a playback time or a length: whole seconds down, as media players show them. */
 export function formatClock(sec: number): string {
-  const whole = Math.max(0, Math.round(sec));
+  const whole = Math.max(0, Math.floor(sec));
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
 }
 

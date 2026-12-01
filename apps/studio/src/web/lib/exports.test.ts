@@ -4,9 +4,9 @@ import { exportFacts, uploadTitle } from './exports.ts';
 
 describe('exports', () => {
   it('says a video’s part, length and cost', () => {
-    expect(exportFacts(makeExport())).toBe('1:05 · $0.3512');
+    expect(exportFacts(makeExport())).toBe('1:04 · $0.3512');
     expect(exportFacts(makeExport({ part: { index: 2, count: 3 }, costUsd: 1.5 }))).toBe(
-      'PART 2/3 · 1:05 · $1.50',
+      'PART 2/3 · 1:04 · $1.50',
     );
   });
 

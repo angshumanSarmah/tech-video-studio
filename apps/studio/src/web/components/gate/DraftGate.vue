@@ -196,7 +196,7 @@ function zoom(beat: SceneBeat) {
               v-for="beat in markers.beats"
               :key="beat.beatId"
               type="button"
-              class="label-mono absolute top-0 h-full border-r border-canvas text-[10px] hover:bg-concept/20"
+              class="label-mono absolute top-0 h-full truncate border-r border-canvas px-1 text-[10px] hover:bg-concept/20"
               :class="
                 beat.beatId === selected?.beatId ? 'bg-concept/25 text-ink' : 'text-ink-muted'
               "
@@ -291,8 +291,8 @@ function zoom(beat: SceneBeat) {
               class="block aspect-[9/16] w-full rounded-sm border border-dashed border-line"
             />
           </button>
-          <p class="label-mono flex justify-between text-[10px] text-ink-muted">
-            <span>{{ beat.beatId }}</span>
+          <p class="label-mono flex justify-between gap-1 text-[10px] text-ink-muted">
+            <span class="min-w-0 truncate" :title="beat.beatId">{{ beat.beatId }}</span>
             <span v-if="beat.counts.blocking" class="text-problem"
               >{{ beat.counts.blocking }}!</span
             >

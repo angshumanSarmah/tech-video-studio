@@ -36,7 +36,7 @@ describe('ExportsView', () => {
     await vi.waitFor(() => expect(wrapper.findAll('[data-testid="export-row"]')).toHaveLength(2));
     const [first, second] = wrapper.findAll('[data-testid="export-row"]');
     expect(first!.get('[data-testid="export-title"]').text()).toBe('How an example cache works');
-    expect(first!.get('[data-testid="export-facts"]').text()).toContain('PART 2/2 · 1:05');
+    expect(first!.get('[data-testid="export-facts"]').text()).toContain('PART 2/2 · 1:04');
     expect(second!.attributes('id')).toBe('export-5');
     expect(second!.classes()).toContain('border-concept/70');
     expect(second!.get('[data-testid="export-thumbnail"]').attributes('src')).toBe(

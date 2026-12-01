@@ -86,4 +86,5 @@ describe('finalState', () => {
 it('formats a clock', () => {
   expect(formatClock(0)).toBe('0:00');
   expect(formatClock(65.4)).toBe('1:05');
+  expect(formatClock(61.6)).toBe('1:01'); // as the player shows it, not rounded up
 });
