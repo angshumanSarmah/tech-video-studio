@@ -7,6 +7,49 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
 - [ ] **Eval batch — Vertical fill of boards.** Boards seem to fill only the top ~60% of the
       frame, the lower part empty except the caption (seen on b1 and b6 of the tokenizer
       fixture). Measure the vertical fill per still across the eval runs before changing layout.
+      _Found in U8 (run 4, 7 final stills, full format):_ the board area itself is only 49% of the
+      frame height (y 540–1480 of 1920; HUD and headline above, the subtitle band 1480–1660 and
+      the platform's bottom-info zone below). Board content spans 28–47% of the frame height
+      (mean 41%), i.e. 58–95% of the board area (mean 84%): five beats fill it top to bottom,
+      `beat_index_intro` and `beat_ending` (one centred group) only 58%, leaving ~210 px empty
+      above the captions. So the empty-looking lower third is mostly the reserved bands, not
+      unused board space; a change would have to move the subtitle band or the headline, or
+      let sparse boards grow, not re-centre them.
+- [ ] **Found in U8 — Main term is a whole clause.** `topicSubject` strips only question and
+      framing words, so "How database indexes make queries fast" gives the main term
+      "database indexes make queries fast" (the Director's "Why Database Indexes Make Queries
+      Fast" names it too). `topic_not_defined` then makes the Scriptwriter say that clause
+      verbatim by beat 2; squeezing it in broke `sentence_too_long` (21 words), so run 4's
+      script failed twice (6 calls, $0.018) and only passed after the video title was edited
+      at G2 to one that does not quote it ("Database Indexes: Few Steps, Not Every Row": main
+      term "index" from the glossary). Any "How X <verb phrase>" topic hits it. Take the subject
+      as its noun phrase (cut at the first verb), or prefer the longest glossary term the title
+      names over a subject longer than ~3 words.
+- [ ] **Found in U8 — A board that contradicts its narration is only advisory.** Run 4's B-tree
+      beat said "four or five levels from the root" over a board drawing ROOT straight onto
+      three LEAFs (no branch level); the Curator's story pass caught it (`visual_contradicts`,
+      Generator) but as advisory, so it reached G3 and took a beat regenerate. Consider making
+      `visual_contradicts` blocking when its evidence quotes a number the board contradicts.
+- [ ] **Found in U8 — Connector label drawn over cards.** Run 4 scenes v5, `beat_row_lookup` and
+      `beat_write_cost`: a connector's midpoint label ("NEXT ENTRY") between two leaf cards was
+      drawn across both cards with no `overlap` or `text_covered` warning (stills in the U8
+      report). The regenerated board no longer has it; reproduce from that spec version.
+- [ ] **Found in U8 — Generic stand-ins instead of the running example.** The index was drawn as
+      a `data_block` of `"a": "row", "b": "row"` and the B-tree leaves as A–F, while the
+      running example is an ISBN lookup in a 7-million-book catalogue. Boards read as
+      placeholders; the Generator's prompt could ask for the running example's values in data
+      and labels.
+- [ ] **Found in U8 — Thin boards on the angle's second half.** `beat_write_cost` (the write
+      cost, half the angle) kept the previous B-tree board and added one "WRITE OVERHEAD" tag;
+      after the regenerate `beat_row_lookup` no longer draws the table row it jumps to. Nothing
+      flags a continuing beat whose only change is a tag (`beat_without_change` passes).
+- [ ] **Found in U8 — Empty board during a semantic zoom.** About 1 s into `beat_btree` (a
+      `semantic_zoom` from the index board) the draft shows a nearly empty board with the
+      headline faded (frame at 26 s). Check the push-then-cut timing against the new board's
+      first entrances.
+- [ ] **P1D G4 — Beat marker labels.** With the overlap fixed in U8, every marker reads "BEA…"
+      at 7 beats in 1 min (ids all start `beat_`). Show the label only when it fits, or the
+      beat number, and keep the id in the tooltip.
 - [ ] **P1D U3 — LLM calls by job.** `llm_calls` has no job column; the run page places a call
       in the run's job that last started running before it (`callJobIds`), which holds because
       the worker runs one job at a time. If jobs ever run in parallel within a run, add a

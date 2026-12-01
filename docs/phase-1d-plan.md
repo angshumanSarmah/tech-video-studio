@@ -307,6 +307,15 @@ Each step: typecheck, lint, tests, commit and push to main, screenshots where th
    - Report in full: settings used; each gate (screenshot, what it showed, the decision and why,
      edits); cost per role and in total; time per stage and the final render time; every UI
      problem (fixed, or logged); the export.
+     _Done._ Run 4, "How database indexes make queries fast" (PostgreSQL's index intro,
+     SQLite's query planner, Use The Index Luke's B-tree page), app defaults, every gate by
+     hand: exported 1:01 at $0.2233 (cap $0.75), final render 31 s. The script failed twice on
+     a clause-length main term (TODO, "found in U8"), worked around by rerunning the beat
+     sheet and editing only the video title at G2; one beat regenerate at G3 (a B-tree drawn
+     two levels deep). UI fixes in their own commits: the G1 sources table overflowing, SSE
+     headers held by the dev proxy for 15 s, G3's beat list and G4's markers and still labels
+     overflowing, G4's clock rounding up. Pipeline and output defects, and the vertical fill
+     numbers, are in TODO.
 
 **Stop after U8.** The reliability eval batch runs next; U9-U11 come after it.
 
