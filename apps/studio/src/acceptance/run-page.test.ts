@@ -8,6 +8,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { listRunJobs } from '#core/db/repositories/jobs.ts';
 import { listRunLlmCalls } from '#core/db/repositories/llm-calls.ts';
+import { latestDirection } from '#core/services/direction.ts';
 import { expectError, Harness } from './harness.ts';
 
 /**
@@ -72,6 +73,20 @@ describe('the run page snapshot', () => {
     expect(options['ingest']).toBeNull();
     expect(options['research']).toBeNull();
     expect(options['direct']).toMatch(/has not reached direct yet/);
+    // No plan yet: no beat ids to name beats in an error with.
+    expect(run.beatIds).toEqual([]);
+  });
+
+  it('carries the plan’s beat ids, which name the beats in its errors', async () => {
+    const runId = h.start({
+      autoApprove: { research: true, beat_sheet: false, scenes: false, draft: false },
+    });
+    await h.drain();
+    const run = await detail(runId);
+    expect(run.waitingGate).toBe('beat_sheet');
+    const plan = latestDirection(h.t.db, h.t.dataDir, runId)!.plan;
+    expect(run.beatIds).toEqual(plan.story.beats.map((b) => b.id));
+    expect(run.beatIds.length).toBeGreaterThan(0);
   });
 
   it('lists the run’s calls in their jobs, and shows one with its messages and answer', async () => {

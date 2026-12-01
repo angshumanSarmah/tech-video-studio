@@ -46,8 +46,17 @@ export const RunDtoSchema = z.object({
   /** What this run's own LLM calls cost (a parent's parts count on their own rows). */
   costUsd: z.number().nonnegative(),
   settings: RunSettingsSchema,
-  /** Error of the run's newest failed job (why the run failed), or null. */
+  /**
+   * Why the run failed (its newest failed job's error) while it is failed, else null: a run
+   * resumed or rerun past a failure shows none (its timeline keeps it on the failed attempt).
+   */
   lastError: z.string().nullable(),
+  /**
+   * The beat ids of the run's plan, in order: what names a beat in an error's JSON paths
+   * ("$.script[1]" → its second beat). Read for a run's detail, and in lists only with a
+   * `lastError` (the one error a list shows); else empty, as before the Director has planned.
+   */
+  beatIds: z.array(z.string()),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });

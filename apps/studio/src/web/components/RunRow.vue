@@ -1,9 +1,13 @@
 <script setup lang="ts">
 import type { RunDto } from '@explainer-studio/shared';
+import { readableError } from '#web/lib/readable-error.ts';
 import { formatUsd, runActivity } from '#web/lib/run-list.ts';
 import StatusBadge from './StatusBadge.vue';
 
-/** One run in the runs list; a part is indented under its video and named by its number. */
+/**
+ * One run in the runs list; a part is indented under its video and named by its number. Its
+ * error shows only while it is failed (`lastError`), its paths named in words (raw in the tooltip).
+ */
 defineProps<{ run: RunDto; isPart?: boolean }>();
 
 const formatTime = (iso: string) =>
@@ -35,10 +39,11 @@ const formatTime = (iso: string) =>
       </span>
       <span
         v-if="run.lastError"
-        class="mt-1 block font-mono text-xs break-words text-problem"
+        class="mt-1 block font-mono text-xs break-words whitespace-pre-line text-problem"
+        :title="run.lastError"
         data-testid="run-error"
       >
-        {{ run.lastError }}
+        {{ readableError(run.lastError, run.beatIds) }}
       </span>
     </span>
     <span><StatusBadge :status="run.status" data-testid="run-status" /></span>

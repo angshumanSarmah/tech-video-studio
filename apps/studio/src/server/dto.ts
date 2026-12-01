@@ -42,7 +42,8 @@ export function toTopicDto(t: Topic): TopicDto {
   return { id: t.id, title: t.title, notes: t.notes, createdAt: t.createdAt.toISOString() };
 }
 
-export function toRunDto(r: RunSummary): RunDto {
+/** `beatIds`: the run's plan beat ids where an error is shown (see `RunDtoSchema`), else []. */
+export function toRunDto(r: RunSummary, beatIds: readonly string[]): RunDto {
   return {
     id: r.id,
     topicId: r.topicId,
@@ -61,6 +62,7 @@ export function toRunDto(r: RunSummary): RunDto {
     costUsd: r.costUsd,
     settings: r.settings,
     lastError: r.lastError,
+    beatIds: [...beatIds],
     createdAt: r.createdAt.toISOString(),
     updatedAt: r.updatedAt.toISOString(),
   };
@@ -93,9 +95,17 @@ function waitingGate(r: RunSummary): GateId | null {
   return GATE_IDS.find((gate) => GATE_STEPS[gate] === r.pipelineStep) ?? null;
 }
 
-export function toRunDetailDto(d: RunDetail): RunDetailDto {
+/**
+ * `beatIds`: the run's plan beat ids (every error on its page is labelled with them); `partDto`
+ * maps each part as a list would.
+ */
+export function toRunDetailDto(
+  d: RunDetail,
+  beatIds: readonly string[],
+  partDto: (part: RunSummary) => RunDto,
+): RunDetailDto {
   return {
-    ...toRunDto(d.run),
+    ...toRunDto(d.run, beatIds),
     lastEventId: d.lastEventId,
     resolvedSettings: d.run.resolvedSettings,
     timeline: d.timeline.steps,
@@ -105,7 +115,7 @@ export function toRunDetailDto(d: RunDetail): RunDetailDto {
       byRole: d.costByRole.map((r) => ({ ...r, role: r.role as ModelRole })),
       video: { capRunId: d.budget.capRunId, spentUsd: d.budget.spentUsd, capUsd: d.budget.capUsd },
     },
-    parts: d.parts.map(toRunDto),
+    parts: d.parts.map(partDto),
     sources: d.sources.map(toSourceDto),
     rerun: d.rerun,
   };

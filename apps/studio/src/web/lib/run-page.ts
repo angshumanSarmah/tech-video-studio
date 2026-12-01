@@ -6,6 +6,7 @@ import type {
   TimelineStatus,
   TimelineStepKind,
 } from '@explainer-studio/shared';
+import { readableError } from './readable-error.ts';
 
 /**
  * Pure helpers for the run page (Phase 1D U3): what each step is called, how long a visit took,
@@ -128,7 +129,10 @@ export function runBanner(run: RunDetailDto): RunBanner | null {
         spentUsd: run.cost.video.spentUsd,
       };
     case 'failed':
-      return { kind: 'failed', error: run.lastError };
+      return {
+        kind: 'failed',
+        error: run.lastError === null ? null : readableError(run.lastError, run.beatIds),
+      };
     case 'cancelled':
       return { kind: 'cancelled' };
     default:

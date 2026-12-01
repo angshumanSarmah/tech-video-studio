@@ -244,6 +244,49 @@ describe('RunView', () => {
     ]);
   });
 
+  it("keeps an earlier failure on the step's failed visit, its paths named", async () => {
+    const error =
+      'scriptwriter output is still invalid after 2 repair attempts:\n- $.script[1].narration: sentence 1 has 26 words.';
+    const failedVisit = {
+      ...makeStep('script').attempts[0]!,
+      status: 'failed' as const,
+      jobId: 5,
+      error,
+    };
+    const recovered = makeRunDetail({
+      status: 'awaiting_review',
+      pipelineStep: 'gate_draft',
+      waitingGate: 'draft',
+      beatIds: ['b1', 'b2'],
+      timeline: [
+        makeStep('script', { attempts: [failedVisit, makeStep('script').attempts[0]!] }),
+        makeStep('gate_draft', { status: 'waiting', current: true }),
+      ],
+    });
+    api([recovered], { 'GET /api/runs/1/llm-calls': { items: [] } });
+    const wrapper = await mountRun();
+    const script = wrapper.findAll('[data-testid="timeline-step"]')[0]!;
+    expect(script.find('[data-testid="step-error"]').exists()).toBe(false);
+    expect(wrapper.get('[data-testid="run-banner"]').attributes('data-kind')).toBe('gate');
+
+    await script.get('[data-testid="timeline-toggle"]').trigger('click');
+    expect(script.find('[data-testid="visit-error"]').exists()).toBe(false);
+    await script.findAll('[data-testid="step-visit-list"] button')[0]!.trigger('click');
+    const shown = script.get('[data-testid="visit-error"]');
+    expect(shown.text()).toContain('- Beat b2 · narration: sentence 1 has 26 words.');
+    expect(shown.text()).not.toContain('$.');
+  });
+
+  it("names the paths in a failed run's banner error", async () => {
+    const error =
+      'scriptwriter output is still invalid after 2 repair attempts:\n- $.script[1].narration: sentence 1 has 26 words.';
+    api([makeRunDetail({ status: 'failed', lastError: error, beatIds: ['b1', 'b2'] })]);
+    const wrapper = await mountRun();
+    const shown = wrapper.get('[data-testid="banner-error"]').text();
+    expect(shown).toContain('Beat b2 · narration');
+    expect(shown).not.toContain('$.');
+  });
+
   it('resumes a failed run, and shows a 409 as a notice', async () => {
     const failed = makeRunDetail({ status: 'failed', lastError: 'No usable source' });
     api([failed], {

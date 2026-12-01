@@ -200,8 +200,8 @@ export function listRunsByStatus(db: Executor, statuses: readonly RunStatus[]): 
 }
 
 /**
- * A run plus what lists show beside it: the error of its newest failed job (why it failed) or
- * null, its topic's title, its series and what its own LLM calls cost.
+ * A run plus what lists show beside it: why it failed (the error of its newest failed job) while
+ * it is failed, else null; its topic's title, its series and what its own LLM calls cost.
  */
 export type RunSummary = Run & {
   readonly lastError: string | null;
@@ -213,15 +213,17 @@ export type RunSummary = Run & {
 };
 
 /**
- * Error of the run's newest failed job, as a correlated subquery so a run list stays one query.
- * Built with the query builder, which qualifies columns in `where`; inside a raw `sql` template,
- * `jobs.run_id = runs.id` would render unqualified and compare the job with itself.
+ * Error of the run's newest failed job, only while the run is failed: a run that was resumed
+ * past it (or rerun) has no error, and the old one stays on its timeline's failed attempt. A
+ * correlated subquery, so a run list stays one query. Built with the query builder, which
+ * qualifies columns in `where`; inside a raw `sql` template, `jobs.run_id = runs.id` would render
+ * unqualified and compare the job with itself.
  */
 function lastErrorOf(db: Executor) {
   const newestFailed = db
     .select({ error: jobs.error })
     .from(jobs)
-    .where(and(eq(jobs.runId, runs.id), eq(jobs.status, 'failed')))
+    .where(and(eq(jobs.runId, runs.id), eq(jobs.status, 'failed'), eq(runs.status, 'failed')))
     .orderBy(desc(jobs.id))
     .limit(1);
   return sql<string | null>`(${newestFailed})`;

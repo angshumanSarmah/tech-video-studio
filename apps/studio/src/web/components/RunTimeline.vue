@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { RunDetailDto, TimelineStep } from '@explainer-studio/shared';
 import { ref } from 'vue';
+import { readableError } from '#web/lib/readable-error.ts';
 import { stepAgent, stepLabel, visitTime, visitsLabel } from '#web/lib/run-page.ts';
 import JobDetail from './JobDetail.vue';
 import StatusBadge from './StatusBadge.vue';
@@ -8,7 +9,8 @@ import StatusBadge from './StatusBadge.vue';
 /**
  * The pipeline timeline: each step the run entered (its latest visit, how long it took, "ran 3×"
  * when revisited), then the usual steps still ahead. A job step expands to its log and LLM calls;
- * a revisited one lists every visit.
+ * a revisited one lists every visit, and an earlier visit that failed shows its error when open
+ * (the runs list shows an error only while the run is failed). Errors name paths in words.
  */
 const props = defineProps<{
   run: RunDetailDto;
@@ -32,6 +34,13 @@ function elapsed(step: TimelineStep, visit = step.attempts.length - 1): string {
 }
 
 const latest = (step: TimelineStep) => step.attempts.at(-1)!;
+/** The open visit's error when it is not the latest one (whose error the row already shows). */
+const openVisitError = (step: TimelineStep): string | null => {
+  const visit = open.value?.step === step.step ? open.value.visit : null;
+  if (visit === null || visit === step.attempts.length - 1) return null;
+  return step.attempts[visit]?.error ?? null;
+};
+const shown = (error: string) => readableError(error, props.run.beatIds);
 const openJob = (step: TimelineStep) =>
   open.value?.step === step.step ? (step.attempts[open.value.visit]?.jobId ?? null) : null;
 </script>
@@ -93,10 +102,11 @@ const openJob = (step: TimelineStep) =>
             </span>
             <span
               v-if="latest(step).error"
-              class="mt-1 block font-mono text-xs break-words text-problem"
+              class="mt-1 block font-mono text-xs break-words whitespace-pre-line text-problem"
+              :title="latest(step).error!"
               data-testid="step-error"
             >
-              {{ latest(step).error }}
+              {{ shown(latest(step).error!) }}
             </span>
           </span>
           <span><StatusBadge :status="latest(step).status" data-testid="step-status" /></span>
@@ -127,10 +137,19 @@ const openJob = (step: TimelineStep) =>
               visit {{ i + 1 }} · {{ attempt.status }} {{ elapsed(step, i) }}
             </button>
           </div>
+          <p
+            v-if="openVisitError(step)"
+            class="px-4 pb-2 font-mono text-xs break-words whitespace-pre-line text-problem"
+            :title="openVisitError(step)!"
+            data-testid="visit-error"
+          >
+            {{ shown(openVisitError(step)!) }}
+          </p>
           <JobDetail
             v-if="openJob(step) !== null"
             :run-id="run.id"
             :job-id="openJob(step)!"
+            :beat-ids="run.beatIds"
             :refresh-key="run.lastEventId"
           />
         </div>

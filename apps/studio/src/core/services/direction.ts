@@ -32,3 +32,17 @@ export function latestDirection(
     input: DirectorInputSchema.parse(readDataJson(dataDir, step.inputPath)),
   };
 }
+
+/**
+ * The beat ids of the run's newest plan, in order (a part's own plan for a part): what names a
+ * beat in an error's JSON paths (`$.script[1]` is the plan's second beat). Empty before the
+ * Director has planned, and when the plan file no longer reads: the labels then fall back to
+ * beat numbers, never to a broken page.
+ */
+export function planBeatIds(db: Executor, dataDir: string, runId: number): string[] {
+  try {
+    return latestDirection(db, dataDir, runId)?.plan.story.beats.map((b) => b.id) ?? [];
+  } catch {
+    return [];
+  }
+}

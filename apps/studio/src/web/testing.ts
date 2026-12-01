@@ -118,6 +118,7 @@ export function makeRun(overrides: Partial<RunDto> = {}): RunDto {
       autoApprove: { research: false, beat_sheet: false, scenes: false, draft: false },
     },
     lastError: null,
+    beatIds: [],
     createdAt: '2026-11-18T10:00:00.000Z',
     updatedAt: '2026-11-18T10:00:00.000Z',
     ...overrides,

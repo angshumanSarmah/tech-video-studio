@@ -11,7 +11,9 @@ import {
   listRuns,
   listRunSources,
   recordRunSources,
+  reopenFailedRun,
   RunHasExportsError,
+  setActiveRunStatus,
 } from './runs.ts';
 
 let t: TestDb;
@@ -84,24 +86,41 @@ describe('run summaries (lastError)', () => {
   function addJob(runId: number, status: 'queued' | 'done' | 'failed', error: string | null) {
     t.db.insert(jobs).values({ type: 'ingest', runId, status, error }).run();
   }
+  const failedRun = () => {
+    const run = createRun(t.db, { app: TEST_APP_SETTINGS, topicId, seriesId });
+    setActiveRunStatus(t.db, run.id, 'failed');
+    return run;
+  };
 
   it('is null when no job of the run failed', () => {
-    const { id } = createRun(t.db, { app: TEST_APP_SETTINGS, topicId, seriesId });
+    const { id } = failedRun();
     addJob(id, 'done', null);
     expect(getRunSummary(t.db, id)?.lastError).toBeNull();
   });
 
-  it("is the error of the run's newest failed job", () => {
-    const { id } = createRun(t.db, { app: TEST_APP_SETTINGS, topicId, seriesId });
+  it("is the error of a failed run's newest failed job", () => {
+    const { id } = failedRun();
     addJob(id, 'failed', 'first failure');
     addJob(id, 'failed', 'second failure');
     addJob(id, 'queued', null);
     expect(getRunSummary(t.db, id)?.lastError).toBe('second failure');
   });
 
+  it('is null once the run moved on from its failure (resumed, waiting, done)', () => {
+    const { id } = failedRun();
+    addJob(id, 'failed', 'script failed');
+    reopenFailedRun(t.db, id);
+    addJob(id, 'done', null);
+    expect(getRunSummary(t.db, id)?.lastError).toBeNull();
+    setActiveRunStatus(t.db, id, 'awaiting_review');
+    expect(getRunSummary(t.db, id)?.lastError).toBeNull();
+    setActiveRunStatus(t.db, id, 'done');
+    expect(getRunSummary(t.db, id)?.lastError).toBeNull();
+  });
+
   it("lists each run with its own error, never another run's", () => {
-    const failed = createRun(t.db, { app: TEST_APP_SETTINGS, topicId, seriesId });
-    const clean = createRun(t.db, { app: TEST_APP_SETTINGS, topicId, seriesId });
+    const failed = failedRun();
+    const clean = failedRun();
     addJob(failed.id, 'failed', 'boom');
 
     expect(listRuns(t.db).map((r) => [r.id, r.lastError])).toEqual([

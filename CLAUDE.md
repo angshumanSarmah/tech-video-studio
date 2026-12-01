@@ -1678,6 +1678,11 @@ an `ETag` (size, mtime) with `no-cache` gives 304s; `nosniff` and a sandboxing C
 `stale`, `none`), its holder and the queued job count. **Runs** (`RunDtoSchema`) carry
 `topicTitle`, `series` (name, label, accent), `pipelineStep`, `waitingGate`, `parentRunId`, `part`
 and the run's own `costUsd` (`RunSummary`, one query with joins and correlated subqueries).
+`lastError` is the newest failed job's error **only while the run is failed** (resumed or rerun
+past it, null; the timeline keeps it on the failed attempt); `beatIds` are the run's plan beat
+ids (`planBeatIds`, `#core/services/direction.ts`), on a run's detail always and in lists only
+with a `lastError`, so the web names an error's JSON paths (`readableError`,
+`web/lib/readable-error.ts`, over `findingLabel`: "Beat b2 · narration").
 **Events** take `videoId` (a run or part: the root and every part, parts created later included,
 `EventFilter.videoRunId`); one of `runId`, `jobId`, `videoId` at most.
 **New run (Phase 1D U2):** `GET /api/settings` (`settingsView`: the app settings without
@@ -1847,7 +1852,10 @@ src/web/
       events are not kept (`collect: false`); `onEvent` sees each one (the run page shows
       progress in place).
 - **Pages (Phase 1D, `docs/phase-1d-plan.md`).** `/` opens the Runs list (`RunsView`: sections
-  needs you / in progress / finished, parts nested under their video, `lib/run-list.ts`); nav
+  needs you / in progress / finished, parts nested under their video, `lib/run-list.ts`; a row
+  shows an error only for a failed run); **no error shows a JSON path** (`readableError`: the
+  list, the run banner, the timeline, an earlier failed visit (`visit-error`), job logs, the
+  final render); nav
   pages not built yet are `PlaceholderView` with `meta.plannedIn` (the U step);
   `/runs/:id/gates/:gate` is `GateView` (below); `/runs/:id` is `RunView` (below) with the
   `PlannedPanel`s for P1D.11 and P1D.12. The
@@ -1991,7 +1999,10 @@ src/web/
   topic's fixture, `fixtureTts`, as the seed's was, so a repair or edit at a seeded gate
   re-times unchanged beats exactly as before), screenshots the pages into `<DATA_DIR>/ui/screens/` with `playwright-core` in the
   installed Google Chrome (`UI_SCREENS_CHROME` for another binary), checks a run started through
-  the API reaches G1 and is cancelled on the open Runs page with no reload, drives New run (the
+  the API reaches G1 and is cancelled on the open Runs page with no reload, checks run errors
+  (`runErrorCheck`: a capped run's Director job failed by hand shows on Runs with its path in
+  words, only failed rows show one; resumed, the row clears live and the run page keeps it on
+  the failed visit and its log), drives New run (the
   close-topic warning, a source refused by the server through one intercepted request, a run
   submitted on the seeded topic that queues ingest and reaches G1 on Runs), drives the run page
   with no reload (a run reaches G1, Rerun from research makes it "ran 2×", G1 approved through

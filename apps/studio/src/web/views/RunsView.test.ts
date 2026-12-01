@@ -74,6 +74,38 @@ describe('RunsView', () => {
     expect(wrapper.find('[data-testid="section-in-progress"]').exists()).toBe(false);
   });
 
+  it("shows a failed run's error with its paths named, and none on a run that moved on", async () => {
+    const error =
+      'scriptwriter output is still invalid after 2 repair attempts:\n- $.script[1].narration: sentence 1 has 26 words.';
+    stubFetch({
+      'GET /api/runs': {
+        items: [
+          // Failed at script, resumed, now at G4: the server sends no error for it.
+          makeRun({
+            id: 3,
+            status: 'awaiting_review',
+            pipelineStep: 'gate_draft',
+            waitingGate: 'draft',
+          }),
+          makeRun({
+            id: 4,
+            status: 'failed',
+            pipelineStep: 'script',
+            lastError: error,
+            beatIds: ['b1', 'b2'],
+          }),
+        ],
+      },
+    });
+    const wrapper = await mountRuns();
+
+    expect(rowOf(wrapper, 3).find('[data-testid="run-error"]').exists()).toBe(false);
+    const shown = rowOf(wrapper, 4).get('[data-testid="run-error"]');
+    expect(shown.text()).toContain('- Beat b2 · narration: sentence 1 has 26 words.');
+    expect(shown.text()).not.toContain('$.');
+    expect(shown.attributes('title')).toBe(error);
+  });
+
   it('shows an empty state without runs', async () => {
     stubFetch({ 'GET /api/runs': { items: [] } });
     const wrapper = await mountRuns();

@@ -13,7 +13,7 @@ import { createRun, setActiveRunStatus, setPipelineStep } from '#core/db/reposit
 import { listSeries } from '#core/db/repositories/series.ts';
 import { TEST_APP_SETTINGS } from '#core/db/testing.ts';
 import { createTopic } from '#core/db/repositories/topics.ts';
-import { claimJob, failJob } from '#core/services/jobs.ts';
+import { claimJob, failJob, queueJobIn } from '#core/services/jobs.ts';
 import { FIRST_RUN_JOB_TYPE } from '#core/services/runs.ts';
 import { createTestServer, expectApiError, postJson, type TestServer } from '../testing.ts';
 
@@ -134,6 +134,32 @@ describe('GET /api/runs', () => {
       status: 'failed',
       lastError: 'no handler for job type ingest',
     });
+  });
+
+  it('shows no error once a run that failed at script moved on (resumed, now at G4)', async () => {
+    const run = await createRunViaApi();
+    const later = new Date(Date.now() + 60_000);
+    claimJob(s.db, { workerId: 'test:1', now: later }); // ingest, left running
+    setPipelineStep(s.db, run.id, 'script', null);
+    const script = s.db.transaction((tx) => queueJobIn(tx, { type: 'script', runId: run.id }));
+    const failed = claimJob(s.db, { workerId: 'test:1', now: later });
+    expect(failed?.id).toBe(script.id);
+    failJob(s.db, failed!, '- $.script[1].narration: too long', { failsRun: true });
+    const listed = async () => {
+      const res = await s.app.request('/api/runs');
+      return RunListResponseSchema.parse(await res.json()).items[0]!;
+    };
+    expect(await listed()).toMatchObject({
+      status: 'failed',
+      lastError: '- $.script[1].narration: too long',
+    });
+
+    const resumed = await s.app.request(`/api/runs/${run.id}/resume`, { method: 'POST' });
+    expect(resumed.status).toBe(200);
+    expect(await listed()).toMatchObject({ lastError: null, beatIds: [] });
+    setPipelineStep(s.db, run.id, 'gate_draft', null);
+    setActiveRunStatus(s.db, run.id, 'awaiting_review');
+    expect(await listed()).toMatchObject({ waitingGate: 'draft', lastError: null });
   });
 
   it('lists each run with its topic, series, step, waiting gate, part and cost', async () => {

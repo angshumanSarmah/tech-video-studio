@@ -25,14 +25,17 @@ import {
   type RunDto,
   type VideoSpec,
 } from '@explainer-studio/shared';
+import { eq } from 'drizzle-orm';
 import { chromium, type Page } from 'playwright-core';
 import { loadConfig } from '#core/config.ts';
 import { closeDatabase, dbPathFor, openDatabase } from '#core/db/client.ts';
 import { listRunJobs } from '#core/db/repositories/jobs.ts';
 import { getRunStep } from '#core/db/repositories/run-steps.ts';
 import { listRunsByStatus } from '#core/db/repositories/runs.ts';
+import { jobs } from '#core/db/schema.ts';
 import { assetRow } from '#core/services/asset-drafts.ts';
 import { readGate } from '#core/services/gates.ts';
+import { failJob } from '#core/services/jobs.ts';
 import { latestScript } from '#core/services/script.ts';
 import { ANALYST_RESPONSES_DIR } from '#worker/agents/analyst/testing.ts';
 import { draftAnswer } from '#worker/agents/asset/testing.ts';
@@ -58,6 +61,8 @@ import {
  * - the live check: a dry-run run started through the API shows up on the open Runs page and
  *   moves to gate 1 there, then is cancelled, all without a reload;
  * - New run (U2) and the run page (U3): `newRunCheck`, `runPageLiveCheck`, `runPageCapCheck`;
+ * - run errors: `runErrorCheck`: only a failed run shows its error on Runs, its JSON paths
+ *   named in words; resumed past it, the error shows only on the timeline's failed visit;
  * - G1 (U4): `researchGateCheck`: a run stops on a disagreement shown at the top, re-fetch and
  *   Researcher regenerate from the page (each feedback in the prompt file), a stale approve
  *   keeping the notes, a proposed rule accepted from its card;
@@ -108,10 +113,10 @@ function check(ok: boolean, what: string): void {
 
 /**
  * Researcher calls this script causes: one per run it starts (the live check, New run, the run
- * page's live run, its cap run, G1's and G2's runs), the run page's rerun of research, and G1's
- * re-fetch, regenerate and the regenerate sent elsewhere for the stale approve.
+ * page's live run, its cap run, the run errors' run, G1's and G2's runs), the run page's rerun of
+ * research, and G1's re-fetch, regenerate and the regenerate sent elsewhere for the stale approve.
  */
-const RESEARCH_REPLAYS = 10;
+const RESEARCH_REPLAYS = 11;
 /** Director calls: the run page's live run after gate 1, its cap run once raised, G1's and G2's runs. */
 const DIRECTOR_REPLAYS = 4;
 
@@ -576,6 +581,105 @@ async function runPageCapCheck(page: Page, runs: readonly RunDto[]): Promise<voi
   check(resumed, `raising the cap to $${offered} from the banner resumed it: ${seen.join(' → ')}`);
   await tallShot(page, 'run-resumed');
   check(await neverReloaded(page), 'the run page never reloaded');
+}
+
+/** Polls the API until the run's status is `status`. */
+async function waitForStatus(runId: number, status: RunDto['status']): Promise<boolean> {
+  const deadline = Date.now() + LIVE_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    const run = await api(`/runs/${runId}`, (b) => RunDetailDtoSchema.parse(b));
+    if (run.status === status) return true;
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  return false;
+}
+
+/** An agent's invalid answer, as the LLM client words it: a plan path the page must name. */
+const DIRECTOR_FAILURE = [
+  'director output is still invalid after 2 repair attempts:',
+  '- $.story.beats[1].intent: names "<example-term>" before the beat that introduces it.',
+].join('\n');
+
+/**
+ * Fails a run's queued job as its handler would (the job claimed, then failed with `error`),
+ * straight in the scratch DB: the run is paused, so the worker leaves the job alone.
+ */
+function failQueuedJob(runId: number, type: string, error: string): boolean {
+  return withScratchDb((db) => {
+    const job = listRunJobs(db, runId).find((j) => j.type === type && j.status === 'queued');
+    if (!job) return false;
+    db.update(jobs).set({ status: 'running' }).where(eq(jobs.id, job.id)).run();
+    return failJob(db, { ...job, status: 'running' }, error, { failsRun: true }) !== undefined;
+  });
+}
+
+/** Whether the run's row on the open Runs page shows an error, or null while it is not listed. */
+const rowError = (page: Page, runId: number) =>
+  textOf(page, `[data-testid="run-row"][data-run-id="${runId}"] [data-testid="run-error"]`);
+
+/**
+ * Run errors: a run capped below the Director's cost pauses at `direct`; its Director job is
+ * failed (an invalid answer naming a plan path), so the Runs page shows the failure with the path
+ * in words, and only on failed rows. Resumed, it pauses at the cap again (no call is made): the
+ * row shows no error, and the run page keeps it on the direct step's failed first visit.
+ */
+async function runErrorCheck(page: Page, runs: readonly RunDto[]): Promise<void> {
+  console.log('Run errors (Runs list and run page):');
+  const run = await startRunViaApi(runs, {
+    autoApprove: { research: true, beat_sheet: false, scenes: false, draft: false },
+    budget: { maxRunUsd: 0.000001 },
+  });
+  check(await waitForStatus(run.id, 'paused'), `run ${run.id} paused at direct (its cap)`);
+  check(failQueuedJob(run.id, 'direct', DIRECTOR_FAILURE), 'its Director job failed');
+  await page.goto(`${BASE}/runs`);
+  await page.getByTestId('live-state').filter({ hasText: 'live' }).waitFor();
+  const shown = await rowError(page, run.id);
+  check(
+    shown !== null && shown.includes('Beat 2 · intent') && !shown.includes('$.'),
+    `the failed run shows its error with the path in words: ${shown ?? 'nothing'}`,
+  );
+  const rows = await page
+    .getByTestId('run-row')
+    .evaluateAll((els) =>
+      els.map((el) => [
+        el.querySelector('[data-testid="run-status"]')?.textContent?.trim() ?? '',
+        el.querySelector('[data-testid="run-error"]') !== null,
+      ]),
+    );
+  const strays = rows.filter(([status, hasError]) => hasError && status !== 'failed');
+  check(strays.length === 0, `only failed runs show an error (${rows.length} rows)`);
+  await shot(page, 'runs-failed');
+
+  await page.evaluate(() => Object.assign(window, { __noReload: true }));
+  await api(`/runs/${run.id}/resume`, (b) => b, { method: 'POST' });
+  check(await waitForStatus(run.id, 'paused'), 'resumed, it paused at its cap again');
+  const deadline = Date.now() + LIVE_TIMEOUT_MS;
+  while ((await rowError(page, run.id)) !== null && Date.now() < deadline) {
+    await page.waitForTimeout(100);
+  }
+  check((await rowError(page, run.id)) === null, 'its row no longer shows the error, live');
+  check(await neverReloaded(page), 'the Runs page never reloaded');
+
+  await page.goto(`${BASE}/runs/${run.id}`);
+  const step = page.locator('[data-testid="timeline-step"][data-step="direct"]');
+  await step.getByTestId('timeline-toggle').click();
+  await step.getByTestId('step-visit-list').locator('button').first().click();
+  const visitError = await step
+    .getByTestId('visit-error')
+    .textContent({ timeout: 5_000 })
+    .catch(() => null);
+  check(
+    visitError !== null && visitError.includes('Beat 2 · intent') && !visitError.includes('$.'),
+    `the run page keeps it on the failed visit, in words: ${visitError?.trim() ?? 'nothing'}`,
+  );
+  const failedLine = step.getByTestId('job-log-line').filter({ hasText: 'failed:' });
+  const logLine = await failedLine.textContent({ timeout: 5_000 }).catch(() => null);
+  check(
+    logLine !== null && logLine.includes('Beat 2 · intent') && !logLine.includes('$.'),
+    `its job log names the path in words: ${logLine?.trim() ?? 'nothing'}`,
+  );
+  await tallShot(page, 'run-page-failed-visit');
+  await api(`/runs/${run.id}/cancel`, (b) => b, { method: 'POST' });
 }
 
 const gateOf = (runId: number, gateId: GateId = 'research') =>
@@ -1676,6 +1780,7 @@ async function main(): Promise<number> {
     await newRunCheck(page);
     await runPageLiveCheck(page, runs);
     await runPageCapCheck(page, runs);
+    await runErrorCheck(page, runs);
     await researchGateCheck(page, runs);
     await beatSheetGateCheck(page, runs);
     await scenesGateCheck(page, runs);

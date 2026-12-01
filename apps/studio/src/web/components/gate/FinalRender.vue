@@ -3,6 +3,7 @@ import type { ExportDto, RunDetailDto } from '@explainer-studio/shared';
 import { computed } from 'vue';
 import { fileUrl } from '#web/http/files.ts';
 import { finalState, formatClock } from '#web/lib/draft-gate.ts';
+import { readableError } from '#web/lib/readable-error.ts';
 
 /**
  * After G4 is approved: the final render as it runs (its job's progress, from the page's event
@@ -43,7 +44,9 @@ const exported = computed(() => props.exports[0] ?? null);
       </div>
     </template>
     <p v-else-if="state.kind === 'failed'" class="text-sm text-problem" data-testid="final-failed">
-      The final render failed{{ state.error ? `: ${state.error.split('\n')[0]}` : '' }}.
+      The final render failed{{
+        state.error ? `: ${readableError(state.error, run.beatIds).split('\n')[0]}` : ''
+      }}.
     </p>
     <p v-else-if="state.kind === 'stopped'" class="text-sm text-ink-muted">
       The run stopped before the final finished.

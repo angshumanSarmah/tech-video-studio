@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue';
 import { useJobEvents } from '#web/composables/useJobEvents.ts';
 import { errorMessage } from '#web/http/client.ts';
 import { listRunLlmCalls } from '#web/http/runs.ts';
+import { readableError } from '#web/lib/readable-error.ts';
 import { formatUsd } from '#web/lib/run-list.ts';
 import { formatElapsed } from '#web/lib/run-page.ts';
 import LlmCallViewer from './LlmCallViewer.vue';
@@ -17,20 +18,25 @@ const props = defineProps<{
   jobId: number;
   /** Changes when the run's snapshot does: the call list is read again while the job runs. */
   refreshKey: number;
+  /** The run's plan beat ids: log lines name JSON paths in words with them. */
+  beatIds: readonly string[];
 }>();
 
 const stream = useJobEvents(() => props.jobId);
+const shown = (text: string) => readableError(text, props.beatIds);
 const log = computed(() =>
   stream.events.value.flatMap((e) =>
     e.type === 'log'
-      ? [{ id: e.id, at: e.createdAt, level: e.payload.level, text: e.payload.message }]
+      ? [{ id: e.id, at: e.createdAt, level: e.payload.level, text: shown(e.payload.message) }]
       : e.type === 'job_status'
         ? [
             {
               id: e.id,
               at: e.createdAt,
               level: e.payload.status === 'failed' ? 'error' : 'status',
-              text: e.payload.error ? `${e.payload.status}: ${e.payload.error}` : e.payload.status,
+              text: e.payload.error
+                ? `${e.payload.status}: ${shown(e.payload.error)}`
+                : e.payload.status,
             },
           ]
         : [],

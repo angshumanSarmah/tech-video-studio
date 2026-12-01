@@ -14,8 +14,9 @@ import {
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { Db } from '#core/db/client.ts';
-import { getRunSummary, listRuns } from '#core/db/repositories/runs.ts';
+import { getRunSummary, listRuns, type RunSummary } from '#core/db/repositories/runs.ts';
 import { costEstimate } from '#core/services/cost-estimate.ts';
+import { planBeatIds } from '#core/services/direction.ts';
 import { NotFoundError } from '#core/errors.ts';
 import { runLlmCallSummaries } from '#core/services/llm-call-view.ts';
 import { cancelRun, rerunRun, resumeRun } from '#core/services/run-control.ts';
@@ -27,26 +28,32 @@ import { validate } from '../validate.ts';
 const RunParamsSchema = z.object({ id: IdParamSchema });
 
 export function createRunsRoute(db: Db, dataDir: string, appSettings: () => RunSettingsSource) {
+  /** A run as lists show it: its plan's beat ids only when it has an error to label. */
+  const listedRun = (r: RunSummary): RunDto =>
+    toRunDto(r, r.lastError === null ? [] : planBeatIds(db, dataDir, r.id));
+  const runDto = (id: number) => listedRun(getRunSummary(db, id)!);
   return new Hono()
-    .get('/', (c) => c.json<RunListResponse>({ items: listRuns(db).map(toRunDto) }))
+    .get('/', (c) => c.json<RunListResponse>({ items: listRuns(db).map(listedRun) }))
     .get('/estimate', (c) => c.json<CostEstimateDto>(costEstimate(db)))
     .get('/:id', validate('param', RunParamsSchema), (c) => {
       const { id } = c.req.valid('param');
-      return c.json<RunDetailDto>(toRunDetailDto(getRunDetail(db, id)));
+      const detail = getRunDetail(db, id);
+      const beatIds = planBeatIds(db, dataDir, id);
+      return c.json<RunDetailDto>(toRunDetailDto(detail, beatIds, listedRun));
     })
     .post('/', validate('json', CreateRunRequestSchema), (c) => {
       const { run, warnings } = startRun(db, { ...c.req.valid('json'), app: appSettings() });
-      return c.json<CreateRunResponse>({ ...toRunDto(getRunSummary(db, run.id)!), warnings }, 201);
+      return c.json<CreateRunResponse>({ ...runDto(run.id), warnings }, 201);
     })
     .post('/:id/cancel', validate('param', RunParamsSchema), (c) => {
       const { id } = c.req.valid('param');
       cancelRun(db, id);
-      return c.json<RunDto>(toRunDto(getRunSummary(db, id)!));
+      return c.json<RunDto>(runDto(id));
     })
     .post('/:id/resume', validate('param', RunParamsSchema), (c) => {
       const { id } = c.req.valid('param');
       resumeRun(db, dataDir, id);
-      return c.json<RunDto>(toRunDto(getRunSummary(db, id)!));
+      return c.json<RunDto>(runDto(id));
     })
     .post(
       '/:id/rerun',
@@ -55,7 +62,7 @@ export function createRunsRoute(db: Db, dataDir: string, appSettings: () => RunS
       (c) => {
         const { id } = c.req.valid('param');
         rerunRun(db, dataDir, id, c.req.valid('json'));
-        return c.json<RunDto>(toRunDto(getRunSummary(db, id)!));
+        return c.json<RunDto>(runDto(id));
       },
     )
     .get('/:id/llm-calls', validate('param', RunParamsSchema), (c) => {
@@ -75,7 +82,7 @@ export function createRunsRoute(db: Db, dataDir: string, appSettings: () => RunS
           patch: settings,
           priceOf: (model) => appSettings().llm.prices[model],
         });
-        return c.json<RunDto>(toRunDto(getRunSummary(db, id)!));
+        return c.json<RunDto>(runDto(id));
       },
     );
 }
