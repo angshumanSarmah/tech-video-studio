@@ -80,6 +80,9 @@ async function streamTail(
 ): Promise<void> {
   let cursor = tail.afterId;
   let idleMs = 0;
+  // A byte at once: a proxy (Vite's in dev) holds the headers until the body starts, so a quiet
+  // stream would read as connecting until the first keep-alive.
+  await stream.write(': open\n\n');
   while (!stream.aborted) {
     const batch = listEventsSince(db, { ...tail.filter, afterId: cursor, limit: BATCH_SIZE });
     for (const event of batch) {

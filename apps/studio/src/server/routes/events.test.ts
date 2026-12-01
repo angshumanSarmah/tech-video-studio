@@ -86,6 +86,15 @@ describe('GET /api/events', () => {
     expect(messages[1]?.id).toBe(String(messages[1]?.data.id));
   });
 
+  it('opens with a comment before any event, so a proxy passes the headers on at once', async () => {
+    const { run } = startRun(s.db, { app: TEST_APP_SETTINGS, topicId, seriesId });
+    const res = await openStream(`?runId=${run.id}&after=${latestEventId(s.db)}`);
+    const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
+    const { value } = await reader.read();
+    await reader.cancel();
+    expect(value).toBe(': open\n\n');
+  });
+
   it('only streams the requested run', async () => {
     const { run: a } = startRun(s.db, { app: TEST_APP_SETTINGS, topicId, seriesId });
     const { run: b } = startRun(s.db, { app: TEST_APP_SETTINGS, topicId, seriesId });
