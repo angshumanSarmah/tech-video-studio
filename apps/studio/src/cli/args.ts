@@ -188,8 +188,23 @@ export type ReferencesCommand = { readonly kind: 'references' } & (
     }
 );
 
+/** `studio eval …`: the reliability eval batch (preflight, run, report). */
+export type EvalCommand = { readonly kind: 'eval' } & (
+  | { readonly action: 'preflight'; readonly file: string }
+  | { readonly action: 'run'; readonly file: string }
+  | {
+      readonly action: 'report';
+      /** A batch in the data dir; or `runs`, any runs (an ad-hoc report). */
+      readonly batchId?: string;
+      readonly runs?: readonly number[];
+      readonly out?: string;
+      readonly compare?: string;
+    }
+);
+
 export type Command =
   | { readonly kind: 'help' }
+  | EvalCommand
   | RunCommand
   | {
       readonly kind: 'gate';
@@ -277,6 +292,12 @@ export const USAGE = `Usage: pnpm studio <command> [options]
                           video's hook, ending and main patterns, then counts per kind.
   render <spec.json> [--draft|--final] [--series ai|system-design] [--dry-run <dir>]
         Render a saved spec (no LLM calls): the draft, or the final as well.
+  eval preflight <batch.json>     Check an eval batch can run unattended: API key, a data dir
+                                  of its own, a clean tree, the worker, TTS, every source.
+  eval run <batch.json>           Run the batch's topics one after another with every gate on
+                                  auto; run it again to resume. Use its own DATA_DIR.
+  eval report (<batch-id> | --runs <id,id…>) [--out <file.md>] [--compare <earlier.json>]
+        The reliability report (default docs/eval/<date>.md, with its JSON beside it).
 
 With a terminal, gates show a summary and ask what to do; without one, the CLI stops at a gate
 and prints the exact commands.`;
@@ -313,6 +334,8 @@ export function parseCommand(argv: readonly string[]): Command {
       return parseAssets(rest);
     case 'render':
       return parseRender(rest);
+    case 'eval':
+      return parseEval(rest);
     default:
       throw new UsageError(`Unknown command "${name}".`);
   }
@@ -870,6 +893,36 @@ function parseRender(args: readonly string[]): Command {
         ? 'system-design'
         : oneOf('--series', values.series, SERIES_TAGS, true),
     ...optional('dryRun', text(values['dry-run'])),
+  };
+}
+
+function parseEval(args: readonly string[]): EvalCommand {
+  const [action, ...rest] = args;
+  if (action === 'preflight' || action === 'run') {
+    const [file] = positionals(rest, 1, `eval ${action} <batch.json>`);
+    return { kind: 'eval', action, file: file! };
+  }
+  if (action !== 'report') {
+    throw new UsageError('Expected: eval preflight|run <batch.json>, or eval report <batch-id>.');
+  }
+  const { values, positionals: found } = parse(rest, {
+    runs: { type: 'string' },
+    out: { type: 'string' },
+    compare: { type: 'string' },
+  });
+  const runs = text(values.runs)
+    ?.split(',')
+    .map((id) => runIdOf(id.trim()));
+  if ((found.length === 1) === (runs !== undefined) || found.length > 1) {
+    throw new UsageError('Expected: eval report <batch-id>, or eval report --runs <id,id…>.');
+  }
+  return {
+    kind: 'eval',
+    action: 'report',
+    ...optional('batchId', found[0]),
+    ...optional('runs', runs),
+    ...optional('out', text(values.out)),
+    ...optional('compare', text(values.compare)),
   };
 }
 

@@ -25,27 +25,40 @@ export async function runCommand(ctx: CliContext, cmd: RunCommand): Promise<numb
   const seriesId = seriesIdOf(ctx, cmd.series);
   const sources = await readSources(ctx, cmd);
   return withWorker(ctx, cmd.dryRun, async () => {
-    const topic = createTopic(ctx.db, {
-      title: cmd.topic,
-      ...(cmd.angle ? { notes: cmd.angle } : {}),
-    });
-    for (const source of sources) {
-      if (source.kind === 'upload')
-        uploadSource(ctx.db, ctx.config.dataDir, topic.id, source.upload);
-      else addSource(ctx.db, ctx.config.dataDir, topic.id, source.request);
-    }
-    const { run, warnings } = startRun(ctx.db, {
-      topicId: topic.id,
-      seriesId,
-      settings: runSettings(cmd),
-      app: ctx.appSettings(),
-    });
-    ctx.io.out(
-      `Run ${run.id} started: "${cmd.topic}" (topic ${topic.id}, ${sources.length} sources).`,
-    );
-    for (const match of warnings) ctx.io.out(`Warning: ${topicMatchMessage(match)}`);
-    return driveRun(ctx, run.id, 0);
+    const runId = startTopicRun(ctx, cmd, seriesId, sources);
+    return driveRun(ctx, runId, 0);
   });
+}
+
+/**
+ * Creates the topic, its sources and the run (with its first job), and prints the run's
+ * close-topic warnings. Returns the run id; the caller follows it (`driveRun`).
+ */
+export function startTopicRun(
+  ctx: CliContext,
+  cmd: RunCommand,
+  seriesId: number,
+  sources: readonly ReadSource[],
+): number {
+  const topic = createTopic(ctx.db, {
+    title: cmd.topic,
+    ...(cmd.angle ? { notes: cmd.angle } : {}),
+  });
+  for (const source of sources) {
+    if (source.kind === 'upload') uploadSource(ctx.db, ctx.config.dataDir, topic.id, source.upload);
+    else addSource(ctx.db, ctx.config.dataDir, topic.id, source.request);
+  }
+  const { run, warnings } = startRun(ctx.db, {
+    topicId: topic.id,
+    seriesId,
+    settings: runSettings(cmd),
+    app: ctx.appSettings(),
+  });
+  ctx.io.out(
+    `Run ${run.id} started: "${cmd.topic}" (topic ${topic.id}, ${sources.length} sources).`,
+  );
+  for (const match of warnings) ctx.io.out(`Warning: ${topicMatchMessage(match)}`);
+  return run.id;
 }
 
 /** Pure: the run's overrides from the flags. */
@@ -75,11 +88,11 @@ export function seriesIdOf(ctx: CliContext, tag: SeriesTag): number {
   return series.id;
 }
 
-type ReadSource =
+export type ReadSource =
   | { readonly kind: 'upload'; readonly upload: Upload }
   | { readonly kind: 'request'; readonly request: AddSourceRequest };
 
-async function readSources(ctx: CliContext, cmd: RunCommand): Promise<ReadSource[]> {
+export async function readSources(ctx: CliContext, cmd: RunCommand): Promise<ReadSource[]> {
   const files = cmd.sources.map((source): ReadSource => {
     if (/^https?:\/\//i.test(source))
       return { kind: 'request', request: { kind: 'url', url: source } };

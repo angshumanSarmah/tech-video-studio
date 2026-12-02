@@ -1,5 +1,6 @@
 import { parseCommand, USAGE, UsageError } from './args.ts';
 import { assetsCommand } from './commands/assets.ts';
+import { evalCommand } from './commands/eval.ts';
 import { gateCommand } from './commands/gate.ts';
 import { renderCommand } from './commands/render.ts';
 import { resumeCommand } from './commands/resume.ts';
@@ -9,6 +10,7 @@ import { referencesCommand } from './commands/references.ts';
 import { rulesCommand } from './commands/rules.ts';
 import { usageCommand } from './commands/usage.ts';
 import { CliError, EXIT, type CliContext } from './context.ts';
+import { EvalBatchError } from '#core/eval/batch.ts';
 import { decisionErrorText, isDecisionError } from './session.ts';
 
 /**
@@ -43,13 +45,20 @@ export async function runCli(argv: readonly string[], ctx: CliContext): Promise<
         return await assetsCommand(ctx, cmd);
       case 'render':
         return await renderCommand(ctx, cmd);
+      case 'eval':
+        return await evalCommand(ctx, cmd);
     }
   } catch (error) {
     if (error instanceof UsageError) {
       ctx.io.err(`${error.message}\n\n${USAGE}`);
       return EXIT.usage;
     }
-    if (error instanceof CliError || isDecisionError(error) || isServiceError(error)) {
+    if (
+      error instanceof CliError ||
+      error instanceof EvalBatchError ||
+      isDecisionError(error) ||
+      isServiceError(error)
+    ) {
       ctx.io.err(decisionErrorText(error as Error));
       return EXIT.failed;
     }

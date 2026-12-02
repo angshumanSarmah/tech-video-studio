@@ -334,3 +334,35 @@ describe('withFields', () => {
     expect(await withFields(ctxOf(fakeIo([])), regenerate('focus'))).toBeNull();
   });
 });
+
+describe('parseCommand: eval', () => {
+  it('reads preflight, run and report', () => {
+    expect(parseCommand(['eval', 'preflight', 'eval/b.json'])).toEqual({
+      kind: 'eval',
+      action: 'preflight',
+      file: 'eval/b.json',
+    });
+    expect(parseCommand(['eval', 'run', 'eval/b.json'])).toMatchObject({ action: 'run' });
+    expect(
+      parseCommand(['eval', 'report', 'reliability-1', '--compare', 'docs/eval/a.json']),
+    ).toEqual({
+      kind: 'eval',
+      action: 'report',
+      batchId: 'reliability-1',
+      compare: 'docs/eval/a.json',
+    });
+    expect(parseCommand(['eval', 'report', '--runs', '1, 4', '--out', 'r.md'])).toEqual({
+      kind: 'eval',
+      action: 'report',
+      runs: [1, 4],
+      out: 'r.md',
+    });
+  });
+
+  it('refuses a report with both or neither of a batch and runs, and unknown actions', () => {
+    expect(() => parseCommand(['eval', 'report'])).toThrow(UsageError);
+    expect(() => parseCommand(['eval', 'report', 'b', '--runs', '1'])).toThrow(UsageError);
+    expect(() => parseCommand(['eval', 'start', 'b.json'])).toThrow(UsageError);
+    expect(() => parseCommand(['eval', 'run'])).toThrow(UsageError);
+  });
+});

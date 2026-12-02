@@ -41,6 +41,15 @@ export function insertLlmCall(db: Executor, input: NewLlmCall): LlmCallRow {
     .get();
 }
 
+/** What every call in the database cost, runs and run-less calls alike, in USD. */
+export function totalCostUsd(db: Executor): number {
+  const row = db
+    .select({ total: sql<number>`coalesce(sum(${llmCalls.costUsd}), 0)` })
+    .from(llmCalls)
+    .get();
+  return Number(row?.total ?? 0);
+}
+
 /** A run's calls in the order they were made. */
 export function listRunLlmCalls(db: Executor, runId: number): LlmCallRow[] {
   return db

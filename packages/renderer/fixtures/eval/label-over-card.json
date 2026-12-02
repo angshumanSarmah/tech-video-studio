@@ -1,0 +1,145 @@
+{
+  "tree": {
+    "beatId": "beat_btree",
+    "kind": "board",
+    "layoutMode": "hub_spoke",
+    "elements": [
+      {
+        "id": "btree_root",
+        "primitive": "node_card",
+        "props": {
+          "title": "ROOT",
+          "subtitle": "start of a search",
+          "icon": "layers",
+          "semantic": "concept"
+        },
+        "zone": "hub"
+      },
+      {
+        "id": "leaf_1",
+        "primitive": "node_card",
+        "props": {
+          "title": "LEAF",
+          "icon": "list",
+          "semantic": "neutral"
+        },
+        "zone": "spoke"
+      },
+      {
+        "id": "leaf_2",
+        "primitive": "node_card",
+        "props": {
+          "title": "LEAF",
+          "icon": "list",
+          "semantic": "neutral"
+        },
+        "zone": "spoke"
+      },
+      {
+        "id": "leaf_3",
+        "primitive": "node_card",
+        "props": {
+          "title": "LEAF",
+          "icon": "list",
+          "semantic": "neutral"
+        },
+        "zone": "spoke"
+      },
+      {
+        "id": "tag_balanced",
+        "primitive": "tag",
+        "props": {
+          "text": "Balanced tree",
+          "semantic": "concept",
+          "pin": {
+            "to": "btree_root",
+            "side": "top"
+          }
+        },
+        "zone": "aside"
+      },
+      {
+        "id": "tag_path",
+        "primitive": "tag",
+        "props": {
+          "text": "Root to leaf",
+          "semantic": "focus",
+          "pin": {
+            "to": "leaf_2",
+            "side": "top"
+          }
+        },
+        "zone": "aside"
+      },
+      {
+        "id": "stat_depth",
+        "primitive": "stat_card",
+        "props": {
+          "value": "4 levels",
+          "label": "Tree depth",
+          "source": "Example source",
+          "semantic": "focus"
+        },
+        "zone": "aside"
+      }
+    ],
+    "patterns": [],
+    "focus": ["btree_root"],
+    "transitionIn": "cut",
+    "continuesPrevious": false
+  },
+  "walk": {
+    "beatId": "beat_row_lookup",
+    "kind": "board",
+    "elements": [
+      {
+        "id": "tag_index_to_row",
+        "primitive": "tag",
+        "props": {
+          "text": "Index to row",
+          "semantic": "concept",
+          "pin": {
+            "to": "leaf_1",
+            "side": "bottom"
+          }
+        }
+      },
+      {
+        "id": "fetch_link",
+        "primitive": "connector",
+        "props": {
+          "from": "leaf_1",
+          "to": "book_row",
+          "label": "row address",
+          "heads": "end",
+          "semantic": "focus"
+        }
+      },
+      {
+        "id": "book_row",
+        "primitive": "item_icon",
+        "props": {
+          "asset": "book",
+          "caption": "One book row",
+          "semantic": "ok"
+        },
+        "zone": "spoke"
+      },
+      {
+        "id": "walk_link",
+        "primitive": "connector",
+        "props": {
+          "from": "leaf_1",
+          "to": "leaf_2",
+          "label": "next entry",
+          "heads": "end",
+          "semantic": "focus"
+        }
+      }
+    ],
+    "patterns": [],
+    "focus": ["leaf_1"],
+    "transitionIn": "cut",
+    "continuesPrevious": true
+  }
+}

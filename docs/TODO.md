@@ -14,7 +14,14 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
       `beat_index_intro` and `beat_ending` (one centred group) only 58%, leaving ~210 px empty
       above the captions. So the empty-looking lower third is mostly the reserved bands, not
       unused board space; a change would have to move the subtitle band or the headline, or
-      let sparse boards grow, not re-centre them.
+      let sparse boards grow, not re-centre them. `studio eval report` now measures it per beat
+      (`boardFill`).
+- [ ] **Eval — Connector label is centred on its box, not on its path's middle.** `Connector.tsx`
+      draws the label across the connector's whole box (`left: 0; right: 0`, centred), only its
+      height taken from the path's middle. On an L or Z route the box centre is off the line, which
+      may be how run 4's "next entry" landed on a leaf card (`labelOverlaps` reproduces it on the
+      v5 boards). The layout has no `textRects` for it, so no `text_covered` fires. Decide after
+      the eval batch shows how often it happens.
 - [x] **Found in U8 — Main term is a whole clause.** Fixed: `topicSubjectOf` prefers a
       glossary term in the title, else cuts before the main verb (≤ 3 words), else the advisory
       `topic_term_unclear`. `topicSubject` strips only question and

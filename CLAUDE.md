@@ -1818,6 +1818,63 @@ pbpaste | pnpm studio run "Consistent hashing" --series system-design --text "Te
   dry run next to a live one. `args.test.ts`, `rerun.test.ts`, `runtime.test.ts` (standby
   takeover).
 
+## Reliability eval (`studio eval`)
+
+A batch of topics run one after another, unattended, with every gate on auto and default
+settings, to measure how often the pipeline finishes a correct video alone and which defects
+recur. Measuring only: no prompt or pipeline change during a batch.
+
+```sh
+DATA_DIR=data/eval/reliability-1 pnpm studio eval preflight apps/studio/eval/reliability-1.json
+caffeinate -i env DATA_DIR=data/eval/reliability-1 pnpm studio eval run apps/studio/eval/reliability-1.json
+DATA_DIR=data/eval/reliability-1 pnpm studio eval report reliability-1 [--compare docs/eval/<earlier>.json]
+```
+
+- **Batch file** (`apps/studio/eval/<id>.json`, `EvalBatchSchema` in `#core/eval/batch.ts`):
+  id, `costLimitUsd`, topics (title, angle, series, 1-5 http(s) sources).
+- **Its own data dir**, always: an eval export would otherwise become channel memory (the
+  Director's recent videos, `topic_similar` for real topics), and a fresh dir makes batches
+  comparable. The preflight refuses a data dir holding runs not in the batch's manifest.
+- **`eval preflight`** (`#worker/eval/preflight.ts`): API key, the data dir, a clean git tree
+  (modified or staged tracked files; untracked ignored), no other worker on the data dir,
+  `pnpm tts:doctor`, and every source fetched and extracted through `ingestSource` into a
+  scratch dir (refused, empty or thin fails; per topic the sources' tokens against the
+  Researcher's budget).
+- **`eval run`** (`cli/commands/eval.ts`): the preflight, then per topic `startTopicRun` +
+  `driveRun` (exactly `studio run --auto --auto-final`, no terminal, so a gate that waits stops
+  the run and the batch moves on), each run's output also in `<DATA_DIR>/eval/<id>/run-NN.log`.
+  The manifest (`eval/<id>/manifest.json`: git HEAD, prompt versions, per topic run id, start,
+  end and how it stopped) is written as each run starts and ends, so running the same command
+  again resumes: a stopped topic is skipped, one being followed is followed again. A failed run
+  stays failed. Before each run it stops the batch when HEAD moved or tracked files changed,
+  when the batch's spend plus one run's cap would pass `costLimitUsd` (`spendAllows`), or after
+  two runs in a row failed on the provider or network (`outageStreak`). At the end it runs the
+  queued run-less jobs (asset drafts) so their cost counts.
+- **`eval report`** (`<batch-id>`, or `--runs a,b` for any runs): `collectVideoFacts`
+  (`#core/eval/collect.ts`, read only: runs and parts, events, jobs, `llm_calls`, curate /
+  generate / repair step outputs, gate warnings, the latest spec) → `videoMetrics` /
+  `batchTotals` (`metrics.ts`, pure) → `renderReport` (`report.ts`, pure). Written to
+  `docs/eval/<date>.md` (`-2`, `-3` on the same day) with the report JSON beside it; `--compare`
+  reads an earlier JSON's totals (`EvalReportFileSchema`). The report ends with the command that
+  opens the UI on the eval data dir. Measured: finished and finished with no stop that needed a
+  person (a gate that waited, with its blocking lines; a pause; a failure); check retries by
+  agent and the codes behind them, calls that gave up, the Curator's rounds and repairs, the
+  Generator's post-pass; final findings by code and severity; the U8 items; variety codes;
+  cost per role (run-less calls counted with the video running then); job time per type;
+  export length against target and range.
+- **U8 checks** (renderer `catalog/eval-probes.ts`, pure, report only: nothing in the pipeline
+  reads them), on the run's latest spec at each beat's key frame: `labelOverlaps` (a connector's
+  label, placed as `Connector.tsx` draws it, or a pinned element over a present solid other than
+  its host, past `LABEL_OVERLAP_MIN_SHARE`), `boardTexts` (Generator texts that name a slot,
+  `standIn` from `STAND_IN_MIN_TEXTS`, and whether any names the running example),
+  `thinContinuingBeats` (continuing beats that only add pinned elements) and `boardFill`
+  (content height under the camera over the board frame and the canvas). Tests: U8 run 4's v5
+  boards (`fixtures/eval/label-over-card.json`, boards only) and the golden fixtures (no
+  overlap).
+- **Tests:** `core/eval/*.test.ts`, `worker/eval/preflight.test.ts`, `cli/args.test.ts`, and
+  `acceptance/eval-report.test.ts` (the tokenizer to its export and a run stopped at gate 1,
+  reported from the DB).
+
 ## Web app
 
 Vue 3 SPA in `src/web`: Vue Router, Pinia, Tailwind v4. Vite serves it in dev and proxies `/api`.
