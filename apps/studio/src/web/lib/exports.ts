@@ -28,3 +28,16 @@ export function exportedAt(iso: string, locale?: string): string {
     minute: '2-digit',
   });
 }
+
+/**
+ * WebVTT from an SRT, for the player's subtitles track (a `<track>` reads only WebVTT): the
+ * header, and each cue timing's decimal comma as a point. Cue numbers stay (WebVTT reads them as
+ * cue ids); the text is kept as written.
+ */
+export function srtToVtt(srt: string): string {
+  const body = srt
+    .replace(/^\uFEFF/, '')
+    .replace(/\r\n?/g, '\n')
+    .replace(/^(\d{2}:\d{2}:\d{2}),(\d{3}) --> (\d{2}:\d{2}:\d{2}),(\d{3})/gm, '$1.$2 --> $3.$4');
+  return `WEBVTT\n\n${body.trimStart()}`;
+}

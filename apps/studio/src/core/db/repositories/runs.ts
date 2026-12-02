@@ -210,6 +210,8 @@ export type RunSummary = Run & {
   readonly seriesLabel: string;
   readonly seriesAccent: string;
   readonly costUsd: number;
+  /** The run's export (its finished video), else null: one row per run, refreshed on rerun. */
+  readonly exportId: number | null;
 };
 
 /**
@@ -238,6 +240,17 @@ function costOf(db: Executor) {
   return sql<number>`(${spent})`;
 }
 
+/** The run's newest export, as a correlated subquery (see `lastErrorOf`). */
+function exportOf(db: Executor) {
+  const newest = db
+    .select({ id: exports.id })
+    .from(exports)
+    .where(eq(exports.runId, runs.id))
+    .orderBy(desc(exports.id))
+    .limit(1);
+  return sql<number | null>`(${newest})`;
+}
+
 function selectSummaries(db: Executor) {
   return db
     .select({
@@ -248,6 +261,7 @@ function selectSummaries(db: Executor) {
       seriesLabel: series.label,
       seriesAccent: series.accentColour,
       costUsd: costOf(db),
+      exportId: exportOf(db),
     })
     .from(runs)
     .innerJoin(topics, eq(topics.id, runs.topicId))
@@ -257,7 +271,16 @@ function selectSummaries(db: Executor) {
 type SummaryRow = RunRow & Omit<RunSummary, keyof Run>;
 
 function toRunSummary(row: SummaryRow): RunSummary {
-  const { lastError, topicTitle, seriesName, seriesLabel, seriesAccent, costUsd, ...run } = row;
+  const {
+    lastError,
+    topicTitle,
+    seriesName,
+    seriesLabel,
+    seriesAccent,
+    costUsd,
+    exportId,
+    ...run
+  } = row;
   return {
     ...toRun(run),
     lastError,
@@ -266,6 +289,7 @@ function toRunSummary(row: SummaryRow): RunSummary {
     seriesLabel,
     seriesAccent,
     costUsd: Number(costUsd),
+    exportId: exportId === null ? null : Number(exportId),
   };
 }
 

@@ -1,4 +1,4 @@
-import { ExportListResponseSchema } from '@explainer-studio/shared';
+import { ExportListResponseSchema, RunListResponseSchema } from '@explainer-studio/shared';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -101,5 +101,19 @@ describe('GET /api/exports', () => {
     }
     const poster = await s.app.request(`/api/files/exports/${runId}/how-tokenizers-work.png`);
     expect(poster.headers.get('content-type')).toBe('image/png');
+  });
+
+  it("names each run's export on the runs list, none on a run without one", async () => {
+    const first = exported('How tokenizers work', 'how-tokenizers-work');
+    const bare = createRun(s.db, {
+      app: TEST_APP_SETTINGS,
+      topicId: createTopic(s.db, { title: 'How caches work' }).id,
+      seriesId: seriesId('ai'),
+    }).id;
+    const [item] = await list();
+    const res = await s.app.request('/api/runs');
+    const runs = RunListResponseSchema.parse(await res.json()).items;
+    expect(runs.find((r) => r.id === first)?.exportId).toBe(item!.id);
+    expect(runs.find((r) => r.id === bare)?.exportId).toBeNull();
   });
 });

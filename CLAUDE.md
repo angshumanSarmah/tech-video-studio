@@ -1681,8 +1681,9 @@ an `ETag` (size, mtime) with `no-cache` gives 304s; `nosniff` and a sandboxing C
 `?download=1` sends it as an attachment. **`GET /api/worker`** (`workerStatus`,
 `#core/services/worker-status.ts`): the lock read as the next worker would judge it (`running`,
 `stale`, `none`), its holder and the queued job count. **Runs** (`RunDtoSchema`) carry
-`topicTitle`, `series` (name, label, accent), `pipelineStep`, `waitingGate`, `parentRunId`, `part`
-and the run's own `costUsd` (`RunSummary`, one query with joins and correlated subqueries).
+`topicTitle`, `series` (name, label, accent), `pipelineStep`, `waitingGate`, `parentRunId`, `part`,
+the run's own `costUsd` and `exportId` (its export, else null: a multi-part parent has none)
+(`RunSummary`, one query with joins and correlated subqueries).
 `lastError` is the newest failed job's error **only while the run is failed** (resumed or rerun
 past it, null; the timeline keeps it on the failed attempt); `beatIds` are the run's plan beat
 ids (`planBeatIds`, `#core/services/direction.ts`), on a run's detail always and in lists only
@@ -2039,7 +2040,11 @@ src/web/
 - **Exports** (`ExportsView`, `/exports`, U6; `lib/exports.ts`): every export newest first, live
   (`{ all: true }`), each with its poster, title (the video's, else the topic's), series, part,
   length and cost, Download MP4 / SRT (`?download=1`), Copy title, and its run; `#export-<id>`
-  (G4's link) scrolls to it and marks it.
+  (G4's link) scrolls to it and marks it. Its poster opens `ExportPlayer` (an overlay: the MP4
+  from the file route, so it seeks; the SRT fetched and turned into a WebVTT blob, `srtToVtt`,
+  since a `<track>` reads only WebVTT; Esc or a click outside the video closes it). A run with
+  an `exportId` has `WatchExport` (Watch) beside its Runs row (outside the row's link) and on
+  its run page: it reads `GET /api/exports?runId=` and opens the same player in place.
 - **Settings** (`SettingsView`, `/settings`, U7; `lib/settings-view.ts`, `components/settings/`):
   the API key's status and where to change it (no input), then the settings as one draft saved
   whole: `settingGroups` lists the fields (video defaults, narration with Test voice, models,
@@ -2105,7 +2110,11 @@ src/web/
   too-long series label refused with its room on the page; Test voice plays the worker's
   sample, Chrome started with autoplay allowed; a save naming a key refused with nothing
   changed; settings and series put back after), and checks the local-only refusals over the
-  real socket; exit 1 on a failed check. Its worker
+  real socket, and before Settings the export player (`playerCheck`, on an exported run:
+  Exports' poster plays the MP4 from the file route, its metadata and the SRT's cues load on a
+  showing track, a seek lands, Esc closes it; Watch on Runs opens the same video in place and a
+  click outside closes it; code run in the page has no named inner functions, which tsx wraps
+  in an `__name` the page lacks); exit 1 on a failed check. Its worker
   replays its own recordings (`<scratch>/dry-run/screens/`: the Researcher's and the Director's
   once per call the script causes, the Scriptwriter's and the Analyst's once (`RESEARCH_REPLAYS`, `DIRECTOR_REPLAYS`: raise them with a new
   check that causes calls), since a dry-run worker replays each recorded answer once).

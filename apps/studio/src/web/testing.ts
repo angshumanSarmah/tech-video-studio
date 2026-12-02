@@ -114,6 +114,7 @@ export function makeRun(overrides: Partial<RunDto> = {}): RunDto {
     parentRunId: null,
     part: null,
     costUsd: 0,
+    exportId: null,
     settings: {
       autoApprove: { research: false, beat_sheet: false, scenes: false, draft: false },
     },

@@ -2,6 +2,7 @@
 import type { ExportDto } from '@explainer-studio/shared';
 import { nextTick, onMounted, ref, shallowRef } from 'vue';
 import { useRoute } from 'vue-router';
+import ExportPlayer from '#web/components/ExportPlayer.vue';
 import PageHeader from '#web/components/PageHeader.vue';
 import { useLiveRefresh } from '#web/composables/useLiveRefresh.ts';
 import { errorMessage } from '#web/http/client.ts';
@@ -12,14 +13,15 @@ import { exportedAt, exportFacts, uploadTitle } from '#web/lib/exports.ts';
 /**
  * Finished videos (P1D.9, Phase 1D U6), newest first: each with its poster, title, series, part,
  * length and cost, the MP4 and SRT to download (served as the files are on disk), its title to
- * copy for the upload, and its run. Live: a final that ends adds its row. `#export-<id>` (G4's
- * link) scrolls to that video and marks it.
+ * copy for the upload, and its run. Its poster plays it in `ExportPlayer`. Live: a final that
+ * ends adds its row. `#export-<id>` (G4's link) scrolls to that video and marks it.
  */
 const route = useRoute();
 const items = shallowRef<readonly ExportDto[]>([]);
 const loaded = ref(false);
 const error = ref<string | null>(null);
 const copied = ref<number | null>(null);
+const playing = shallowRef<ExportDto | null>(null);
 
 async function load() {
   try {
@@ -79,18 +81,30 @@ async function copyTitle(e: ExportDto) {
         data-testid="export-row"
         :data-run-id="e.runId"
       >
-        <img
-          v-if="e.thumbnailPath"
-          :src="fileUrl(e.thumbnailPath, { version: e.createdAt })"
-          :alt="`Poster of ${uploadTitle(e)}`"
-          class="aspect-[9/16] w-24 shrink-0 rounded-sm border border-line bg-canvas object-contain"
-          data-testid="export-thumbnail"
-        />
-        <span
-          v-else
-          class="flex aspect-[9/16] w-24 shrink-0 items-center justify-center rounded-sm border border-dashed border-line text-center text-[10px] text-ink-faint"
-          >no poster</span
+        <button
+          type="button"
+          class="group relative w-24 shrink-0 cursor-pointer"
+          :aria-label="`Play ${uploadTitle(e)}`"
+          data-testid="export-play"
+          @click="playing = e"
         >
+          <img
+            v-if="e.thumbnailPath"
+            :src="fileUrl(e.thumbnailPath, { version: e.createdAt })"
+            :alt="`Poster of ${uploadTitle(e)}`"
+            class="aspect-[9/16] w-full rounded-sm border border-line bg-canvas object-contain group-hover:border-concept/70"
+            data-testid="export-thumbnail"
+          />
+          <span
+            v-else
+            class="flex aspect-[9/16] w-full items-center justify-center rounded-sm border border-dashed border-line text-center text-[10px] text-ink-faint group-hover:border-concept/70"
+            >no poster</span
+          >
+          <span
+            class="label-mono absolute inset-x-0 bottom-1 text-center text-concept opacity-80 group-hover:opacity-100"
+            >▶ Play</span
+          >
+        </button>
         <div class="min-w-0 flex-1 space-y-1.5">
           <p class="label-mono" :style="{ color: e.series.accentColour }">{{ e.series.label }}</p>
           <h2 class="text-lg font-semibold text-ink" data-testid="export-title">
@@ -129,5 +143,6 @@ async function copyTitle(e: ExportDto) {
         </div>
       </li>
     </ul>
+    <ExportPlayer v-if="playing" :item="playing" @close="playing = null" />
   </div>
 </template>

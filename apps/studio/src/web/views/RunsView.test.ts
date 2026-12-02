@@ -8,6 +8,7 @@ import {
   FakeEventSource,
   installFakeEventSource,
   makeEvent,
+  makeExport,
   makeRun,
   stubFetch,
 } from '#web/testing.ts';
@@ -130,5 +131,40 @@ describe('RunsView', () => {
     expect(rowOf(wrapper, 6).get('[data-testid="run-status"]').text()).toBe('cancelled');
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(wrapper.find('[data-testid="section-finished"]').exists()).toBe(true);
+  });
+
+  it('has Watch only on runs with an export, opening the player without leaving the list', async () => {
+    stubFetch({
+      'GET /api/runs': {
+        items: [
+          makeRun({ id: 1, status: 'done', exportId: 5 }),
+          makeRun({ id: 2, status: 'running' }),
+        ],
+      },
+      'GET /api/exports?runId=1': { items: [makeExport()] },
+      'GET /api/files/exports/1/how-an-example-cache-works.srt': () => new Response(''),
+    });
+    vi.stubGlobal('URL', { ...URL, createObjectURL: () => 'blob:x', revokeObjectURL: vi.fn() });
+    const router = createAppRouter(createMemoryHistory());
+    await router.push('/');
+    const wrapper = mount(RunsView, {
+      global: { plugins: [createPinia(), router] },
+      attachTo: document.body,
+    });
+    await flushPromises();
+    expect(
+      wrapper.findAll('[data-testid="watch-export"]').map((w) => w.attributes('data-run-id')),
+    ).toEqual(['1']);
+    await wrapper.get('[data-testid="watch-export"]').trigger('click');
+    await flushPromises();
+    const video = document.querySelector('[data-testid="export-video"]');
+    expect(video?.getAttribute('src')).toContain(
+      '/api/files/exports/1/how-an-example-cache-works.mp4',
+    );
+    expect(router.currentRoute.value.name).toBe('runs');
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await flushPromises();
+    expect(document.querySelector('[data-testid="export-player"]')).toBeNull();
+    wrapper.unmount();
   });
 });

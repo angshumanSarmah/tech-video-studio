@@ -83,6 +83,9 @@ import {
  *   ETags the same) and the player loads the new draft; Approve final is followed to the export;
  *   Exports shows it with its poster, and its MP4 and SRT download byte for byte; then the run
  *   goes back to G4 so the seed serves the next run of this script;
+ * - the export player: `playerCheck`, on an exported run: its poster on Exports plays it (metadata
+ *   loaded, the SRT's cues on a showing subtitles track, a seek that lands), Esc closes it; Watch
+ *   on Runs opens the same player in place, a click outside closes it;
  * - the local-only check over the real socket: a rebound Host, a foreign Origin (SSE) and a
  *   file outside the served folders are refused.
  * Exits 1 when a check fails.
@@ -1615,6 +1618,121 @@ async function draftGateCheck(page: Page, runs: readonly RunDto[]): Promise<void
   check(back, `run ${run.id} waits at G4 again for the next ui:screens`);
 }
 
+/** Where the player seeks to, as a share of the video's length. */
+const SEEK_SHARE = 0.6;
+
+interface PlayerState {
+  readonly src: string;
+  readonly duration: number;
+  readonly cues: number;
+  readonly showing: boolean;
+}
+
+/** The open player's video as it is now (no named functions inside: tsx would wrap them). */
+const readPlayer = (page: Page) =>
+  page.getByTestId('export-video').evaluate((el): PlayerState => {
+    const video = el as HTMLVideoElement;
+    const track = video.textTracks[0];
+    return {
+      src: video.currentSrc,
+      duration: Number.isFinite(video.duration) ? video.duration : 0,
+      cues: track?.cues?.length ?? 0,
+      showing: track?.mode === 'showing',
+    };
+  });
+
+/** The open player's video once its metadata and subtitle cues have loaded (or 20 s passed). */
+async function playerState(page: Page): Promise<PlayerState> {
+  const deadline = Date.now() + 20_000;
+  let state = await readPlayer(page);
+  while (!(state.duration > 0 && state.cues > 0) && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    state = await readPlayer(page);
+  }
+  return state;
+}
+
+/** Seeks the open player to `share` of its length; where it landed, once a frame is there. */
+async function seekPlayer(page: Page, share: number): Promise<{ target: number; at: number }> {
+  return page.getByTestId('export-video').evaluate(
+    (el, s) =>
+      new Promise<{ target: number; at: number }>((done) => {
+        const video = el as HTMLVideoElement;
+        video.pause();
+        const target = video.duration * s;
+        const timer = setTimeout(() => done({ target, at: -1 }), 10_000);
+        video.addEventListener(
+          'seeked',
+          () => {
+            clearTimeout(timer);
+            done({ target, at: video.readyState >= 2 ? video.currentTime : -1 });
+          },
+          { once: true },
+        );
+        video.currentTime = target;
+      }),
+    share,
+  );
+}
+
+const detached = (page: Page, testId: string) =>
+  page
+    .getByTestId(testId)
+    .waitFor({ state: 'detached', timeout: 5_000 })
+    .then(() => true)
+    .catch(() => false);
+
+/**
+ * The export player on an exported run: Exports' poster opens it with the MP4 from the file
+ * route, the SRT's cues on a showing subtitles track and a seek that lands; Esc closes it. Watch
+ * on Runs opens the same video in place, and a click outside it closes it.
+ */
+async function playerCheck(page: Page): Promise<void> {
+  console.log('Export player:');
+  const run = (await listRuns()).find((r) => r.exportId !== null);
+  const [item] = run
+    ? await api(`/exports?runId=${run.id}`, (b) => ExportListResponseSchema.parse(b).items)
+    : [];
+  check(run !== undefined && item !== undefined, `an exported run to play (${run?.id ?? 'none'})`);
+  if (!run || !item) return;
+
+  await page.goto(`${BASE}/exports`);
+  await page
+    .locator(`[data-testid="export-row"][data-run-id="${run.id}"]`)
+    .getByTestId('export-play')
+    .click();
+  await page.getByTestId('export-player').waitFor({ timeout: 5_000 });
+  const state = await playerState(page);
+  check(
+    state.src !== '' && new URL(state.src).pathname === `/api/files/${item.mp4Path}`,
+    `the poster plays ${item.mp4Path} from the file route`,
+  );
+  check(
+    state.duration > 0 && Math.abs(state.duration - item.durationSec) < 1,
+    `its metadata loads (${state.duration.toFixed(1)} s; exported ${item.durationSec} s)`,
+  );
+  check(state.cues > 0 && state.showing, `its SRT shows as subtitles (${state.cues} cues)`);
+  const seek = await seekPlayer(page, SEEK_SHARE);
+  check(
+    seek.at >= 0 && Math.abs(seek.at - seek.target) < 0.5,
+    `a seek to ${seek.target.toFixed(1)} s lands at ${seek.at.toFixed(1)} s`,
+  );
+  await shot(page, 'export-player', false);
+  await page.keyboard.press('Escape');
+  check(await detached(page, 'export-player'), 'Esc closes the player');
+
+  await page.goto(`${BASE}/runs`);
+  await page.locator(`[data-testid="watch-export"][data-run-id="${run.id}"]`).click();
+  await page.getByTestId('export-player').waitFor({ timeout: 5_000 });
+  const fromRuns = await playerState(page);
+  check(
+    fromRuns.src === state.src && fromRuns.duration > 0 && new URL(page.url()).pathname === '/runs',
+    'Watch on Runs opens the same video in place',
+  );
+  await page.mouse.click(8, 8);
+  check(await detached(page, 'export-player'), 'a click outside the video closes it');
+}
+
 const SETTINGS_LONG_LABEL = 'DISTRIBUTED SYSTEMS AND DATABASES';
 const SETTINGS_PACE = '2.8';
 
@@ -1786,6 +1904,7 @@ async function main(): Promise<number> {
     await scenesGateCheck(page, runs);
     await missingAssetsCheck(page, runs);
     await draftGateCheck(page, runs);
+    await playerCheck(page);
     await settingsCheck(page, runs);
     await localOnlyCheck();
   } finally {

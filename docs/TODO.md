@@ -559,3 +559,10 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
 - [ ] **One system: numbers stated but not cited.** `mixed_system_numbers` reads the ids a beat
       cites; an intent that states another source's number without citing its id escapes it.
       Map intent values to research numbers (`researchNumberOf`) and check their sources too.
+- [ ] **ui:screens: flaky waits and a seed that goes stale.** On a fresh seed the same code
+      passed and then failed G3's narration edit ("came back on scenes version 0": the wait for
+      the re-timed version timed out), the missing-assets panel after it, and G4's b6 regenerate
+      (no clip re-rendered in time). Find what those waits race. Separately, any renderer source
+      change after `ui:seed` changes `rendererSourceHash`, so every still redraws and the ETag
+      checks fail; a seed is also single-use for the one-shot replays (the hand-drafted icon
+      becomes `phrasebook_2`). ui:screens could refuse a stale or used seed up front.

@@ -110,6 +110,7 @@ describe('getRunDetail', () => {
         seriesLabel: seriesRow.label,
         seriesAccent: seriesRow.accentColour,
         costUsd: 0,
+        exportId: null,
       },
       lastEventId: last.id,
     });

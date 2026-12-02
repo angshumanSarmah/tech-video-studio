@@ -72,4 +72,47 @@ describe('ExportsView', () => {
     stream.emit(makeEvent('job_status', { status: 'done' }, { runId: 1, jobId: 9 }));
     await vi.waitFor(() => expect(wrapper.findAll('[data-testid="export-row"]')).toHaveLength(1));
   });
+
+  it('plays a video from its poster with its SRT as WebVTT subtitles; Esc and outside close it', async () => {
+    const srt = '1\n00:00:00,000 --> 00:00:01,250\nA cache\n';
+    stubFetch({
+      'GET /api/worker': WORKER,
+      'GET /api/exports': { items: [makeExport()] },
+      'GET /api/files/exports/1/how-an-example-cache-works.srt': () => new Response(srt),
+    });
+    const blobs: Blob[] = [];
+    vi.stubGlobal('URL', {
+      ...URL,
+      createObjectURL: (blob: Blob) => (blobs.push(blob), 'blob:subtitles'),
+      revokeObjectURL: vi.fn(),
+    });
+    const wrapper = await mountExports();
+    await wrapper.get('[data-testid="export-play"]').trigger('click');
+    await flushPromises();
+    const player = () => document.querySelector('[data-testid="export-player"]');
+    const video = document.querySelector<HTMLVideoElement>('[data-testid="export-video"]')!;
+    expect(video.getAttribute('src')).toBe(
+      '/api/files/exports/1/how-an-example-cache-works.mp4?v=2026-11-18T11%3A00%3A00.000Z',
+    );
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-testid="export-subtitles"]')?.getAttribute('src')).toBe(
+        'blob:subtitles',
+      ),
+    );
+    expect(await blobs[0]!.text()).toBe('WEBVTT\n\n1\n00:00:00.000 --> 00:00:01.250\nA cache\n');
+
+    video.click();
+    await flushPromises();
+    expect(player()).not.toBeNull();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await flushPromises();
+    expect(player()).toBeNull();
+
+    await wrapper.get('[data-testid="export-play"]').trigger('click');
+    await flushPromises();
+    (player() as HTMLElement).click();
+    await flushPromises();
+    expect(player()).toBeNull();
+    wrapper.unmount();
+  });
 });

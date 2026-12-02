@@ -60,6 +60,7 @@ export function toRunDto(r: RunSummary, beatIds: readonly string[]): RunDto {
         ? { index: r.partIndex, count: r.partCount }
         : null,
     costUsd: r.costUsd,
+    exportId: r.exportId,
     settings: r.settings,
     lastError: r.lastError,
     beatIds: [...beatIds],

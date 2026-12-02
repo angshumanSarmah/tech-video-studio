@@ -45,6 +45,11 @@ export const RunDtoSchema = z.object({
   part: PartRefSchema.nullable(),
   /** What this run's own LLM calls cost (a parent's parts count on their own rows). */
   costUsd: z.number().nonnegative(),
+  /**
+   * The run's finished video (`GET /api/exports?runId=`), else null. A multi-part video's parent
+   * has none: each part exports its own. Kept when the run is sent back past its final.
+   */
+  exportId: z.number().int().nullable(),
   settings: RunSettingsSchema,
   /**
    * Why the run failed (its newest failed job's error) while it is failed, else null: a run

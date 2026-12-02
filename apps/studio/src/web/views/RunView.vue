@@ -18,6 +18,7 @@ import RunSettingsPanel from '#web/components/RunSettingsPanel.vue';
 import RunTimeline from '#web/components/RunTimeline.vue';
 import SimilarTopics from '#web/components/SimilarTopics.vue';
 import StatusBadge from '#web/components/StatusBadge.vue';
+import WatchExport from '#web/components/WatchExport.vue';
 import { useLiveRefresh } from '#web/composables/useLiveRefresh.ts';
 import { errorMessage } from '#web/http/client.ts';
 import type { EventStreamFilter } from '#web/http/events.ts';
@@ -115,6 +116,7 @@ watch(run, () => (now.value = Date.now()));
           {{ runActivity(run) }}
         </span>
         <span class="font-mono text-sm text-ink-muted">{{ formatUsd(run.costUsd) }}</span>
+        <WatchExport v-if="run.exportId !== null" :run-id="run.id" />
         <span class="label-mono ml-auto text-ink-faint" data-testid="stream-state">
           live: {{ live.state.value }}
         </span>
