@@ -1,8 +1,10 @@
 import { rankAssets, withAssetSwapped } from '@explainer-studio/renderer/catalog';
 import {
+  BulkApproveRequestSchema,
   GateDecisionRequestSchema,
   ResolveMissingAssetRequestSchema,
   toJsonPath,
+  type BulkApproveResponse,
   type MissingAssetDto,
   type MissingAssetRequest,
   type ResolveMissingAssetResponse,
@@ -18,7 +20,7 @@ import { getRun, setStepRequests, type Run } from '../db/repositories/runs.ts';
 import { requireRun } from '../orchestrator/snapshot.ts';
 import { getLatestSpecVersion } from '../db/repositories/spec-versions.ts';
 import { runs } from '../db/schema.ts';
-import { ConflictError, InvalidEditError } from '../errors.ts';
+import { ConflictError, InvalidEditError, NotFoundError } from '../errors.ts';
 import {
   activeDraftJob,
   approveDraft,
@@ -64,14 +66,14 @@ function requestsOf(spec: VideoSpec): Map<string, MissingAssetRequest> {
   return byId;
 }
 
-interface RunSpec {
+export interface RunSpec {
   readonly gate: SpecGate | null;
   readonly specVersionId: number | null;
   readonly spec: VideoSpec | null;
 }
 
 /** What the run's missing assets are read from: its waiting gate's subject, else its latest spec. */
-function runSpec(db: Executor, dataDir: string, run: Run): RunSpec {
+export function runSpec(db: Executor, dataDir: string, run: Run): RunSpec {
   const gate = waitingSpecGate(run);
   const specVersionId = gate
     ? (currentSubject(db, dataDir, run, gate)?.specVersionId ?? null)
@@ -149,6 +151,47 @@ export function approveDraftAndRefresh(
     const row = approveDraft(tx, dataDir, id, input);
     return { row, refreshed: refreshWaitingRuns(tx, dataDir, id) };
   });
+}
+
+/**
+ * Approves several drafts (Phase 1D U9, the Assets page's bulk approve), one variant each, in one
+ * transaction but each in its own savepoint: a draft that cannot be approved (being drawn, a
+ * variant the sanitizer refused, taken aliases, gone) is rolled back alone and reported with the
+ * reason, and the others go through. Runs waiting at gate 3 or 4 on any approved id render again.
+ */
+export function bulkApproveDrafts(db: Db, dataDir: string, input: unknown): BulkApproveResponse {
+  const parsed = BulkApproveRequestSchema.safeParse(input);
+  if (!parsed.success) {
+    throw new InvalidEditError(
+      'The drafts cannot be approved: the request is not valid.',
+      parsed.error.issues.map((i) => ({ path: toJsonPath(i.path), message: i.message })),
+    );
+  }
+  const { items, note } = parsed.data;
+  return db.transaction((tx) => {
+    const result: BulkApproveResponse = { approved: [], failed: [], refreshed: [] };
+    for (const { id, variant } of items) {
+      try {
+        tx.transaction((one) =>
+          approveDraft(one, dataDir, id, { variant, ...(note ? { note } : {}) }),
+        );
+        result.approved.push(id);
+        result.refreshed.push(...refreshWaitingRuns(tx, dataDir, id));
+      } catch (error) {
+        result.failed.push({ id, message: approvalFailure(error) });
+      }
+    }
+    return { ...result, refreshed: [...new Set(result.refreshed)] };
+  });
+}
+
+/** Why one draft of a bulk approve was not approved; anything but a refusal is rethrown. */
+function approvalFailure(error: unknown): string {
+  if (error instanceof InvalidEditError) {
+    return [error.message, ...error.issues.map((i) => i.message)].join(' ');
+  }
+  if (error instanceof ConflictError || error instanceof NotFoundError) return error.message;
+  throw error;
 }
 
 /** Sends each run waiting at a spec gate on `id` back to render again; returns their ids. */

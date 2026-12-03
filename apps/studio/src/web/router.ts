@@ -39,8 +39,8 @@ export const routes = [
   {
     path: '/assets',
     name: 'assets',
-    component: PlaceholderView,
-    meta: { title: 'Assets', plannedIn: 'U9' },
+    component: () => import('#web/views/AssetsView.vue'),
+    meta: { title: 'Assets' },
   },
   {
     path: '/references',

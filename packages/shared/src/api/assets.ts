@@ -11,6 +11,8 @@ import {
   ASSET_MAX_ALIASES,
   AssetFamilySchema,
   LibraryAssetIdSchema,
+  LogoMimeSchema,
+  LogoSlotIdSchema,
 } from '../domain/assets.ts';
 import { AssetStatusSchema } from '../domain/library.ts';
 
@@ -226,3 +228,125 @@ export const ApproveDraftResponseSchema = z.strictObject({
   refreshed: z.array(z.number().int()),
 });
 export type ApproveDraftResponse = z.infer<typeof ApproveDraftResponseSchema>;
+
+// ---------------------------------------------------------------------------------------------
+// The Assets page (Phase 1D U9)
+
+/** SVG text a request may carry: the sanitizer refuses an upload past its own 64 KB limit. */
+export const ASSET_SVG_REQUEST_MAX_CHARS = 256 * 1024;
+
+const tagList = z.array(z.string().trim().toLowerCase().min(1).max(32)).max(12);
+
+/**
+ * Editing an approved asset (`PUT /api/assets/:id`): only the fields sent change. A new `svg`
+ * goes through the sanitizer (upload mode) like an upload; `description: null` clears it. The
+ * id, licence and status never change here.
+ */
+export const EditAssetRequestSchema = z
+  .strictObject({
+    name: z.string().trim().min(1).max(40).optional(),
+    family: AssetFamilySchema.optional(),
+    tags: tagList.optional(),
+    aliases: z.array(LibraryAssetIdSchema).max(ASSET_MAX_ALIASES).optional(),
+    description: descriptionLine.nullable().optional(),
+    svg: z.string().min(1).max(ASSET_SVG_REQUEST_MAX_CHARS).optional(),
+  })
+  .refine((r) => Object.values(r).some((v) => v !== undefined), 'Change at least one field.');
+export type EditAssetRequest = z.input<typeof EditAssetRequestSchema>;
+
+/** The asset as saved, what the sanitizer fixed, and the runs sent back to render with it. */
+export const EditAssetResponseSchema = z.strictObject({
+  asset: AssetDetailDtoSchema,
+  fixes: z.array(z.string()),
+  refreshed: z.array(z.number().int()),
+});
+export type EditAssetResponse = z.infer<typeof EditAssetResponseSchema>;
+
+/** `POST /api/assets` (upload, 201): the asset added and what the sanitizer fixed. */
+export const UploadAssetResponseSchema = z.strictObject({
+  asset: AssetDetailDtoSchema,
+  fixes: z.array(z.string()),
+});
+export type UploadAssetResponse = z.infer<typeof UploadAssetResponseSchema>;
+
+/** `POST /api/assets/svg-check`: what an upload or edit would store, without storing anything. */
+export const SvgCheckRequestSchema = z.strictObject({
+  svg: z.string().min(1).max(ASSET_SVG_REQUEST_MAX_CHARS),
+});
+export type SvgCheckRequest = z.infer<typeof SvgCheckRequestSchema>;
+
+export const SvgCheckResponseSchema = z.strictObject({
+  ok: z.boolean(),
+  /** The canonical house SVG the library would store; null when refused. */
+  svg: z.string().nullable(),
+  fixes: z.array(z.string()),
+  problems: z.array(z.string()),
+});
+export type SvgCheckResponse = z.infer<typeof SvgCheckResponseSchema>;
+
+/** `GET /api/assets/drafts`: every draft with its variants, requests and job. */
+export const DraftListResponseSchema = z.strictObject({ items: z.array(AssetDetailDtoSchema) });
+export type DraftListResponse = z.infer<typeof DraftListResponseSchema>;
+
+/** Drafts one bulk approve takes at most. */
+export const BULK_APPROVE_MAX = 200;
+
+/**
+ * Approving several drafts at once (`POST /api/assets/drafts/bulk-approve`), one variant each,
+ * the rest of each row as it is. Each draft is approved on its own: one that cannot be (being
+ * drawn, a variant the sanitizer refused, taken aliases) is reported and the others go through.
+ */
+export const BulkApproveRequestSchema = z.strictObject({
+  items: z
+    .array(z.strictObject({ id: LibraryAssetIdSchema, variant: z.number().int().min(1) }))
+    .min(1)
+    .max(BULK_APPROVE_MAX)
+    .refine((items) => new Set(items.map((i) => i.id)).size === items.length, {
+      message: 'Each draft once.',
+    }),
+  note: z.string().trim().max(ASSET_NOTE_MAX).optional(),
+});
+export type BulkApproveRequest = z.input<typeof BulkApproveRequestSchema>;
+
+export const BulkApproveResponseSchema = z.strictObject({
+  approved: z.array(z.string()),
+  failed: z.array(z.strictObject({ id: z.string(), message: z.string() })),
+  /** Runs waiting at gate 3 or 4 on an approved id, sent back to render with it. */
+  refreshed: z.array(z.number().int()),
+});
+export type BulkApproveResponse = z.infer<typeof BulkApproveResponseSchema>;
+
+// ---------------------------------------------------------------------------------------------
+// A run's logo slots (P1D.6)
+
+/** One logo slot the run's spec declares, with the user's file when it has one. */
+export const LogoSlotDtoSchema = z.strictObject({
+  id: LogoSlotIdSchema,
+  label: z.string(),
+  /** Data-dir path of the user's file; null while the slot is unfilled (a draft placeholder). */
+  path: z.string().nullable(),
+  mime: LogoMimeSchema.nullable(),
+  /** Beats whose boards draw the slot. */
+  beatIds: z.array(z.string()),
+  /** Why the file there cannot be used (too large, two files), else null. */
+  problem: z.string().nullable(),
+});
+export type LogoSlotDto = z.infer<typeof LogoSlotDtoSchema>;
+
+export const RunLogosResponseSchema = z.strictObject({
+  runId: z.number().int(),
+  /** The spec version the slots were read from (the gate's subject, else the latest). */
+  specVersionId: z.number().int().nullable(),
+  slots: z.array(LogoSlotDtoSchema),
+  /** False once the run is done or cancelled: its files are what the video was made with. */
+  editable: z.boolean(),
+});
+export type RunLogosResponse = z.infer<typeof RunLogosResponseSchema>;
+
+/** `PUT` / `DELETE /api/runs/:id/logos/:slot`: the slot now, and whether the run renders again. */
+export const LogoChangeResponseSchema = z.strictObject({
+  slot: LogoSlotDtoSchema,
+  /** The run waited at gate 3 or 4 and renders its stills (or draft) again with it. */
+  refreshed: z.boolean(),
+});
+export type LogoChangeResponse = z.infer<typeof LogoChangeResponseSchema>;

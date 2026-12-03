@@ -379,14 +379,17 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
       words ("token bucket", "gateway") often match nothing. The core-family fill covers most of
       the list; revisit (key words only, or a light synonym map) if live runs request assets the
       library has.
-- [ ] **P1C.12 — Editing aliases.** Aliases exist (column, seed aliases, `HAND_ALIASES`
-      including `software_package -> module` for the dev `package` case); editing them on an
-      approved asset arrives with the assets API (`PUT /api/assets/:id`, A4) and must run
-      `aliasProblems` on the library before saving.
-- [ ] **P1D.6 — Logo uploads.** Uploads go to `runs/<id>/logos/<slot>.svg|png` and must pass
-      `checkLogoFile` (`#core/assets/logo-file.ts`: SVG or PNG, at most 300 KB and 1024 px on
-      the longest side, no scripts or external references) before they are written. A slot
-      holds one file; replace the other extension on upload.
+- [x] **P1C.12 — Editing aliases.** Done in Phase 1D U9: `PUT /api/assets/:id` (`editAsset`,
+      `#core/services/asset-edit.ts`) runs `aliasProblems` on the library before saving
+      (`assertAliasesFree`); the Assets page's editor sends them.
+- [x] **P1D.6 — Logo uploads.** Done in Phase 1D U9: `PUT|DELETE /api/runs/:id/logos/:slot`
+      (`#core/services/run-logos.ts`) checks the file with `checkLogoFile` before writing it and
+      removes the other extension; the run page's Logo slots panel uploads it.
+- [ ] **P1D.6 — Declaring logo slots.** A run's slots exist only when its spec declares them
+      (`spec.logos`), which today only a gate edit (G3/G4 JSON) or an external spec
+      (`studio render`) does; the Generator already reads them from the spec, so slots must be
+      declared before `generate` to be drawn. Add a run setting (New run: "Logo slots", id and
+      label) that the `spec` transition copies into `spec.logos`, if real runs need logos.
 - [ ] **P1D.10 — Missing-asset decisions.** `runs/<id>/missing-assets.json` holds only what
       each render drew as a placeholder. The panel's decisions (swap, skip, approve a draft)
       need their own storage (a `run_missing_assets` table or a decisions file) so a re-render
@@ -461,8 +464,8 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
       run's auto-drafts (at most 3 a video) are outside its cost cap and not in its cost per role.
       `assets show` gives each draft's cost. Count them against the requesting run's video if the
       cents ever matter.
-- [ ] **P1C.12 — Draft sheets over the API.** `GET /api/assets/:id` returns the sheet's data-dir
-      path; the gate 3 panel (P1D.10) needs the PNG served (a file route, like stills).
+- [x] **P1C.12 — Draft sheets over the API.** Done: the file route serves
+      `assets/drafts/<id>/sheet-<round>.png` (U1); G3's panel and the Assets queue show it.
 - [ ] **P1C.12 — Auto swap without a closest.** An auto run swaps a missing id only to its
       request's approved `closest`; an id with none blocks at gate 4. The plan's fallback (a
       `rankAssets` suggestion above a calibrated `STRONG_SWAP_SCORE`) needs hand-labelled pairs

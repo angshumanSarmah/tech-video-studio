@@ -99,6 +99,28 @@ function isPositive(n: number | undefined): n is number {
   return n !== undefined && Number.isFinite(n) && n > 0;
 }
 
+/** A slot's file path (data-dir relative) for an extension. */
+export function logoFilePath(runId: number, slotId: string, ext: LogoExtension): string {
+  return posix.join(runLogosDir(runId), `${slotId}.${ext}`);
+}
+
+/** The files a slot has (one, or none; two is a problem the loader reports). */
+export function logoFilesOf(
+  dataDir: string,
+  runId: number,
+  slotId: string,
+): { ext: LogoExtension; path: string }[] {
+  return (Object.keys(LOGO_EXTENSIONS) as LogoExtension[])
+    .map((ext) => ({ ext, path: logoFilePath(runId, slotId, ext) }))
+    .filter((f) => existsSync(resolveDataPath(dataDir, f.path)));
+}
+
+/** Whether a file name's extension is one a logo may have, and which. */
+export function logoExtensionOf(fileName: string): LogoExtension | null {
+  const ext = fileName.toLowerCase().split('.').pop() ?? '';
+  return ext in LOGO_EXTENSIONS ? (ext as LogoExtension) : null;
+}
+
 export type LogoLoad = { logos: LogoFile[]; problems: AssetProblem[] };
 
 /** The files filling `slots`; a slot without a file stays unfilled (a draft placeholder). */
@@ -109,9 +131,7 @@ export function loadLogoFiles(
 ): LogoLoad {
   const load: LogoLoad = { logos: [], problems: [] };
   for (const slot of slots) {
-    const found = (Object.keys(LOGO_EXTENSIONS) as LogoExtension[])
-      .map((ext) => ({ ext, path: posix.join(runLogosDir(runId), `${slot.id}.${ext}`) }))
-      .filter((f) => existsSync(resolveDataPath(dataDir, f.path)));
+    const found = logoFilesOf(dataDir, runId, slot.id);
     if (found.length > 1) {
       load.problems.push({ id: slot.id, message: 'Both an SVG and a PNG; keep one.' });
       continue;

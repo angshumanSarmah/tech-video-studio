@@ -1,4 +1,5 @@
 import {
+  type AssetDetailDto,
   specFromPlan,
   VideoSpecShapeSchema,
   resolveRunSettings,
@@ -595,6 +596,32 @@ export function makeMissingAsset(overrides: Partial<MissingAssetDto> = {}): Miss
       { id: 'book', score: 7.2, name: 'Book', svgPath: 'assets/book.svg' },
       { id: 'globe', score: 5.1, name: 'Globe', svgPath: 'assets/globe.svg' },
     ],
+    ...overrides,
+  };
+}
+
+/** An approved library asset (an example id, seeded from Lucide), no draft history. */
+export function makeAssetDetail(overrides: Partial<AssetDetailDto> = {}): AssetDetailDto {
+  return {
+    id: 'example-draft',
+    name: 'Example draft',
+    family: 'object',
+    status: 'approved',
+    state: 'approved',
+    tags: ['example'],
+    aliases: [],
+    description: null,
+    licence: 'ISC',
+    source: 'lucide@0.1.0:example',
+    svgPath: 'assets/example-draft.svg',
+    variants: [],
+    notes: [],
+    error: null,
+    approvedVariant: null,
+    sheetPath: null,
+    requests: [],
+    costUsd: 0,
+    jobId: null,
     ...overrides,
   };
 }

@@ -22,6 +22,24 @@ export const DRAFT_SVGS = [
   svg('<path d="M6 4v16" /><path d="M12 6v12" /><path d="M18 4v16" />'),
 ] as const;
 
+/** Drafts `numberedDraftSvgs` keeps apart (each of its numbers a distinct drawing). */
+export const NUMBERED_DRAFTS_MAX = 40;
+
+/**
+ * Three variants for draft `n` (0 to `NUMBERED_DRAFTS_MAX` − 1), each a drawing no other draft's
+ * variants repeat, so many drafts can be drawn after some are approved (the drafter refuses a
+ * variant that repeats an approved asset).
+ */
+export function numberedDraftSvgs(n: number): string[] {
+  if (n < 0 || n >= NUMBERED_DRAFTS_MAX) throw new Error(`Draft ${n} is out of range.`);
+  const step = (base: number, by: number) => (base + by * n).toFixed(1);
+  return [
+    svg(`<circle cx="12" cy="12" r="${step(5, 0.1)}" /><path d="M8 12h8" />`),
+    svg(`<rect x="4" y="5" width="16" height="${step(8, 0.2)}" rx="2" /><path d="M8 9h8" />`),
+    svg(`<path d="M5 ${step(5, 0.2)}L19 ${step(19, -0.2)}" /><path d="M5 20h14" />`),
+  ];
+}
+
 /** A variant the sanitizer refuses: a colour that is not a palette token. */
 export const HEX_SVG = svg('<circle cx="12" cy="12" r="8" stroke="#ff0000" />');
 /** A variant the sanitizer refuses outright: a script. */

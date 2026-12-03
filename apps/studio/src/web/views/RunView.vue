@@ -9,6 +9,7 @@ import { computed, onScopeDispose, reactive, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router';
 import { z } from 'zod';
 import CostMeter from '#web/components/CostMeter.vue';
+import LogoSlotsPanel from '#web/components/LogoSlotsPanel.vue';
 import PageHeader from '#web/components/PageHeader.vue';
 import PlannedPanel from '#web/components/PlannedPanel.vue';
 import RunBanner from '#web/components/RunBanner.vue';
@@ -168,6 +169,11 @@ watch(run, () => (now.value = Date.now()));
               </li>
             </ul>
           </section>
+          <LogoSlotsPanel
+            :run-id="run.id"
+            :refresh-key="`${run.status}:${run.pipelineStep}`"
+            @changed="load"
+          />
           <RunControls :run="run" @changed="load" />
         </aside>
       </div>

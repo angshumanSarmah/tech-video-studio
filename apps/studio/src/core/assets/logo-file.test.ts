@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { checkLogoFile, loadLogoFiles } from './logo-file.ts';
+import { checkLogoFile, loadLogoFiles, logoExtensionOf } from './logo-file.ts';
 
 /** A PNG header (signature + IHDR) of the given size; enough for the size check. */
 function png(width: number, height: number): Uint8Array {
@@ -71,5 +71,14 @@ describe('loadLogoFiles', () => {
     ]);
     expect(load.logos[0]?.dataUri).toMatch(/^data:image\/png;base64,iVBORw0KGgo/);
     expect(load.problems.map((p) => p.id)).toEqual(['logo_big', 'logo_both']);
+  });
+});
+
+describe('logoExtensionOf', () => {
+  it('reads .svg and .png in any case, nothing else', () => {
+    expect(logoExtensionOf('Acme.SVG')).toBe('svg');
+    expect(logoExtensionOf('acme.png')).toBe('png');
+    expect(logoExtensionOf('acme.gif')).toBeNull();
+    expect(logoExtensionOf('acme')).toBeNull();
   });
 });

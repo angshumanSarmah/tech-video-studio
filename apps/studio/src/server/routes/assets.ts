@@ -4,16 +4,22 @@ import {
   type ApproveDraftResponse,
   type AssetDetailDto,
   type AssetListResponse,
+  type BulkApproveResponse,
   type DraftJobResponse,
+  type DraftListResponse,
+  type EditAssetResponse,
   type ResolveMissingAssetResponse,
   type RunMissingAssetsResponse,
+  type SvgCheckResponse,
+  type UploadAssetResponse,
 } from '@explainer-studio/shared';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { Db } from '#core/db/client.ts';
+import { checkAssetSvg, editAsset } from '#core/services/asset-edit.ts';
 import { uploadAsset } from '#core/services/asset-upload.ts';
 import {
-  activeDraftJob,
+  activeDraftJobs,
   assetDetail,
   createDraft,
   draftState,
@@ -24,6 +30,7 @@ import {
 } from '#core/services/asset-drafts.ts';
 import {
   approveDraftAndRefresh,
+  bulkApproveDrafts,
   resolveMissingAsset,
   runMissingAssets,
 } from '#core/services/missing-assets.ts';
@@ -34,27 +41,39 @@ import { validate } from '../validate.ts';
 const AssetParamsSchema = z.object({ id: z.string().min(1).max(64) });
 
 /**
- * The asset library and its drafts (P1C.12 A4): list and view, upload an SVG (sanitized, then
- * approved), ask for a draft (queues the Asset drafter, 202), approve one variant, reject, or
- * regenerate with a note (202). The server never calls a model; nothing is approved except by
- * an approve request.
+ * The asset library and its drafts (P1C.12 A4, the Assets page in Phase 1D U9): list and view,
+ * upload an SVG (sanitized, then approved), check an SVG without saving it, edit an approved
+ * asset, ask for a draft (queues the Asset drafter, 202), approve one variant (or several drafts
+ * at once), reject, or regenerate with a note (202). The server never calls a model; nothing is
+ * approved except by an approve request.
  */
 export function createAssetsRoute(db: Db, dataDir: string) {
-  const list = (filter: AssetListFilter) =>
-    listAssets(db, filter).map((row) =>
-      toAssetSummaryDto(row, draftState(row, activeDraftJob(db, row.id))),
+  const list = (filter: AssetListFilter) => {
+    const jobs = activeDraftJobs(db);
+    return listAssets(db, filter).map((row) =>
+      toAssetSummaryDto(row, draftState(row, jobs.get(row.id))),
     );
+  };
   const detail = (id: string) => toAssetDetailDto(assetDetail(db, dataDir, id));
+  const json = (c: { req: { json: () => Promise<unknown> } }) =>
+    c.req.json().catch(() => undefined);
   return new Hono()
     .get('/', validate('query', AssetListQuerySchema), (c) =>
       c.json<AssetListResponse>({ items: list(c.req.valid('query')) }),
     )
     .post('/', async (c) => {
-      const body: unknown = await c.req.json().catch(() => undefined);
-      const { asset, fixes } = uploadAsset(db, dataDir, body);
-      return c.json({ asset: detail(asset.id), fixes }, 201);
+      const { asset, fixes } = uploadAsset(db, dataDir, await json(c));
+      return c.json<UploadAssetResponse>({ asset: detail(asset.id), fixes: [...fixes] }, 201);
     })
-    .get('/drafts', (c) => c.json<AssetListResponse>({ items: list({ status: 'draft' }) }))
+    .post('/svg-check', async (c) => c.json<SvgCheckResponse>(checkAssetSvg(await json(c))))
+    .get('/drafts', (c) =>
+      c.json<DraftListResponse>({
+        items: listAssets(db, { status: 'draft' }).map((row) => detail(row.id)),
+      }),
+    )
+    .post('/drafts/bulk-approve', async (c) =>
+      c.json<BulkApproveResponse>(bulkApproveDrafts(db, dataDir, await json(c))),
+    )
     .post('/drafts', async (c) => {
       const body: unknown = await c.req.json().catch(() => undefined);
       const { row, job } = db.transaction((tx) => createDraft(tx, body));
@@ -88,7 +107,16 @@ export function createAssetsRoute(db: Db, dataDir: string) {
     )
     .get('/:id', validate('param', AssetParamsSchema), (c) =>
       c.json<AssetDetailDto>(detail(c.req.valid('param').id)),
-    );
+    )
+    .put('/:id', validate('param', AssetParamsSchema), async (c) => {
+      const { id } = c.req.valid('param');
+      const { fixes, refreshed } = editAsset(db, dataDir, id, await json(c));
+      return c.json<EditAssetResponse>({
+        asset: detail(id),
+        fixes: [...fixes],
+        refreshed: [...refreshed],
+      });
+    });
 }
 
 const MissingParamsSchema = z.object({ id: IdParamSchema, assetId: z.string().min(1).max(64) });

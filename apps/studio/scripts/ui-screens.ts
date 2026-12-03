@@ -6,6 +6,9 @@ import { basename, join, relative } from 'node:path';
 import {
   applyScriptEdits,
   AssetDetailDtoSchema,
+  AssetListResponseSchema,
+  DraftListResponseSchema,
+  RunLogosResponseSchema,
   ExportListResponseSchema,
   GateDtoSchema,
   LlmCallDetailDtoSchema,
@@ -37,7 +40,7 @@ import { readGate } from '#core/services/gates.ts';
 import { failJob } from '#core/services/jobs.ts';
 import { latestScript } from '#core/services/script.ts';
 import { ANALYST_RESPONSES_DIR } from '#worker/agents/analyst/testing.ts';
-import { draftAnswer } from '#worker/agents/asset/testing.ts';
+import { draftAnswer, numberedDraftSvgs } from '#worker/agents/asset/testing.ts';
 import { boardWithSemantic, reviewOf } from '#worker/agents/curator/testing.ts';
 import { topicDryRunFixtures, writeDryRunDir } from '#worker/agents/fixture-dry-run.ts';
 import { fixtureResponsesDir } from '#worker/agents/fixture-topics.ts';
@@ -85,6 +88,11 @@ import {
  * - the export player: `playerCheck`, on an exported run: its poster on Exports plays it (metadata
  *   loaded, the SRT's cues on a showing subtitles track, a seek that lands), Esc closes it; Watch
  *   on Runs opens the same player in place, a click outside closes it;
+ * - Assets (U9): `assetsPageCheck`: 24 drafts queued through the API arrive live on the open
+ *   page and are approved at once (Select all, Approve selected); the library's editor saves
+ *   tags and an SVG; an SVG is uploaded and a new asset drafted from the Add tab;
+ *   `logoSlotCheck`: a logo slot declared at G3 is filled from the run page, and only the beat
+ *   drawing it gets a new still on the same subject;
  * - the local-only check over the real socket: a rebound Host, a foreign Origin (SSE) and a
  *   file outside the served folders are refused.
  * Exits 1 when a check fails. A seed serves one pass: a seed built from other code, or already
@@ -140,8 +148,11 @@ function screensDryRunDir(): string {
       ...scenesAnswers(fixtures.generator as Record<string, DryRunResponse[]>),
       researcher: repeated('researcher', RESEARCH_REPLAYS),
       director: repeated('director', DIRECTOR_REPLAYS),
-      // G3's missing asset, drafted by hand.
-      asset: [draftAnswer()],
+      // G3's missing asset, drafted by hand; then the Assets check's drafts and its page's draft.
+      asset: [
+        draftAnswer(),
+        ...Array.from({ length: ASSET_DRAFTS + 1 }, (_, n) => draftAnswer(numberedDraftSvgs(n))),
+      ],
       // G1's proposal: the Analyst's first recorded answer (a Scriptwriter rule).
       analyst: recordedInOrder(join(real.workspaceRoot, ANALYST_RESPONSES_DIR), 'analyst').slice(
         0,
@@ -1137,6 +1148,11 @@ function scenesAnswers(generator: Record<string, DryRunResponse[]>) {
     board(G4_BOARD_BEAT, boardWithSemantic(g4.spec, G4_BOARD_BEAT, G4_BOARD_ELEMENT, g4.semantic));
     curator.push(...quietReview(g4.spec));
   }
+  // The logo check's edit at G3 (a board-only change, last of all the checks).
+  if (plan) {
+    const edited = applyScriptEdits(plan.spec, { [G3_EDIT_BEAT]: { narration: plan.narration } });
+    curator.push(...quietReview(edited));
+  }
   if (curator.length === 0) return {};
   return { generator: { ...generator, ...boards }, curator };
 }
@@ -1849,6 +1865,232 @@ async function settingsCheck(page: Page, runs: readonly RunDto[]): Promise<void>
   }
 }
 
+/** Drafts the Assets check queues through the API and approves at once from the page. */
+const ASSET_DRAFTS = 24;
+const ASSET_DRAFT_TIMEOUT_MS = 10 * 60_000;
+const assetDraftId = (n: number) => `seal_${n}`;
+
+/** Polls the API until every one of `ids` is a ready draft (each drawn, its sheet rendered). */
+async function waitForDrafts(ids: readonly string[]): Promise<boolean> {
+  const deadline = Date.now() + ASSET_DRAFT_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    const drafts = await api('/assets/drafts', (b) => DraftListResponseSchema.parse(b).items);
+    const ready = new Set(
+      drafts.filter((d) => d.state === 'ready' && d.sheetPath).map((d) => d.id),
+    );
+    if (ids.every((id) => ready.has(id))) return true;
+    if (drafts.some((d) => ids.includes(d.id) && d.state === 'failed')) return false;
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+  return false;
+}
+
+const approvedIds = async (q: string) =>
+  (
+    await api(
+      `/assets?status=approved&q=${encodeURIComponent(q)}`,
+      (b) => AssetListResponseSchema.parse(b).items,
+    )
+  ).map((a) => a.id);
+
+/** Polls the API until the asset's SVG edit is saved (its source `edited:`), then returns it. */
+async function waitForEdited(id: string) {
+  const deadline = Date.now() + LIVE_TIMEOUT_MS;
+  for (;;) {
+    const asset = await api(`/assets/${id}`, (b) => AssetDetailDtoSchema.parse(b));
+    if (asset.source.startsWith('edited:') || Date.now() > deadline) return asset;
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+}
+
+const UPLOAD_ID = 'ui_check_badge';
+const UPLOAD_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"><title>Badge</title><rect x="5" y="4" width="14" height="16" rx="2" /><path d="M9 9h6" /></svg>';
+const EDITED_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="8" /><path d="M8 12h8" /><path d="M12 8v8" /></svg>';
+
+/**
+ * U9: Assets. The page is open on the drafts queue while 24 drafts are queued through the API;
+ * they arrive there live (the drafter's jobs have no run) and are approved at once with "Select
+ * all" and "Approve selected". The library finds one, its tags and SVG are edited from its
+ * editor (a live preview first; the source becomes `edited:`); an SVG is uploaded, and a new
+ * asset drafted, from the Add tab.
+ */
+async function assetsPageCheck(page: Page): Promise<void> {
+  console.log('Assets check (live, no reload):');
+  await page.goto(`${BASE}/assets`);
+  await page.getByTestId('bulk-bar').waitFor();
+  await page.evaluate(() => Object.assign(window, { __noReload: true }));
+  const ids = Array.from({ length: ASSET_DRAFTS }, (_, n) => assetDraftId(n));
+  for (let n = 0; n < ASSET_DRAFTS; n++) {
+    await api('/assets/drafts', (b) => b, {
+      ...postJson({
+        id: assetDraftId(n),
+        name: `Seal ${n}`,
+        family: 'object',
+        description: `A wax seal, number ${n}, pressed on a letter.`,
+      }),
+    });
+  }
+  const drawn = await waitForDrafts(ids);
+  const cards = page.locator('[data-testid="draft-card"][data-state="ready"]');
+  const shown = await page
+    .waitForFunction(
+      (want) =>
+        document.querySelectorAll('[data-testid="draft-card"][data-state="ready"]').length >= want,
+      ASSET_DRAFTS,
+      { timeout: LIVE_TIMEOUT_MS },
+    )
+    .then(() => true)
+    .catch(() => false);
+  check(drawn && shown, `${await cards.count()} ready drafts arrived on the open page`);
+  await shot(page, 'assets-drafts', false);
+
+  await page.getByTestId('select-all').check();
+  const label = (await page.getByTestId('bulk-approve').textContent()) ?? '';
+  await page.getByTestId('bulk-approve').click();
+  const result = await page
+    .getByTestId('bulk-result')
+    .textContent({ timeout: LIVE_TIMEOUT_MS })
+    .catch(() => '');
+  const approved = await approvedIds('seal');
+  check(
+    ids.every((id) => approved.includes(id)) &&
+      (result ?? '').startsWith(`${ASSET_DRAFTS} approved`),
+    `bulk approve from the page ("${label.trim()}"): ${result?.trim() ?? 'no result'}; ${approved.length} seals approved`,
+  );
+  const left = await page
+    .getByTestId('drafts-empty')
+    .waitFor({ timeout: LIVE_TIMEOUT_MS })
+    .then(() => true)
+    .catch(() => false);
+  check(left, 'the queue is empty after the bulk approve');
+  await shot(page, 'assets-bulk-approved', false);
+
+  await page.getByTestId('tab-library').click();
+  await page.getByTestId('library-search').fill('seal_1');
+  const tile = page.locator(`[data-testid="library-tile"][data-asset-id="${assetDraftId(1)}"]`);
+  await tile.waitFor({ timeout: LIVE_TIMEOUT_MS });
+  await tile.click();
+  await page.getByTestId('edit-tags').fill('seal, wax, letter');
+  await page.getByTestId('editor-save').click();
+  await page.getByTestId('editor-saved').waitFor({ timeout: LIVE_TIMEOUT_MS });
+  await page.getByTestId('edit-svg-open').click();
+  await page.locator('[data-testid="edit-svg"] [data-testid="svg-text"]').fill(EDITED_SVG);
+  await page.locator('[data-testid="edit-svg"] [data-testid="svg-ok"]').waitFor();
+  await shot(page, 'assets-editor', false);
+  await page.getByTestId('editor-save').click();
+  const edited = await waitForEdited(assetDraftId(1));
+  check(
+    edited.tags.join(',') === 'seal,wax,letter' && edited.source.startsWith('edited:drafted:'),
+    `${edited.id} edited from the page: tags ${edited.tags.join(', ')}; source ${edited.source}`,
+  );
+  await page.getByTestId('library-search').fill('');
+  await page.getByTestId('library-count').filter({ hasNotText: 'loading' }).waitFor();
+  await shot(page, 'assets-library', false);
+
+  await page.getByTestId('tab-add').click();
+  await page.getByTestId('upload-name').fill('UI check badge');
+  await page.locator('[data-testid="upload-svg"] [data-testid="svg-text"]').fill(UPLOAD_SVG);
+  await page.locator('[data-testid="upload-svg"] [data-testid="svg-ok"]').waitFor();
+  await page.getByTestId('upload-tags').fill('badge, card');
+  await page.getByTestId('upload-add').click();
+  await page.getByTestId('upload-added').waitFor({ timeout: LIVE_TIMEOUT_MS });
+  check((await approvedIds(UPLOAD_ID)).includes(UPLOAD_ID), `${UPLOAD_ID} uploaded and approved`);
+  await page.getByTestId('draft-name').fill('Sealing wax');
+  await page.getByTestId('draft-description').fill('A stick of sealing wax with a lit wick.');
+  await page.getByTestId('draft-create').click();
+  await page.getByTestId('draft-queued').waitFor({ timeout: LIVE_TIMEOUT_MS });
+  const queued = await waitForDrafts(['sealing_wax']);
+  check(queued, 'Draft new asset from the page: sealing_wax drawn and waiting in the queue');
+  await tallShot(page, 'assets-add');
+  check(await neverReloaded(page), 'the Assets page never reloaded');
+}
+
+const LOGO_SLOT = 'logo_example_co';
+const LOGO_FILE =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 40"><rect width="120" height="40" rx="6" fill="#1d4ed8"/><circle cx="20" cy="20" r="10" fill="#f8fafc"/></svg>';
+
+/** The spec with a logo slot declared and G3's rare card drawing it. */
+function withLogoSlot(spec: VideoSpec): VideoSpec {
+  return {
+    ...spec,
+    logos: [{ id: LOGO_SLOT, label: 'Example Co' }],
+    scenes: spec.scenes?.map((scene) =>
+      scene.beatId !== G3_BOARD_BEAT
+        ? scene
+        : {
+            ...scene,
+            elements: scene.elements.map((e) =>
+              e.id === G3_BOARD_ELEMENT ? { ...e, props: { ...e.props, icon: LOGO_SLOT } } : e,
+            ),
+          },
+    ),
+  };
+}
+
+/**
+ * P1D.6's logo slots, on the run waiting at G3: an edit declares a slot drawn by b6's card; the
+ * run page lists it as a placeholder, the user's SVG is uploaded there, and the gate renders the
+ * stills again on the same subject with only b6's still changed.
+ */
+async function logoSlotCheck(page: Page, runs: readonly RunDto[]): Promise<void> {
+  console.log('Logo slots (run page, no reload):');
+  const run = runs.find((r) => r.waitingGate === 'scenes');
+  const before = run ? await gateOf(run.id, 'scenes') : null;
+  const spec = before?.content?.gate === 'scenes' ? before.content.spec : null;
+  if (!run || !before?.waiting || !spec) {
+    check(false, 'the G3 run waits there for the logo check');
+    return;
+  }
+  await api(`/runs/${run.id}/gates/scenes`, (b) => b, {
+    ...postJson({ action: 'edit', subjectId: before.subject!.id, content: withLogoSlot(spec) }),
+  });
+  const back = await waitForNewSubject(run.id, before.subject!.id, 'scenes');
+  if (!back) {
+    check(false, 'the logo edit came back to G3');
+    return;
+  }
+  await openLive(page, run.id);
+  const slot = page.locator(`[data-testid="logo-slot"][data-slot-id="${LOGO_SLOT}"]`);
+  await slot.waitFor({ timeout: LIVE_TIMEOUT_MS });
+  const placeholder = (await slot.getByTestId('logo-state').textContent()) ?? '';
+  const etags = await stillETags(back);
+  await slot.getByTestId('logo-file').setInputFiles({
+    name: 'example-co.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from(LOGO_FILE),
+  });
+  await slot.getByTestId('logo-image').waitFor({ timeout: LIVE_TIMEOUT_MS });
+  const line = (await slot.getByTestId('logo-line').textContent()) ?? '';
+  const after = await waitForGateWaiting(run.id);
+  const changed = after ? changedStills(etags, await stillETags(after)).sort() : [];
+  const logos = await api(`/runs/${run.id}/logos`, (b) => RunLogosResponseSchema.parse(b));
+  check(
+    placeholder.startsWith('placeholder') && logos.slots[0]?.path !== null,
+    `the slot was a placeholder, now the user's file: "${line.trim()}"`,
+  );
+  check(
+    after?.subject?.id === back.subject?.id && changed.join(',') === G3_BOARD_BEAT,
+    `G3 waits on the same subject; only ${changed.join(', ') || 'nothing'} changed (ETags)`,
+  );
+  await page.getByTestId('logo-slots').scrollIntoViewIfNeeded();
+  await shot(page, 'run-page-logo', false);
+  check(await neverReloaded(page), 'the run page never reloaded');
+}
+
+/** Polls until the G3 run waits at gate 3 again (its stills drawn), or null. */
+async function waitForGateWaiting(runId: number): Promise<GateDto | null> {
+  const deadline = Date.now() + LIVE_TIMEOUT_MS;
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  while (Date.now() < deadline) {
+    const gate = await gateOf(runId, 'scenes');
+    if (gate.waiting && gate.stills.every((s) => s.version !== null)) return gate;
+    await new Promise((resolve) => setTimeout(resolve, 300));
+  }
+  return null;
+}
+
 /** A raw request to the server's own port, with exactly these headers. */
 function rawStatus(path: string, headers: Record<string, string>): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -1931,6 +2173,8 @@ async function main(): Promise<number> {
     await draftGateCheck(page, runs);
     await playerCheck(page);
     await settingsCheck(page, runs);
+    await logoSlotCheck(page, runs);
+    await assetsPageCheck(page);
     await localOnlyCheck();
   } finally {
     await browser.close();

@@ -136,7 +136,7 @@ export function approveDraft(tx: Executor, dataDir: string, id: string, input: u
     ]);
   }
   const aliases = request.aliases ?? row.aliases;
-  assertAliases(tx, id, aliases);
+  assertAliasesFree(tx, id, aliases, 'The draft cannot be approved: its aliases are taken.');
   const svg = parseHouseSvg(readDataText(dataDir, variant.svgPath));
   if (!svg.ok) throw new Error(`${variant.svgPath}: ${svg.problems.join(' ')}`);
   const svgPath = writeDataText(dataDir, assetSvgPath(id), readDataText(dataDir, variant.svgPath));
@@ -218,11 +218,17 @@ export function listAssets(db: Executor, filter: AssetListFilter = {}): AssetRow
 
 /** The queued or running `draft_asset` job of an id, if any. */
 export function activeDraftJob(db: Executor, id: string): Job | undefined {
-  return [...listJobsByStatus(db, 'queued'), ...listJobsByStatus(db, 'running')].find(
-    (job) =>
-      job.type === DRAFT_ASSET_JOB_TYPE &&
-      (job.payload as Partial<DraftJobPayload> | null)?.assetId === id,
-  );
+  return activeDraftJobs(db).get(id);
+}
+
+/** Every queued or running `draft_asset` job by asset id (read once for a whole list). */
+export function activeDraftJobs(db: Executor): Map<string, Job> {
+  const byId = new Map<string, Job>();
+  for (const job of [...listJobsByStatus(db, 'queued'), ...listJobsByStatus(db, 'running')]) {
+    const assetId = (job.payload as Partial<DraftJobPayload> | null)?.assetId;
+    if (job.type === DRAFT_ASSET_JOB_TYPE && assetId && !byId.has(assetId)) byId.set(assetId, job);
+  }
+  return byId;
 }
 
 /** What a row shows (see `ASSET_DRAFT_STATES`). */
@@ -356,7 +362,13 @@ function assertNewId(tx: Executor, id: string): void {
   if (owner) throw new ConflictError(`"${id}" is an alias of ${owner}: use that asset.`);
 }
 
-function assertAliases(tx: Executor, id: string, aliases: readonly string[]): void {
+/** Refuses aliases another asset already has as its id or alias (`aliasProblems`). */
+export function assertAliasesFree(
+  tx: Executor,
+  id: string,
+  aliases: readonly string[],
+  message: string,
+): void {
   const others = tx
     .select({ id: assets.id, aliases: assets.aliases })
     .from(assets)
@@ -365,8 +377,8 @@ function assertAliases(tx: Executor, id: string, aliases: readonly string[]): vo
   const problems = aliasProblems([...others, { id, aliases: [...aliases] }]);
   if (problems.length > 0) {
     throw new InvalidEditError(
-      'The draft cannot be approved: its aliases are taken.',
-      problems.map((message) => ({ path: '$.aliases', message })),
+      message,
+      problems.map((problem) => ({ path: '$.aliases', message: problem })),
     );
   }
 }

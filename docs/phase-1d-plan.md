@@ -35,7 +35,7 @@ built
 | `POST /api/runs/:id/render-final`                                                                                    | ≈ approve at G4                                                                                                                 |
 | `GET /api/runs/:id/spec/diff`                                                                                        | – deferred                                                                                                                      |
 | **P1D.6** `GET /api/assets`, `GET /api/assets/:id`, `POST /api/assets`, drafts GET/POST, approve, reject, regenerate | ✓                                                                                                                               |
-| `PUT /api/assets/:id` (tags, aliases, SVG through the sanitizer), `POST /api/assets/drafts/bulk-approve`             | **+** U9                                                                                                                        |
+| `PUT /api/assets/:id` (tags, aliases, SVG through the sanitizer), `POST /api/assets/drafts/bulk-approve`             | ✓ U9 (and `POST /api/assets/svg-check`, `GET\|PUT\|DELETE /api/runs/:id/logos[/:slot]`)                                         |
 | `POST /api/assets/seed`                                                                                              | – P1C.13 not built (placeholder)                                                                                                |
 | **P1D.7** references GET/POST, `:id` GET/PUT                                                                         | ✓ (and reanalyze)                                                                                                               |
 | `GET /api/backlog`, `PATCH /api/backlog/:id`                                                                         | **+** U11                                                                                                                       |
@@ -321,6 +321,19 @@ Each step: typecheck, lint, tests, commit and push to main, screenshots where th
 
 9. **U9: Assets.** Library, drafts queue with bulk approve (tested on 20+ drafts), upload, edit an
    asset (`PUT`), "Draft new asset", logo-slot upload per run, a seed placeholder.
+   _Done._ Changes from the plan: previews (icon 32, card 64, hero 160 px) are drawn on a light
+   tile, not "on the dark theme": SVGs are only ever shown as images (never inlined), where
+   `currentColor` is black, as on the default video theme's paper. `GET /api/assets/drafts`
+   returns each draft whole (variants, requests, job), not summaries. Bulk approve
+   (`POST /api/assets/drafts/bulk-approve`) approves each draft in its own savepoint: one that
+   cannot be approved (being drawn, a refused variant, taken aliases) is reported with the reason
+   and the rest go through. Added `POST /api/assets/svg-check` (the sanitizer's verdict, nothing
+   stored) for the live preview of an upload or an SVG edit. A saved SVG edit makes the source
+   `edited:<source>`, so seeding never draws over it, and keeps the licence; runs waiting at G3
+   or G4 that draw the asset render again. Logo slots are filled on the run page (they are per
+   video), through `GET|PUT|DELETE /api/runs/:id/logos[/:slot]`; the Assets page says where.
+   Declaring slots (today only by a gate edit) is a TODO. Seeding from a topic list is a planned
+   panel (P1C.13). Tested on 25 drafts through the API and 24 from the page (`ui:screens`).
 10. **U10: Memory.** The proposed queue, active rules by scope, usage over the last N videos.
 11. **U11: References and Backlog.** `GET /api/backlog` grouped by `catalogueKey` (the TODO),
     `PATCH /api/backlog/:id`.

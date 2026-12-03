@@ -2042,6 +2042,19 @@ src/web/
   Approve reads "Approve final" (`approveLabel`); then `FinalRender` (`finalState`) shows the
   final job's progress from the page's stream and, once the run is done, the export
   (`GET /api/exports?runId=`) with its poster, downloads and a link to Exports.
+- **Assets** (`AssetsView`, `/assets`, U9; `lib/assets-page.ts`, `components/assets/`): tabs
+  (`?tab=`) Drafts, Library, Add. Drafts (`DraftQueue`, `DraftCard`): every draft with its
+  state, who asked for it (runs link), every variant (refused ones with their problems), the
+  picked variant (`chosenVariant`: the newest round's first that passed until another is
+  picked), approve with tags, regenerate or reject with a note, and a bulk bar (Select all
+  ready, Approve selected: `bulkItems`) that names each draft it could not approve; rejected
+  rows fold below with Regenerate. The queue reloads on run-less `job_status` events (the
+  drafter's jobs). Library (`AssetLibrary`): server search and family filter, tiles a page at a
+  time (`LIBRARY_PAGE`), a tile opens `AssetEditor` (previews at `PREVIEW_SIZES`, licence and
+  source, the fields, Edit SVG; saves `editPatch`, only what changed). Add: `AssetUpload` and
+  `NewDraftForm`, a planned panel for seeding (P1C.13). `SvgField` checks SVG text live through
+  `svg-check` and previews the house SVG from an object URL (`useSvgUrl`; never inlined). The run
+  page's `LogoSlotsPanel` (shown only when the video declares slots) uploads a slot's file.
 - **Exports** (`ExportsView`, `/exports`, U6; `lib/exports.ts`): every export newest first, live
   (`{ all: true }`), each with its poster, title (the video's, else the topic's), series, part,
   length and cost, Download MP4 / SRT (`?download=1`), Copy title, and its run; `#export-<id>`
@@ -2119,7 +2132,12 @@ src/web/
   model and a pace saved from the page reach a run started after and not one started before; a
   too-long series label refused with its room on the page; Test voice plays the worker's
   sample, Chrome started with autoplay allowed; a save naming a key refused with nothing
-  changed; settings and series put back after), and checks the local-only refusals over the
+  changed; settings and series put back after), then a logo slot (`logoSlotCheck`: a G3
+  edit declares one on b6's card; filled from the run page, only b6's still changes on the same
+  subject) and Assets (`assetsPageCheck`: 24 drafts queued through the API arrive live on the
+  open queue and are approved with Select all and Approve selected; the library's editor saves
+  tags and an SVG; an upload and a new draft from the Add tab; the drafter replays
+  `numberedDraftSvgs`, distinct drawings), and checks the local-only refusals over the
   real socket, and before Settings the export player (`playerCheck`, on an exported run:
   Exports' poster plays the MP4 from the file route, its metadata and the SRT's cues load on a
   showing track, a seek lands, Esc closes it; Watch on Runs opens the same video in place and a
@@ -2693,6 +2711,19 @@ flash,pro]` drafts six test requests live per model in scratch data dirs
     approving it renders only its clip and clears the final blocker; at gate 3 one approval
     renders every beat's still with it on the same subject; a swap is an edit and a scoped curate;
     a skip), `services/asset-drafts.test.ts`, `cli/assets.test.ts`.
+  - **The Assets page's API** (Phase 1D U9): `PUT /api/assets/:id` (`editAsset`,
+    `#core/services/asset-edit.ts`: an approved asset's name, family, tags, aliases
+    (`assertAliasesFree`), description and SVG, only the fields sent; a new SVG through the
+    sanitizer in upload mode, its source then `edited:<source>` (`editedSource`) so seeding never
+    draws over it, its licence kept, and `refreshWaitingRuns` for it; a draft is a 409),
+    `POST /api/assets/svg-check` (`checkAssetSvg`: the house SVG, fixes and problems; nothing
+    stored), `GET /api/assets/drafts` (each draft whole, `DraftListResponseSchema`) and
+    `POST /api/assets/drafts/bulk-approve` (`bulkApproveDrafts`, `missing-assets.ts`: at most
+    `BULK_APPROVE_MAX`, one variant each, each in its own savepoint; refusals reported per draft
+    with the reason, the rest approved, waiting runs refreshed). The list reads active draft
+    jobs once (`activeDraftJobs`). Acceptance: `acceptance/assets-page.test.ts` (25 drafts in one
+    bulk approve, the run waiting at G3 on one of them drawing it; an SVG edit redrawing only
+    that beat's still; a logo slot filled and emptied).
   - **A run's missing assets** (P1C.12 A5; `#core/services/missing-assets.ts`, pure lookups and
     badges in `#core/assets/missing-uses.ts`): ids a run's boards use that are not approved
     (logo slots aside), read live from the subject of the gate the run waits at (else its latest
@@ -2759,7 +2790,13 @@ flash,pro]` drafts six test requests live per model in scratch data dirs
   - **Logo slots:** `spec.logos` (`logo_<slug>` + label, a run setting outside the LLM schema)
     are used like asset ids and filled by the user's file in `runs/<id>/logos/<slot>.svg|png`
     (≤ 300 KB, ≤ 1024 px, checked on load; never fetched), drawn as an image in its own
-    colours. Unfilled slots are draft-only placeholders.
+    colours. Unfilled slots are draft-only placeholders. Uploads (Phase 1D U9,
+    `#core/services/run-logos.ts`): `GET /api/runs/:id/logos` (the slots of the gate's subject,
+    else the latest spec, each with its file, beats and problem), `PUT …/logos/:slot`
+    (multipart `file`, checked by `checkLogoFile` before it is written; the other extension
+    removed) and `DELETE`; refused on a done or cancelled run (409). A run waiting at G3 or G4
+    whose boards draw the slot reruns from `stills` or `draft` (the caches hash the logo, so only
+    those beats change). Slots are declared only by a spec edit today (TODO).
   - **Missing assets:** `missingAssets(spec, assetContext(...))` lists unknown ids and unfilled
     slots with their beats and paths (the same walk as `unknown_asset`: `catalog/asset-uses.ts`);
     `recordMissingAssets` merges each render's list per beat into
