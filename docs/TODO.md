@@ -142,9 +142,9 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
       summaries, which carry the original's domain nouns ("a seat", "a rider"); the Director's
       prompt forbids reusing the domain, and only names in `namesToAvoid` are checked. If plans
       start borrowing a reference's domain, add the domain nouns as `example` names.
-- [ ] **P1D.7 — Backlog names across requesters.** Reference rows use the analyst's snake_case
-      names; run rows keep the Director's and Generator's names as written. Group by a
-      normalised name (`catalogueKey`) on the Backlog page, or normalise run names on write.
+- [x] **P1D.7 — Backlog names across requesters.** Done in U11: the Backlog groups by
+      `backlogKey` (shared `domain/backlog.ts`: case, spaces and punctuation folded, then
+      `catalogueKey`), so names stay as written in the rows.
 - [ ] **P1D.7 — Delete a reference.** No `DELETE /api/references/:id` yet (P1D.7 lists none);
       backlog rows would keep the request with `reference_video_id` set null.
 - [ ] **P1C.11 — Built-in phrases.** `unmapped_is_built_in` matches whole-word phrases, so a

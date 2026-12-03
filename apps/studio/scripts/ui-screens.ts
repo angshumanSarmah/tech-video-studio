@@ -7,6 +7,7 @@ import {
   applyScriptEdits,
   AssetDetailDtoSchema,
   AssetListResponseSchema,
+  BacklogListResponseSchema,
   DraftListResponseSchema,
   RunLogosResponseSchema,
   ExportListResponseSchema,
@@ -43,6 +44,11 @@ import { failJob } from '#core/services/jobs.ts';
 import { latestScript } from '#core/services/script.ts';
 import { ANALYST_RESPONSES_DIR } from '#worker/agents/analyst/testing.ts';
 import { draftAnswer, numberedDraftSvgs } from '#worker/agents/asset/testing.ts';
+import {
+  REFERENCE_RESPONSES_DIR,
+  seedBreakdown,
+  seedNames,
+} from '#worker/agents/reference/testing.ts';
 import { boardWithSemantic, reviewOf } from '#worker/agents/curator/testing.ts';
 import { topicDryRunFixtures, writeDryRunDir } from '#worker/agents/fixture-dry-run.ts';
 import { fixtureResponsesDir } from '#worker/agents/fixture-topics.ts';
@@ -98,6 +104,10 @@ import {
  * - Memory (U10): `memoryCheck`: the seeded export's usage (kept whole), a rule proposed from
  *   G3's note arriving live and accepted as edited, G1's rule switched off and deleted, a rule
  *   added by hand, the window changed;
+ * - References and Backlog (U11): `referencesCheck`: a seed's breakdown pasted on the page turns
+ *   ready live and puts its buildable items in the Backlog (P1D.7's acceptance);
+ *   `backlogCheck`: those names rank first (two references each), and planning the top one
+ *   from the page plans its whole group;
  * - the local-only check over the real socket: a rebound Host, a foreign Origin (SSE) and a
  *   file outside the served folders are refused.
  * Exits 1 when a check fails. A seed serves one pass: a seed built from other code, or already
@@ -164,6 +174,11 @@ function screensDryRunDir(): string {
         0,
         2,
       ),
+      // The References check's pasted breakdown: the analyst's recorded answer for it.
+      reference: recordedInOrder(
+        join(real.workspaceRoot, REFERENCE_RESPONSES_DIR),
+        'reference',
+      ).slice(REFERENCE_ANSWER, REFERENCE_ANSWER + 1),
     },
     join(scratch, 'dry-run', 'screens'),
   );
@@ -308,9 +323,6 @@ async function screenshots(page: Page, runs: readonly RunDto[]): Promise<void> {
     runs.find((r) => r.status === 'done'),
     'run-page-done',
   );
-  await page.goto(`${BASE}/references`);
-  await page.getByTestId('placeholder').waitFor();
-  await shot(page, 'placeholder');
 }
 
 /** The status the Runs page shows for a run, or null while its row is not there. */
@@ -2203,6 +2215,100 @@ async function memoryCheck(page: Page, runs: readonly RunDto[]): Promise<void> {
   check(await neverReloaded(page), 'the Memory page never reloaded');
 }
 
+/** The breakdown the References check pastes (a seed's), and its recorded analyst answer. */
+const REFERENCE_SLUG = 'ride-hailing-demand-heatmap';
+const REFERENCE_ANSWER = 8;
+const REFERENCE_TITLE = 'Ride demand map, pasted';
+/** Its buildable missing items: the seeded reference asked for the same ones. */
+const REFERENCE_BUILDABLE = [
+  'cell_density_heatmap',
+  'hex_grid_equidistance',
+  'offline_signal_prop',
+  'three_d_crowd_scene',
+];
+
+/**
+ * U11: References (P1D.7's acceptance). A seed's breakdown is pasted on the open page with its
+ * names to avoid; the analyst (its recorded answer) brings it to ready live, its record shows,
+ * and it has put its four buildable missing items in the Backlog.
+ */
+async function referencesCheck(page: Page): Promise<void> {
+  console.log('References check (live, no reload):');
+  await page.goto(`${BASE}/references`);
+  await page.getByTestId('reference-detail').waitFor();
+  await page.evaluate(() => Object.assign(window, { __noReload: true }));
+  const seeded = await page.locator('[data-testid="ref-row"][data-status="ready"]').count();
+  check(seeded >= 6, `${seeded} seeded references listed, ready`);
+  await tallShot(page, 'references');
+
+  await page.getByTestId('ref-add-open').click();
+  await page.getByTestId('ref-title').fill(REFERENCE_TITLE);
+  await page.getByTestId('ref-breakdown').fill(seedBreakdown(REFERENCE_SLUG));
+  await page.getByTestId('ref-names').fill(
+    seedNames(REFERENCE_SLUG)
+      .map((n) => `${n.kind}: ${n.text}`)
+      .join('\n'),
+  );
+  await page.getByTestId('ref-add').click();
+  const ready = await page
+    .locator('[data-testid="reference-detail"][data-status="ready"]')
+    .waitFor({ timeout: LIVE_TIMEOUT_MS })
+    .then(() => true)
+    .catch(() => false);
+  const rows = await page
+    .getByTestId('ref-backlog-name')
+    .evaluateAll((els) => els.map((el) => el.textContent?.trim() ?? ''));
+  check(
+    ready && rows.sort().join(',') === REFERENCE_BUILDABLE.join(','),
+    `the pasted reference turned ready live; its backlog rows: ${rows.join(', ') || 'none'}`,
+  );
+  await tallShot(page, 'reference-added');
+  check(await neverReloaded(page), 'the References page never reloaded');
+}
+
+/**
+ * U11: Backlog. The four names both references now ask for rank first (2 references each); the
+ * top one is planned from the page, which plans its whole group (every request) and moves it
+ * out of the open list.
+ */
+async function backlogCheck(page: Page): Promise<void> {
+  console.log('Backlog check (live, no reload):');
+  await page.goto(`${BASE}/backlog`);
+  await page.getByTestId('backlog-group').first().waitFor();
+  await page.evaluate(() => Object.assign(window, { __noReload: true }));
+  const keys = await page
+    .getByTestId('backlog-group')
+    .evaluateAll((els) => els.map((el) => el.getAttribute('data-key') ?? ''));
+  const topDemand = (await page.getByTestId('backlog-demand').first().textContent()) ?? '';
+  check(
+    keys.slice(0, REFERENCE_BUILDABLE.length).sort().join(',') === REFERENCE_BUILDABLE.join(',') &&
+      topDemand.includes('2 references'),
+    `ranked first: ${keys.slice(0, REFERENCE_BUILDABLE.length).join(', ')} ("${topDemand.trim()}")`,
+  );
+  await tallShot(page, 'backlog');
+
+  const top = keys[0]!;
+  await page
+    .locator(`[data-testid="backlog-group"][data-key="${top}"]`)
+    .getByTestId('backlog-to-planned')
+    .click();
+  const gone = await page
+    .locator(`[data-testid="backlog-group"][data-key="${top}"]`)
+    .waitFor({ state: 'detached', timeout: LIVE_TIMEOUT_MS })
+    .then(() => true)
+    .catch(() => false);
+  const planned = await api('/backlog?status=planned', (b) => BacklogListResponseSchema.parse(b));
+  const group = planned.items.find((g) => g.key === top);
+  check(
+    gone && group !== undefined && group.items.every((i) => i.status === 'planned'),
+    `${top} planned from the page: ${group?.items.length ?? 0} requests planned, gone from open`,
+  );
+  await page.getByTestId('backlog-filter-planned').click();
+  await page.locator(`[data-testid="backlog-group"][data-key="${top}"]`).waitFor();
+  await shot(page, 'backlog-planned', false);
+  check(await neverReloaded(page), 'the Backlog page never reloaded');
+}
+
 /** A raw request to the server's own port, with exactly these headers. */
 function rawStatus(path: string, headers: Record<string, string>): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -2288,6 +2394,8 @@ async function main(): Promise<number> {
     await logoSlotCheck(page, runs);
     await assetsPageCheck(page);
     await memoryCheck(page, runs);
+    await referencesCheck(page);
+    await backlogCheck(page);
     await localOnlyCheck();
   } finally {
     await browser.close();

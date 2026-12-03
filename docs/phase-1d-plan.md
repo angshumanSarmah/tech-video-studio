@@ -38,7 +38,7 @@ built
 | `PUT /api/assets/:id` (tags, aliases, SVG through the sanitizer), `POST /api/assets/drafts/bulk-approve`             | ✓ U9 (and `POST /api/assets/svg-check`, `GET\|PUT\|DELETE /api/runs/:id/logos[/:slot]`)                                         |
 | `POST /api/assets/seed`                                                                                              | – P1C.13 not built (placeholder)                                                                                                |
 | **P1D.7** references GET/POST, `:id` GET/PUT                                                                         | ✓ (and reanalyze)                                                                                                               |
-| `GET /api/backlog`, `PATCH /api/backlog/:id`                                                                         | **+** U11                                                                                                                       |
+| `GET /api/backlog`, `PATCH /api/backlog/:id`                                                                         | ✓ U11 (grouped by `backlogKey`, ranked; PATCH sets the group)                                                                   |
 | **P1D.8** rules GET/PATCH, usage                                                                                     | ✓                                                                                                                               |
 | `GET/PUT /api/settings`                                                                                              | **+** GET in U2 (the New run form's defaults), PUT in U7                                                                        |
 | `POST /api/settings/test-voice`, `GET/PUT /api/pronunciations`, `PUT /api/series/:id`                                | **+** U7 (`GET /api/series` exists)                                                                                             |
@@ -347,6 +347,19 @@ Each step: typecheck, lint, tests, commit and push to main, screenshots where th
     source ids; the tokenizer's sources are uploaded first so its recordings stay as they are).
 11. **U11: References and Backlog.** `GET /api/backlog` grouped by `catalogueKey` (the TODO),
     `PATCH /api/backlog/:id`.
+    _Done._ Changes from the plan: the grouping key is `backlogKey` (shared
+    `domain/backlog.ts`), `catalogueKey` after case, spaces and punctuation are folded to `_`:
+    `catalogueKey` alone folds only `-` and a plural, and run names come as written ("Ring
+    buffer"). Groups are ranked by status (open first), then the distinct videos that asked
+    (our videos, a multi-part one once, plus reference videos), then requests. `PATCH
+/api/backlog/:id` sets the status of the request's whole group, not one row: a decision is
+    about the primitive; a request arriving after it is open and shows as new on the group.
+    Backlog is its own nav page beside References. With no page left unbuilt, `PlaceholderView`
+    and `meta.plannedIn` are gone (the run page's `PlannedPanel`s for P1D.11 and P1D.12 stay).
+    Acceptance: `acceptance/backlog.test.ts` and `ui:screens` (a seed's breakdown pasted on the
+    page turns ready live and puts its buildable items in the Backlog, ranked first).
+
+**Phase 1D is complete.** The eval batch comes next.
 
 ## Deferred until real use shows a need
 

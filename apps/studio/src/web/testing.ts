@@ -1,6 +1,11 @@
 import {
   USAGE_KINDS,
   type AssetDetailDto,
+  type BacklogGroupDto,
+  type BacklogItemDto,
+  type ReferenceDetailDto,
+  type ReferenceRecord,
+  type ReferenceSummaryDto,
   type MemoryRuleDto,
   type UsageSummary,
   type UsageVideo,
@@ -671,6 +676,127 @@ export function makeUsage(
     USAGE_KINDS.map((k): [string, UsageSummary['counts'][typeof k]] => [k, []]),
   ) as UsageSummary['counts'];
   return { videos, counts: { ...empty, ...counts } };
+}
+
+/** An invented reference record: four beats, one buildable missing item. */
+export function makeReferenceRecord(overrides: Partial<ReferenceRecord> = {}): ReferenceRecord {
+  return {
+    title: 'How an example queue drains under load',
+    series: ['system-design'],
+    topicClass: 'internals',
+    format: 'full',
+    hook: { kind: 'problem', device: 'seen_this_bug', shape: 'A queue that never empties.' },
+    arc: 'hook → cause → fix → payoff',
+    videoDevices: [],
+    beats: [
+      {
+        role: 'hook',
+        summary: 'A queue keeps growing.',
+        devices: ['seen_this_bug'],
+        patterns: [],
+        primitives: [],
+        continuesPrevious: false,
+      },
+      {
+        role: 'setup',
+        summary: 'Producers outpace one consumer.',
+        devices: [],
+        patterns: [],
+        primitives: ['node_card'],
+        layoutMode: 'pipeline',
+        continuesPrevious: false,
+      },
+      {
+        role: 'step',
+        summary: 'A second consumer splits the work.',
+        devices: [],
+        patterns: [],
+        primitives: [],
+        continuesPrevious: true,
+      },
+      {
+        role: 'payoff',
+        summary: 'The queue drains.',
+        devices: [],
+        patterns: [],
+        primitives: [],
+        continuesPrevious: false,
+      },
+    ],
+    metaphorWorld: null,
+    chapters: [],
+    pacing: ['Short beats.'],
+    unmapped: [
+      {
+        kind: 'primitive',
+        name: 'example_gauge',
+        description: 'A gauge that fills.',
+        buildable: 'yes',
+        closest: 'counter',
+      },
+    ],
+    namesToAvoid: [{ kind: 'brand', text: 'Example Co' }],
+    ...overrides,
+  };
+}
+
+export function makeReferenceSummary(
+  overrides: Partial<ReferenceSummaryDto> = {},
+): ReferenceSummaryDto {
+  return {
+    id: 1,
+    slug: 'example-queue',
+    title: 'How an example queue drains under load',
+    origin: 'seed',
+    status: 'ready',
+    topicClass: 'internals',
+    devices: ['seen_this_bug'],
+    error: null,
+    attachments: 0,
+    createdAt: '2026-11-18T10:00:00.000Z',
+    updatedAt: '2026-11-18T10:00:00.000Z',
+    ...overrides,
+  };
+}
+
+export function makeReferenceDetail(
+  overrides: Partial<ReferenceDetailDto> = {},
+): ReferenceDetailDto {
+  return {
+    ...makeReferenceSummary(),
+    breakdown: '# An example breakdown',
+    record: makeReferenceRecord(),
+    attachmentFiles: [],
+    backlog: [],
+    ...overrides,
+  };
+}
+
+/** A backlog request asked for by a run (unless overridden). */
+export function makeBacklogItem(overrides: Partial<BacklogItemDto> = {}): BacklogItemDto {
+  return {
+    id: 1,
+    name: 'example_gauge',
+    description: 'A gauge that fills.',
+    status: 'open',
+    createdAt: '2026-11-18T10:00:00.000Z',
+    requester: { kind: 'run', runId: 4, videoRunId: 4, title: 'How an example cache works' },
+    ...overrides,
+  };
+}
+
+export function makeBacklogGroup(overrides: Partial<BacklogGroupDto> = {}): BacklogGroupDto {
+  return {
+    key: 'example_gauge',
+    names: ['example_gauge'],
+    status: 'open',
+    openRequests: 0,
+    requests: 1,
+    videos: 1,
+    references: 0,
+    items: [makeBacklogItem()],
+    ...overrides,
+  };
 }
 
 export function makeWorker(overrides: Partial<WorkerStatusDto> = {}): WorkerStatusDto {

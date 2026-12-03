@@ -1,4 +1,5 @@
 export * from './api/assets.ts';
+export * from './api/backlog.ts';
 export * from './api/common.ts';
 export * from './catalogues/index.ts';
 export * from './api/errors.ts';
@@ -25,6 +26,7 @@ export * from './config/video.ts';
 export * from './curator/index.ts';
 export * from './domain/asset-drafts.ts';
 export * from './domain/assets.ts';
+export * from './domain/backlog.ts';
 export * from './domain/events.ts';
 export * from './domain/job.ts';
 export * from './domain/library.ts';

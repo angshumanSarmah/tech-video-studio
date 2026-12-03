@@ -38,6 +38,7 @@ describe('App', () => {
       'Exports',
       'Assets',
       'References',
+      'Backlog',
       'Memory',
       'Settings',
     ]);
@@ -63,13 +64,6 @@ describe('App', () => {
     );
     const { wrapper } = await mountAt('/settings');
     expect(wrapper.get('[data-testid="worker-status"]').text()).toBe('Server: unreachable');
-  });
-
-  it('renders placeholder pages with their title and the step that builds them', async () => {
-    stubFetch(API);
-    const { wrapper } = await mountAt('/references');
-    expect(wrapper.get('h1').text()).toBe('References');
-    expect(wrapper.get('[data-testid="placeholder"]').text()).toBe('Not built yet: planned in U11');
   });
 
   it('opens a run from its row', async () => {

@@ -9,12 +9,8 @@ declare module 'vue-router' {
   interface RouteMeta {
     /** Page heading and left-nav label. */
     title: string;
-    /** For a page not built yet: the Phase 1D step that builds it. */
-    plannedIn?: string;
   }
 }
-
-const PlaceholderView = () => import('#web/views/PlaceholderView.vue');
 
 /** Top-level pages, in left-nav order. The nav is generated from this list. */
 export const routes = [
@@ -45,8 +41,14 @@ export const routes = [
   {
     path: '/references',
     name: 'references',
-    component: PlaceholderView,
-    meta: { title: 'References', plannedIn: 'U11' },
+    component: () => import('#web/views/ReferencesView.vue'),
+    meta: { title: 'References' },
+  },
+  {
+    path: '/backlog',
+    name: 'backlog',
+    component: () => import('#web/views/BacklogView.vue'),
+    meta: { title: 'Backlog' },
   },
   {
     path: '/memory',

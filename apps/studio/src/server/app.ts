@@ -17,6 +17,7 @@ import { createLlmCallsRoute } from './routes/llm-calls.ts';
 import { createMemoryRoute } from './routes/memory.ts';
 import { createAssetsRoute, createRunMissingAssetsRoute } from './routes/assets.ts';
 import { createRunLogosRoute } from './routes/logos.ts';
+import { createBacklogRoute } from './routes/backlog.ts';
 import { createReferencesRoute } from './routes/references.ts';
 import { createRunsRoute } from './routes/runs.ts';
 import { createPronunciationsRoute } from './routes/pronunciations.ts';
@@ -80,6 +81,7 @@ function createApi(deps: AppDeps) {
     .route('/llm-calls', createLlmCallsRoute(deps.db, deps.dataDir))
     .route('/memory', createMemoryRoute(deps.db))
     .route('/references', createReferencesRoute(deps.db, deps.dataDir))
+    .route('/backlog', createBacklogRoute(deps.db))
     .route('/assets', createAssetsRoute(deps.db, deps.dataDir))
     .route('/events', createEventsRoute(deps.db, deps.events ?? DEFAULT_EVENT_STREAM_OPTIONS))
     .route('/exports', createExportsRoute(deps.db))

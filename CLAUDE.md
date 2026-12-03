@@ -1593,6 +1593,17 @@ beginner|intermediate|expert] [--record]` runs the Scriptwriter live (the others
   `missing_primitive_requests` row per buildable unmapped name (`reference_video_id`, `run_id`
   null, description with "(phase 2)" and "(closest: x)"), an `open` row whose name left the
   record deleted, planned / built / rejected rows kept.
+- **The Backlog** (Phase 1D U11, `#core/services/backlog.ts`; shapes `shared/api/backlog.ts`):
+  `GET /api/backlog?status=` groups every request (runs' and references') by `backlogKey`
+  (shared `domain/backlog.ts`: case, spaces and punctuation folded to `_`, then `catalogueKey`),
+  each group with its names as written, its requesters (a run with its video, `parent_run_id ??
+id`; a reference; `removed` when gone) and `requests`, `videos` (distinct videos of ours, a
+  multi-part video once) and `references`; ranked (`compareGroups`) by status (open, planned,
+  built, rejected), then videos + references, then requests, then key; with `counts` per status.
+  A group's status is the one set on it (`openRequests`: requests that came after it).
+  `PATCH /api/backlog/:id` (`setBacklogStatus`) sets the request's whole group in one
+  transaction. Tests: `backlog.test.ts`, `acceptance/backlog.test.ts` (a pasted breakdown, the
+  recorded analyst's answer, grouped with the seed's names and ranked first).
 - **The Reference analyst** (role `reference`, flash; `reference.v1`; job `analyze_reference`,
   `jobs/analyze-reference.ts`, `run_id` null, `failsRun: false`, payload `{ referenceId,
 namesToAvoid? }`): system message = preamble (default video settings), role prompt, the record
@@ -1924,8 +1935,7 @@ src/web/
   needs you / in progress / finished, parts nested under their video, `lib/run-list.ts`; a row
   shows an error only for a failed run); **no error shows a JSON path** (`readableError`: the
   list, the run banner, the timeline, an earlier failed visit (`visit-error`), job logs, the
-  final render); nav
-  pages not built yet are `PlaceholderView` with `meta.plannedIn` (the U step);
+  final render); every nav page is built (U11 removed `PlaceholderView`);
   `/runs/:id/gates/:gate` is `GateView` (below); `/runs/:id` is `RunView` (below) with the
   `PlannedPanel`s for P1D.11 and P1D.12. The
   sidebar's `WorkerStatus` polls `GET /api/worker` every 5 s. A 409 is shown with
@@ -2067,6 +2077,21 @@ src/web/
   (`repeatsOf`, `repeatLine`: endings repeat by design), and per kind CSS bars (devices,
   layouts, patterns; the other kinds folded). Every `job_status` event reloads it (Analyst jobs
   bring proposals, final renders usage). `requestNoContent` (`http/client.ts`) for a 204.
+- **References** (`ReferencesView`, `/references`, U11; `lib/references-page.ts`,
+  `components/references/`): the references (seeded and pasted) beside the picked one
+  (`?ref=<id>`, `ReferenceDetail`): its state (`referenceStateLine`), the record (class, hook,
+  arc, beats with their chapters, `beatRows`; what it could not map; names to avoid), its
+  Backlog rows, screenshots and breakdown; Analyse again (409 while one runs) and Edit record
+  (`JsonEditBox`, the server's issues by path). `AddReferenceForm`: the breakdown, a working
+  title, names to avoid one a line (`kind: name`, a brand by default, `parseNamesToAvoid`) and
+  screenshots (multipart, checked with the server's limits, `screenshotProblems`). Run-less
+  `job_status` events (the analyst) reload it.
+- **Backlog** (`BacklogView`, `/backlog`, U11; `lib/backlog-page.ts`, `components/backlog/`): the
+  ranked groups of a status (`?status=`, `BACKLOG_FILTERS`, open by default, counts on each
+  tab), each (`BacklogGroupCard`) with its rank, key, names as written, `demandLine` (videos ·
+  references · requests), what was asked, its requesters linked (`requesterLinks`) and the moves
+  its status allows (`statusActions`: Plan, Reject, Mark built, Reopen; each sets the group).
+  `StatusBadge` reads backlog and reference statuses too.
 - **Exports** (`ExportsView`, `/exports`, U6; `lib/exports.ts`): every export newest first, live
   (`{ all: true }`), each with its poster, title (the video's, else the topic's), series, part,
   length and cost, Download MP4 / SRT (`?download=1`), Copy title, and its run; `#export-<id>`
@@ -2156,8 +2181,12 @@ src/web/
   `numberedDraftSvgs`, distinct drawings), then Memory (`memoryCheck`: the seeded export's
   usage in the table, marked recent, no hook repeating; a rule proposed through the API from
   G3's board note, `latestNoteEvent`, arrives live and is accepted as edited; G1's accepted rule
-  switched off and deleted; a curator rule added by hand; the window changed), and checks the
-  local-only refusals over the
+  switched off and deleted; a curator rule added by hand; the window changed), then References
+  (`referencesCheck`: a seed's breakdown, `REFERENCE_SLUG`, pasted on the page with its names
+  turns ready live, the analyst replaying its recorded answer `REFERENCE_ANSWER`, and puts its
+  four buildable items in the Backlog: P1D.7's acceptance) and Backlog (`backlogCheck`: those
+  names rank first, two references each; planning the top one from the page plans its whole
+  group), and checks the local-only refusals over the
   real socket, and before Settings the export player (`playerCheck`, on an exported run:
   Exports' poster plays the MP4 from the file route, its metadata and the SRT's cues load on a
   showing track, a seek lands, Esc closes it; Watch on Runs opens the same video in place and a
