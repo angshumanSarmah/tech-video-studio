@@ -1558,6 +1558,8 @@ Acceptance: export/import round-trip tests per stage with fixture outputs; inval
 fix message; the pipeline resumes correctly after an imported director stage.
 ```
 
+**P1C.14 decisions (from the plan).** Prompt assembly, the output schemas and the per-role checks move to core, so the server builds packs and checks pasted answers at once; the worker keeps only the model call. An external stage waits for its answer (status `awaiting_input`); its pack and input are frozen when first exported, and "rebuild pack" freezes a new one. The server checks a pasted answer with exactly the in-app checks and repair message; the stage's own job then finishes it, so everything after the call is the same code path. Every import attempt is an `llm_calls` row (model `external:<label>`, cost $0). Steps carry `created_by = external` and `source_label`, as spec versions do. **Phase 1 scope: research, direct and script only.** External Generator boards (one beat at a time, in board order) and an external Curator review (one round, no repair loop) are deferred until real use shows a need. Endpoints add `POST …/prompt-pack/rebuild` and `POST …/stages/:stage/mode`.
+
 **P1C.15 Custom elements (build after the pipeline works end to end)**
 
 ```text
@@ -1616,6 +1618,8 @@ U8 is a reliability check, not a polish pass: gate decisions as a typical user w
 UI bugs are fixed; pipeline or output defects are logged in docs/TODO.md, not tuned in U8. Cost is
 judged against the measured $0.34-0.40 per Short and the $0.75 cap.
 ```
+
+**Colour modes.** The Studio UI has a light and a dark mode, switched by System (default, follows the OS preference), Light or Dark in the sidebar footer. The choice is remembered in the browser and applied before first paint. Dark takes its colours from the `blueprint-dark` video theme and light from `drafting-paper`, each with the few studio-only overrides needed to meet WCAG AA: 4.5:1 for text on every background, 3:1 for control borders, and status colours (blocking, advisory, ok, live) that stay distinct. Controls use a stronger border token; dividers and cards keep the subtle line. The video themes are not affected by the UI's mode. Stills, posters, asset tiles and the video player are content and look the same in both modes.
 
 **P1D.1 New run**
 
