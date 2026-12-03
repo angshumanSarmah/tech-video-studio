@@ -11,6 +11,7 @@ import type { Db, Executor } from '../db/client.ts';
 import { appendEvent } from '../db/repositories/events.ts';
 import { reopenGate } from '../db/repositories/gates.ts';
 import { cancelQueuedJobs, listRunJobs } from '../db/repositories/jobs.ts';
+import { skipAwaitingSteps } from '../db/repositories/run-steps.ts';
 import {
   listPartRuns,
   reopenFailedRun,
@@ -59,6 +60,7 @@ function cancelOne(tx: Executor, run: Run): void {
     payload: { status: 'cancelled', step: cancelled.pipelineStep },
   });
   appendJobStatusEvents(tx, cancelQueuedJobs(tx, run.id));
+  skipAwaitingSteps(tx, run.id);
   for (const part of listPartRuns(tx, run.id)) {
     if (!isTerminal(part)) cancelOne(tx, part);
   }

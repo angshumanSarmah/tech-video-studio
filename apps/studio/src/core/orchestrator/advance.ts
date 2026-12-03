@@ -1,17 +1,19 @@
-import type {
-  DecidedBy,
-  GateDecisionRecord,
-  GateId,
-  GateStatus,
-  PipelineStepId,
-  RegenerateOutcome,
-  RunStatus,
+import {
+  ExternalAnswerSchema,
+  type DecidedBy,
+  type GateDecisionRecord,
+  type GateId,
+  type GateStatus,
+  type PipelineStepId,
+  type RegenerateOutcome,
+  type RunStatus,
 } from '@explainer-studio/shared';
 import type { Db, Executor } from '../db/client.ts';
 import { appendEvent } from '../db/repositories/events.ts';
 import { decideGate, getGate, openGate } from '../db/repositories/gates.ts';
 import { getLatestSpecVersion } from '../db/repositories/spec-versions.ts';
 import { listRunJobs } from '../db/repositories/jobs.ts';
+import { skipAwaitingSteps } from '../db/repositories/run-steps.ts';
 import {
   listPartRuns,
   listRunsByStatus,
@@ -165,6 +167,7 @@ function enqueueStep(tx: Executor, dataDir: string, run: Run, step: PipelineStep
   };
   const job = queueJobIn(tx, { type: definition.jobType, runId: run.id, payload });
   if (request) setStepRequests(tx, run.id, otherRequests);
+  skipAwaitingSteps(tx, run.id, importedStepId(request));
   setPipelineStep(tx, run.id, step, job.id);
   setCurrentStage(tx, run.id, definition.stage);
   if (run.status !== 'running') setStatus(tx, run, 'running');
@@ -179,6 +182,12 @@ function withoutModeSwitch(
 ): Record<string, unknown> | undefined {
   if (typeof request?.external !== 'boolean') return request;
   return Object.fromEntries(Object.entries(request).filter(([key]) => key !== 'external'));
+}
+
+/** The frozen step an imported answer was checked against: the job finishes it, so it stays. */
+function importedStepId(request: Record<string, unknown> | undefined): number | undefined {
+  const answer = ExternalAnswerSchema.safeParse(request?.external);
+  return answer.success ? answer.data.stepId : undefined;
 }
 
 /** An external stage's step waits for its answer: no job queued, the run `awaiting_input`. */
@@ -227,11 +236,13 @@ function versionFor(
 
 /**
  * The run enters `step` (with no job yet): a run_status event records it (the stage sequence of
- * the run). A run waiting for a review or an external answer is running again. Gate decisions
- * use it to send a run back.
+ * the run). A run waiting for a review or an external answer is running again, and a step frozen
+ * for an external answer is skipped (an export from here on freezes the run as it is then). Gate
+ * decisions use it to send a run back.
  */
 export function moveTo(tx: Executor, run: Run, step: PipelineStepId): void {
   setPipelineStep(tx, run.id, step, null);
+  skipAwaitingSteps(tx, run.id);
   const waiting = run.status === 'awaiting_review' || run.status === 'awaiting_input';
   const status = waiting ? 'running' : run.status;
   if (status !== run.status) setActiveRunStatus(tx, run.id, status);

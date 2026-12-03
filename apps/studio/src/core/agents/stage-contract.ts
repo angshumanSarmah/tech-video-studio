@@ -1,6 +1,7 @@
-import type { LlmCallRole, Stage } from '@explainer-studio/shared';
+import type { ExternalStage, LlmCallRole } from '@explainer-studio/shared';
 import type { z } from 'zod';
-import type { Db } from '../db/client.ts';
+import { readDataJson, stageContextPath, writeDataJson } from '../data-files.ts';
+import type { Executor } from '../db/client.ts';
 import type { Run } from '../db/repositories/runs.ts';
 import type { AnswerContract } from './answer.ts';
 import type { FieldAlias } from './normalize.ts';
@@ -9,15 +10,17 @@ import type { BuiltPrompt } from './types.ts';
 
 /**
  * What one agent stage asks and accepts, independent of who answers it (P1C.14): the in-app model
- * through the worker's `callJson`, or (later) a person pasting an external chat's answer. A stage
- * freezes its input once per step (the step's input file and what was read with it); the prompt
- * and the answer's check are pure functions of that frozen input, so the same contract builds
- * the in-app prompt, an exported pack, and checks an answer with exactly the in-app checks.
+ * through the worker's `callJson`, or a person pasting an external chat's answer. A stage freezes
+ * its input once per step. What its check reads besides the input (`context`, a small explicit
+ * schema per stage) is saved beside the input file and read back for every check, in-app runs
+ * included, so an answer is always judged against what was read when the step was frozen, never
+ * against the run as it is later. What only the prompt reads (`promptContext`) is not saved: the
+ * prompt itself is, in the call's prompt file or the exported pack.
  */
 
 /** What freezing reads: the DB and the data dir. */
 export interface StageDeps {
-  readonly db: Db;
+  readonly db: Executor;
   readonly dataDir: string;
 }
 
@@ -26,35 +29,76 @@ export interface FreezeOptions {
   readonly feedback?: string | undefined;
 }
 
-/** One step's frozen input: the step input file's content and what was read alongside it. */
-export interface FrozenStage<I, C> {
+/** One step's frozen input, what only its prompt reads, and what its check reads. */
+export interface FrozenStage<I, P, K> {
   readonly input: I;
-  readonly context: C;
+  readonly promptContext: P;
+  readonly context: K;
 }
 
-export interface StageContract<I, C, S extends z.ZodType> {
-  readonly stage: Stage;
+/** A step's frozen input and check context as saved (`readFrozen`). */
+export interface SavedStage<I, K> {
+  readonly input: I;
+  readonly context: K;
+}
+
+export interface StageContract<I, P, K, S extends z.ZodType> {
+  readonly stage: ExternalStage;
   /** The prompt's role, which is also the LLM call role. */
   readonly role: LlmCallRole;
   readonly schema: S;
   readonly aliases?: readonly FieldAlias[];
+  /** The step input file's schema (`input-<step>.json`). */
+  readonly inputSchema: z.ZodType<I>;
+  /** The saved check context's schema (`context-<step>.json`). */
+  readonly contextSchema: z.ZodType<K>;
   /** Data-dir paths of a step's input and output files. */
   inputPath(runId: number, stepId: number): string;
   outputPath(runId: number, stepId: number): string;
   /** Reads everything the step needs; throws when the run is not ready for this stage. */
-  freezeInput(deps: StageDeps, run: Run, options?: FreezeOptions): FrozenStage<I, C>;
-  prompt(prompts: PromptTemplates, frozen: FrozenStage<I, C>): BuiltPrompt;
-  check(frozen: FrozenStage<I, C>): NonNullable<AnswerContract<S>['check']>;
+  freezeInput(deps: StageDeps, run: Run, options?: FreezeOptions): FrozenStage<I, P, K>;
+  prompt(prompts: PromptTemplates, frozen: FrozenStage<I, P, K>): BuiltPrompt;
+  /** The answer's check, from the step's saved input and context. */
+  check(saved: SavedStage<I, K>): NonNullable<AnswerContract<S>['check']>;
 }
 
-/** What a frozen step's answer is checked against: the schema, aliases and check together. */
-export function answerContract<I, C, S extends z.ZodType>(
-  contract: StageContract<I, C, S>,
-  frozen: FrozenStage<I, C>,
+/** Any of the stage contracts, for code that handles a stage by its id. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- contracts whose input and context types differ, handled by stage id
+export type AnyStageContract = StageContract<any, any, any, z.ZodType>;
+
+/** What a step's answer is checked against: the schema, aliases and check together. */
+export function answerContract<I, K, S extends z.ZodType>(
+  contract: StageContract<I, unknown, K, S>,
+  saved: SavedStage<I, K>,
 ): AnswerContract<S> {
   return {
     schema: contract.schema,
     ...(contract.aliases ? { aliases: contract.aliases } : {}),
-    check: contract.check(frozen),
+    check: contract.check(saved),
+  };
+}
+
+/** Writes a step's frozen input and check context; returns the input file's data-dir path. */
+export function writeFrozen<I, P, K>(
+  dataDir: string,
+  contract: StageContract<I, P, K, z.ZodType>,
+  step: { readonly runId: number; readonly id: number },
+  frozen: FrozenStage<I, P, K>,
+): string {
+  writeDataJson(dataDir, stageContextPath(step.runId, contract.stage, step.id), frozen.context);
+  return writeDataJson(dataDir, contract.inputPath(step.runId, step.id), frozen.input);
+}
+
+/** A step's saved input and check context, read back and parsed (never rebuilt from the run). */
+export function readFrozen<I, P, K>(
+  dataDir: string,
+  contract: StageContract<I, P, K, z.ZodType>,
+  step: { readonly runId: number; readonly id: number },
+): SavedStage<I, K> {
+  const input = readDataJson(dataDir, contract.inputPath(step.runId, step.id));
+  const context = readDataJson(dataDir, stageContextPath(step.runId, contract.stage, step.id));
+  return {
+    input: contract.inputSchema.parse(input),
+    context: contract.contextSchema.parse(context),
   };
 }

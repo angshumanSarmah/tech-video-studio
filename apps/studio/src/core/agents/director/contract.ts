@@ -1,41 +1,53 @@
 import { directorCatalogueBlock, titleRoomChars } from '@explainer-studio/renderer/catalog';
 import { getTheme } from '@explainer-studio/renderer/theme';
 import {
+  DirectorInputSchema,
   DirectorPlanSchema,
+  ResearchNotesSchema,
   storyCatalogueVersions,
+  VideoSettingsSchema,
   type DirectorInput,
-  type ReferenceNames,
-  type ResearchNotes,
-  type ResearchSource,
 } from '@explainer-studio/shared';
+import { z } from 'zod';
 import { planCheckDeps } from '../../checks/plan.ts';
 import { directInputPath, directPlanPath } from '../../data-files.ts';
 import type { Run } from '../../db/repositories/runs.ts';
-import { getSeries, seriesChannelHandle, type Series } from '../../db/repositories/series.ts';
+import { getSeries, seriesChannelHandle } from '../../db/repositories/series.ts';
 import { getTopic } from '../../db/repositories/topics.ts';
 import { NotFoundError } from '../../errors.ts';
 import { directorMemory, nextSeriesNumber } from '../../services/director-memory.ts';
 import { latestDirection } from '../../services/direction.ts';
 import { directorReferences, referenceNamesToAvoid } from '../../services/reference-retrieval.ts';
 import { latestResearch } from '../../services/research-notes.ts';
+import {
+  checkReferences,
+  checkSources,
+  CheckSourceSchema,
+  ReferenceNamesSchema,
+} from '../check-context.ts';
 import { buildPrompt } from '../prompt-builder.ts';
-import type { PromptVariables } from '../prompt-variables.ts';
 import { styleRulesSection, withFeedback } from '../sections.ts';
-import type { FreezeOptions, StageContract, StageDeps } from '../stage-contract.ts';
+import type { FreezeOptions, FrozenStage, StageContract, StageDeps } from '../stage-contract.ts';
 import { directorCheck } from './check.ts';
 import { directorUserMessage } from './input.ts';
 
-/** What the Director's prompt and check read besides its input file. */
-export interface DirectContext {
-  readonly runId: number;
-  readonly series: Series;
-  readonly notes: ResearchNotes;
+/**
+ * What the Director's check reads besides its input file, saved beside it (`planCheckDeps`); its
+ * prompt reads the notes and the video settings from here too.
+ */
+export const DirectCheckContextSchema = z.strictObject({
+  runId: z.number().int().positive(),
+  series: z.strictObject({ tag: z.string(), name: z.string(), label: z.string() }),
+  notes: ResearchNotesSchema,
   /** The research step's sources: their site and library names are bare as source lines. */
-  readonly sources: readonly ResearchSource[];
-  readonly variables: PromptVariables;
-  readonly channelHandle: string | null;
-  readonly references: readonly ReferenceNames[];
-}
+  sources: z.array(CheckSourceSchema),
+  /** The run's video settings (the prompt variables). */
+  video: VideoSettingsSchema,
+  channelHandle: z.string().nullable(),
+  /** Every ready reference's names to avoid, as read when the step was frozen. */
+  references: z.array(ReferenceNamesSchema),
+});
+export type DirectCheckContext = z.infer<typeof DirectCheckContextSchema>;
 
 let catalogue: string | undefined;
 /** The summaries-only catalogue, built once per process (it depends only on the registries). */
@@ -47,12 +59,15 @@ const catalogueBlock = () => (catalogue ??= directorCatalogueBlock());
  */
 export const directContract: StageContract<
   DirectorInput,
-  DirectContext,
+  null,
+  DirectCheckContext,
   typeof DirectorPlanSchema
 > = {
   stage: 'direct',
   role: 'director',
   schema: DirectorPlanSchema,
+  inputSchema: DirectorInputSchema,
+  contextSchema: DirectCheckContextSchema,
   inputPath: directInputPath,
   outputPath: directPlanPath,
   freezeInput: freezeDirect,
@@ -60,7 +75,7 @@ export const directContract: StageContract<
   prompt(prompts, { input, context }) {
     return buildPrompt(prompts, {
       role: 'director',
-      variables: context.variables,
+      variables: context.video,
       catalogue: catalogueBlock(),
       styleRules: styleRulesSection(input.memory.styleRules),
       input: withFeedback(directorUserMessage(input, context.notes), input.feedback),
@@ -68,18 +83,7 @@ export const directContract: StageContract<
   },
 
   check({ input, context }) {
-    return directorCheck(
-      planCheckDeps({
-        runId: context.runId,
-        input,
-        notes: context.notes,
-        sources: context.sources,
-        video: context.variables,
-        series: context.series,
-        channelHandle: context.channelHandle,
-        references: context.references,
-      }),
-    );
+    return directorCheck(planCheckDeps({ ...context, input }));
   },
 };
 
@@ -87,7 +91,7 @@ function freezeDirect(
   { db, dataDir }: StageDeps,
   run: Run,
   { feedback }: FreezeOptions = {},
-): { input: DirectorInput; context: DirectContext } {
+): FrozenStage<DirectorInput, null, DirectCheckContext> {
   const topic = getTopic(db, run.topicId);
   if (!topic) throw new NotFoundError('topic', run.topicId);
   const series = getSeries(db, run.seriesId);
@@ -132,15 +136,16 @@ function freezeDirect(
   };
   return {
     input,
+    promptContext: null,
     context: {
       runId: run.id,
-      series,
+      series: { tag: series.tag, name: series.name, label: series.label },
       notes: research.notes,
-      sources: research.input.sources,
-      variables,
+      sources: checkSources(research.input.sources),
+      video: variables,
       // What the check reads live from the DB, read once with the input.
       channelHandle: seriesChannelHandle(db, series.id),
-      references: referenceNamesToAvoid(db, dataDir),
+      references: checkReferences(referenceNamesToAvoid(db, dataDir)),
     },
   };
 }

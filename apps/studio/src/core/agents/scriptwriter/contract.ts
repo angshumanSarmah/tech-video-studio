@@ -1,16 +1,17 @@
 import {
   bareSourceNames,
+  DirectorPlanSchema,
+  ResearchNotesSchema,
+  ScriptwriterInputSchema,
   ScriptwriterOutputSchema,
+  VideoFormatSchema,
   wordBudgets,
-  type DirectorPlan,
-  type ReferenceNames,
-  type ResearchInput,
-  type ResearchNotes,
   type ScriptwriterInput,
 } from '@explainer-studio/shared';
+import { z } from 'zod';
 import { scriptInputPath, scriptOutputPath } from '../../data-files.ts';
 import type { Run } from '../../db/repositories/runs.ts';
-import { getSeries, seriesChannelHandle, type Series } from '../../db/repositories/series.ts';
+import { getSeries, seriesChannelHandle } from '../../db/repositories/series.ts';
 import { getTopic } from '../../db/repositories/topics.ts';
 import { NotFoundError } from '../../errors.ts';
 import { latestDirection } from '../../services/direction.ts';
@@ -18,25 +19,48 @@ import { runPart, type RunPart } from '../../services/parts.ts';
 import { referenceNamesToAvoid } from '../../services/reference-retrieval.ts';
 import { researchOfStep } from '../../services/research-notes.ts';
 import { activeStyleRules } from '../../services/style-rules.ts';
+import {
+  checkReferences,
+  checkSources,
+  CheckSourceSchema,
+  ReferenceNamesSchema,
+} from '../check-context.ts';
 import { buildPrompt } from '../prompt-builder.ts';
 import type { PromptVariables } from '../prompt-variables.ts';
 import { styleRulesSection, withFeedback } from '../sections.ts';
-import type { FreezeOptions, StageContract, StageDeps } from '../stage-contract.ts';
+import type { FreezeOptions, FrozenStage, StageContract, StageDeps } from '../stage-contract.ts';
 import { scriptwriterCheck } from './check.ts';
 import { scriptwriterUserMessage } from './input.ts';
 
-/** What the Scriptwriter's prompt and check read besides its input file. */
-export interface ScriptContext {
-  readonly run: Run;
-  readonly series: Series;
+/**
+ * What the Scriptwriter's check reads besides its input file, saved beside it; its prompt reads
+ * the plan, notes, sources and format from here too.
+ */
+export const ScriptCheckContextSchema = z.strictObject({
+  runId: z.number().int().positive(),
+  series: z.strictObject({ tag: z.string(), label: z.string() }),
+  topicTitle: z.string(),
+  /** The run's own format (`settings.format`); absent: the plan's. */
+  formatOverride: VideoFormatSchema.optional(),
+  /** A part of a multi-part video: which one (its spec's `meta.part`). */
+  part: z.strictObject({ index: z.number().int(), count: z.number().int() }).optional(),
+  plan: DirectorPlanSchema,
+  notes: ResearchNotesSchema,
+  /** The plan's research step's sources. */
+  sources: z.array(CheckSourceSchema),
+  channelHandle: z.string().nullable(),
+  /** Every ready reference's names to avoid, as read when the step was frozen. */
+  references: z.array(ReferenceNamesSchema),
+});
+export type ScriptCheckContext = z.infer<typeof ScriptCheckContextSchema>;
+
+/** What only the Scriptwriter's prompt reads (saved as the prompt, not as context). */
+export interface ScriptPromptContext {
+  readonly seriesName: string;
   readonly topic: { readonly title: string; readonly notes: string | null };
-  readonly plan: DirectorPlan;
-  readonly notes: ResearchNotes;
-  readonly research: ResearchInput;
   readonly variables: PromptVariables;
+  /** A part's place: the part before (its narration, for the recap) and the part after. */
   readonly part: RunPart | undefined;
-  readonly channelHandle: string | null;
-  readonly references: readonly ReferenceNames[];
 }
 
 /**
@@ -45,33 +69,36 @@ export interface ScriptContext {
  */
 export const scriptContract: StageContract<
   ScriptwriterInput,
-  ScriptContext,
+  ScriptPromptContext,
+  ScriptCheckContext,
   typeof ScriptwriterOutputSchema
 > = {
   stage: 'script',
   role: 'scriptwriter',
   schema: ScriptwriterOutputSchema,
+  inputSchema: ScriptwriterInputSchema,
+  contextSchema: ScriptCheckContextSchema,
   inputPath: scriptInputPath,
   outputPath: scriptOutputPath,
   freezeInput: freezeScript,
 
-  prompt(prompts, { input, context }) {
-    const { run, series, topic, plan, notes, research, variables, part } = context;
+  prompt(prompts, { input, promptContext, context }) {
+    const { plan, notes, sources } = context;
     return buildPrompt(prompts, {
       role: 'scriptwriter',
-      variables,
+      variables: promptContext.variables,
       styleRules: styleRulesSection(input.styleRules),
       input: withFeedback(
         scriptwriterUserMessage({
-          topic,
-          series: { name: series.name },
+          topic: promptContext.topic,
+          series: { name: promptContext.seriesName },
           level: input.explanationLevel,
-          format: run.settings.format ?? plan.meta.format,
+          format: context.formatOverride ?? plan.meta.format,
           plan,
           notes,
-          research,
+          research: { sources },
           budgets: input.budgets,
-          ...(part ? { part } : {}),
+          ...(promptContext.part ? { part: promptContext.part } : {}),
         }),
         input.feedback,
       ),
@@ -79,22 +106,22 @@ export const scriptContract: StageContract<
   },
 
   check({ input, context }) {
-    const { run, series, topic, plan, notes, research, part } = context;
+    const { runId, series, plan, notes, sources, part, formatOverride } = context;
     return scriptwriterCheck({
       plan,
       notes,
-      topicTitle: topic.title,
-      sourceNames: bareSourceNames(research.sources),
-      sources: research.sources,
+      topicTitle: context.topicTitle,
+      sourceNames: bareSourceNames(sources),
+      sources,
       references: context.references,
       level: input.explanationLevel,
       wordsPerSec: input.wordsPerSec,
       pauses: input.pauses,
       spec: {
-        id: `run-${run.id}`,
+        id: `run-${runId}`,
         series: series.tag,
-        ...(run.settings.format ? { formatOverride: run.settings.format } : {}),
-        ...(part ? { part: { index: part.index, count: part.count } } : {}),
+        ...(formatOverride ? { formatOverride } : {}),
+        ...(part ? { part } : {}),
       },
       hud: { seriesLabel: series.label, channelHandle: context.channelHandle },
     });
@@ -105,7 +132,7 @@ function freezeScript(
   { db, dataDir }: StageDeps,
   run: Run,
   { feedback }: FreezeOptions = {},
-): { input: ScriptwriterInput; context: ScriptContext } {
+): FrozenStage<ScriptwriterInput, ScriptPromptContext, ScriptCheckContext> {
   const topic = getTopic(db, run.topicId);
   if (!topic) throw new NotFoundError('topic', run.topicId);
   const series = getSeries(db, run.seriesId);
@@ -132,20 +159,28 @@ function freezeScript(
     ...(feedback ? { feedback } : {}),
     ...(part ? { part: partStepInput(part) } : {}),
   };
-  const context: ScriptContext = {
-    run,
-    series,
-    topic: { title: topic.title, notes: topic.notes },
-    plan: direction.plan,
-    notes: research.notes,
-    research: research.input,
-    variables,
-    part,
-    // What the check reads live from the DB, read once with the input.
-    channelHandle: seriesChannelHandle(db, series.id),
-    references: referenceNamesToAvoid(db, dataDir),
+  return {
+    input,
+    promptContext: {
+      seriesName: series.name,
+      topic: { title: topic.title, notes: topic.notes },
+      variables,
+      part,
+    },
+    context: {
+      runId: run.id,
+      series: { tag: series.tag, label: series.label },
+      topicTitle: topic.title,
+      ...(run.settings.format ? { formatOverride: run.settings.format } : {}),
+      ...(part ? { part: { index: part.index, count: part.count } } : {}),
+      plan: direction.plan,
+      notes: research.notes,
+      sources: checkSources(research.input.sources),
+      // What the check reads live from the DB, read once with the input.
+      channelHandle: seriesChannelHandle(db, series.id),
+      references: checkReferences(referenceNamesToAvoid(db, dataDir)),
+    },
   };
-  return { input, context };
 }
 
 function partStepInput(part: RunPart): NonNullable<ScriptwriterInput['part']> {

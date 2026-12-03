@@ -166,6 +166,28 @@ describe('parseCommand', () => {
   });
 });
 
+describe('parseCommand: external', () => {
+  it('reads an export, its stage, output and rebuild', () => {
+    expect(parseCommand(['external', '12', 'export'])).toEqual({
+      kind: 'external-export',
+      runId: 12,
+      rebuild: false,
+    });
+    expect(
+      parseCommand(['external', '12', 'export', '--stage', 'script', '--out', '-', '--rebuild']),
+    ).toEqual({ kind: 'external-export', runId: 12, stage: 'script', out: '-', rebuild: true });
+  });
+
+  it('refuses what it cannot export', () => {
+    expect(() => parseCommand(['external', '12'])).toThrow(/external <run> export/);
+    expect(() => parseCommand(['external', '12', 'import'])).toThrow(/external <run> export/);
+    expect(() => parseCommand(['external', 'x', 'export'])).toThrow(/Not a run id/);
+    expect(() => parseCommand(['external', '12', 'export', '--stage', 'generate'])).toThrow(
+      /--stage takes one of: research, direct, script/,
+    );
+  });
+});
+
 describe('rules', () => {
   it('reads every rules command', () => {
     expect(parseCommand(['rules'])).toEqual({ kind: 'rules', action: 'list' });

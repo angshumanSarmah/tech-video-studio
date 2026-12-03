@@ -41,7 +41,7 @@ export interface PlanCheckSources {
   readonly input: DirectorInput;
   readonly notes: ResearchNotes;
   /** The research step's sources: their site and library names are bare as source lines. */
-  readonly sources: readonly ResearchSource[];
+  readonly sources: readonly Pick<ResearchSource, 'sourceId' | 'title' | 'origin'>[];
   readonly video: DirectorCheckContext['video'];
   readonly series: { readonly tag: string; readonly name: string; readonly label: string };
   readonly channelHandle: HudContext['channelHandle'];

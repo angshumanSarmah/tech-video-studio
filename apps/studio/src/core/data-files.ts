@@ -79,6 +79,19 @@ export function scriptOutputPath(runId: number, stepId: number): string {
   return posix.join(runDir(runId), 'script', `script-${stepId}.json`);
 }
 
+/**
+ * What one agent stage's check reads besides its input file (P1C.14): written when the input is
+ * frozen, read back for every check of the step's answer.
+ */
+export function stageContextPath(runId: number, stage: string, stepId: number): string {
+  return posix.join(runDir(runId), stage, `context-${stepId}.json`);
+}
+
+/** An external stage's prompt pack (P1C.14): the text pasted into an external chat model. */
+export function stagePackPath(runId: number, stage: string, stepId: number): string {
+  return posix.join(runDir(runId), stage, `pack-${stepId}.txt`);
+}
+
 /** What one `generate` job read (`GenerateInputSchema`): the pinned spec, the beat to redo. */
 export function generateInputPath(runId: number, stepId: number): string {
   return posix.join(runDir(runId), 'generate', `input-${stepId}.json`);

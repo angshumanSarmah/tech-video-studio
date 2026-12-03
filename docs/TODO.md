@@ -4,13 +4,12 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
 
 ## Open
 
-- [ ] **P1C.14 E4, first item — Persist each stage's context with its frozen input.** Whenever a
-      stage's input is frozen (in-app runs included), write the contract's context beside it
-      (e.g. `context.json` in the step folder); checks always read the saved context, never
-      rebuild it. For a part run it holds the previous part's narration as read, plus its
-      version id. Not done in E3: E3 freezes nothing, and E2's contexts hold DB rows (`Run`,
-      `Series`, with dates) and the whole research input, so they need serialisable context
-      schemas and a thaw path: E4's freeze work.
+- [ ] **P1C.14 — Gate 2's checks from the saved context.** `gate-checks.ts`'s `planDeps` still
+      rebuilds the beat-sheet checks' context live (channel handle, references' names, the run's
+      video settings) instead of reading the Director step's `direct/context-<step>.json`. A user
+      edit's step reuses the replaced step's input but writes no context, so it would read the
+      context of the step its input came from (or copy it on edit). Left for E5/E6, where gate
+      checks and imports meet.
 - [ ] **P1C.14 — External Generator and Curator stages.** Phase 1 of external stages covers
       research, direct and script only (design doc "P1C.14 decisions", rev 243). Still to do: the
       Generator exported one beat at a time in board order (the system part and catalogue once

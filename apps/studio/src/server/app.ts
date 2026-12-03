@@ -1,3 +1,4 @@
+import { workspacePromptTemplates, type PromptTemplates } from '#core/agents/prompts/templates.ts';
 import type { Settings } from '@explainer-studio/shared';
 import { Hono } from 'hono';
 import { saveConfig } from '#core/config.ts';
@@ -9,6 +10,7 @@ import {
   DEFAULT_EVENT_STREAM_OPTIONS,
   type EventStreamOptions,
 } from './routes/events.ts';
+import { createExternalRoute } from './routes/external.ts';
 import { createExportsRoute } from './routes/exports.ts';
 import { createFilesRoute } from './routes/files.ts';
 import { createGatesRoute } from './routes/gates.ts';
@@ -56,6 +58,8 @@ export interface AppDeps {
    * `app.request`, which sends no Host).
    */
   readonly localOnly: LocalOnlyOptions | false;
+  /** Agent prompt templates for prompt packs; default: the workspace's, read on first use. */
+  readonly prompts?: PromptTemplates;
 }
 
 function createApi(deps: AppDeps) {
@@ -78,6 +82,10 @@ function createApi(deps: AppDeps) {
     .route('/runs', createGatesRoute(deps.db, deps.dataDir))
     .route('/runs', createRunMissingAssetsRoute(deps.db, deps.dataDir))
     .route('/runs', createRunLogosRoute(deps.db, deps.dataDir))
+    .route(
+      '/runs',
+      createExternalRoute(deps.db, deps.dataDir, () => deps.prompts ?? workspacePromptTemplates()),
+    )
     .route('/llm-calls', createLlmCallsRoute(deps.db, deps.dataDir))
     .route('/memory', createMemoryRoute(deps.db))
     .route('/references', createReferencesRoute(deps.db, deps.dataDir))

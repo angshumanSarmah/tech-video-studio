@@ -31,8 +31,8 @@ export interface ScriptwriterMessage {
   readonly format: VideoFormat;
   readonly plan: DirectorPlan;
   readonly notes: ResearchNotes;
-  /** The research step's input: where each number's source title comes from. */
-  readonly research: ResearchInput;
+  /** The research step's sources: where each number's source title comes from. */
+  readonly research: { readonly sources: readonly SourceTitle[] };
   readonly budgets: readonly WordBudget[];
   /** A part of a multi-part video: which, the part before (to recap) and the part after. */
   readonly part?: RunPart;
@@ -137,7 +137,13 @@ function beatInput(beat: StoryBeat, input: ScriptwriterMessage, sources: Map<str
 }
 
 /** Each research number's source, by title (else its URL or file name), for source lines. */
-function numberSources(notes: ResearchNotes, research: ResearchInput): Map<string, string> {
+/** A source as source lines name it. */
+type SourceTitle = Pick<ResearchInput['sources'][number], 'sourceId' | 'title' | 'origin'>;
+
+function numberSources(
+  notes: ResearchNotes,
+  research: ScriptwriterMessage['research'],
+): Map<string, string> {
   const titles = new Map(research.sources.map((s) => [s.sourceId, s.title ?? s.origin]));
   return new Map(
     notes.numbers.flatMap((n) => {

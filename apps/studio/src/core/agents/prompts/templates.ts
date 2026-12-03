@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { findWorkspaceRoot } from '../../workspace-root.ts';
 import type { LlmCallRole } from '@explainer-studio/shared';
 
 /**
@@ -65,4 +66,14 @@ export function loadPromptTemplates(promptsDir: string): PromptTemplates {
       { id: promptId(name), text: readFileSync(join(promptsDir, promptFileName(name)), 'utf8') },
     ]),
   ) as Record<PromptName, PromptTemplate>;
+}
+
+let workspaceTemplates: PromptTemplates | undefined;
+
+/** The workspace's prompt files, read on first use and kept (the server's packs). */
+export function workspacePromptTemplates(): PromptTemplates {
+  workspaceTemplates ??= loadPromptTemplates(
+    join(findWorkspaceRoot(import.meta.dirname), PROMPTS_DIR),
+  );
+  return workspaceTemplates;
 }

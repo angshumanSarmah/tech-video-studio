@@ -472,6 +472,29 @@ version }`: a step's `version` is its place among the run's finished attempts at
   running job is a 409; to in-app queues it. Cancel, rerun (back to the wait) and settings
   updates work on a waiting run; `moveTo` makes it running; the CLI stops following with exit 0;
   the Runs page lists it under "needs you". Acceptance: `acceptance/external-stages.test.ts`.
+- **Prompt packs** (P1C.14 E4; `#core/agents/prompt-pack.ts`, pure; `#core/services/prompt-pack.ts`):
+  `renderPromptPack(prompt, { runId, stage, stepId })` writes the stage's `BuiltPrompt` as one
+  text: a header (run, stage, role prompt version, step; the body's `sha` (sha256, 12 hex),
+  characters and about `PACK_CHARS_PER_TOKEN` (3.5) a token; how to send it, attached past
+  `PACK_ATTACH_ABOVE_CHARS` (100k)), then `===== SYSTEM =====` and `===== USER =====` with the
+  messages exactly, ending with `PACK_END_LINE` ("Return only JSON matching the schema.");
+  `packMessages` reads them back, `describePack` recomputes sha and size, `readPackHeader` the
+  identity. `exportPromptPack` (`GET /api/runs/:id/stages/:stage/prompt-pack`,
+  `PromptPackDtoSchema`; only while the run is `awaiting_input` at that stage's step, else 409)
+  freezes the step on first export: a `run_steps` row `awaiting_input`, `created_by = external`,
+  `source_label` the run's `settings.external.label` or `external` (an import names its own),
+  input and context written as the in-app job writes them (`writeFrozen`; a gate's feedback
+  waiting in `step_requests` included), the pack at `runs/<id>/<stage>/pack-<step>.txt`; later
+  exports return that file (same step and sha). `rebuildPromptPack` (`POST …/prompt-pack/rebuild`)
+  skips it and freezes a new one. A frozen step is `skipped` (`skipAwaitingSteps`) when the run
+  leaves the wait: its step's job is queued (switched to in-app, or settings; an imported answer's
+  own step is kept), `moveTo` (rerun, a gate sending it back) or a cancel. The server's prompt
+  templates are `AppDeps.prompts`, else the workspace's (`workspacePromptTemplates`, read once).
+  Per topic and stage, `stage-job.test.ts` checks each pack's messages against the prompt and
+  its sha on a second freeze, and records sizes in `worker/jobs/__snapshots__/
+prompt-pack-size.<topic>.json` (no sha there: the research prompt holds fetch dates). The
+  rate limiter's Director pack is just past the attach limit. Acceptance:
+  `acceptance/prompt-pack.test.ts`.
 - **Dry run:** `LLM_DRY_RUN_DIR` (env, or the CLI's `--dry-run`) makes the worker replay
   `<role>.json` recordings from that directory (`workerTransport`) instead of calling the API.
   `dry-run:dir [--topic]` writes a fixture topic's recordings, Curator round included
@@ -758,15 +781,27 @@ durationSec, cached }`, one call per beat. `words` has one entry per `narrationW
 - **Stage contracts** (P1C.14 E2; `#core/agents/stage-contract.ts`): research, direct and
   script each have a `StageContract` (`researcher/contract.ts`, `director/contract.ts`,
   `scriptwriter/contract.ts`): `stage`, `role`, `schema`, `aliases`, the step's `inputPath` /
-  `outputPath`, `freezeInput(deps, run, { feedback })` (the step input file's content plus a
-  `context` of what was read with it, the check's live DB reads included) and, pure on that
-  frozen input, `prompt(templates, frozen)` and `check(frozen)`; `answerContract` gives
-  `evaluateAnswer` / `callJson` the schema, aliases and check together. The three jobs are
-  `runStageJob` (`worker/jobs/stage-job.ts`): prepare (a new step, its input frozen and written)
-  → ask (`callJson`) → finish (output written, summary logged). `stage-job.test.ts`: per fixture
-  topic and stage, the contract's prompt equals the job's sent prompt, its frozen input the step
-  input file, and its answer contract judges each recorded answer as the job did (repair turns
-  included). Thawing a frozen input from its file (for a server-side check days later) is E4/E5.
+  `outputPath`, `inputSchema`, `contextSchema`, `freezeInput(deps, run, { feedback })` (`{ input,
+promptContext, context }`: the step input file's content, what only the prompt reads, and the
+  check context, E4) and, pure on that, `prompt(templates, frozen)` and `check(saved)`.
+  **The check context is saved and never rebuilt:** a small strict schema per stage holding only
+  what its check reads (research: nothing; direct: run id, series, the notes, the sources'
+  identity (`check-context.ts`: `CheckSourceSchema`), video settings, channel handle, references'
+  names to avoid; script: also topic title, format override, the part's index and count and the
+  plan), written beside the input as `<stage>/context-<step>.json` (`stageContextPath`) whenever
+  an input is frozen, in-app runs included (`writeFrozen`), and read back with `readFrozen`
+  (input and context parsed with their schemas) for every check. A part's previous narration is
+  prompt-only (the prompt or pack holds it; its version id is in the step input). `promptContext`
+  is not saved: the prompt is, in the call's prompt file or the pack. `answerContract(contract,
+saved)` gives `evaluateAnswer` / `callJson` the schema, aliases and check together;
+  `STAGE_CONTRACTS` (`stage-contracts.ts`) maps each external stage to its contract. The three
+  jobs are `runStageJob` (`worker/jobs/stage-job.ts`): prepare (a new step, its input and
+  context frozen, written and read back) → ask (`callJson`, checked against the saved files) →
+  finish (output written, summary logged). `stage-job.test.ts`: per fixture topic and stage, the
+  contract's prompt equals the job's sent prompt, its frozen input and context the saved files,
+  and the check from the saved context judges each recorded answer as the in-memory freeze's does
+  and as the job did (repair turns included). Gate 2's beat-sheet checks still build their
+  context live (`gate-checks.ts`).
 - **`createLlmClient({ db, dataDir, llm, transport }).callJson({ role, prompt, schema, runId?,
 stepId?, aliases?, check?, signal?, log? })`** is the only way to call a model (rule 6). The
   model and its price come from the run's snapshot (`resolvedSettings.llm`), or from the client's
@@ -1930,6 +1965,10 @@ pbpaste | pnpm studio run "Consistent hashing" --series system-design --text "Te
   "Reference library"),
   **`exports metadata <export>`** (`metadataLines`: the titles with the picked one marked and
   each one's length, the description, the hashtags; or why it is missing),
+  **`external <run> export [--stage research|direct|script] [--out <file|->] [--rebuild]`**
+  (`commands/external.ts`: `exportPromptPack` / `rebuildPromptPack` for the stage the run waits
+  at; prints the pack's summary and its data-dir path, copies it with `--out <file>`, prints it
+  with `--out -` (the summary to stderr); a run waiting for no external answer is exit 1),
   **`render <spec.json> [--draft|--final]`** (`startRenderRun`: a scratch run, the spec as its
   `external` version 1, its scenes gate approved; the draft, and with `--final` gate 4 approves
   itself when nothing blocks and the final exports; no LLM calls).

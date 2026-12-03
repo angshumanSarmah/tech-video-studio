@@ -1,6 +1,6 @@
 import { SourceChunksFileSchema, type ResearchSource } from '@explainer-studio/shared';
 import { readDataJson, sourceChunksPath } from '#core/data-files.ts';
-import type { Db } from '#core/db/client.ts';
+import type { Executor } from '#core/db/client.ts';
 import { listRunSources } from '#core/db/repositories/runs.ts';
 import { getSource, sourceOrigin } from '#core/db/repositories/sources.ts';
 
@@ -10,7 +10,7 @@ import { getSource, sourceOrigin } from '#core/db/repositories/sources.ts';
  * Title and fetch date are the source row's (its latest version).
  */
 export function loadRunSources(
-  db: Db,
+  db: Executor,
   dataDir: string,
   runId: number,
   topicId: number,

@@ -3,6 +3,8 @@ import {
   ASSET_FAMILIES,
   DEFAULT_USAGE_VIDEOS,
   DISAGREEMENT_BLOCKS,
+  EXTERNAL_STAGES,
+  type ExternalStage,
   GATE_IDS,
   MEMORY_RULE_SCOPES,
   MEMORY_RULE_STATUSES,
@@ -202,6 +204,18 @@ export type EvalCommand = { readonly kind: 'eval' } & (
     }
 );
 
+/** `external <run> export`: an external stage's prompt pack (P1C.14). */
+export interface ExternalExportCommand {
+  readonly kind: 'external-export';
+  readonly runId: number;
+  /** Default: the stage the run waits at. */
+  readonly stage?: ExternalStage;
+  /** A file to copy the pack to, or `-` for stdout; default: only its path in the data dir. */
+  readonly out?: string;
+  /** Freeze a new pack from the run as it is now (the old step is skipped). */
+  readonly rebuild: boolean;
+}
+
 export type Command =
   | { readonly kind: 'help' }
   | EvalCommand
@@ -224,6 +238,7 @@ export type Command =
   | { readonly kind: 'cost'; readonly runId: number }
   | { readonly kind: 'usage'; readonly videos: number }
   | { readonly kind: 'exports-metadata'; readonly exportId: number }
+  | ExternalExportCommand
   | RulesCommand
   | ReferencesCommand
   | AssetsCommand
@@ -293,6 +308,9 @@ export const USAGE = `Usage: pnpm studio <command> [options]
                           video's hook, ending and main patterns, then counts per kind.
   exports metadata <export>   An export's title options (the picked one marked), description
                               and hashtags, to copy for the upload.
+  external <run> export [--stage ${EXTERNAL_STAGES.join('|')}] [--out <file|->] [--rebuild]
+        The prompt pack of the external stage the run waits at, to paste into a chat model:
+        frozen on first export, the same after; --rebuild freezes a new one. --out - prints it.
   render <spec.json> [--draft|--final] [--series ai|system-design] [--dry-run <dir>]
         Render a saved spec (no LLM calls): the draft, or the final as well.
   eval preflight <batch.json>     Check an eval batch can run unattended: API key, a data dir
@@ -331,6 +349,8 @@ export function parseCommand(argv: readonly string[]): Command {
       return parseUsage(rest);
     case 'exports':
       return parseExports(rest);
+    case 'external':
+      return parseExternal(rest);
     case 'rules':
       return parseRules(rest);
     case 'references':
@@ -884,6 +904,24 @@ function parseExports(args: readonly string[]): Command {
   const [sub, id] = positionals(args, 2, 'exports metadata <export>');
   if (sub !== 'metadata') throw new UsageError('Expected: exports metadata <export>');
   return { kind: 'exports-metadata', exportId: idOf('export', id) };
+}
+
+function parseExternal(args: readonly string[]): ExternalExportCommand {
+  const form = 'external <run> export [--stage <stage>] [--out <file|->] [--rebuild]';
+  const { values, positionals: found } = parse(args, {
+    stage: { type: 'string' },
+    out: { type: 'string' },
+    rebuild: { type: 'boolean' },
+  });
+  const [run, sub, ...extra] = found;
+  if (sub !== 'export' || extra.length > 0) throw new UsageError(`Expected: ${form}`);
+  return {
+    kind: 'external-export',
+    runId: runIdOf(run),
+    ...optional('stage', oneOf('--stage', values.stage, EXTERNAL_STAGES)),
+    ...optional('out', text(values.out)),
+    rebuild: values.rebuild === true,
+  };
 }
 
 function parseRender(args: readonly string[]): Command {

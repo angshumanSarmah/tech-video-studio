@@ -1,0 +1,17 @@
+{
+  "research": {
+    "chars": 32016,
+    "estTokens": 9148,
+    "attach": false
+  },
+  "direct": {
+    "chars": 97558,
+    "estTokens": 27874,
+    "attach": false
+  },
+  "script": {
+    "chars": 45038,
+    "estTokens": 12868,
+    "attach": false
+  }
+}

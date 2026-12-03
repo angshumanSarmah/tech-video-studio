@@ -1,10 +1,12 @@
 import {
   angleTagProblems,
   citableChunks,
+  ResearchInputSchema,
   researchNotesProblems,
   ResearchNotesSchema,
   type ResearchInput,
 } from '@explainer-studio/shared';
+import { z } from 'zod';
 import { researchInputPath, researchNotesPath } from '../../data-files.ts';
 import { getSeries } from '../../db/repositories/series.ts';
 import { getTopic } from '../../db/repositories/topics.ts';
@@ -17,9 +19,13 @@ import { buildResearchInput, researcherUserMessage } from './input.ts';
 import { loadRunSources } from './load-sources.ts';
 
 /** What the Researcher's prompt reads besides its input file. */
-export interface ResearchContext {
+export interface ResearchPromptContext {
   readonly variables: PromptVariables;
 }
+
+/** The Researcher's check reads only its input (the chunks sent, the angle). */
+export const ResearchCheckContextSchema = z.strictObject({});
+export type ResearchCheckContext = z.infer<typeof ResearchCheckContextSchema>;
 
 /**
  * The Researcher's stage (P1C.3): the chunks pinned to the run within the source token budget
@@ -28,12 +34,15 @@ export interface ResearchContext {
  */
 export const researchContract: StageContract<
   ResearchInput,
-  ResearchContext,
+  ResearchPromptContext,
+  ResearchCheckContext,
   typeof ResearchNotesSchema
 > = {
   stage: 'research',
   role: 'researcher',
   schema: ResearchNotesSchema,
+  inputSchema: ResearchInputSchema,
+  contextSchema: ResearchCheckContextSchema,
   inputPath: researchInputPath,
   outputPath: researchNotesPath,
 
@@ -54,14 +63,15 @@ export const researchContract: StageContract<
     });
     return {
       input: feedback ? { ...input, feedback } : input,
-      context: { variables: run.resolvedSettings.video },
+      promptContext: { variables: run.resolvedSettings.video },
+      context: {},
     };
   },
 
-  prompt(prompts, { input, context }) {
+  prompt(prompts, { input, promptContext }) {
     return buildPrompt(prompts, {
       role: 'researcher',
-      variables: context.variables,
+      variables: promptContext.variables,
       input: withFeedback(researcherUserMessage(input), input.feedback),
     });
   },

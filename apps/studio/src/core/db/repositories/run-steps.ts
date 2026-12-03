@@ -1,5 +1,5 @@
 import type { SpecAuthor, Stage } from '@explainer-studio/shared';
-import { and, count, desc, eq, isNull, lte } from 'drizzle-orm';
+import { and, count, desc, eq, isNull, lte, ne } from 'drizzle-orm';
 import type { Executor } from '../client.ts';
 import { runSteps } from '../schema.ts';
 
@@ -16,8 +16,12 @@ export function startRunStep(
     readonly stage: Stage;
     /** For a per-beat step (the Generator's). */
     readonly beatId?: string;
-    /** Default `agent`; `user` for an edit saved at a gate. */
+    /** Default `agent`; `user` for an edit saved at a gate; `external` for a frozen pack. */
     readonly createdBy?: SpecAuthor;
+    /** The external chat model's label; required with `createdBy: external`. */
+    readonly sourceLabel?: string;
+    /** Default `running`; `awaiting_input` for an external stage's frozen step (P1C.14). */
+    readonly status?: 'running' | 'awaiting_input';
     readonly now?: Date;
   },
 ): RunStep {
@@ -28,7 +32,8 @@ export function startRunStep(
       stage: input.stage,
       beatId: input.beatId ?? null,
       createdBy: input.createdBy ?? 'agent',
-      status: 'running',
+      sourceLabel: input.sourceLabel ?? null,
+      status: input.status ?? 'running',
       startedAt: input.now ?? new Date(),
     })
     .returning()
@@ -71,6 +76,41 @@ export function failInterruptedSteps(
     .set({ status: 'failed', error, finishedAt: new Date() })
     .where(
       and(eq(runSteps.runId, runId), eq(runSteps.stage, stage), eq(runSteps.status, 'running')),
+    )
+    .run().changes;
+}
+
+/** A stage's frozen external step still waiting for its answer (P1C.14), newest first. */
+export function latestAwaitingStep(db: Executor, runId: number, stage: Stage): RunStep | undefined {
+  return db
+    .select()
+    .from(runSteps)
+    .where(
+      and(
+        eq(runSteps.runId, runId),
+        eq(runSteps.stage, stage),
+        eq(runSteps.status, 'awaiting_input'),
+      ),
+    )
+    .orderBy(desc(runSteps.id))
+    .get();
+}
+
+/**
+ * Marks a run's frozen external steps `skipped` (P1C.14): the run moved on, was cancelled, went
+ * back to the in-app agent, or its pack was rebuilt. `keep`: the step whose imported answer the
+ * stage's job is about to finish. Returns how many it marked.
+ */
+export function skipAwaitingSteps(db: Executor, runId: number, keep?: number): number {
+  return db
+    .update(runSteps)
+    .set({ status: 'skipped', finishedAt: new Date() })
+    .where(
+      and(
+        eq(runSteps.runId, runId),
+        eq(runSteps.status, 'awaiting_input'),
+        ...(keep === undefined ? [] : [ne(runSteps.id, keep)]),
+      ),
     )
     .run().changes;
 }
