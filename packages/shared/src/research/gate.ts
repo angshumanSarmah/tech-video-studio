@@ -34,6 +34,8 @@ export const ResearchSourceStatSchema = z.object({
   /** The URL, the uploaded file's name, or the pasted text's title. */
   origin: z.string().min(1),
   title: z.string().nullable(),
+  /** Ingestion derived the title (the document had none worth using): the person may rename it. */
+  titleDerived: z.boolean(),
   status: SourceStatusSchema,
   /** Why it failed (a source the run could not use). */
   error: z.string().nullable(),

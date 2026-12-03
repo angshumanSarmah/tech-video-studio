@@ -11,7 +11,9 @@ import type { Source, SourceExtraction } from '#core/db/repositories/sources.ts'
 import { chunkText } from './chunk.ts';
 import { SourceIngestError } from './errors.ts';
 import { detectFormat, extractDocument, uploadFormat, type DocumentFormat } from './extract.ts';
+import type { ExtractedDocument } from './html.ts';
 import { fetchSource, type FetchDeps } from './fetch.ts';
+import { urlSourceTitle, type SourceTitle } from './derived-title.ts';
 import { githubRawRequest, type SourceRequest } from './github.ts';
 import { cleanTitle, normalizeText } from './normalize.ts';
 import { writeAtomically } from '../render/target.ts';
@@ -34,9 +36,8 @@ interface Loaded {
   readonly contentType: string | null;
   readonly format: DocumentFormat;
   readonly url: string;
-  readonly fallbackTitle: string;
-  /** A pasted text's own title: kept whatever the text says. */
-  readonly title?: string;
+  /** The source's title from what was extracted (`titleOf`). */
+  readonly titleOf: (doc: ExtractedDocument) => SourceTitle;
 }
 
 /**
@@ -69,7 +70,7 @@ export async function ingestSource(
   return {
     textPath,
     contentHash: hash,
-    title: cleanTitle(loaded.title) ?? cleanTitle(doc.title) ?? cleanTitle(loaded.fallbackTitle),
+    ...loaded.titleOf(doc),
     extractedAt,
     chunkCount: chunks.length,
     format: loaded.format,
@@ -90,47 +91,32 @@ async function loadUrl(raw: string, signal: AbortSignal, deps?: FetchDeps): Prom
     contentType: body.contentType,
     format,
     url: body.url,
-    fallbackTitle: urlFallbackTitle(url, format),
+    titleOf: (doc) => urlSourceTitle({ url, format, title: doc.title, heading: doc.heading }),
   };
-}
-
-/**
- * The title when the document has none: a PDF's file name from the URL (only a `.pdf` extension
- * is dropped, so `/pdf/1706.03762` keeps its dots), else host and path.
- */
-export function urlFallbackTitle(url: URL, format: DocumentFormat): string {
-  const fileName = safeDecode(posix.basename(url.pathname));
-  if (format === 'pdf' && fileName !== '') return fileName.replace(/\.pdf$/i, '');
-  return `${url.hostname}${url.pathname === '/' ? '' : url.pathname}`;
-}
-
-function safeDecode(segment: string): string {
-  try {
-    return decodeURIComponent(segment);
-  } catch {
-    return segment;
-  }
 }
 
 function loadUpload(dataDir: string, filePath: string): Loaded {
   const name = posix.basename(filePath);
   const format = uploadFormat(name);
   const bytes = readStored(dataDir, filePath, 'uploaded file', 'Upload it again.');
-  const fallbackTitle = name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
-  return { bytes, contentType: null, format, url: 'file:///upload', fallbackTitle };
+  const fileTitle = cleanTitle(name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '));
+  const titleOf = (doc: ExtractedDocument): SourceTitle => {
+    const own = cleanTitle(doc.title);
+    return own ? { title: own, titleDerived: false } : { title: fileTitle, titleDerived: true };
+  };
+  return { bytes, contentType: null, format, url: 'file:///upload', titleOf };
 }
 
 /** Pasted text is read as plain text under the title it was given. */
 function loadPasted(dataDir: string, source: Source): Loaded {
   const bytes = readStored(dataDir, source.filePath ?? '', 'pasted text', 'Paste it again.');
-  const title = source.title ?? 'Pasted text';
+  const title = cleanTitle(source.title ?? 'Pasted text');
   return {
     bytes,
     contentType: null,
     format: 'text',
     url: 'file:///pasted',
-    fallbackTitle: title,
-    title,
+    titleOf: () => ({ title, titleDerived: false }),
   };
 }
 

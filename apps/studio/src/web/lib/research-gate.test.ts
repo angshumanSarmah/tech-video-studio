@@ -13,6 +13,7 @@ import {
   sourceHref,
   sourceLabel,
   thinReasons,
+  sourceTitleProblem,
 } from './research-gate.ts';
 
 describe('the research view', () => {
@@ -113,5 +114,16 @@ describe('matchingExcerpt', () => {
       '30',
       'job',
     ]);
+  });
+});
+
+describe('sourceTitleProblem', () => {
+  it('says why a typed source name cannot be saved', () => {
+    expect(sourceTitleProblem('  ')).toBe('Type a name.');
+    expect(sourceTitleProblem('x'.repeat(500))).toMatch(/^At most \d+ characters\.$/);
+    expect(sourceTitleProblem('https://www.rfc-editor.org/rfc/rfc5861.html')).toMatch(
+      /not its address/,
+    );
+    expect(sourceTitleProblem('RFC 5861')).toBeNull();
   });
 });

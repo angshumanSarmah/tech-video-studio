@@ -121,6 +121,7 @@ function describe(source: Source | undefined, sourceId: number, origin: string) 
     kind: source?.kind ?? 'url',
     origin: source ? sourceOrigin(source) : origin,
     title: source?.title ?? null,
+    titleDerived: source?.titleDerived ?? false,
     status: source?.status ?? 'extracted',
     error: source?.error ?? null,
     errorCode: source?.errorCode ?? null,

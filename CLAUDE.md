@@ -574,8 +574,21 @@ a; b`, then one paragraph per row, `- a: 1; b: 2`, so a row is citable alone and
   joined), an object's plain values `key: value` lines; a file that does not parse is
   `unreadable`. Pasted text is plain text under its given title. PDF: the text
   layer via `unpdf` (`pdf.ts`); its title is the Info title, else the first run of the largest
-  upright text on page 1 (`pdf-title.ts`, ≤ 120 chars; rotated margin stamps are skipped), else
-  the URL's file name (`urlFallbackTitle`) or the upload's name. Every format then goes through `normalizeText` (NFC, invisible
+  upright text on page 1 (`pdf-title.ts`, ≤ 120 chars; rotated margin stamps are skipped).
+  **Derived titles** (`derived-title.ts`, pure): a fetched source whose document gives no usable
+  title (none, or an address: `isUrlLikeTitle`, shared) is titled, in order, by a document id in
+  a URL path segment that is only the id or opening its first `<h1>` (`RFC 5861`, `PEP 8`, BCP,
+  STD), that `<h1>` (`ExtractedDocument.heading`, read before Readability), a PDF's file name,
+  else the site name (`siteNameFromHost`: `rfc-editor.org` → "RFC Editor"); an upload without one
+  by its file name. Never a raw URL (the RFC 5861 page, no `<title>` or `<h1>`, was titled by its
+  URL and its source line failed `source_label_bare`). Such a title is `titleDerived` (sources
+  column, `SourceDto`, `ResearchSourceStat`): G1 marks it, and `PATCH
+/api/topics/:id/sources/:sourceId` (`RenameSourceRequestSchema`, never an address;
+  `renameTopicSource`) renames any source, no longer derived; a derived title never replaces
+  one that is not (`markSourceExtracted`), so a re-fetch keeps a rename. Research steps are read
+  with each source's current title (`withCurrentTitles`, `#core/services/research-notes.ts`), so
+  a rename reaches the Director, the Scriptwriter's source lines and `bareSourceNames`. Every
+  format then goes through `normalizeText` (NFC, invisible
   and control characters removed, whitespace canonical); under `MIN_TEXT_CHARS` (200, shared) is
   `empty` (a JavaScript-only page: "probably built by JavaScript … paste its text as a source
   instead"), and the run carries on with the other sources.
@@ -585,7 +598,8 @@ a; b`, then one paragraph per row, `- a: 1; b: 2`, so a row is citable alone and
   chunk is `text.slice(start, end)`.
 - Tests use saved fixtures in `ingest/fixtures/` (an article with planted hidden instructions, a
   README with HTML comments, a PDF built by `fixtures/pdf-builder.ts`, a JavaScript-only page, a
-  CSV and a JSON file, and `.docx` files built by `fixtures/docx-builder.ts`; all text invented) and
+  CSV and a JSON file, and `.docx` files built by `fixtures/docx-builder.ts`; all text invented,
+  except `rfc5861.html`: the real RFC page, trimmed, for derived titles) and
   `ingest/testing.ts` (`fakeWeb`: a URL-routed fake `fetch` and a recording `sleep`).
 
 ### Render service (`src/worker/render`, jobs in `jobs/render.ts`)
@@ -1993,7 +2007,8 @@ src/web/
   flash back). One `useLiveRefresh({ videoId })` stream reloads gate and run.
   G1 (`ResearchGate`, `lib/research-gate.ts`): `ResearchSources` (origin, kind, status, fetch
   date, characters and substance, chunks sent / total and what the budget left out, THIN with
-  why, the extracted text, Re-fetch: `regenerate` `target: source` with the note as feedback),
+  why, the extracted text, Re-fetch: `regenerate` `target: source` with the note as feedback;
+  a derived title marked with `DERIVED_TITLE_NOTE` and Rename, checked by `sourceTitleProblem`),
   open questions (a disagreement names its numbers), facts and numbers grouped by the source
   of their first citation (`groupBySource`), mechanism, glossary, analogies and the rest; each
   cited chunk folds to one line, the sentence(s) that best match the citing item

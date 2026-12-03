@@ -7,11 +7,15 @@ import {
 import { readDataJson } from '../data-files.ts';
 import type { Executor } from '../db/client.ts';
 import { getRunStep, latestDoneStep, type RunStep } from '../db/repositories/run-steps.ts';
+import { getSource } from '../db/repositories/sources.ts';
 
 export interface RunResearch {
   readonly step: RunStep;
   readonly notes: ResearchNotes;
-  /** What the step read, including the chunks the source budget left out. */
+  /**
+   * What the step read, including the chunks the source budget left out. Each source carries
+   * its title as it is now (`withCurrentTitles`), not as the step read it.
+   */
   readonly input: ResearchInput;
 }
 
@@ -25,7 +29,7 @@ export function latestResearch(
   runId: number,
 ): RunResearch | undefined {
   const step = latestDoneStep(db, runId, 'research');
-  return step ? readResearch(dataDir, step) : undefined;
+  return step ? readResearch(db, dataDir, step) : undefined;
 }
 
 /**
@@ -39,14 +43,30 @@ export function researchOfStep(
 ): RunResearch | undefined {
   const step = getRunStep(db, stepId);
   if (step?.stage !== 'research' || step.status !== 'done') return undefined;
-  return readResearch(dataDir, step);
+  return readResearch(db, dataDir, step);
 }
 
-function readResearch(dataDir: string, step: RunStep): RunResearch | undefined {
+function readResearch(db: Executor, dataDir: string, step: RunStep): RunResearch | undefined {
   if (!step.outputPath || !step.inputPath) return undefined;
+  const input = ResearchInputSchema.parse(readDataJson(dataDir, step.inputPath));
   return {
     step,
     notes: ResearchNotesSchema.parse(readDataJson(dataDir, step.outputPath)),
-    input: ResearchInputSchema.parse(readDataJson(dataDir, step.inputPath)),
+    input: withCurrentTitles(db, input),
+  };
+}
+
+/**
+ * Source titles are labels, not research: a source renamed at gate 1 (a derived title such as a
+ * site name made readable) reaches the Director, the Scriptwriter (source lines) and the checks
+ * that read titles (`bareSourceNames`). The chunks stay the pinned version's.
+ */
+function withCurrentTitles(db: Executor, input: ResearchInput): ResearchInput {
+  return {
+    ...input,
+    sources: input.sources.map((s) => ({
+      ...s,
+      title: getSource(db, s.sourceId)?.title ?? s.title,
+    })),
   };
 }

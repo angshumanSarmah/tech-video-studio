@@ -134,10 +134,13 @@ export const sources = sqliteTable(
     /** sha256 (hex) of the latest extracted text. */
     contentHash: text('content_hash'),
     /**
-     * Page or document title (HTML title, PDF title, first heading, else the file name); a
-     * pasted text's title is given with it and kept.
+     * Page or document title (HTML title, PDF title, first heading), else one derived by
+     * ingestion (a document id such as "RFC 5861", the first `<h1>`, the file or site name;
+     * never a URL); a pasted text's title is given with it and kept; a person may rename it.
      */
     title: text('title'),
+    /** The title was derived, not the document's own (gate 1 marks it); false once renamed. */
+    titleDerived: integer('title_derived', { mode: 'boolean' }).notNull().default(false),
     /** Why the latest ingestion failed, written for the user (what to do instead). */
     error: text('error'),
     errorCode: text('error_code', { enum: SOURCE_FAILURE_CODES }),

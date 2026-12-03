@@ -8,7 +8,13 @@ import {
 } from '@explainer-studio/shared';
 import { sourceUploadPath, writeDataFileOnce } from '../data-files.ts';
 import type { Executor } from '../db/client.ts';
-import { createSource, listTopicSources, type Source } from '../db/repositories/sources.ts';
+import {
+  createSource,
+  getSource,
+  listTopicSources,
+  renameSource,
+  type Source,
+} from '../db/repositories/sources.ts';
 import { getTopic } from '../db/repositories/topics.ts';
 import { InvalidSourceError, NotFoundError } from '../errors.ts';
 
@@ -35,6 +41,24 @@ export function addSource(
   const bytes = new TextEncoder().encode(`${request.text}\n`);
   const filePath = storeFile(dataDir, topicId, PASTED_TEXT_FILE_NAME, bytes);
   return createSource(db, { topicId, kind: 'text', filePath, title: request.title });
+}
+
+/**
+ * A person's name for one of the topic's sources (gate 1 offers it on a derived title): no longer
+ * derived, kept through a re-fetch, read by every later agent step of every run on the topic.
+ */
+export function renameTopicSource(
+  db: Executor,
+  topicId: number,
+  sourceId: number,
+  title: string,
+): Source {
+  requireTopic(db, topicId);
+  const source = getSource(db, sourceId);
+  if (source?.topicId !== topicId) {
+    throw new NotFoundError('Source', sourceId);
+  }
+  return renameSource(db, sourceId, title);
 }
 
 export interface Upload {

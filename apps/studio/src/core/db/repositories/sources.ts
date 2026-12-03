@@ -55,17 +55,45 @@ export interface SourceExtraction {
   readonly textPath: string;
   readonly contentHash: string;
   readonly title: string | null;
+  /** The title was derived by ingestion, not the document's own. */
+  readonly titleDerived: boolean;
   readonly extractedAt: Date;
 }
 
+/**
+ * Records a new extraction. A derived title never replaces one that is not derived (a name the
+ * person gave, or the document's own from an earlier fetch), so a re-fetch keeps a rename.
+ */
 export function markSourceExtracted(
   db: Executor,
   id: number,
   extraction: SourceExtraction,
 ): Source {
+  const { textPath, contentHash, extractedAt } = extraction;
+  const current = getSource(db, id);
+  const keepTitle = extraction.titleDerived && current?.title && !current.titleDerived;
+  const title = keepTitle ? {} : { title: extraction.title, titleDerived: extraction.titleDerived };
   return db
     .update(sources)
-    .set({ status: 'extracted', error: null, errorCode: null, ...extraction })
+    .set({
+      status: 'extracted',
+      error: null,
+      errorCode: null,
+      textPath,
+      contentHash,
+      extractedAt,
+      ...title,
+    })
+    .where(eq(sources.id, id))
+    .returning()
+    .get();
+}
+
+/** A person's name for the source: no longer derived. */
+export function renameSource(db: Executor, id: number, title: string): Source {
+  return db
+    .update(sources)
+    .set({ title, titleDerived: false })
     .where(eq(sources.id, id))
     .returning()
     .get();

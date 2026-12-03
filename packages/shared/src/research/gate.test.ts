@@ -49,6 +49,7 @@ const source = (sourceId: number, chars: number | null): ResearchSourceStat => (
   kind: 'url',
   origin: `https://docs.example.com/${sourceId}`,
   title: null,
+  titleDerived: false,
   status: chars === null ? 'failed' : 'extracted',
   error: chars === null ? 'HTTP 403' : null,
   errorCode: chars === null ? 'blocked' : null,

@@ -3,6 +3,7 @@ import {
   CreateTopicRequestSchema,
   IdParamSchema,
   MAX_SOURCE_BYTES,
+  RenameSourceRequestSchema,
   SimilarTopicsQuerySchema,
   type SimilarTopicsResponse,
   type SourceDto,
@@ -16,13 +17,14 @@ import { z } from 'zod';
 import type { Db } from '#core/db/client.ts';
 import { createTopic, listTopics } from '#core/db/repositories/topics.ts';
 import { InvalidSourceError } from '#core/errors.ts';
-import { addSource, listSources, uploadSource } from '#core/services/sources.ts';
+import { addSource, listSources, renameTopicSource, uploadSource } from '#core/services/sources.ts';
 import { similarToTitle } from '#core/services/topic-history.ts';
 import { toSourceDto, toTopicDto } from '../dto.ts';
 import { apiError, validationError } from '../errors.ts';
 import { validate } from '../validate.ts';
 
 const TopicParamsSchema = z.object({ id: IdParamSchema });
+const SourceParamsSchema = z.object({ id: IdParamSchema, sourceId: IdParamSchema });
 
 /** A multipart upload carries its file plus form overhead. */
 const MAX_BODY_BYTES = MAX_SOURCE_BYTES + 64 * 1024;
@@ -60,6 +62,17 @@ export function createTopicsRoute(db: Db, dataDir: string) {
             ? await addUpload(c, db, dataDir, id)
             : await addFromJson(c, db, dataDir, id);
           return source instanceof Response ? source : c.json<SourceDto>(toSourceDto(source), 201);
+        },
+      )
+      /** Renames a source (`RenameSourceRequestSchema`): its title is no longer derived. */
+      .patch(
+        '/:id/sources/:sourceId',
+        validate('param', SourceParamsSchema),
+        validate('json', RenameSourceRequestSchema),
+        (c) => {
+          const { id, sourceId } = c.req.valid('param');
+          const source = renameTopicSource(db, id, sourceId, c.req.valid('json').title);
+          return c.json<SourceDto>(toSourceDto(source));
         },
       )
   );

@@ -264,6 +264,7 @@ export function makeSourceStat(
     kind: 'url',
     origin: `https://queue.example.com/${sourceId}`,
     title: `Queue notes ${sourceId}`,
+    titleDerived: false,
     status: 'extracted',
     error: null,
     errorCode: null,

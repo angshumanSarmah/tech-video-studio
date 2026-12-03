@@ -24,6 +24,7 @@ import {
   makeRunDetail,
   makeScenesGate,
   makeScenesSpec,
+  makeSourceStat,
   makeStep,
   stubFetch,
 } from '#web/testing.ts';
@@ -198,6 +199,55 @@ describe('GateView at G1', () => {
     expect((wrapper.get('[data-testid="gate-notes"]').element as HTMLTextAreaElement).value).toBe(
       '',
     );
+  });
+
+  it('marks a derived source title and renames it, refusing an address', async () => {
+    const base = makeResearchGate();
+    const content = base.content as Extract<GateDto['content'], { gate: 'research' }>;
+    const derived = makeSourceStat(1, {
+      origin: 'https://www.rfc-editor.org/rfc/rfc5861.html',
+      title: 'RFC 5861',
+      titleDerived: true,
+    });
+    const gate = { ...base, content: { ...content, sources: [derived, content.sources[1]!] } };
+    const renamed = {
+      id: 1,
+      topicId: 1,
+      kind: 'url',
+      url: derived.origin,
+      fileName: null,
+      title: 'RFC 5861: HTTP stale controls',
+      titleDerived: false,
+      status: 'extracted',
+      error: null,
+      errorCode: null,
+      extractedAt: null,
+      createdAt: '2026-11-17T09:30:00.000Z',
+    };
+    const fetchMock = api([gate], { 'PATCH /api/topics/1/sources/1': renamed });
+    const wrapper = await mountResearch();
+
+    const rows = wrapper.findAll('[data-testid="source-row"]');
+    expect(rows[0]!.find('[data-testid="source-title-derived"]').exists()).toBe(true);
+    expect(rows[1]!.find('[data-testid="source-title-derived"]').exists()).toBe(false);
+
+    await rows[0]!.get('[data-testid="source-rename"]').trigger('click');
+    const input = wrapper.get('[data-testid="source-rename-input"]');
+    expect((input.element as HTMLInputElement).value).toBe('RFC 5861');
+    await input.setValue('www.rfc-editor.org/rfc/rfc5861.html');
+    expect(wrapper.get('[data-testid="source-rename-problem"]').text()).toMatch(/not its address/);
+    expect(wrapper.get('[data-testid="source-rename-save"]').attributes('disabled')).toBeDefined();
+
+    const loadsBefore = gateLoads(fetchMock);
+    await input.setValue('  RFC 5861: HTTP stale controls ');
+    await wrapper.get('[data-testid="source-rename-form"]').trigger('submit');
+    await flushPromises();
+
+    expect(sent(fetchMock, 'PATCH /api/topics/1/sources/1')).toEqual([
+      { title: 'RFC 5861: HTTP stale controls' },
+    ]);
+    expect(gateLoads(fetchMock)).toBeGreaterThan(loadsBefore);
+    expect(wrapper.find('[data-testid="source-rename-form"]').exists()).toBe(false);
   });
 
   it('a stale approve shows the 409 notice and keeps the notes, through a reload', async () => {

@@ -127,13 +127,15 @@ describe('migrations on a database with data', () => {
     });
     db = openDatabase(dbPath);
     const topic = createTopic(db, { title: 'Write-ahead logs' });
-    const source = createSource(db, {
-      topicId: topic.id,
-      kind: 'url',
-      url: 'https://example.com/a',
-    });
+    // The sources and runs tables as they stood then (later migrations add columns), so plain SQL.
+    const source = {
+      id: Number(
+        db.$client
+          .prepare("insert into sources (topic_id, kind, url) values (?, 'url', ?)")
+          .run(topic.id, 'https://example.com/a').lastInsertRowid,
+      ),
+    };
     const seriesId = db.select().from(series).all()[0]!.id;
-    // The runs table as it stood then (later migrations add columns), so plain SQL.
     const runId = db.$client
       .prepare(
         "insert into runs (topic_id, series_id, settings, resolved_settings) values (?, ?, '{}', '{}')",

@@ -1,9 +1,11 @@
 import {
   SimilarTopicsResponseSchema,
+  SourceDtoSchema,
   TopicDtoSchema,
   TopicListResponseSchema,
 } from '@explainer-studio/shared';
 import { listSeries } from '#core/db/repositories/series.ts';
+import { markSourceExtracted } from '#core/db/repositories/sources.ts';
 import { TEST_APP_SETTINGS } from '#core/db/testing.ts';
 import { startRun } from '#core/services/runs.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -70,5 +72,61 @@ describe('GET /api/topics/similar', () => {
 
   it('needs a title', async () => {
     await expectApiError(await s.app.request('/api/topics/similar?title=%20'), 400, 'bad_request');
+  });
+});
+
+describe('PATCH /api/topics/:id/sources/:sourceId', () => {
+  function patch(path: string, body: unknown) {
+    return s.app.request(path, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  }
+
+  async function urlSource() {
+    const topic = TopicDtoSchema.parse(
+      await (await postJson(s.app, '/api/topics', { title: 'Stale caches' })).json(),
+    );
+    const source = SourceDtoSchema.parse(
+      await (
+        await postJson(s.app, `/api/topics/${topic.id}/sources`, {
+          kind: 'url',
+          url: 'https://www.rfc-editor.org/rfc/rfc5861.html',
+        })
+      ).json(),
+    );
+    markSourceExtracted(s.db, source.id, {
+      textPath: 'topics/x.txt',
+      contentHash: 'a'.repeat(64),
+      title: 'RFC 5861',
+      titleDerived: true,
+      extractedAt: new Date(),
+    });
+    return { topicId: topic.id, sourceId: source.id };
+  }
+
+  it('renames a source with a derived title, which is then no longer derived', async () => {
+    const { topicId, sourceId } = await urlSource();
+    const res = await patch(`/api/topics/${topicId}/sources/${sourceId}`, {
+      title: '  RFC 5861: HTTP stale controls ',
+    });
+    expect(res.status).toBe(200);
+    expect(SourceDtoSchema.parse(await res.json())).toMatchObject({
+      title: 'RFC 5861: HTTP stale controls',
+      titleDerived: false,
+    });
+  });
+
+  it('refuses a URL as a title, and a source of another topic', async () => {
+    const { topicId, sourceId } = await urlSource();
+    const url = await patch(`/api/topics/${topicId}/sources/${sourceId}`, {
+      title: 'www.rfc-editor.org/rfc/rfc5861.html',
+    });
+    const { error } = await expectApiError(url, 400, 'bad_request');
+    expect(error.issues?.map((i) => i.path)).toContain('title');
+
+    const other = await patch(`/api/topics/${topicId + 1}/sources/${sourceId}`, { title: 'x y' });
+    expect(other.status).toBe(404);
   });
 });

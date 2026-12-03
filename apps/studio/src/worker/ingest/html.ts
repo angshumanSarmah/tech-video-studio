@@ -6,6 +6,8 @@ import { refusePaywalled } from './paywall.ts';
 
 export interface ExtractedDocument {
   readonly title: string | null;
+  /** HTML only: the page's first `<h1>`, read before Readability (a title when it has none). */
+  readonly heading?: string | null;
   /** Not yet normalized (`normalizeText` runs on every format). */
   readonly text: string;
 }
@@ -28,9 +30,11 @@ export function extractHtml(html: string, url: string): ExtractedDocument {
     refusePaywalled(document);
     removeHiddenContent(document);
     const pageTitle = document.title || null;
+    // Before Readability, which rewrites the document.
+    const heading = document.querySelector('h1')?.textContent ?? null;
     const article = new Readability<Node>(document, { serializer: (node) => node }).parse();
     const root = article?.content ?? document.body;
-    return { title: article?.title || pageTitle, text: root ? domToText(root) : '' };
+    return { title: article?.title || pageTitle, heading, text: root ? domToText(root) : '' };
   } finally {
     dom.window.close();
   }

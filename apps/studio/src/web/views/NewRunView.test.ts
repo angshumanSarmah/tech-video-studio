@@ -44,6 +44,7 @@ const sourceDto = (id: number) => ({
   url: 'https://example.com',
   fileName: null,
   title: null,
+  titleDerived: false,
   status: 'pending',
   error: null,
   errorCode: null,

@@ -53,3 +53,14 @@ export function bareSourceMessage(where: string, line: string): string {
     `e.g. 'libfoo README'.`
   );
 }
+
+/**
+ * Whether a source title is really an address: `https://…`, `www.…`, or a host with a path and
+ * no spaces (`example.com/a/b`). Never a source title ("Node.js" is one). Ingestion derives a
+ * readable title instead, and a rename to one is refused.
+ */
+export function isUrlLikeTitle(title: string): boolean {
+  const flat = title.trim();
+  if (/^(?:https?:\/\/|www\.)/i.test(flat)) return true;
+  return !/\s/.test(flat) && /^[\w-]+(?:\.[\w-]+)+\/\S*$/.test(flat);
+}

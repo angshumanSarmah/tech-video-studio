@@ -1,10 +1,12 @@
-import type {
-  CitedChunk,
-  ResearchFact,
-  ResearchNotes,
-  ResearchNumber,
-  ResearchSourceStat,
-  SourceThinReason,
+import {
+  RenameSourceRequestSchema,
+  SOURCE_TITLE_MAX,
+  type CitedChunk,
+  type ResearchFact,
+  type ResearchNotes,
+  type ResearchNumber,
+  type ResearchSourceStat,
+  type SourceThinReason,
 } from '@explainer-studio/shared';
 
 /**
@@ -15,6 +17,19 @@ import type {
 /** What a source is called on the page: its title, else where it came from. */
 export function sourceLabel(source: Pick<ResearchSourceStat, 'title' | 'origin'>): string {
   return source.title ?? source.origin;
+}
+
+/** Shown beside a derived title (`titleDerived`): where it came from and what to do. */
+export const DERIVED_TITLE_NOTE =
+  'The source has no title of its own: this one was made from its address, its first ' +
+  'heading or its file name. Rename it if a source line should say more.';
+
+/** Why a typed source name cannot be saved, in words; null when it can. */
+export function sourceTitleProblem(title: string): string | null {
+  if (title.trim() === '') return 'Type a name.';
+  if (title.trim().length > SOURCE_TITLE_MAX) return `At most ${SOURCE_TITLE_MAX} characters.`;
+  const parsed = RenameSourceRequestSchema.safeParse({ title });
+  return parsed.success ? null : (parsed.error.issues[0]?.message ?? 'Not a valid name.');
 }
 
 /** A fetched page's URL to open; null for uploads and pasted text (their text is served). */

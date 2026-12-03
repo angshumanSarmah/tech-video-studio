@@ -149,6 +149,7 @@ export function toSourceDto(s: Source): SourceDto {
     url: s.url,
     fileName: s.kind === 'file' && s.filePath ? posix.basename(s.filePath) : null,
     title: s.title,
+    titleDerived: s.titleDerived,
     status: s.status,
     error: s.error,
     errorCode: s.errorCode,

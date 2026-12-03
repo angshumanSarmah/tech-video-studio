@@ -34,6 +34,7 @@ import { getRunMissingAssets } from '#web/http/assets.ts';
 import { listExports } from '#web/http/exports.ts';
 import { decideGate, getGate } from '#web/http/gates.ts';
 import { getRun } from '#web/http/runs.ts';
+import { renameSource } from '#web/http/topics.ts';
 import { conflictMessage } from '#web/lib/api-errors.ts';
 import { finalState } from '#web/lib/draft-gate.ts';
 import {
@@ -234,6 +235,24 @@ function refetch(sourceId: number) {
   });
 }
 
+/** Renames a source (G1: a derived title); later agents read the new name. */
+async function rename(sourceId: number, title: string) {
+  const topicId = run.value?.topicId;
+  if (topicId === undefined) return;
+  busy.value = true;
+  actionError.value = null;
+  issues.value = [];
+  try {
+    await renameSource(topicId, sourceId, title);
+    await load();
+  } catch (e) {
+    actionError.value = e;
+    if (e instanceof ApiRequestError) issues.value = e.body?.error.issues ?? [];
+  } finally {
+    busy.value = false;
+  }
+}
+
 function openEdit() {
   const content = gate.value?.content;
   if (!content || !gate.value?.subject) return;
@@ -298,6 +317,7 @@ function saveEdit(content: unknown) {
             :can-act="canAct"
             :busy="busy"
             @refetch="refetch"
+            @rename="rename"
           />
           <BeatSheetGate
             v-else-if="gate.content?.gate === 'beat_sheet'"

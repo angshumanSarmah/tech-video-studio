@@ -102,9 +102,15 @@ function researchLines(
       if (!s.read) return `${head} FAILED: ${clip(s.error ?? '', 60)}`;
       const chars = s.read.chars.toLocaleString('en-US').padStart(8);
       const thin = s.read.thin.length > 0 ? `  THIN (${s.read.substantiveChars} of content)` : '';
-      return `${head} ${chars} chars ${s.read.sentChunks}/${s.read.chunks} chunks${thin}`;
+      const line = `${head} ${chars} chars ${s.read.sentChunks}/${s.read.chunks} chunks${thin}`;
+      return s.titleDerived ? `${line}\n${derivedTitleLine(s.title)}` : line;
     }),
   ];
+}
+
+/** A derived title (the source had none worth using), and where to change it. */
+function derivedTitleLine(title: string | null): string {
+  return `      derived title "${title ?? ''}" (rename the source on the gate page)`;
 }
 
 function planLines(plan: PlanContent['plan']): string[] {

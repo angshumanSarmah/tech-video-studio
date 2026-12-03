@@ -14,7 +14,12 @@ import {
 import { listEventsSince } from '#core/db/repositories/events.ts';
 import { getJob } from '#core/db/repositories/jobs.ts';
 import { getRun, listRunSources } from '#core/db/repositories/runs.ts';
-import { createSource, getSource } from '#core/db/repositories/sources.ts';
+import {
+  createSource,
+  getSource,
+  markSourceExtracted,
+  renameSource,
+} from '#core/db/repositories/sources.ts';
 import { createTopic } from '#core/db/repositories/topics.ts';
 import { series } from '#core/db/schema.ts';
 import { createTestDb, TEST_APP_SETTINGS, type TestDb } from '#core/db/testing.ts';
@@ -238,6 +243,60 @@ describe('ingest job', () => {
     const pdf = buildPdf({ pages: [[], Array.from({ length: 6 }, () => sentence)] });
     const { sourceIds } = startRunWith([{ url }]);
     await runIngest(fakeWeb({ [url]: body(pdf, 'application/pdf') }));
-    expect(getSource(t.db, sourceIds[0]!)!.title).toBe('ring-notes');
+    expect(getSource(t.db, sourceIds[0]!)!).toMatchObject({
+      title: 'ring-notes',
+      titleDerived: true,
+    });
+  });
+
+  describe('a page with no usable title gets a derived one, never its URL', () => {
+    const RFC = 'https://www.rfc-editor.org/rfc/rfc5861.html';
+    const page = (inner: string) =>
+      `<html><body>${inner}<p>${'A ring moves only the keys next to a server that joins. '.repeat(12)}</p></body></html>`;
+
+    it.each([
+      [
+        'the RFC 5861 page: its document id',
+        RFC,
+        readFileSync(fixture('rfc5861.html')),
+        'RFC 5861',
+      ],
+      [
+        'a page with only an <h1>: the heading',
+        'https://notes.example.com/posts/ring',
+        page('<h1>Ring hashing in practice</h1>'),
+        'Ring hashing in practice',
+      ],
+      [
+        'a page with nothing but a domain: the site name',
+        'https://www.rfc-editor.org/info/errata',
+        page(''),
+        'RFC Editor',
+      ],
+    ])('%s', async (_name, url, html, title) => {
+      const { sourceIds } = startRunWith([{ url }]);
+      await runIngest(fakeWeb({ [url]: body(html, 'text/html') }));
+      expect(getSource(t.db, sourceIds[0]!)!).toMatchObject({
+        status: 'extracted',
+        title,
+        titleDerived: true,
+      });
+    });
+
+    it('keeps a person’s rename through a later extraction with a derived title', async () => {
+      const { sourceIds } = startRunWith([{ url: RFC }]);
+      await runIngest(fakeWeb({ [RFC]: body(readFileSync(fixture('rfc5861.html')), 'text/html') }));
+      const id = sourceIds[0]!;
+      renameSource(t.db, id, 'RFC 5861: HTTP stale controls');
+      const { textPath, contentHash } = getSource(t.db, id)!;
+      const again = markSourceExtracted(t.db, id, {
+        textPath: textPath!,
+        contentHash: contentHash!,
+        title: 'RFC 5861',
+        titleDerived: true,
+        extractedAt: NOW,
+      });
+      expect(again).toMatchObject({ title: 'RFC 5861: HTTP stale controls', titleDerived: false });
+    });
   });
 });

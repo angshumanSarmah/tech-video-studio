@@ -17,7 +17,10 @@ const props = defineProps<{
   canAct: boolean;
   busy: boolean;
 }>();
-const emit = defineEmits<{ refetch: [sourceId: number] }>();
+const emit = defineEmits<{
+  refetch: [sourceId: number];
+  rename: [sourceId: number, title: string];
+}>();
 
 const notes = computed(() => props.content.notes);
 const sources = computed(() => props.content.sources);
@@ -33,6 +36,7 @@ const item = (key: string, i: number) => `item-${key}-${i}`;
       :can-act="canAct"
       :busy="busy"
       @refetch="(id) => emit('refetch', id)"
+      @rename="(id, title) => emit('rename', id, title)"
     />
 
     <NoteSection

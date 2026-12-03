@@ -36,6 +36,15 @@ export function uploadSource(topicId: number, file: File): Promise<SourceDto> {
   return request(`/topics/${topicId}/sources`, SourceDtoSchema, { method: 'POST', body: form });
 }
 
+/** A person's name for a source (a derived title at gate 1): no longer derived. */
+export function renameSource(topicId: number, sourceId: number, title: string): Promise<SourceDto> {
+  return request(`/topics/${topicId}/sources/${sourceId}`, SourceDtoSchema, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ title }),
+  });
+}
+
 /** Earlier topics close to a title (`topicId`: an existing topic, never its own match). */
 export async function findSimilarTopics(title: string, topicId?: number): Promise<TopicMatch[]> {
   const params = new URLSearchParams({ title });
