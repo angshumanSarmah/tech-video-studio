@@ -32,6 +32,7 @@ import {
   fixtureTopic,
   type FixtureTopicId,
 } from '#worker/agents/fixture-topics.ts';
+import { withSourceOffset } from '#worker/agents/fixture-dry-run.ts';
 import { loadPromptTemplates, PROMPTS_DIR } from '#worker/agents/prompts/templates.ts';
 import { approveDisputedResearch } from '#core/orchestrator/testing.ts';
 import { seedRunWithUploads } from '#worker/agents/researcher/testing.ts';
@@ -160,13 +161,7 @@ export class Harness {
    */
   researcherFor(runId: number): DryRunResponse[] {
     const ids = listTopicSources(this.t.db, getRun(this.t.db, runId)!.topicId).map((s) => s.id);
-    const offset = Math.min(...ids) - 1;
-    return this.recording('researcher').map((r) => ({
-      ...r,
-      content:
-        r.content?.replace(/source-(\d+)#/g, (_, n: string) => `source-${Number(n) + offset}#`) ??
-        null,
-    }));
+    return withSourceOffset(this.recording('researcher'), Math.min(...ids) - 1);
   }
 
   /** The Generator's recorded boards, per beat. */

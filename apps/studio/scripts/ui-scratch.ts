@@ -1,8 +1,5 @@
 import { existsSync, mkdirSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve, sep } from 'node:path';
-import { inArray } from 'drizzle-orm';
-import type { Db } from '#core/db/client.ts';
-import { usageHistory } from '#core/db/schema.ts';
 
 /**
  * The scratch data dir `ui:seed` builds and `ui:screens` serves (Phase 1D U1). Both refuse any
@@ -59,19 +56,4 @@ export function resetScratchDir(target: string, realDataDir: string): string {
 export function argValue(argv: readonly string[], name: string): string | undefined {
   const i = argv.indexOf(name);
   return i < 0 ? undefined : argv[i + 1];
-}
-
-/**
- * The usage kinds the Director's repeat checks read (`recent_combo_reused`, `structure_repeated`,
- * `hook_repeated`): dropped from the scratch DB, so the one recorded plan can be replayed again
- * after the seed's export (and `ui:screens`' G4 export). The rest of its usage stays (the export still counts for the cost
- * estimate and the usage summary).
- */
-const REPEAT_CHECK_KINDS = ['device_layout', 'hook', 'pattern_sequence'] as const;
-
-export function forgetRepeatMemory(db: Db): number {
-  return db
-    .delete(usageHistory)
-    .where(inArray(usageHistory.kind, [...REPEAT_CHECK_KINDS]))
-    .run().changes;
 }

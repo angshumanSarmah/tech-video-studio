@@ -1,5 +1,9 @@
 import {
+  USAGE_KINDS,
   type AssetDetailDto,
+  type MemoryRuleDto,
+  type UsageSummary,
+  type UsageVideo,
   specFromPlan,
   VideoSpecShapeSchema,
   resolveRunSettings,
@@ -624,6 +628,49 @@ export function makeAssetDetail(overrides: Partial<AssetDetailDto> = {}): AssetD
     jobId: null,
     ...overrides,
   };
+}
+
+/** A style rule (active, added by hand unless overridden). */
+export function makeRule(overrides: Partial<MemoryRuleDto> = {}): MemoryRuleDto {
+  return {
+    id: 1,
+    scope: 'scriptwriter',
+    text: 'Name the example before its numbers.',
+    status: 'active',
+    note: null,
+    reason: null,
+    sourceRunId: null,
+    sourceGate: null,
+    sourceEventId: null,
+    createdAt: '2026-11-18T10:00:00.000Z',
+    updatedAt: '2026-11-18T10:00:00.000Z',
+    ...overrides,
+  };
+}
+
+/** One exported video's structure in the usage history. */
+export function makeUsageVideo(overrides: Partial<UsageVideo> = {}): UsageVideo {
+  return {
+    videoRunId: 1,
+    runIds: [1],
+    title: 'How an example cache works',
+    exportedAt: '2026-11-18T11:00:00.000Z',
+    hooks: ['problem/seen_this_bug'],
+    endings: ['spec_card_ending'],
+    sequences: [],
+    ...overrides,
+  };
+}
+
+/** A usage summary over these videos, with these counts (every other kind empty). */
+export function makeUsage(
+  videos: UsageVideo[],
+  counts: Partial<UsageSummary['counts']> = {},
+): UsageSummary {
+  const empty = Object.fromEntries(
+    USAGE_KINDS.map((k): [string, UsageSummary['counts'][typeof k]] => [k, []]),
+  ) as UsageSummary['counts'];
+  return { videos, counts: { ...empty, ...counts } };
 }
 
 export function makeWorker(overrides: Partial<WorkerStatusDto> = {}): WorkerStatusDto {

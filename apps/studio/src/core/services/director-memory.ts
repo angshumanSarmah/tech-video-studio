@@ -1,4 +1,4 @@
-import type { DirectorMemory } from '@explainer-studio/shared';
+import { RECENT_VIDEOS, type DirectorMemory } from '@explainer-studio/shared';
 import { countDistinct, eq, inArray } from 'drizzle-orm';
 import type { Executor } from '../db/client.ts';
 import { getRun } from '../db/repositories/runs.ts';
@@ -12,8 +12,8 @@ import {
 } from './usage-history.ts';
 import { exports, runs, topics } from '../db/schema.ts';
 
-/** Exported videos whose usage the Director and the Curator avoid repeating. */
-export const RECENT_VIDEOS = 5;
+/** Exported videos whose usage the Director and the Curator avoid repeating (shared). */
+export { RECENT_VIDEOS };
 
 /** Earlier topics listed to the Director, newest first. */
 export const PAST_TOPICS_LIMIT = 20;

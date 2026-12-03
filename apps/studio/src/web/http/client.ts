@@ -38,6 +38,12 @@ export async function request<S extends z.ZodType>(
   return parsed.data;
 }
 
+/** A request whose success has no body (a 204): a non-2xx response throws like `request`. */
+export async function requestNoContent(path: string, init?: RequestInit): Promise<void> {
+  const res = await fetch(`/api${path}`, init);
+  if (!res.ok) throw toRequestError(res.status, await readJson(res));
+}
+
 export function postJson<S extends z.ZodType>(
   path: string,
   schema: S,

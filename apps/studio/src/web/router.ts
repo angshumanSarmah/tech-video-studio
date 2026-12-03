@@ -51,8 +51,8 @@ export const routes = [
   {
     path: '/memory',
     name: 'memory',
-    component: PlaceholderView,
-    meta: { title: 'Memory', plannedIn: 'U10' },
+    component: () => import('#web/views/MemoryView.vue'),
+    meta: { title: 'Memory' },
   },
   {
     path: '/settings',

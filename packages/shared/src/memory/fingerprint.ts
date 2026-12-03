@@ -9,6 +9,12 @@ import type { HookKind } from '../spec/story.ts';
  * (`structure_repeated`). Pure.
  */
 
+/**
+ * Exported videos whose usage the Director and the Curator avoid repeating (the newest ones; a
+ * multi-part video counts once). The Memory page marks them.
+ */
+export const RECENT_VIDEOS = 5;
+
 /** Distinct patterns, in order, that make a video's main sequence. */
 export const MAIN_SEQUENCE_PATTERNS = 3;
 

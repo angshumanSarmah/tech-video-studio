@@ -1497,7 +1497,8 @@ beginner|intermediate|expert] [--record]` runs the Scriptwriter live (the others
   its user message) and G2 shows them as `topic_similar`. Never blocking.
 - **Usage API:** `GET /api/memory/usage?videos=N` (`UsageSummarySchema`, default 10, at most
   50: each video's hooks, endings and sequences, and per kind how many videos used each
-  value) and `pnpm studio usage [--videos N]`.
+  value), `pnpm studio usage [--videos N]` and the Memory page (U10, see "Web app").
+  `RECENT_VIDEOS` lives in shared (`memory/fingerprint.ts`) so the page can mark that window.
 - **Tests:** `acceptance/memory.test.ts` (each test drives at most one pipeline: the tokenizer
   to its export records its usage; the rate limiter (`Harness.useTopic`, with the Researcher's
   recorded citations moved to the new source ids) after a seeded export of the tokenizer's
@@ -2055,6 +2056,17 @@ src/web/
   `NewDraftForm`, a planned panel for seeding (P1C.13). `SvgField` checks SVG text live through
   `svg-check` and previews the house SVG from an object URL (`useSvgUrl`; never inlined). The run
   page's `LogoSlotsPanel` (shown only when the video declares slots) uploads a slot's file.
+- **Memory** (`MemoryView`, `/memory`, U10; `lib/memory-page.ts`, `components/memory/`): proposed
+  rules (`RuleCard`: where it came from, the note and the Analyst's reason; Accept, Edit then
+  "Accept as edited", Reject), active rules grouped by scope (`activeByScope`) under each agent's
+  load against `MAX_RULES_PER_AGENT` (`agentLoads`: its scope plus `all` for a writer; Edit,
+  Switch off, Delete asked once more), switched-off and rejected rules, `AddRuleForm`; a refusal
+  (an agent at its cap, 409) shows on the card. `UsagePanel`: the last N exported videos
+  (`?videos=`, `USAGE_VIDEO_OPTIONS`) with each one's hook, main sequence and ending, the newest
+  `RECENT_VIDEOS` marked `recent`, a value another video shares marked ↻, one line per field
+  (`repeatsOf`, `repeatLine`: endings repeat by design), and per kind CSS bars (devices,
+  layouts, patterns; the other kinds folded). Every `job_status` event reloads it (Analyst jobs
+  bring proposals, final renders usage). `requestNoContent` (`http/client.ts`) for a 204.
 - **Exports** (`ExportsView`, `/exports`, U6; `lib/exports.ts`): every export newest first, live
   (`{ all: true }`), each with its poster, title (the video's, else the topic's), series, part,
   length and cost, Download MP4 / SRT (`?download=1`), Copy title, and its run; `#export-<id>`
@@ -2074,11 +2086,15 @@ src/web/
 - **`ui:seed` / `ui:screens`** (studio scripts). `ui:seed [--data-dir]` builds a scratch data dir
   (default `<DATA_DIR>/ui/seed`; `scripts/ui-scratch.ts` refuses the real `DATA_DIR`, a folder
   above it, or a non-empty folder without its `.ui-seed-scratch` marker, before wiping) with
-  dry-run tokenizer runs waiting at G1-G4 and one exported last (an export is variety memory:
-  replayed plans after it fail the Director's checks), each driven by its own dry-run worker
-  (fixture TTS, real Remotion), then drops the usage kinds the Director's repeat checks read
-  (`device_layout`, `hook`, `pattern_sequence`), so runs started on the seed later can replay
-  the Director too, stamps it (`seed.json`, `scripts/ui-seed-stamp.ts`: `seedSourceHash`, the
+  the tokenizer's and the rate limiter's topics (`seedTopicWithUploads`, the tokenizer's first, so
+  its sources keep the ids its recordings cite; the rate limiter's Researcher recording is moved
+  to its later ids, `withSourceOffset` in `agents/fixture-dry-run.ts`, as `Harness.researcherFor`
+  does), a rate limiter video exported first with every gate on auto and its whole usage history
+  kept (variety memory, as a real export: its recorded plan has another hook kind, other devices
+  and layouts and no pattern sequence, so the tokenizer's replayed Director plan passes the repeat
+  checks against it, which the tokenizer runs after it prove), then dry-run tokenizer runs
+  waiting at G1-G4, each run driven by its own dry-run worker on its topic's recordings (fixture
+  TTS, real Remotion) and checked to end where its seed says, stamps it (`seed.json`, `scripts/ui-seed-stamp.ts`: `seedSourceHash`, the
   git HEAD, the newest event id) and prints the `pnpm dev` command that serves it. **A seed
   serves one `ui:screens` pass:** it refuses, in one line naming `ui:seed`, a seed with no stamp,
   one built from other code (`seedSourceHash`: the renderer hash, the studio's source but
@@ -2137,7 +2153,11 @@ src/web/
   subject) and Assets (`assetsPageCheck`: 24 drafts queued through the API arrive live on the
   open queue and are approved with Select all and Approve selected; the library's editor saves
   tags and an SVG; an upload and a new draft from the Add tab; the drafter replays
-  `numberedDraftSvgs`, distinct drawings), and checks the local-only refusals over the
+  `numberedDraftSvgs`, distinct drawings), then Memory (`memoryCheck`: the seeded export's
+  usage in the table, marked recent, no hook repeating; a rule proposed through the API from
+  G3's board note, `latestNoteEvent`, arrives live and is accepted as edited; G1's accepted rule
+  switched off and deleted; a curator rule added by hand; the window changed), and checks the
+  local-only refusals over the
   real socket, and before Settings the export player (`playerCheck`, on an exported run:
   Exports' poster plays the MP4 from the file route, its metadata and the SRT's cues load on a
   showing track, a seek lands, Esc closes it; Watch on Runs opens the same video in place and a

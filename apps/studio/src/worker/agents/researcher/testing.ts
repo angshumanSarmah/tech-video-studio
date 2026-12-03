@@ -33,6 +33,21 @@ export interface SeededRun {
   readonly sourceIds: number[];
 }
 
+/** A topic whose sources are the given files, uploaded the way the app stores uploads. */
+export function seedTopicWithUploads(
+  db: Db,
+  dataDir: string,
+  topic: { readonly title: string; readonly notes?: string },
+  files: readonly string[],
+  seriesTag = 'system-design',
+): { topicId: number; seriesId: number; sourceIds: number[] } {
+  const topicId = createTopic(db, topic).id;
+  const sourceIds = files.map((file) => uploadSource(db, dataDir, topicId, file));
+  const seriesRow = db.select().from(series).where(eq(series.tag, seriesTag)).get();
+  if (!seriesRow) throw new Error(`No series with tag ${seriesTag}`);
+  return { topicId, seriesId: seriesRow.id, sourceIds };
+}
+
 /**
  * A topic whose sources are the given files, uploaded the way the app stores uploads, and a
  * started run (its `ingest` job queued).
@@ -49,18 +64,14 @@ export function seedRunWithUploads(
     readonly app?: RunSettingsSource;
   } = {},
 ): SeededRun {
-  const seriesTag = options.seriesTag ?? 'system-design';
-  const topicId = createTopic(db, topic).id;
-  const sourceIds = files.map((file) => uploadSource(db, dataDir, topicId, file));
-  const seriesRow = db.select().from(series).where(eq(series.tag, seriesTag)).get();
-  if (!seriesRow) throw new Error(`No series with tag ${seriesTag}`);
+  const seeded = seedTopicWithUploads(db, dataDir, topic, files, options.seriesTag);
   const { run } = startRun(db, {
-    topicId,
-    seriesId: seriesRow.id,
+    topicId: seeded.topicId,
+    seriesId: seeded.seriesId,
     settings: options.settings,
     app: options.app ?? TEST_APP_SETTINGS,
   });
-  return { topicId, runId: run.id, sourceIds };
+  return { topicId: seeded.topicId, runId: run.id, sourceIds: seeded.sourceIds };
 }
 
 function uploadSource(db: Db, dataDir: string, topicId: number, file: string): number {

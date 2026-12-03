@@ -66,10 +66,10 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
 - [ ] **P1D U5 — Inline edits of stat cards and the source line.** G3 edits narration, headline
       and tags in place; stat cards, the source line, the formula and the command go through the
       JSON edit. Add them inline if real reviews keep needing them.
-- [ ] **P1D U10 — Seeded usage.** `ui:seed` drops the usage kinds the Director's repeat checks
-      read (`device_layout`, `hook`, `pattern_sequence`) so replayed plans pass after its export;
-      the Memory page's usage view will want them: seed a second topic's export, or a usage
-      summary built from rows the Director never reads, when U10 is built.
+- [x] **P1D U10 — Seeded usage.** Done in U10: `ui:seed` exports the rate limiter's recorded
+      video first (another hook kind, other devices and layouts, no pattern sequence) and keeps
+      its whole usage history; the tokenizer runs seeded after it replay their Director past it,
+      and the Memory page shows its usage. `forgetRepeatMemory` is gone.
 
 - [ ] **Angle tags: background vs off.** On run 1's replay researcher@v4 tagged the fork,
       copy-on-write and overcommit material `background`, not `off` (snapshots keep disk writes

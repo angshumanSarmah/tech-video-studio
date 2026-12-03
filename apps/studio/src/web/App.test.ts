@@ -67,9 +67,9 @@ describe('App', () => {
 
   it('renders placeholder pages with their title and the step that builds them', async () => {
     stubFetch(API);
-    const { wrapper } = await mountAt('/memory');
-    expect(wrapper.get('h1').text()).toBe('Memory');
-    expect(wrapper.get('[data-testid="placeholder"]').text()).toBe('Not built yet: planned in U10');
+    const { wrapper } = await mountAt('/references');
+    expect(wrapper.get('h1').text()).toBe('References');
+    expect(wrapper.get('[data-testid="placeholder"]').text()).toBe('Not built yet: planned in U11');
   });
 
   it('opens a run from its row', async () => {

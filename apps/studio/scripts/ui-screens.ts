@@ -14,6 +14,7 @@ import {
   LlmCallDetailDtoSchema,
   LlmCallListResponseSchema,
   MemoryRuleListResponseSchema,
+  UsageSummarySchema,
   narrationWords,
   regenerateRunsLine,
   RunDetailDtoSchema,
@@ -32,6 +33,7 @@ import { eq } from 'drizzle-orm';
 import { chromium, type Page } from 'playwright-core';
 import { loadConfig } from '#core/config.ts';
 import { closeDatabase, dbPathFor, openDatabase } from '#core/db/client.ts';
+import { listEventsSince } from '#core/db/repositories/events.ts';
 import { listRunJobs } from '#core/db/repositories/jobs.ts';
 import { getRunStep } from '#core/db/repositories/run-steps.ts';
 import { listRunsByStatus } from '#core/db/repositories/runs.ts';
@@ -93,6 +95,9 @@ import {
  *   tags and an SVG; an SVG is uploaded and a new asset drafted from the Add tab;
  *   `logoSlotCheck`: a logo slot declared at G3 is filled from the run page, and only the beat
  *   drawing it gets a new still on the same subject;
+ * - Memory (U10): `memoryCheck`: the seeded export's usage (kept whole), a rule proposed from
+ *   G3's note arriving live and accepted as edited, G1's rule switched off and deleted, a rule
+ *   added by hand, the window changed;
  * - the local-only check over the real socket: a rebound Host, a foreign Origin (SSE) and a
  *   file outside the served folders are refused.
  * Exits 1 when a check fails. A seed serves one pass: a seed built from other code, or already
@@ -153,10 +158,11 @@ function screensDryRunDir(): string {
         draftAnswer(),
         ...Array.from({ length: ASSET_DRAFTS + 1 }, (_, n) => draftAnswer(numberedDraftSvgs(n))),
       ],
-      // G1's proposal: the Analyst's first recorded answer (a Scriptwriter rule).
+      // G1's proposal (the Analyst's first recorded answer, a Scriptwriter rule), then the
+      // Memory check's from G3's board note (its second, a Generator rule).
       analyst: recordedInOrder(join(real.workspaceRoot, ANALYST_RESPONSES_DIR), 'analyst').slice(
         0,
-        1,
+        2,
       ),
     },
     join(scratch, 'dry-run', 'screens'),
@@ -302,7 +308,7 @@ async function screenshots(page: Page, runs: readonly RunDto[]): Promise<void> {
     runs.find((r) => r.status === 'done'),
     'run-page-done',
   );
-  await page.goto(`${BASE}/memory`);
+  await page.goto(`${BASE}/references`);
   await page.getByTestId('placeholder').waitFor();
   await shot(page, 'placeholder');
 }
@@ -2091,6 +2097,112 @@ async function waitForGateWaiting(runId: number): Promise<GateDto | null> {
   return null;
 }
 
+/** The newest gate decision with a note at a run's gate (what the CLI's `rules propose` reads). */
+function latestNoteEvent(runId: number, gate: GateId): number | null {
+  return withScratchDb((db) => {
+    const noted = listEventsSince(db, { runId, afterId: 0, limit: 100_000 }).filter(
+      (e) => e.type === 'gate' && e.payload.gate === gate && e.payload.decision?.note,
+    );
+    return noted.at(-1)?.id ?? null;
+  });
+}
+
+const listAllRules = () => api('/memory/rules', (b) => MemoryRuleListResponseSchema.parse(b).items);
+const MEMORY_EDITED_RULE = 'Show only the elements a beat’s narration names.';
+const MEMORY_HAND_RULE = 'Flag a number on a board that no source line backs.';
+
+/**
+ * U10: Memory. The seeded export (the rate limiter, its usage kept) is in the usage table with
+ * its hook and devices, marked recent; no hook repeats across the videos. A rule proposed from
+ * G3's board note arrives live on the open page and is accepted as edited; the rule accepted at
+ * G1 is switched off and deleted; a rule is added by hand; the window changes to 5 videos.
+ */
+async function memoryCheck(page: Page, runs: readonly RunDto[]): Promise<void> {
+  console.log('Memory check (live, no reload):');
+  const exported = runs.find((r) => r.status === 'done');
+  await page.goto(`${BASE}/memory`);
+  await page.getByTestId('usage-panel').waitFor();
+  await page.evaluate(() => Object.assign(window, { __noReload: true }));
+  const usage = await api('/memory/usage?videos=10', (b) => UsageSummarySchema.parse(b));
+  const row = page.locator(`[data-testid="usage-video"][data-run-id="${exported?.id ?? 0}"]`);
+  const hook =
+    (await row
+      .getByTestId('usage-hooks')
+      .textContent()
+      .catch(() => '')) ?? '';
+  const recent = await row.getByTestId('usage-recent').count();
+  const devices = usage.counts.device.map((c) => c.value);
+  check(
+    exported !== undefined && hook.startsWith('problem/') && recent === 1 && devices.length > 0,
+    `the seeded export's usage: hook ${hook || 'none'}, ${devices.length} devices, marked recent`,
+  );
+  const hooksLine =
+    (await page.locator('[data-testid="usage-repeat"][data-field="hooks"]').textContent()) ?? '';
+  check(
+    usage.videos.length >= 2 && hooksLine.trim() === 'No hook repeats.',
+    `${usage.videos.length} videos, "${hooksLine.trim()}"`,
+  );
+  await tallShot(page, 'memory-usage');
+
+  const g3 = runs.find((r) => r.waitingGate === 'scenes');
+  const eventId = g3 ? latestNoteEvent(g3.id, 'scenes') : null;
+  if (eventId === null) {
+    check(false, 'a G3 decision with a note to propose a rule from');
+    return;
+  }
+  await api('/memory/rules/propose', (b) => b, { ...postJson({ eventId }) });
+  const card = page.locator('[data-testid="proposed-rules"] [data-testid="rule-card"]').first();
+  const arrived = await card
+    .waitFor({ timeout: LIVE_TIMEOUT_MS })
+    .then(() => true)
+    .catch(() => false);
+  const source = arrived ? ((await card.getByTestId('rule-source').textContent()) ?? '') : '';
+  check(
+    arrived && source.includes(`run #${g3!.id} at G3`),
+    `a proposal arrived live: "${source.trim()}"`,
+  );
+  await page.getByTestId('proposed-rules').scrollIntoViewIfNeeded();
+  await shot(page, 'memory-proposal', false);
+  await card.getByTestId('rule-edit').click();
+  await card.getByTestId('rule-edit-text').fill(MEMORY_EDITED_RULE);
+  await card.getByTestId('rule-accept').click();
+  await page.getByTestId('proposed-empty').waitFor({ timeout: LIVE_TIMEOUT_MS });
+  const accepted = (await listAllRules()).find((r) => r.text === MEMORY_EDITED_RULE);
+  check(
+    accepted?.status === 'active',
+    `accepted as edited: ${accepted?.scope ?? '?'} "${accepted?.text ?? ''}"`,
+  );
+
+  const g1Rule = (await listAllRules()).find(
+    (r) => r.status === 'active' && r.scope === 'scriptwriter',
+  );
+  if (g1Rule) {
+    const active = page.locator(`[data-testid="active-rules"] [data-rule-id="${g1Rule.id}"]`);
+    await active.getByTestId('rule-toggle').click();
+    const off = page.locator(`[data-testid="inactive-rules"] [data-rule-id="${g1Rule.id}"]`);
+    await off.waitFor({ timeout: LIVE_TIMEOUT_MS });
+    await off.getByTestId('rule-delete').click();
+    await off.getByTestId('rule-delete-confirm').click();
+    await off.waitFor({ state: 'detached', timeout: LIVE_TIMEOUT_MS });
+  }
+  const gone = g1Rule !== undefined && !(await listAllRules()).some((r) => r.id === g1Rule.id);
+  check(gone, `G1's accepted rule switched off, then deleted (${g1Rule?.text ?? 'none found'})`);
+
+  await page.getByTestId('add-rule-scope').selectOption('curator');
+  await page.getByTestId('add-rule-text').fill(MEMORY_HAND_RULE);
+  await page.getByTestId('add-rule-submit').click();
+  await page
+    .locator('[data-testid="scope-group"][data-scope="curator"]')
+    .waitFor({ timeout: LIVE_TIMEOUT_MS });
+  const hand = (await listAllRules()).find((r) => r.text === MEMORY_HAND_RULE);
+  check(hand?.status === 'active' && hand.scope === 'curator', 'a curator rule added by hand');
+  await tallShot(page, 'memory');
+
+  await page.getByTestId('usage-videos').selectOption('5');
+  await page.waitForURL(/videos=5/);
+  check(await neverReloaded(page), 'the Memory page never reloaded');
+}
+
 /** A raw request to the server's own port, with exactly these headers. */
 function rawStatus(path: string, headers: Record<string, string>): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -2175,6 +2287,7 @@ async function main(): Promise<number> {
     await settingsCheck(page, runs);
     await logoSlotCheck(page, runs);
     await assetsPageCheck(page);
+    await memoryCheck(page, runs);
     await localOnlyCheck();
   } finally {
     await browser.close();

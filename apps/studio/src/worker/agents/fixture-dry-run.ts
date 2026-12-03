@@ -32,6 +32,23 @@ export function topicDryRunFixtures(topic: FixtureTopicId): DryRunFixtures {
   };
 }
 
+/**
+ * Recorded answers whose chunk citations (`source-<n>#…`, the Researcher's) are moved by
+ * `offset`: the recordings cite their topic's sources from `source-1`, a topic whose sources got
+ * later ids in this DB (a second topic) needs them moved.
+ */
+export function withSourceOffset(
+  responses: readonly DryRunResponse[],
+  offset: number,
+): DryRunResponse[] {
+  return responses.map((r) => ({
+    ...r,
+    content:
+      r.content?.replace(/source-(\d+)#/g, (_, n: string) => `source-${Number(n) + offset}#`) ??
+      null,
+  }));
+}
+
 /** Writes `<role>.json` per role into `dir` (created); returns `dir`. */
 export function writeDryRunDir(fixtures: DryRunFixtures, dir: string): string {
   mkdirSync(dir, { recursive: true });

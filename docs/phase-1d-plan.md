@@ -335,6 +335,16 @@ Each step: typecheck, lint, tests, commit and push to main, screenshots where th
    Declaring slots (today only by a gate edit) is a TODO. Seeding from a topic list is a planned
    panel (P1C.13). Tested on 25 drafts through the API and 24 from the page (`ui:screens`).
 10. **U10: Memory.** The proposed queue, active rules by scope, usage over the last N videos.
+    _Done._ No endpoint added: the rules and usage APIs (P1C.10) already served it. Beyond the
+    plan: each agent's active rules against its cap (the 409 a rule past it gets shows on its
+    card), the Director's window (`RECENT_VIDEOS`, moved to shared) marked on the usage table,
+    and a line per hook, main sequence and ending saying whether any repeats (the exit
+    criterion's check; endings repeat by design, the house ending, so that line says so).
+    Usage over the last 5/10/20/50 videos (`?videos=`), devices, layouts and patterns as bars,
+    the other kinds folded. Also in U10: `ui:seed` no longer drops the usage kinds the Director's
+    repeat checks read; it exports the rate limiter's recorded video first, usage kept, and the
+    tokenizer runs after it replay past it (the rate limiter's Researcher citations moved to its
+    source ids; the tokenizer's sources are uploaded first so its recordings stay as they are).
 11. **U11: References and Backlog.** `GET /api/backlog` grouped by `catalogueKey` (the TODO),
     `PATCH /api/backlog/:id`.
 

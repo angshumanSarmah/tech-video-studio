@@ -3,51 +3,79 @@ import type { GateId, RunSettingsInput } from '@explainer-studio/shared';
 import { loadConfig, type AppConfig } from '#core/config.ts';
 import { closeDatabase, migrationsDirFor, openDatabase, type Db } from '#core/db/client.ts';
 import { prepareDatabase } from '#core/db/prepare.ts';
+import { usageHistory } from '#core/db/schema.ts';
 import { listRunJobs } from '#core/db/repositories/jobs.ts';
 import { getRun, type Run } from '#core/db/repositories/runs.ts';
 import { startRun } from '#core/services/runs.ts';
-import { topicDryRunFixtures, writeDryRunDir } from '#worker/agents/fixture-dry-run.ts';
-import { fixtureRunSettings, fixtureTopic } from '#worker/agents/fixture-topics.ts';
-import { seedRunWithUploads } from '#worker/agents/researcher/testing.ts';
+import {
+  topicDryRunFixtures,
+  withSourceOffset,
+  writeDryRunDir,
+} from '#worker/agents/fixture-dry-run.ts';
+import {
+  fixtureRunSettings,
+  fixtureResponsesDir,
+  fixtureTopic,
+  type FixtureTopicId,
+} from '#worker/agents/fixture-topics.ts';
+import { recordedInOrder } from '#worker/llm/dry-run.ts';
+import { seedTopicWithUploads } from '#worker/agents/researcher/testing.ts';
 import { fixtureTts } from '#worker/repair/testing.ts';
 import { startWorker } from '#worker/runtime.ts';
-import { argValue, defaultScratchDir, forgetRepeatMemory, resetScratchDir } from './ui-scratch.ts';
+import { argValue, defaultScratchDir, resetScratchDir } from './ui-scratch.ts';
 import { gitHead, lastEventId, seedSourceHash, writeSeedStamp } from './ui-seed-stamp.ts';
 
 /**
  * `pnpm --filter @explainer-studio/studio ui:seed [--data-dir <dir>]` (Phase 1D U1): a scratch
  * data dir (default `<DATA_DIR>/ui/seed`, wiped and rebuilt; never the real one, see
- * `ui-scratch.ts`) holding dry-run tokenizer runs that wait at each gate, one that waits at gate
- * 1 for a second look, and one exported with every gate on auto, so each view is built against
- * real payloads. LLM answers are the topic's recordings, narration timing is the committed Kokoro
- * fixture (no Python), and stills, drafts and the final are real Remotion renders. No API calls.
+ * `ui-scratch.ts`) holding a rate limiter video exported with every gate on auto, then dry-run
+ * tokenizer runs that wait at each gate, so each view is built against real payloads. LLM
+ * answers are each topic's recordings, narration timing is the committed Kokoro fixture (no
+ * Python), and stills, drafts and the final are real Remotion renders. No API calls.
  * Prints the command that serves it (`pnpm dev` with that data dir and the dry-run recordings).
  * Stamps it last (`seed.json`, `ui-seed-stamp.ts`), so `ui:screens` refuses it once it is stale
  * or used.
  */
 
-const TOPIC = 'tokenizer';
+/** The topic of the runs waiting at the gates (the one `ui:screens` drives). */
+const TOPIC: FixtureTopicId = 'tokenizer';
+/** The exported video's topic: another recorded plan (see `SEED_RUNS`). */
+const EXPORTED_TOPIC: FixtureTopicId = 'rate-limiter';
 const RUN_TIMEOUT_MS = 20 * 60_000;
 
 interface SeedRun {
   readonly label: string;
+  readonly topic: FixtureTopicId;
   /** Gates that approve themselves; the run waits at the first one not listed. */
   readonly auto: readonly GateId[];
 }
 
 /**
- * The exported run comes last: once a video is exported its usage is variety memory, and the
- * replayed Director plan would then repeat a recent video (`recent_combo_reused`) and fail.
- * After it, `forgetRepeatMemory` drops what those checks read, so runs started on the seed later
- * (`ui:screens`, a person in `pnpm dev`) can replay the Director too.
+ * The exported video comes first and keeps its whole usage history (variety memory, as a real
+ * export does): it is the rate limiter's recorded plan, another hook kind (`problem` against the
+ * tokenizer's `puzzle`), other devices and layouts and no pattern sequence, so the tokenizer's
+ * replayed Director plan passes the repeat checks against it. The tokenizer runs after it (and
+ * those `ui:screens` starts) prove that on every seed. The Memory page shows its usage.
  */
 const SEED_RUNS: readonly SeedRun[] = [
-  { label: 'waits at G1 research', auto: [] },
-  { label: 'waits at G2 beat sheet', auto: ['research'] },
-  { label: 'waits at G3 scenes', auto: ['research', 'beat_sheet'] },
-  { label: 'waits at G4 draft', auto: ['research', 'beat_sheet', 'scenes'] },
-  { label: 'exported (every gate on auto)', auto: ['research', 'beat_sheet', 'scenes', 'draft'] },
+  {
+    label: 'exported (every gate on auto)',
+    topic: EXPORTED_TOPIC,
+    auto: ['research', 'beat_sheet', 'scenes', 'draft'],
+  },
+  { label: 'waits at G1 research', topic: TOPIC, auto: [] },
+  { label: 'waits at G2 beat sheet', topic: TOPIC, auto: ['research'] },
+  { label: 'waits at G3 scenes', topic: TOPIC, auto: ['research', 'beat_sheet'] },
+  { label: 'waits at G4 draft', topic: TOPIC, auto: ['research', 'beat_sheet', 'scenes'] },
 ];
+
+/** The run ended where its seed says: exported, or waiting at the gate after its auto ones. */
+function expected(seed: SeedRun, run: Run): boolean {
+  if (seed.auto.length === GATE_COUNT) return run.status === 'done';
+  return run.status === 'awaiting_review' && run.pipelineStep === GATE_STEPS[seed.auto.length];
+}
+const GATE_STEPS = ['gate_research', 'gate_beat_sheet', 'gate_scenes', 'gate_draft'] as const;
+const GATE_COUNT = GATE_STEPS.length;
 
 function settingsFor(run: SeedRun): RunSettingsInput {
   const autoApprove = {
@@ -69,28 +97,40 @@ function seedConfig(dir: string, dryRunDir: string): AppConfig {
 interface SeedTopic {
   readonly topicId: number;
   readonly seriesId: number;
+  /** Its recordings, citations moved to its source ids (`dry-run/<topic>/`). */
+  readonly dryRunDir: string;
 }
 
-/** Starts the run; the first one creates the topic and uploads its sources. */
-function createSeedRun(
-  db: Db,
-  config: AppConfig,
-  seed: SeedRun,
-  topic: SeedTopic | null,
-): { readonly runId: number; readonly topic: SeedTopic } {
-  const settings = settingsFor(seed);
-  if (topic) {
-    const { run } = startRun(db, { ...topic, settings, app: config });
-    return { runId: run.id, topic };
+/**
+ * Each fixture topic with its sources uploaded, the tokenizer's first: its sources keep the ids
+ * its recordings cite (`source-1#…`), so the runs `ui:screens` starts on it replay them as they
+ * are; the rate limiter's Researcher recording is moved to its later ids.
+ */
+function seedTopics(db: Db, dir: string): Map<FixtureTopicId, SeedTopic> {
+  const topics = new Map<FixtureTopicId, SeedTopic>();
+  for (const id of [TOPIC, EXPORTED_TOPIC]) {
+    const fixture = fixtureTopic(id);
+    const seeded = seedTopicWithUploads(
+      db,
+      dir,
+      fixture.topic,
+      fixture.sourceFiles,
+      fixture.seriesTag,
+    );
+    const offset = Math.min(...seeded.sourceIds) - 1;
+    const researcher = recordedInOrder(fixtureResponsesDir('researcher', id), 'researcher');
+    const fixtures = {
+      ...topicDryRunFixtures(id),
+      researcher: withSourceOffset(researcher, offset),
+    };
+    const dryRunDir = writeDryRunDir(fixtures, join(dir, 'dry-run', id));
+    topics.set(id, { topicId: seeded.topicId, seriesId: seeded.seriesId, dryRunDir });
   }
-  const fixture = fixtureTopic(TOPIC);
-  const seeded = seedRunWithUploads(db, config.dataDir, fixture.topic, fixture.sourceFiles, {
-    seriesTag: fixture.seriesTag,
-    app: config,
-    settings,
-  });
-  const seriesId = getRun(db, seeded.runId)!.seriesId;
-  return { runId: seeded.runId, topic: { topicId: seeded.topicId, seriesId } };
+  return topics;
+}
+
+function usageRows(db: Db): number {
+  return db.select({ id: usageHistory.id }).from(usageHistory).all().length;
 }
 
 /** A run is settled when it waits, ends or pauses and has no job queued or running. */
@@ -105,7 +145,12 @@ function settled(db: Db, runId: number): Run | null {
  * Drives one run with a fresh dry-run worker (its own replay queues: two runs on one worker
  * would share one recording) until it settles.
  */
-async function drive(db: Db, config: AppConfig, runId: number): Promise<Run> {
+async function drive(
+  db: Db,
+  config: AppConfig,
+  topic: FixtureTopicId,
+  runId: number,
+): Promise<Run> {
   const worker = startWorker({
     config,
     db,
@@ -113,7 +158,7 @@ async function drive(db: Db, config: AppConfig, runId: number): Promise<Run> {
     log: (level, message) => {
       if (level !== 'info') console.log(`    worker ${level}: ${message}`);
     },
-    parts: { tts: fixtureTts(TOPIC, join(config.dataDir, 'fake-tts')).provider },
+    parts: { tts: fixtureTts(topic, join(config.dataDir, 'fake-tts', topic)).provider },
   });
   const deadline = Date.now() + RUN_TIMEOUT_MS;
   try {
@@ -134,23 +179,33 @@ async function main(): Promise<number> {
     argValue(process.argv, '--data-dir') ?? defaultScratchDir(real.dataDir),
     real.dataDir,
   );
-  const dryRunDir = writeDryRunDir(topicDryRunFixtures(TOPIC), join(dir, 'dry-run', TOPIC));
   const { dbPath } = prepareDatabase(dir, migrationsDirFor(real.workspaceRoot));
-  const config = seedConfig(dir, dryRunDir);
   const db = openDatabase(dbPath);
+  const topics = seedTopics(db, dir);
+  const dryRunDir = topics.get(TOPIC)!.dryRunDir;
   try {
-    let topic: SeedTopic | null = null;
     for (const seed of SEED_RUNS) {
+      const topic = topics.get(seed.topic)!;
+      // Each topic's runs replay that topic's recordings.
+      const config = seedConfig(dir, topic.dryRunDir);
       const started = Date.now();
-      const created = createSeedRun(db, config, seed, topic);
-      topic = created.topic;
-      console.log(`run ${created.runId}: ${seed.label}`);
-      const run = await drive(db, config, created.runId);
+      const { run: created } = startRun(db, {
+        topicId: topic.topicId,
+        seriesId: topic.seriesId,
+        settings: settingsFor(seed),
+        app: config,
+      });
+      console.log(`run ${created.id}: ${seed.topic}, ${seed.label}`);
+      const run = await drive(db, config, seed.topic, created.id);
       const secs = ((Date.now() - started) / 1000).toFixed(0);
       console.log(`  -> ${run.status} at ${run.pipelineStep} (${secs} s)`);
+      if (!expected(seed, run)) {
+        throw new Error(
+          `Run ${run.id} (${seed.label}) stopped at ${run.status} ${run.pipelineStep}.`,
+        );
+      }
     }
-    const dropped = forgetRepeatMemory(db);
-    console.log(`dropped ${dropped} usage rows the Director's repeat checks read`);
+    console.log(`kept ${usageRows(db)} usage rows of the exported video (variety memory)`);
     writeSeedStamp(dir, {
       sourceHash: seedSourceHash(real.workspaceRoot),
       gitHead: gitHead(real.workspaceRoot),
