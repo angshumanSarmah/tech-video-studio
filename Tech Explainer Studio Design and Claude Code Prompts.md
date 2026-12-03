@@ -1723,7 +1723,8 @@ Acceptance: adding a reference creates backlog entries for its missing primitive
 ```text
 Build Memory: proposed style rules (accept, edit, reject), active rules by scope (toggle, delete),
 usage history charts (devices/layouts/patterns over the last N videos).
-Build Settings: LLM base URL/key (masked), model per role, price table, request timeout (under
+Build Settings: LLM base URL, API key status only (set or not, and whether it comes from .env or
+config; the key itself is never shown or editable in the UI), model per role, price table, request timeout (under
 an "Advanced" section), TTS voice and speed with a
 "test voice" button, pacing (beat gap, landing hold, end tail, Scriptwriter words per second),
 video length (min, max, the "needs a reason" threshold; the 170 s hard cap shown read-only), parts
@@ -1731,8 +1732,8 @@ video length (min, max, the "needs a reason" threshold; the 170 s hard cap shown
 series names, tags and accent colours. Validate the channel handle and series labels against
 their HUD cell widths on save (text_truncated), so they can never be cut off in a video.
 Endpoints: GET /api/memory/rules, PATCH /api/memory/rules/:id, GET /api/memory/usage,
-GET/PUT /api/settings (API key never returned: masked in GET, a masked value in PUT means unchanged;
-show when DEEPSEEK_API_KEY in .env overrides it), POST /api/settings/test-voice,
+GET/PUT /api/settings (the API key is never returned, not even masked; PUT refuses any key field;
+the key is set in .env or config only, and GET shows whether it is set and where from), POST /api/settings/test-voice,
 GET/PUT /api/pronunciations, GET/PUT /api/series/:id (label, tag, accent colour).
 Acceptance: changing the model for a role takes effect on the next run; changing pace, length or
 parts defaults changes the next run's prompts (their filled-in values) without editing a prompt;
