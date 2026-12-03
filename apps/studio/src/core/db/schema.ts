@@ -246,8 +246,13 @@ export const runSteps = sqliteTable(
     /** The story beat a per-beat step is for (the Generator's); null for a whole-stage step. */
     beatId: text('beat_id'),
     status: text('status', { enum: STEP_STATUSES }).notNull().default('pending'),
-    /** Who made the output: an agent, or the user's edit at a gate (P1C.9). */
+    /**
+     * Who made the output: an agent, the user's edit at a gate (P1C.9), or an answer imported
+     * from an external chat model (P1C.14).
+     */
     createdBy: text('created_by', { enum: SPEC_AUTHORS }).notNull().default('agent'),
+    /** Which external chat model answered (e.g. `chatgpt`); set iff external, as on spec versions. */
+    sourceLabel: text('source_label'),
     inputPath: text('input_path'),
     outputPath: text('output_path'),
     startedAt: timestamp('started_at'),
@@ -255,7 +260,13 @@ export const runSteps = sqliteTable(
     error: text('error'),
     createdAt: createdAt(),
   },
-  (t) => [index('run_steps_run_stage_idx').on(t.runId, t.stage)],
+  (t) => [
+    index('run_steps_run_stage_idx').on(t.runId, t.stage),
+    check(
+      'run_steps_source_ck',
+      sql`(${t.createdBy} = 'external') = (${t.sourceLabel} is not null)`,
+    ),
+  ],
 );
 
 /** One row per gate per run, updated in place when the gate is decided again. */

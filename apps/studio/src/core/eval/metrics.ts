@@ -160,6 +160,8 @@ function reasonOf(run: RunFacts): string | null {
   switch (run.status) {
     case 'awaiting_review':
       return run.waiting?.blocking.join(' · ') || 'waiting for review (nothing blocking recorded)';
+    case 'awaiting_input':
+      return `waiting for an external answer at ${run.pipelineStep}`;
     case 'paused':
       return 'paused at the cost cap';
     case 'failed':

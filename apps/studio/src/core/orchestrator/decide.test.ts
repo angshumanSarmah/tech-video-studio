@@ -1,4 +1,9 @@
-import { PIPELINE_STEP_IDS, type PipelineStepId } from '@explainer-studio/shared';
+import {
+  EXTERNAL_STAGE_STEPS,
+  EXTERNAL_STAGES,
+  PIPELINE_STEP_IDS,
+  type PipelineStepId,
+} from '@explainer-studio/shared';
 import { describe, expect, it } from 'vitest';
 import { decide, regenerateRoute, RegenerateNotAllowedError, type RunSnapshot } from './decide.ts';
 import { nextStep, PIPELINE } from './pipeline.ts';
@@ -17,6 +22,7 @@ const snap = (over: Partial<RunSnapshot> = {}): RunSnapshot => ({
   held: false,
   part: null,
   parts: null,
+  external: null,
   ...over,
 });
 
@@ -49,6 +55,69 @@ describe('decide: job steps', () => {
   it('does not queue next to another active job of the run', () => {
     expect(decide(snap({ step: 'tts', otherActiveJobs: 1 })).kind).toBe('idle');
   });
+});
+
+describe('decide: external stages (P1C.14)', () => {
+  const STEPS = EXTERNAL_STAGES.map((stage) => EXTERNAL_STAGE_STEPS[stage]);
+  const waiting = { imported: false };
+
+  it.each(STEPS)('%s: waits for its answer with no job, then stays waiting', (step) => {
+    expect(decide(snap({ step, external: waiting }))).toEqual({ kind: 'await_input', step });
+    expect(decide(snap({ step, external: waiting, status: 'awaiting_input' }))).toEqual({
+      kind: 'idle',
+      reason: `${step} awaits an external answer`,
+    });
+  });
+
+  it.each(STEPS)('%s: an imported answer queues the stage job, which finishes it', (step) => {
+    const imported = { imported: true };
+    expect(decide(snap({ step, external: imported, status: 'awaiting_input' }))).toEqual({
+      kind: 'enqueue',
+      step,
+    });
+    const queued = snap({ step, external: imported, stepJob: { status: 'queued' } });
+    expect(decide(queued).kind).toBe('idle');
+    expect(decide({ ...queued, stepJob: { status: 'done' } })).toEqual({
+      kind: 'advance',
+      to: nextStep(step),
+    });
+  });
+
+  it.each(STEPS)('%s: switched back to in-app while waiting, queues its job', (step) => {
+    expect(decide(snap({ step, status: 'awaiting_input', external: null }))).toEqual({
+      kind: 'enqueue',
+      step,
+    });
+  });
+
+  it("a part's script waits for the part before it first, then for its answer", () => {
+    const script = snap({ step: 'script', external: waiting });
+    const blocked = { ...script, part: { index: 2, previousReady: false } };
+    expect(decide(blocked)).toEqual({
+      kind: 'idle',
+      reason: "part 2 waits for part 1's scenes approval",
+    });
+    expect(decide({ ...blocked, part: { index: 2, previousReady: true } })).toEqual({
+      kind: 'await_input',
+      step: 'script',
+    });
+  });
+
+  it("waits for the run's other jobs before waiting for an answer", () => {
+    expect(decide(snap({ step: 'direct', external: waiting, otherActiveJobs: 1 })).kind).toBe(
+      'idle',
+    );
+  });
+
+  it.each(['paused', 'cancelled', 'failed', 'done'] as const)(
+    'a %s run never starts waiting',
+    (status) => {
+      expect(decide(snap({ step: 'direct', external: waiting, status }))).toEqual({
+        kind: 'idle',
+        reason: `the run is ${status}`,
+      });
+    },
+  );
 });
 
 describe('decide: the order', () => {

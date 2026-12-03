@@ -203,7 +203,8 @@ narrative devices: `DEVICE_IDS`, `DeviceId`), `layout-modes` (ids, zones, `maxUn
   snapshot** (`resolved_settings`, below), and, for a part of a multi-part video, `parent_run_id`,
   `part_index` and `part_count` (all three or none; a CHECK holds it). `gates` carry what they
   review: `spec_version_id` (scenes, draft) or `subject_step_id` (research, beat sheet).
-  `run_steps.created_by` is `agent` or `user` (an edit saved at a gate). `runs.step_requests`
+  `run_steps.created_by` is `agent`, `user` (an edit saved at a gate) or `external` (P1C.14),
+  with `source_label` set iff external (migration 0013, a CHECK as on `spec_versions`). `runs.step_requests`
   (`StepRequestsSchema`) holds extra payload a gate decision left for the run's next job at a
   step, used once; `gates.carried_from` marks an approval kept for a new subject because a later
   gate's decision reran this gate's steps.
@@ -434,8 +435,8 @@ version }`: a step's `version` is its place among the run's finished attempts at
     while `landingSec` > 0) or `edit_curate`, then stills and the scenes gate (at the draft gate,
     scenes keeps its approval, `carry_gate`, and the draft renders again). An edit identical to
     the subject saves nothing.
-  - `PUT /api/runs/:id/settings` (`updateRunSettings`): only for a run waiting at a gate or
-    paused with no job queued or running (409). Merges the named fields (`patchRunSettings`, see
+  - `PUT /api/runs/:id/settings` (`updateRunSettings`): only for a run waiting at a gate or for
+    an external answer, or paused, with no job queued or running (409). Merges the named fields (`patchRunSettings`, see
     "Settings snapshot"), so the next job uses them and finished steps keep theirs, logs every
     changed leaf (`settingsChanges`), then advances the run (an auto-approve switched on).
 - **Cancel and resume** (`#core/services/run-control.ts`; step 6): `POST /api/runs/:id/cancel`
@@ -455,6 +456,22 @@ version }`: a step's `version` is its place among the run's finished attempts at
   new cap is above what the video has spent (`resumeUnderCap`: a `run_status` event and a log
   line on each, either way). A part's own `budget` patch is a 400 (set it on the parent). Gate
   payloads show the cost per role.
+- **External stages** (P1C.14 E3; shared `domain/external.ts`): `research`, `direct` and
+  `script` (`EXTERNAL_STAGES`) can be answered in an external chat model. `settings.external`
+  (`{ stages, label }`: run override and snapshot, default none, patchable between jobs) says
+  which; `step_requests[<step>].external` overrides it for that step once (`true` / `false`, the
+  mode switch) or holds an imported answer (`ExternalAnswerSchema`: `stepId`, `label`,
+  `answerPath`; written by E5's import). At such a step the snapshot's `external` (`stepModeOf`)
+  makes `decide` return `await_input` (after a part's wait for the part before it, and after the
+  run's other jobs): the run is `awaiting_input` with no job queued and a log line saying so;
+  an imported answer queues the stage's job as usual (a mode flag never reaches the payload,
+  `withoutModeSwitch`). `POST /api/runs/:id/stages/:stage/mode` (`setStageMode`,
+  `#core/services/stage-mode.ts`; `StageModeRequestSchema`: `external`, `label?`, which sets
+  `settings.external.label`) switches the step the run is at, only that one (else 409): to
+  external cancels its queued job (a cap-paused run's too: it then waits instead of the cap), a
+  running job is a 409; to in-app queues it. Cancel, rerun (back to the wait) and settings
+  updates work on a waiting run; `moveTo` makes it running; the CLI stops following with exit 0;
+  the Runs page lists it under "needs you". Acceptance: `acceptance/external-stages.test.ts`.
 - **Dry run:** `LLM_DRY_RUN_DIR` (env, or the CLI's `--dry-run`) makes the worker replay
   `<role>.json` recordings from that directory (`workerTransport`) instead of calling the API.
   `dry-run:dir [--topic]` writes a fixture topic's recordings, Curator round included
@@ -1922,7 +1939,7 @@ pbpaste | pnpm studio run "Consistent hashing" --series system-design --text "Te
   A command whose LLM mode differs from the lock holder's (`--dry-run` next to a live worker, or
   the reverse) is refused before anything is created. Ctrl-C stops following and the worker (the
   running job is requeued); the run stays where it is (`resume` follows it again).
-- **Exit codes:** 0 done or waiting at a gate, 1 failed, cancelled, paused or an error, 2 usage,
+- **Exit codes:** 0 done or waiting at a gate or for an external answer, 1 failed, cancelled, paused or an error, 2 usage,
   130 interrupted.
 - **Tests** (`cli.test.ts`, through `runCli` with a scripted terminal, `testing.ts`): the tokenizer
   from its sources to its draft with `--dry-run` (with `--disagreements all`, gate 1 stops on the

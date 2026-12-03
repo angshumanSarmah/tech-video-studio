@@ -96,6 +96,16 @@ export function releaseJob(db: Executor, id: number, release: JobRelease): Job |
     .get();
 }
 
+/** One job cancelled while still queued; undefined when it is not queued (nothing changed). */
+export function cancelQueuedJob(db: Executor, id: number): Job | undefined {
+  return db
+    .update(jobs)
+    .set({ status: 'cancelled', lockedAt: null, lockedBy: null })
+    .where(and(eq(jobs.id, id), eq(jobs.status, 'queued')))
+    .returning()
+    .get();
+}
+
 /** Cancels a run's queued jobs (a run cancelled); returns them. */
 export function cancelQueuedJobs(db: Executor, runId: number): Job[] {
   return db

@@ -155,6 +155,7 @@ export function entryEnd(statuses: readonly string[], interrupted: boolean): Ent
     ['cancelled', 'cancelled'],
     ['paused', 'paused'],
     ['awaiting_review', 'waiting'],
+    ['awaiting_input', 'waiting'],
   ] as const) {
     if (statuses.includes(status)) return end;
   }

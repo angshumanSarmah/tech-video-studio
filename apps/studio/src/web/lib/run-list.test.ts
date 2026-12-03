@@ -28,7 +28,7 @@ describe('runGroups', () => {
 });
 
 describe('runSections', () => {
-  it('puts videos waiting at a gate or paused first, then the busy ones, then the rest', () => {
+  it('puts videos waiting (at a gate, for an answer) or paused first, then busy ones, then the rest', () => {
     const runs = [
       makeRun({ id: 1, status: 'done' }),
       makeRun({ id: 2, status: 'running' }),
@@ -40,9 +40,11 @@ describe('runSections', () => {
       // A part waiting at a gate brings its whole video into "needs you".
       makeRun({ id: 8, status: 'awaiting_review', parentRunId: 7, part: { index: 1, count: 2 } }),
       makeRun({ id: 9, status: 'cancelled' }),
+      makeRun({ id: 10, status: 'awaiting_input', pipelineStep: 'direct' }),
     ];
     const s = runSections(runs);
     expect(ids(s.needsYou)).toEqual([
+      [10, []],
       [7, [8]],
       [4, []],
       [3, []],
@@ -66,6 +68,9 @@ describe('runActivity', () => {
     );
     expect(runActivity(makeRun({ status: 'paused', pipelineStep: 'direct' }))).toBe(
       'paused at direct (cost cap)',
+    );
+    expect(runActivity(makeRun({ status: 'awaiting_input', pipelineStep: 'direct' }))).toBe(
+      'waiting at direct for an external answer',
     );
     expect(runActivity(makeRun({ status: 'running', pipelineStep: 'board_backlog' }))).toBe(
       'board backlog',

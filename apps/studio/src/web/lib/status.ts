@@ -16,6 +16,7 @@ const STATUS_CLASSES: Record<Status, string> = {
   queued: 'text-ink-muted border-line',
   running: 'text-concept border-concept/40',
   awaiting_review: 'text-focus border-focus/40',
+  awaiting_input: 'text-focus border-focus/40',
   waiting: 'text-focus border-focus/40',
   paused: 'text-focus border-focus/40',
   done: 'text-ok border-ok/40',

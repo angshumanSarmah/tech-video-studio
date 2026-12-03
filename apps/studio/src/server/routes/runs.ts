@@ -1,6 +1,8 @@
 import {
   CreateRunRequestSchema,
+  ExternalStageSchema,
   RerunRequestSchema,
+  StageModeRequestSchema,
   type LlmCallListResponse,
   UpdateRunSettingsRequestSchema,
   type CostEstimateDto,
@@ -22,10 +24,12 @@ import { runLlmCallSummaries } from '#core/services/llm-call-view.ts';
 import { cancelRun, rerunRun, resumeRun } from '#core/services/run-control.ts';
 import { updateRunSettings } from '#core/services/run-settings.ts';
 import { getRunDetail, startRun } from '#core/services/runs.ts';
+import { setStageMode } from '#core/services/stage-mode.ts';
 import { toRunDetailDto, toRunDto } from '../dto.ts';
 import { validate } from '../validate.ts';
 
 const RunParamsSchema = z.object({ id: IdParamSchema });
+const StageParamsSchema = z.object({ id: IdParamSchema, stage: ExternalStageSchema });
 
 export function createRunsRoute(db: Db, dataDir: string, appSettings: () => RunSettingsSource) {
   /** A run as lists show it: its plan's beat ids only when it has an error to label. */
@@ -62,6 +66,16 @@ export function createRunsRoute(db: Db, dataDir: string, appSettings: () => RunS
       (c) => {
         const { id } = c.req.valid('param');
         rerunRun(db, dataDir, id, c.req.valid('json'));
+        return c.json<RunDto>(runDto(id));
+      },
+    )
+    .post(
+      '/:id/stages/:stage/mode',
+      validate('param', StageParamsSchema),
+      validate('json', StageModeRequestSchema),
+      (c) => {
+        const { id, stage } = c.req.valid('param');
+        setStageMode(db, dataDir, { runId: id, stage, ...c.req.valid('json') });
         return c.json<RunDto>(runDto(id));
       },
     )

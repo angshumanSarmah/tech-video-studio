@@ -10,6 +10,7 @@ import {
   type Settings,
 } from '../config/settings.ts';
 import { VideoSettingsSchema } from '../config/video.ts';
+import { ExternalSettingsSchema } from './external.ts';
 import type { RunSettings, RunSettingsPatch } from './run.ts';
 import type { ModelPrice } from '../config/llm.ts';
 
@@ -35,6 +36,8 @@ export const ResolvedRunSettingsSchema = z.strictObject({
   budget: BudgetSettingsSchema,
   /** Asset drafting (P1C.12); snapshots from before it read the default. */
   assets: AssetSettingsSchema.prefault({}),
+  /** Stages answered in an external chat model (P1C.14); snapshots from before it: none. */
+  external: ExternalSettingsSchema.prefault({}),
 });
 
 export type ResolvedRunSettings = z.infer<typeof ResolvedRunSettingsSchema>;
@@ -65,6 +68,7 @@ export function resolveRunSettings(run: RunSettings, app: RunSettingsSource): Re
     render: { presets: app.render.presets },
     budget: { maxRunUsd: run.budget?.maxRunUsd ?? app.budget.maxRunUsd },
     assets: app.assets,
+    external: { ...run.external },
   });
   if (!result.success) {
     throw new RunSettingsConflictError(
@@ -100,6 +104,7 @@ export function patchRunSettings(
     ...mergedObject('video', settings.video, patch.video),
     ...mergedObject('budget', settings.budget, patch.budget),
     ...mergedObject('research', settings.research, patch.research),
+    ...mergedObject('external', settings.external, patch.external),
     ...(patch.llm
       ? { llm: { models: { ...settings.llm?.models, ...withoutUndefined(patch.llm.models) } } }
       : settings.llm
@@ -114,6 +119,7 @@ export function patchRunSettings(
     tts: { ...snapshot.tts, ...withoutUndefined(patch.tts ?? {}) },
     budget: { ...snapshot.budget, ...withoutUndefined(patch.budget ?? {}) },
     research: { ...snapshot.research, ...withoutUndefined(patch.research ?? {}) },
+    external: { ...snapshot.external, ...withoutUndefined(patch.external ?? {}) },
     llm: { models, prices: pricesFor(snapshot.llm.prices, Object.values(models), priceOf) },
   });
   if (!result.success) {

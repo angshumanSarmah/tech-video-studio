@@ -8,6 +8,7 @@ import {
 } from '../config/settings.ts';
 import { VideoLengthSecSchema, VideoSettingsOverrideSchema } from '../config/video.ts';
 import { VideoFormatSchema } from '../spec/meta.ts';
+import { ExternalSettingsOverrideSchema } from './external.ts';
 
 /** Pipeline stages, in execution order. Exhaustive. */
 export const STAGES = [
@@ -35,6 +36,8 @@ export const RUN_STATUSES = [
   'queued',
   'running',
   'awaiting_review',
+  /** At an external stage's step, waiting for its answer from an external chat model (P1C.14). */
+  'awaiting_input',
   /** Stopped by its cost cap (`budget.maxRunUsd`); raising the cap resumes it. */
   'paused',
   'done',
@@ -44,7 +47,15 @@ export const RUN_STATUSES = [
 export const RunStatusSchema = z.enum(RUN_STATUSES);
 export type RunStatus = z.infer<typeof RunStatusSchema>;
 
-export const STEP_STATUSES = ['pending', 'running', 'done', 'failed', 'skipped'] as const;
+export const STEP_STATUSES = [
+  'pending',
+  'running',
+  /** An external stage's step, its input frozen, waiting for an imported answer (P1C.14). */
+  'awaiting_input',
+  'done',
+  'failed',
+  'skipped',
+] as const;
 export const StepStatusSchema = z.enum(STEP_STATUSES);
 export type StepStatus = z.infer<typeof StepStatusSchema>;
 
@@ -105,6 +116,8 @@ export const RunSettingsSchema = z.strictObject({
   llm: z
     .strictObject({ models: z.partialRecord(ModelRoleSchema, z.string().trim().min(1)) })
     .optional(),
+  /** Stages answered in an external chat model (P1C.14); omitted: every stage in-app. */
+  external: ExternalSettingsOverrideSchema.optional(),
 });
 export type RunSettings = z.infer<typeof RunSettingsSchema>;
 export type RunSettingsInput = z.input<typeof RunSettingsSchema>;

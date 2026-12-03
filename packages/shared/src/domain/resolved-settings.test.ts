@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SettingsSchema, type SettingsInput } from '../config/settings.ts';
 import {
   patchRunSettings,
+  ResolvedRunSettingsSchema,
   resolveRunSettings,
   RunSettingsConflictError,
 } from './resolved-settings.ts';
@@ -27,6 +28,15 @@ describe('resolveRunSettings', () => {
     expect(resolved.budget).toEqual({ maxRunUsd: 0.75 });
     expect(resolved.research).toEqual({ sourceTokenBudget: 60_000, disagreementBlocks: 'numbers' });
     expect(resolved.render.presets.draft).toEqual({ width: 540, height: 960, fps: 15 });
+    expect(resolved.external).toEqual({ stages: [] });
+  });
+
+  it("takes the run's external stages and label (P1C.14); older snapshots read none", () => {
+    const resolved = resolve({ external: { stages: ['direct', 'script'], label: 'chatgpt' } });
+    expect(resolved.external).toEqual({ stages: ['direct', 'script'], label: 'chatgpt' });
+    const older: Record<string, unknown> = { ...resolve() };
+    delete older.external;
+    expect(ResolvedRunSettingsSchema.parse(older).external).toEqual({ stages: [] });
   });
 
   it('takes app settings over defaults, and run overrides over both, field by field', () => {
@@ -154,6 +164,18 @@ describe('patchRunSettings', () => {
       RunSettingsConflictError,
     );
     expect(() => patch({ video: { lengthMinSec: 160 } })).toThrow(RunSettingsConflictError);
+  });
+
+  it('sets external stages, then a label without dropping them', () => {
+    const staged = patch({ external: { stages: ['direct'] } });
+    expect(staged.snapshot).toEqual({ ...snapshot, external: { stages: ['direct'] } });
+    const labelled = patchRunSettings(
+      staged,
+      RunSettingsPatchSchema.parse({ external: { label: 'gemini' } }),
+      priceOf,
+    );
+    expect(labelled.settings.external).toEqual({ stages: ['direct'], label: 'gemini' });
+    expect(labelled.snapshot.external).toEqual({ stages: ['direct'], label: 'gemini' });
   });
 
   it('an empty patch changes nothing', () => {

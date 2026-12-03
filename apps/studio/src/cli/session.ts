@@ -242,6 +242,10 @@ function finish(ctx: CliContext, end: Exclude<FollowEnd, { kind: 'gate' }>): num
     ctx.io.out(`  Follow it again: pnpm studio resume ${run.id}`);
     return EXIT.interrupted;
   }
+  if (end.kind === 'input') {
+    ctx.io.out(`${runLabel(run)} waits at ${end.step} for an answer from an external chat model.`);
+    return EXIT.ok;
+  }
   if (end.kind === 'paused') {
     ctx.io.out(`${runLabel(run)} is paused at its cost cap (${run.pipelineStep}).`);
     ctx.io.out(`  Raise it: pnpm studio resume ${run.parentRunId ?? run.id} --cap <usd>`);

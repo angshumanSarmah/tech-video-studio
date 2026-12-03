@@ -3,8 +3,9 @@ import type { GateId, RunDto, RunStatus } from '@explainer-studio/shared';
 /**
  * The runs list as the Runs page shows it: each video once (a single run, or a multi-part
  * video's parent with its parts nested under it, by part number), in three sections. A video
- * needs you when it or a part waits at a gate or is paused at its cost cap; it is in progress
- * while any of its runs is queued or running; else it is finished. Newest first in each.
+ * needs you when it or a part waits at a gate or for an external answer, or is paused at its
+ * cost cap; it is in progress while any of its runs is queued or running; else it is finished.
+ * Newest first in each.
  */
 export interface RunGroup {
   readonly run: RunDto;
@@ -17,7 +18,7 @@ export interface RunSections {
   readonly finished: readonly RunGroup[];
 }
 
-const NEEDS_YOU: readonly RunStatus[] = ['awaiting_review', 'paused'];
+const NEEDS_YOU: readonly RunStatus[] = ['awaiting_review', 'awaiting_input', 'paused'];
 const IN_PROGRESS: readonly RunStatus[] = ['queued', 'running'];
 
 export function runSections(runs: readonly RunDto[]): RunSections {
@@ -72,5 +73,6 @@ export function formatUsd(usd: number): string {
 export function runActivity(run: RunDto): string {
   if (run.waitingGate) return `waiting at ${gateLabel(run.waitingGate)}`;
   const step = run.pipelineStep.replaceAll('_', ' ');
+  if (run.status === 'awaiting_input') return `waiting at ${step} for an external answer`;
   return run.status === 'paused' ? `paused at ${step} (cost cap)` : step;
 }

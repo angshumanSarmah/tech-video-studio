@@ -121,6 +121,7 @@ function settleLastVisit(visit: Visit | undefined, run: TimelineRun): void {
   const kind = PIPELINE[visit.step].kind;
   switch (run.status) {
     case 'awaiting_review':
+    case 'awaiting_input':
       visit.status = 'waiting';
       return;
     case 'paused':

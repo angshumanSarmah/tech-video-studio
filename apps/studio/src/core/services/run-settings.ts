@@ -24,8 +24,8 @@ import { videoBudget } from './budget.ts';
  * "Update run settings" (P1C.9 steps 4-5): the named fields merged onto the run's overrides and
  * its settings snapshot (`patchRunSettings`), so the run's next job uses them and nothing else
  * changes; the app settings are not re-read, except for the price of a newly named model
- * (`priceOf`). Only between jobs: for a run waiting at a gate or paused, or (the cost cap only)
- * a parent waiting for its parts. What finished steps did stays as it was. The change is logged;
+ * (`priceOf`). Only between jobs: for a run waiting at a gate, waiting for an external answer
+ * (P1C.14) or paused, or (the cost cap only) a parent waiting for its parts. What finished steps did stays as it was. The change is logged;
  * the orchestrator then moves the run on if it now can (an auto-approve switched on). The cap is
  * the whole video's (`videoBudget`): a part's is set on its parent, and raising it resumes every
  * run of the video it paused.
@@ -80,9 +80,9 @@ function assertCapOnParent(run: Run, patch: RunSettingsPatch): void {
 }
 
 /**
- * Between jobs: waiting at a gate with no job queued or running, or paused (its requeued job
- * waits in the queue; none may be running); or, for the cost cap alone, a parent waiting for its
- * parts (it has no job of its own).
+ * Between jobs: waiting at a gate or for an external answer with no job queued or running, or
+ * paused (its requeued job waits in the queue; none may be running); or, for the cost cap alone,
+ * a parent waiting for its parts (it has no job of its own).
  */
 function assertBetweenJobs(run: Run, tx: Executor, patch: RunSettingsPatch): void {
   const jobs = listRunJobs(tx, run.id);
@@ -90,14 +90,18 @@ function assertBetweenJobs(run: Run, tx: Executor, patch: RunSettingsPatch): voi
   const queued = jobs.filter((j) => j.status === 'queued').length;
   const kind = PIPELINE[run.pipelineStep].kind;
   const atGate = run.status === 'awaiting_review' && kind === 'gate';
+  const forInput = run.status === 'awaiting_input';
   const capOnly = Object.keys(patch).every((key) => key === 'budget');
   const waitingForParts = run.status === 'running' && kind === 'children' && capOnly;
   const ok =
-    run.status === 'paused' ? running === 0 : (atGate || waitingForParts) && running + queued === 0;
+    run.status === 'paused'
+      ? running === 0
+      : (atGate || forInput || waitingForParts) && running + queued === 0;
   if (!ok) {
     const active = running + queued;
     throw new ConflictError(
-      `Run ${run.id}'s settings can change only while it waits at a gate or is paused, or (the ` +
+      `Run ${run.id}'s settings can change only while it waits at a gate or for an external ` +
+        `answer, or is paused, or (the ` +
         `cost cap only) while it waits for its parts (it is ${run.status} at ` +
         `${run.pipelineStep}${active > 0 ? `, with ${active} job(s) active` : ''}).`,
     );

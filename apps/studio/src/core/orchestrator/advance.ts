@@ -128,6 +128,9 @@ function apply(tx: Executor, dataDir: string, run: Run, action: Action): boolean
       recordReopening(tx, dataDir, run, action.gate);
       setStatus(tx, run, 'awaiting_review');
       return false;
+    case 'await_input':
+      awaitInput(tx, run, action.step);
+      return false;
     case 'finish':
       if (action.status === 'done') setPipelineStep(tx, run.id, 'done', null);
       setStatus(tx, run, action.status);
@@ -158,13 +161,40 @@ function enqueueStep(tx: Executor, dataDir: string, run: Run, step: PipelineStep
   const payload = {
     ...(version === undefined ? {} : { specVersionId: version }),
     ...definition.payload,
-    ...request,
+    ...withoutModeSwitch(request),
   };
   const job = queueJobIn(tx, { type: definition.jobType, runId: run.id, payload });
   if (request) setStepRequests(tx, run.id, otherRequests);
   setPipelineStep(tx, run.id, step, job.id);
   setCurrentStage(tx, run.id, definition.stage);
   if (run.status !== 'running') setStatus(tx, run, 'running');
+}
+
+/**
+ * A step request as job payload: a mode switch (`external: true | false`) is the orchestrator's,
+ * read before the job was queued; an imported answer goes to the job.
+ */
+function withoutModeSwitch(
+  request: Record<string, unknown> | undefined,
+): Record<string, unknown> | undefined {
+  if (typeof request?.external !== 'boolean') return request;
+  return Object.fromEntries(Object.entries(request).filter(([key]) => key !== 'external'));
+}
+
+/** An external stage's step waits for its answer: no job queued, the run `awaiting_input`. */
+function awaitInput(tx: Executor, run: Run, step: PipelineStepId): void {
+  const definition = PIPELINE[step];
+  if (definition.kind !== 'job') throw new OrchestratorStateError(`Step ${step} is not a job.`);
+  setCurrentStage(tx, run.id, definition.stage);
+  setStatus(tx, run, 'awaiting_input');
+  appendEvent(tx, {
+    runId: run.id,
+    type: 'log',
+    payload: {
+      level: 'info',
+      message: `${step} waits for its answer from an external chat model.`,
+    },
+  });
 }
 
 /** The spec version a job step works on (undefined: the job takes none). */
@@ -197,11 +227,13 @@ function versionFor(
 
 /**
  * The run enters `step` (with no job yet): a run_status event records it (the stage sequence of
- * the run). A run waiting for review is running again. Gate decisions use it to send a run back.
+ * the run). A run waiting for a review or an external answer is running again. Gate decisions
+ * use it to send a run back.
  */
 export function moveTo(tx: Executor, run: Run, step: PipelineStepId): void {
   setPipelineStep(tx, run.id, step, null);
-  const status = run.status === 'awaiting_review' ? 'running' : run.status;
+  const waiting = run.status === 'awaiting_review' || run.status === 'awaiting_input';
+  const status = waiting ? 'running' : run.status;
   if (status !== run.status) setActiveRunStatus(tx, run.id, status);
   appendEvent(tx, { runId: run.id, type: 'run_status', payload: { status, step } });
 }

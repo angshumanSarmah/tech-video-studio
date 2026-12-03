@@ -1,4 +1,12 @@
-import type { GateId } from '@explainer-studio/shared';
+import {
+  EXTERNAL_STAGE_STEPS,
+  externalStageAt,
+  ExternalStepRequestSchema,
+  stepMode,
+  type ExternalStage,
+  type GateId,
+  type StepMode,
+} from '@explainer-studio/shared';
 import type { Executor } from '../db/client.ts';
 import { getGate, type GateSubject } from '../db/repositories/gates.ts';
 import { getJob, listRunJobs } from '../db/repositories/jobs.ts';
@@ -43,7 +51,26 @@ export function readRunSnapshot(db: Executor, dataDir: string, runId: number): R
     held: step.kind === 'gate' && run.holdGate === step.gate,
     part: partState(db, run),
     parts: step.kind === 'children' ? listPartRuns(db, runId).map((p) => p.status) : null,
+    external: externalState(run),
   };
+}
+
+/** At an external stage's step answered externally: whether its answer is in (P1C.14). */
+function externalState(run: Run): RunSnapshot['external'] {
+  const stage = externalStageAt(run.pipelineStep);
+  if (!stage) return null;
+  const mode = stepModeOf(run, stage);
+  return mode.kind === 'in_app' ? null : { imported: mode.kind === 'imported' };
+}
+
+/** How the run answers `stage` at its step now: its settings, over them the step's request. */
+export function stepModeOf(run: Run, stage: ExternalStage): StepMode {
+  const step = EXTERNAL_STAGE_STEPS[stage];
+  const request = ExternalStepRequestSchema.optional().safeParse(run.stepRequests[step]?.external);
+  if (!request.success) {
+    throw new OrchestratorStateError(`Run ${run.id}'s request for ${step} has an invalid mode.`);
+  }
+  return stepMode(stage, run.resolvedSettings.external, request.data);
 }
 
 function gateState(db: Executor, dataDir: string, run: Run, gate: GateId) {

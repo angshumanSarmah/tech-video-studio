@@ -37,6 +37,11 @@ export interface RunSnapshot {
   readonly part: { readonly index: number; readonly previousReady: boolean } | null;
   /** At `children`: the statuses of the parts. */
   readonly parts: readonly RunStatus[] | null;
+  /**
+   * At an external stage's step answered externally (P1C.14): whether its answer was imported.
+   * Null at any other step, and when the step's stage runs in-app.
+   */
+  readonly external: { readonly imported: boolean } | null;
 }
 
 export type Action =
@@ -51,6 +56,8 @@ export type Action =
   /** An approved gate reached again with a new subject: keep its approval, update the subject. */
   | { readonly kind: 'carry_gate'; readonly gate: GateId }
   | { readonly kind: 'await_review'; readonly gate: GateId }
+  /** An external stage's step: wait for its answer, with no job queued (P1C.14). */
+  | { readonly kind: 'await_input'; readonly step: PipelineStepId }
   | { readonly kind: 'finish'; readonly status: 'done' | 'failed' | 'cancelled' };
 
 const IDLE_STATUSES: ReadonlySet<RunStatus> = new Set(['done', 'failed', 'cancelled', 'paused']);
@@ -83,6 +90,11 @@ function decideJob(s: RunSnapshot, mayFail: boolean): Action {
       return idle(`part ${s.part.index} waits for part ${s.part.index - 1}'s scenes approval`);
     }
     if (s.otherActiveJobs > 0) return idle('other jobs of the run are still active');
+    if (s.external && !s.external.imported) {
+      return s.status === 'awaiting_input'
+        ? idle(`${s.step} awaits an external answer`)
+        : { kind: 'await_input', step: s.step };
+    }
     return { kind: 'enqueue', step: s.step };
   }
   switch (s.stepJob.status) {

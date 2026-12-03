@@ -1,4 +1,4 @@
-import type { GateId } from '@explainer-studio/shared';
+import type { GateId, PipelineStepId } from '@explainer-studio/shared';
 import { listEventsSince, type StoredEvent } from '#core/db/repositories/events.ts';
 import { getJob } from '#core/db/repositories/jobs.ts';
 import { runCostUsd } from '#core/db/repositories/llm-calls.ts';
@@ -10,12 +10,15 @@ import { eventLine, progressLine } from './progress.ts';
 /**
  * Follows a run (and, for a multi-part video, its parts) by reading the events table, which every
  * worker writes to, so it works the same whether this process runs the jobs or another one does.
- * Ends when a run waits at a gate, is paused, or the followed run is over.
+ * Ends when a run waits at a gate or for an external answer, is paused, or the followed run is
+ * over.
  */
 
 export type FollowEnd =
   | { readonly kind: 'gate'; readonly runId: number; readonly gate: GateId }
   | { readonly kind: 'paused'; readonly runId: number }
+  /** A run waits for an external answer at an external stage's step (P1C.14). */
+  | { readonly kind: 'input'; readonly runId: number; readonly step: PipelineStepId }
   | { readonly kind: 'interrupted'; readonly runId: number }
   | {
       readonly kind: 'finished';
@@ -52,12 +55,15 @@ function followed(ctx: CliContext, rootId: number): Run[] {
   return [root, ...listPartRuns(ctx.db, rootId)];
 }
 
-/** A part waiting at a gate first; then the root's own state. */
+/** A part waiting (at a gate, for an external answer) or paused first; then the root's own state. */
 export function endOf(runs: readonly Run[]): FollowEnd | undefined {
   for (const run of runs) {
     const step = PIPELINE[run.pipelineStep];
     if (run.status === 'awaiting_review' && step.kind === 'gate') {
       return { kind: 'gate', runId: run.id, gate: step.gate };
+    }
+    if (run.status === 'awaiting_input') {
+      return { kind: 'input', runId: run.id, step: run.pipelineStep };
     }
     if (run.status === 'paused') return { kind: 'paused', runId: run.id };
   }

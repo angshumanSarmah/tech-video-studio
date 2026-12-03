@@ -13,7 +13,13 @@ import { runs, topics } from '../db/schema.ts';
 import { exportedVideos, videoKey } from './usage-history.ts';
 
 /** A run still on its way: its topic counts as taken, like an exported one. */
-const IN_PROGRESS: readonly RunStatus[] = ['queued', 'running', 'awaiting_review', 'paused'];
+const IN_PROGRESS: readonly RunStatus[] = [
+  'queued',
+  'running',
+  'awaiting_review',
+  'awaiting_input',
+  'paused',
+];
 
 /** An earlier topic and the run that stands for it. */
 interface Candidate {
