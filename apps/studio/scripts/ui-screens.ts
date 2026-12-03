@@ -33,7 +33,6 @@ import { listRunJobs } from '#core/db/repositories/jobs.ts';
 import { getRunStep } from '#core/db/repositories/run-steps.ts';
 import { listRunsByStatus } from '#core/db/repositories/runs.ts';
 import { jobs } from '#core/db/schema.ts';
-import { assetRow } from '#core/services/asset-drafts.ts';
 import { readGate } from '#core/services/gates.ts';
 import { failJob } from '#core/services/jobs.ts';
 import { latestScript } from '#core/services/script.ts';
@@ -43,13 +42,14 @@ import { boardWithSemantic, reviewOf } from '#worker/agents/curator/testing.ts';
 import { topicDryRunFixtures, writeDryRunDir } from '#worker/agents/fixture-dry-run.ts';
 import { fixtureResponsesDir } from '#worker/agents/fixture-topics.ts';
 import { recordedInOrder, type DryRunResponse } from '#worker/llm/dry-run.ts';
+import { argValue, assertScratchDir, defaultScratchDir, SCRATCH_MARKER } from './ui-scratch.ts';
 import {
-  argValue,
-  assertScratchDir,
-  defaultScratchDir,
-  forgetRepeatMemory,
-  SCRATCH_MARKER,
-} from './ui-scratch.ts';
+  lastEventId,
+  readSeedStamp,
+  seedProblem,
+  seedSourceHash,
+  writeSeedStamp,
+} from './ui-seed-stamp.ts';
 
 /**
  * `pnpm --filter @explainer-studio/studio ui:screens [--data-dir <dir>] [--out <dir>]`
@@ -81,14 +81,14 @@ import {
  * - G4 and Exports (U6): `draftGateCheck`, on the seeded run waiting at G4: a still seeks the
  *   player; a board-only regenerate of one beat renders only its clip again (the other clips'
  *   ETags the same) and the player loads the new draft; Approve final is followed to the export;
- *   Exports shows it with its poster, and its MP4 and SRT download byte for byte; then the run
- *   goes back to G4 so the seed serves the next run of this script;
+ *   Exports shows it with its poster, and its MP4 and SRT download byte for byte;
  * - the export player: `playerCheck`, on an exported run: its poster on Exports plays it (metadata
  *   loaded, the SRT's cues on a showing subtitles track, a seek that lands), Esc closes it; Watch
  *   on Runs opens the same player in place, a click outside closes it;
  * - the local-only check over the real socket: a rebound Host, a foreign Origin (SSE) and a
  *   file outside the served folders are refused.
- * Exits 1 when a check fails.
+ * Exits 1 when a check fails. A seed serves one pass: a seed built from other code, or already
+ * used (by an earlier pass or through `pnpm dev`), is refused up front (`ui-seed-stamp.ts`).
  */
 
 const TOPIC = 'tokenizer';
@@ -703,6 +703,27 @@ async function waitForNewSubject(
   return null;
 }
 
+/**
+ * `waitForNewSubject` for a decision sent from the page, which stops as soon as the page shows
+ * the decision's error (a refused or failed save), so a failure reads as itself, not a timeout.
+ */
+async function decisionLanded(
+  page: Page,
+  runId: number,
+  subjectId: number,
+  gateId: GateId,
+): Promise<{ gate: GateDto | null; error: string | null }> {
+  const deadline = Date.now() + LIVE_TIMEOUT_MS;
+  const error = page.getByTestId('decision-error');
+  while (Date.now() < deadline) {
+    if (await error.isVisible()) return { gate: null, error: (await error.textContent()) ?? '' };
+    const gate = await gateOf(runId, gateId);
+    if (gate.waiting && gate.subject && gate.subject.id !== subjectId) return { gate, error: null };
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  return { gate: null, error: null };
+}
+
 /** The newest Researcher call's user message, as its prompt file holds it. */
 async function lastResearcherPrompt(runId: number): Promise<string> {
   const calls = await api(`/runs/${runId}/llm-calls`, (b) => LlmCallListResponseSchema.parse(b));
@@ -1053,8 +1074,8 @@ interface ScenesPlan {
 }
 
 /**
- * What G3's check will do, read from the seeded run waiting there before the app starts (so a
- * second `ui:screens` on the same seed changes the board and narration again), or null.
+ * What G3's check will do, read from the seeded run waiting there before the app starts, or
+ * null.
  */
 function scenesPlan(): ScenesPlan | null {
   return withScratchDb((db) => {
@@ -1204,7 +1225,9 @@ async function scenesGateCheck(page: Page, runs: readonly RunDto[]): Promise<voi
   check(bar.includes('1 beat changed'), 'the narration edit waits in the save bar');
   await shot(page, 'g3-editing', false);
   await page.getByTestId('inline-save').click();
-  const back = await waitForNewSubject(run.id, regenerated.subject!.id, 'scenes');
+  const saved = await decisionLanded(page, run.id, regenerated.subject!.id, 'scenes');
+  if (saved.error !== null) check(false, `the narration edit was saved: "${saved.error}"`);
+  const back = saved.gate;
   const spec = back?.content?.gate === 'scenes' ? back.content.spec : null;
   const timed = spec?.timing?.beats.find((b) => b.beatId === G3_EDIT_BEAT);
   const timedRight =
@@ -1237,18 +1260,8 @@ const G3_ICON_CARDS: Readonly<Record<string, string>> = { b3: 'merge', b6: 'rare
 const G3_ICON_DRAWN = ['b3', 'b4', 'b6'];
 const G3_ICON_DESCRIPTION = 'An open phrasebook: a small book with a speech mark on its cover.';
 
-let iconId: string | null = null;
-
-/** An asset id the scratch library has no row for (phrasebook, else phrasebook_2, ...). */
-function g3IconId(): string {
-  iconId ??= withScratchDb((db) => {
-    for (let n = 1; ; n++) {
-      const id = n === 1 ? 'phrasebook' : `phrasebook_${n}`;
-      if (!assetRow(db, id)) return id;
-    }
-  });
-  return iconId;
-}
+/** The new icon: a fresh seed's library has no row for it (`seedRefusal` refuses a used seed). */
+const G3_ICON_ID = 'phrasebook';
 
 /** The spec with each card drawn with `id`, and b3's board asking for it as a board would. */
 function withNewIcon(spec: VideoSpec, id: string): VideoSpec {
@@ -1308,7 +1321,7 @@ async function missingAssetsCheck(page: Page, runs: readonly RunDto[]): Promise<
     check(false, 'the G3 run waits there again');
     return;
   }
-  const id = g3IconId();
+  const id = G3_ICON_ID;
   await api('/assets/drafts', (b) => b, {
     ...postJson({ id, name: 'Phrasebook', family: 'object', description: G3_ICON_DESCRIPTION }),
   });
@@ -1466,8 +1479,7 @@ const playerReady = (page: Page) =>
  * page's banner opens G4; a still seeks the player to its beat; a board-only regenerate of one
  * beat renders only that beat's clip again (every other clip's ETag the same) and the player
  * loads the new draft; Approve final follows the render to its export; Exports lists it with its
- * poster, and its MP4 and SRT download byte for byte as they are on disk. Then the run goes back
- * to G4 (`rerun --from draft`, its usage's repeat kinds dropped), so the seed serves again.
+ * poster, and its MP4 and SRT download byte for byte as they are on disk.
  */
 async function draftGateCheck(page: Page, runs: readonly RunDto[]): Promise<void> {
   console.log('G4 draft and Exports (live, no reload):');
@@ -1604,18 +1616,6 @@ async function draftGateCheck(page: Page, runs: readonly RunDto[]): Promise<void
     );
   }
   check(await neverReloaded(page), 'the run, gate and Exports pages never reloaded');
-
-  // Back to G4 for the next ui:screens: the export's repeat memory dropped, the draft re-joined
-  // from its cached clips.
-  withScratchDb((db) => forgetRepeatMemory(db));
-  await api(`/runs/${run.id}/rerun`, (b) => b, postJson({ from: 'draft' }));
-  const deadline = Date.now() + LIVE_TIMEOUT_MS;
-  let back = false;
-  while (!back && Date.now() < deadline) {
-    back = (await gateOf(run.id, 'draft')).waiting;
-    if (!back) await new Promise((resolve) => setTimeout(resolve, 300));
-  }
-  check(back, `run ${run.id} waits at G4 again for the next ui:screens`);
 }
 
 /** Where the player seeks to, as a share of the video's length. */
@@ -1875,10 +1875,35 @@ async function localOnlyCheck(): Promise<void> {
   check(db === 403, `studio.db not served: ${db}`);
 }
 
+/**
+ * Why the scratch dir cannot be served (no seed, a stale one or a used one), or null. A seed is
+ * single-use: the checks move its runs on and use up its one-shot replays.
+ */
+function seedRefusal(): string | null {
+  if (!existsSync(join(scratch, SCRATCH_MARKER))) return 'it holds no seed.';
+  const now = {
+    sourceHash: seedSourceHash(real.workspaceRoot),
+    lastEventId: withScratchDb((db) => lastEventId(db)),
+  };
+  return seedProblem(readSeedStamp(scratch), now);
+}
+
+/** Marks the seed used before anything can change it, so a crashed pass counts too. */
+function markSeedUsed(): void {
+  const stamp = readSeedStamp(scratch)!;
+  writeSeedStamp(scratch, { ...stamp, usedAt: new Date().toISOString() });
+}
+
 async function main(): Promise<number> {
-  if (!existsSync(join(scratch, SCRATCH_MARKER))) {
-    throw new Error(`${scratch} has no seed: run ui:seed first.`);
+  const refusal = seedRefusal();
+  if (refusal) {
+    const dir = relative(real.workspaceRoot, scratch);
+    console.error(
+      `Refusing the UI seed in ${dir}: ${refusal} Run: pnpm --filter @explainer-studio/studio ui:seed`,
+    );
+    return 1;
   }
+  markSeedUsed();
   mkdirSync(out, { recursive: true });
   const children = startApp();
   const browser = await chromium.launch(

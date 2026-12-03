@@ -12,6 +12,7 @@ import { seedRunWithUploads } from '#worker/agents/researcher/testing.ts';
 import { fixtureTts } from '#worker/repair/testing.ts';
 import { startWorker } from '#worker/runtime.ts';
 import { argValue, defaultScratchDir, forgetRepeatMemory, resetScratchDir } from './ui-scratch.ts';
+import { gitHead, lastEventId, seedSourceHash, writeSeedStamp } from './ui-seed-stamp.ts';
 
 /**
  * `pnpm --filter @explainer-studio/studio ui:seed [--data-dir <dir>]` (Phase 1D U1): a scratch
@@ -21,6 +22,8 @@ import { argValue, defaultScratchDir, forgetRepeatMemory, resetScratchDir } from
  * real payloads. LLM answers are the topic's recordings, narration timing is the committed Kokoro
  * fixture (no Python), and stills, drafts and the final are real Remotion renders. No API calls.
  * Prints the command that serves it (`pnpm dev` with that data dir and the dry-run recordings).
+ * Stamps it last (`seed.json`, `ui-seed-stamp.ts`), so `ui:screens` refuses it once it is stale
+ * or used.
  */
 
 const TOPIC = 'tokenizer';
@@ -148,6 +151,13 @@ async function main(): Promise<number> {
     }
     const dropped = forgetRepeatMemory(db);
     console.log(`dropped ${dropped} usage rows the Director's repeat checks read`);
+    writeSeedStamp(dir, {
+      sourceHash: seedSourceHash(real.workspaceRoot),
+      gitHead: gitHead(real.workspaceRoot),
+      seededAt: new Date().toISOString(),
+      lastEventId: lastEventId(db),
+      usedAt: null,
+    });
   } finally {
     closeDatabase(db);
   }

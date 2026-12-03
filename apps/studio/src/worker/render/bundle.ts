@@ -67,7 +67,8 @@ export function rendererSourceHash(root = rendererRoot()): string {
 
 const TEST_FILE = /\.test\.tsx?$/;
 
-function sourceFiles(dir: string): string[] {
+/** Every non-test file under `dir`, sorted (what a source hash reads). */
+export function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { recursive: true, withFileTypes: true })
     .filter((e) => e.isFile() && !TEST_FILE.test(e.name))
     .map((e) => join(e.parentPath, e.name))

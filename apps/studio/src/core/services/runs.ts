@@ -89,23 +89,26 @@ export interface RunDetail {
 /**
  * Reads a run, everything its page shows and its event cursor in one read transaction, so no
  * event can land between the snapshot and the cursor (it would be missed by a client that
- * resumes `after` it).
+ * resumes `after` it). Deferred: it only reads, so it never takes the write lock.
  */
 export function getRunDetail(db: Db, id: number): RunDetail {
-  return db.transaction((tx) => {
-    const run = getRunSummary(tx, id);
-    if (!run) throw new NotFoundError('Run', id);
-    return {
-      run,
-      lastEventId: latestEventId(tx, { runId: id }),
-      timeline: runTimeline(tx, run),
-      costByRole: runCostByRole(tx, id),
-      budget: videoBudget(tx, id)!,
-      parts: listPartSummaries(tx, id),
-      sources: listTopicSources(tx, run.topicId),
-      rerun: rerunOptions(tx, run),
-    };
-  });
+  return db.transaction(
+    (tx) => {
+      const run = getRunSummary(tx, id);
+      if (!run) throw new NotFoundError('Run', id);
+      return {
+        run,
+        lastEventId: latestEventId(tx, { runId: id }),
+        timeline: runTimeline(tx, run),
+        costByRole: runCostByRole(tx, id),
+        budget: videoBudget(tx, id)!,
+        parts: listPartSummaries(tx, id),
+        sources: listTopicSources(tx, run.topicId),
+        rerun: rerunOptions(tx, run),
+      };
+    },
+    { behavior: 'deferred' },
+  );
 }
 
 /** Clear 404s instead of a bare FOREIGN KEY failure. */

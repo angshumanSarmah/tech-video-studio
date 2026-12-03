@@ -35,7 +35,24 @@ export function openDatabase(dbPath: string): Db {
   sqlite.pragma('synchronous = NORMAL');
   sqlite.pragma('foreign_keys = ON');
   sqlite.pragma(`busy_timeout = ${BUSY_TIMEOUT_MS}`);
-  return drizzle({ client: sqlite, schema });
+  return withImmediateTransactions(drizzle({ client: sqlite, schema }));
+}
+
+/**
+ * Every `db.transaction` begins `IMMEDIATE` (takes the write lock at BEGIN) unless the caller
+ * passes `{ behavior: 'deferred' }`, which only a read-only transaction may (`getRunDetail`).
+ *
+ * Why: server and worker write the same file. A deferred transaction reads first on a WAL
+ * snapshot; if the other process commits before its first write, SQLite cannot upgrade it and
+ * fails at once with `SQLITE_BUSY_SNAPSHOT` (`busy_timeout` does not apply). A gate edit reads,
+ * validates for a while, then writes, so a worker heartbeat in that window failed the edit.
+ * Taken at BEGIN, the lock makes the other side wait its `busy_timeout` instead.
+ */
+function withImmediateTransactions(db: Db): Db {
+  const begin = db.transaction.bind(db);
+  const transaction: Db['transaction'] = (fn, config) =>
+    begin(fn, { behavior: 'immediate', ...config });
+  return Object.assign(db, { transaction });
 }
 
 /**

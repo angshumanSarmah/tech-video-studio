@@ -184,6 +184,11 @@ narrative devices: `DEVICE_IDS`, `DeviceId`), `layout-modes` (ids, zones, `maxUn
 
 - SQLite via Drizzle + better-sqlite3. Schema: `apps/studio/src/core/db/schema.ts`; DB file:
   `<DATA_DIR>/studio.db`. Enum columns take their values from the Zod enums in `packages/shared`.
+- **Transactions begin `IMMEDIATE`** (`openDatabase` makes it `db.transaction`'s default). Server
+  and worker write one WAL file: a deferred transaction that reads, then writes after the other
+  process committed fails at once with `SQLITE_BUSY_SNAPSHOT` (no `busy_timeout` wait); a gate
+  edit failed that way on a worker heartbeat. Only a read-only transaction passes
+  `{ behavior: 'deferred' }` (`getRunDetail`). `core/db/client.test.ts` pins both.
 - After changing the schema, run `pnpm --filter @explainer-studio/studio db:generate`.
 - Migrations are applied only by `db:migrate`, which `dev` and `start` run before the server and
   worker start. Neither process migrates itself, so they never race on the shared file.
@@ -2060,7 +2065,13 @@ src/web/
   replayed plans after it fail the Director's checks), each driven by its own dry-run worker
   (fixture TTS, real Remotion), then drops the usage kinds the Director's repeat checks read
   (`device_layout`, `hook`, `pattern_sequence`), so runs started on the seed later can replay
-  the Director too, and prints the `pnpm dev` command that serves it.
+  the Director too, stamps it (`seed.json`, `scripts/ui-seed-stamp.ts`: `seedSourceHash`, the
+  git HEAD, the newest event id) and prints the `pnpm dev` command that serves it. **A seed
+  serves one `ui:screens` pass:** it refuses, in one line naming `ui:seed`, a seed with no stamp,
+  one built from other code (`seedSourceHash`: the renderer hash, the studio's source but
+  `src/web`, its migrations and seed files, `ui-seed.ts`; a page change needs no new seed) and
+  a used one (`usedAt`, which a pass sets before starting the app, or events past the stamp's:
+  `pnpm dev` on it), so a check never fails for a redrawn still or a used-up replay.
   `ui:screens [--data-dir] [--out]` serves it on ports 4321 / 4320 (server, dry-run worker,
   Vite; the worker is `scripts/ui-worker.ts`: `pnpm dev`'s, with narration timed by the
   topic's fixture, `fixtureTts`, as the seed's was, so a repair or edit at a seeded gate
@@ -2093,7 +2104,7 @@ src/web/
   the Curator's quiet reviews), then G3's missing assets on the same run and page
   (then `stillOverlayCheck`: the overlay from the detail and a thumbnail, Esc and click close it,
   no JSON path on G3; G1's `readabilityCheck` and G2 check findings by name, no path on the
-  page, chunk excerpts not the opening, version labels in headers) (`missingAssetsCheck`: a new icon id the scratch library lacks, `g3IconId`, drafted by hand
+  page, chunk excerpts not the opening, version labels in headers) (`missingAssetsCheck`: a new icon id the scratch library lacks, `G3_ICON_ID`, drafted by hand
   first (the drafter's job has no run, so the page only hears of its run's events), then a gate
   edit draws it on b3's merge card (with b3's board asking for it) and b6's rare card; the
   panel shows its beats (b4 included), variants, sheet and suggestions; Approve from the page
@@ -2103,8 +2114,7 @@ src/web/
   opens it; a still seeks the player; a board note on b6 regenerates it and only b6's draft clip
   is served with a new ETag, the player loading the new draft; Approve final is followed to its
   export; Exports shows it with its poster, and its MP4 and SRT download byte for byte as on
-  disk; then the run is sent back to G4 (`rerun --from draft`, after `forgetRepeatMemory`, now
-  in `ui-scratch.ts`), so the seed serves again; its answers are in `scenesAnswers` too: b6's
+  disk; its answers are in `scenesAnswers` too: b6's
   board queued after G3's, a fourth quiet review), then Settings (`settingsCheck`: a director
   model and a pace saved from the page reach a run started after and not one started before; a
   too-long series label refused with its room on the page; Test voice plays the worker's
