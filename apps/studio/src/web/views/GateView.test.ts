@@ -19,6 +19,7 @@ import {
   makeBeatSheetPlan,
   makeDraftGate,
   makeExport,
+  makeExportMetadata,
   makeMissingAsset,
   makeResearchGate,
   makeRunDetail,
@@ -511,7 +512,7 @@ describe('GateView at G4', () => {
         run = rendering;
         return decided({ run: { status: 'running', step: 'final' } });
       },
-      'GET /api/exports?runId=1': { items: [makeExport()] },
+      'GET /api/exports?runId=1': { items: [makeExport({ metadata: makeExportMetadata() })] },
     });
     const wrapper = await mountDraft();
     await wrapper.get('[data-testid="approve"]').trigger('click');
@@ -540,6 +541,10 @@ describe('GateView at G4', () => {
     expect(wrapper.get('[data-testid="final-export"] img').attributes('src')).toContain(
       '/api/files/exports/1/how-an-example-cache-works.png',
     );
+    // The export's upload metadata, to edit and copy in place.
+    const metadata = wrapper.get('[data-testid="export-metadata"]');
+    expect(metadata.findAll('[data-testid="metadata-title-input"]')).toHaveLength(3);
+    expect(metadata.find('[data-testid="metadata-copy-description"]').exists()).toBe(true);
   });
 });
 

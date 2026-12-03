@@ -1,7 +1,7 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { ModelRole, RunSettingsInput } from '@explainer-studio/shared';
+import type { LlmCallRole, ModelRole, RunSettingsInput } from '@explainer-studio/shared';
 
 /**
  * Topics the agent fixtures exist for (tests and the `*:fixture` scripts). Each has invented
@@ -71,7 +71,8 @@ export function fixtureTopic(id: FixtureTopicId): FixtureTopic {
 }
 
 /** Where a role's recorded answers for a topic live (`loadDryRunFixtures` reads the dir). */
-export function fixtureResponsesDir(role: FixtureRole, id: FixtureTopicId): string {
+/** Any call role: the chain's, and roles recorded outside it (`metadata`, the export's). */
+export function fixtureResponsesDir(role: LlmCallRole, id: FixtureTopicId): string {
   return join(AGENTS_DIR, role, 'fixtures', id, 'responses');
 }
 

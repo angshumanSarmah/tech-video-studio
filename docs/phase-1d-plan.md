@@ -366,9 +366,9 @@ Each step: typecheck, lint, tests, commit and push to main, screenshots where th
 - The schema-driven form editor (P1D.4) and `GET /api/catalogue`. G3's inline text edits plus
   JSON edit meet the exit criteria ("only small edits at the gates").
 - The spec diff.
-- Export metadata (P1D.9: title, description, hashtags). It needs its own prompt written into the
-  design doc first (prompts are verbatim copies of the doc). Until then Exports ships with the
-  list, downloads and copying the video's title.
+- ~~Export metadata (P1D.9: title, description, hashtags).~~ Built after U11 from the design
+  doc's prompt metadata.v1: titles, description and hashtags per export, edited and copied on
+  Exports and G4 (see CLAUDE.md, "Export metadata").
 - P1C.13 asset seeding, P1D.11 and P1D.12: placeholders.
 
 ## Exit criteria coverage

@@ -9,6 +9,7 @@ import {
   installFakeEventSource,
   makeEvent,
   makeExport,
+  makeExportMetadata,
   stubFetch,
 } from '#web/testing.ts';
 
@@ -59,6 +60,66 @@ describe('ExportsView', () => {
     await flushPromises();
     expect(writeText).toHaveBeenCalledWith('How an example cache answers in a millisecond');
     expect(wrapper.get('[data-testid="copy-title"]').text()).toBe('Title copied');
+  });
+
+  it('edits, saves and copies the metadata: picked title, description with hashtags', async () => {
+    const item = makeExport({ metadata: makeExportMetadata() });
+    const sent = { chosenTitle: 1, hashtags: ['#cache', '#shorts', '#hot', 'keys'] };
+    const fetchMock = stubFetch({
+      'GET /api/worker': WORKER,
+      'GET /api/exports': { items: [item] },
+      'PUT /api/exports/5/metadata': () =>
+        Response.json({
+          metadata: makeExportMetadata({ ...sent, status: 'edited' }),
+          warnings: [{ path: '$.hashtags[2]', code: 'hashtag_format', message: 'Has a space.' }],
+        }),
+    });
+    const writeText = vi.fn(() => Promise.resolve());
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    const wrapper = await mountExports();
+    expect(wrapper.find('[data-testid="copy-title"]').exists()).toBe(false);
+    const panel = wrapper.get('[data-testid="export-metadata"]');
+    expect(panel.attributes('data-status')).toBe('ready');
+    expect(panel.findAll('[data-testid="metadata-title"]')).toHaveLength(3);
+
+    await panel.findAll('[data-testid="metadata-title-pick"]')[1]!.setValue(true);
+    await panel.get('[data-testid="metadata-hashtags"]').setValue('#cache #shorts #hot keys');
+    await panel.get('[data-testid="metadata-copy-title"]').trigger('click');
+    await panel.get('[data-testid="metadata-copy-description"]').trigger('click');
+    await flushPromises();
+    expect(writeText).toHaveBeenNthCalledWith(1, 'Why a cache answers fast');
+    expect(writeText).toHaveBeenNthCalledWith(
+      2,
+      'What a cache keeps close and why.\nSources: Example cache notes\n\n#cache #shorts #hot keys',
+    );
+
+    const put = fetchMock.mock.calls.length;
+    await panel.get('[data-testid="metadata-save"]').trigger('click');
+    await flushPromises();
+    const [, init] = fetchMock.mock.calls[put]!;
+    expect(JSON.parse(init!.body as string)).toMatchObject(sent);
+    expect(panel.get('[data-testid="metadata-warnings"]').text()).toBe('Hashtag 3: Has a space.');
+    expect(panel.get('[data-testid="metadata-save"]').attributes('disabled')).toBeDefined();
+  });
+
+  it('regenerates missing metadata and shows why it was missing', async () => {
+    const missing = makeExportMetadata({ status: 'missing', titles: [], error: 'Checks failed.' });
+    const fetchMock = stubFetch({
+      'GET /api/worker': WORKER,
+      'GET /api/exports': { items: [makeExport({ metadata: missing })] },
+      'POST /api/exports/5/metadata/regenerate': { jobId: 12 },
+    });
+    const wrapper = await mountExports();
+    const panel = wrapper.get('[data-testid="export-metadata"]');
+    expect(panel.get('[data-testid="metadata-state"]').text()).toBe('Missing: Checks failed.');
+    expect(panel.find('[data-testid="metadata-description"]').exists()).toBe(false);
+    await panel.get('[data-testid="metadata-regenerate"]').trigger('click');
+    await flushPromises();
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/exports/5/metadata/regenerate',
+      expect.objectContaining({ method: 'POST' }),
+    );
+    expect(panel.attributes('data-status')).toBe('generating');
   });
 
   it('says when there is nothing yet, and adds a video when its final ends', async () => {

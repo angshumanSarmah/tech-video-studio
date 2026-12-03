@@ -11,7 +11,7 @@ import {
   type GateIssue,
   type GateStatus,
   type GateSubjectDto,
-  type ModelRole,
+  type LlmCallRole,
   type RegenerateOutcome,
   type VideoSpec,
 } from '@explainer-studio/shared';
@@ -71,7 +71,7 @@ export interface GateView {
 
 export interface RunCost {
   readonly totalUsd: number;
-  readonly byRole: { role: ModelRole; costUsd: number; calls: number }[];
+  readonly byRole: { role: LlmCallRole; costUsd: number; calls: number }[];
 }
 
 /** The run stops at this gate for a decision. */
@@ -142,7 +142,7 @@ export function stepSubjectDto(db: Executor, stepId: number): GateSubjectDto {
 export function runCost(db: Executor, runId: number): RunCost {
   return {
     totalUsd: runCostUsd(db, runId),
-    byRole: runCostByRole(db, runId).map((r) => ({ ...r, role: r.role as ModelRole })),
+    byRole: runCostByRole(db, runId).map((r) => ({ ...r, role: r.role as LlmCallRole })),
   };
 }
 

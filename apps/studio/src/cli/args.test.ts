@@ -150,6 +150,12 @@ describe('parseCommand', () => {
     expect(() => parseCommand(['usage', '--videos', '2.5'])).toThrow(/whole number/);
     expect(() => parseCommand(['usage', '--videos', '999'])).toThrow(/whole number/);
     expect(() => parseCommand(['usage', '3'])).toThrow(/usage \[--videos <n>\]/);
+    expect(parseCommand(['exports', 'metadata', '4'])).toEqual({
+      kind: 'exports-metadata',
+      exportId: 4,
+    });
+    expect(() => parseCommand(['exports', 'list', '4'])).toThrow(/exports metadata <export>/);
+    expect(() => parseCommand(['exports', 'metadata', 'x'])).toThrow(/Not a export id/);
     expect(parseCommand(['render', 'spec.json', '--final'])).toEqual({
       kind: 'render',
       file: 'spec.json',

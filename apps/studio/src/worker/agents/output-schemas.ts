@@ -2,6 +2,7 @@ import {
   AnalystOutputSchema,
   AssetDraftOutputSchema,
   DirectorPlanSchema,
+  ExportMetadataOutputSchema,
   GeneratorOutputSchema,
   ReferenceRecordSchema,
   ResearchNotesSchema,
@@ -25,4 +26,5 @@ export const ROLE_OUTPUT_SCHEMAS: Readonly<Partial<Record<PromptRole, z.ZodType>
   analyst: AnalystOutputSchema,
   reference: ReferenceRecordSchema,
   asset: AssetDraftOutputSchema,
+  metadata: ExportMetadataOutputSchema,
 };

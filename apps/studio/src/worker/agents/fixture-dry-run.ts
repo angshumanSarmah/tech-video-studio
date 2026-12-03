@@ -9,7 +9,8 @@ import { fixtureResponsesDir, type FixtureTopicId } from './fixture-topics.ts';
  * A fixture topic's recordings in one dry-run directory (`LLM_DRY_RUN_DIR`, the CLI's
  * `--dry-run`), for a whole run with every gate on auto: the recorded Researcher, Director and
  * Scriptwriter, the Generator's boards, and the topic's recorded Curator round (its review, then
- * its repairs' Scriptwriter and Generator answers after the recorded ones). Not imported by any
+ * its repairs' Scriptwriter and Generator answers after the recorded ones), and the export's
+ * metadata. Not imported by any
  * entrypoint.
  */
 export function topicDryRunFixtures(topic: FixtureTopicId): DryRunFixtures {
@@ -29,6 +30,7 @@ export function topicDryRunFixtures(topic: FixtureTopicId): DryRunFixtures {
       [...beats].map((beat) => [beat, [...(boards[beat] ?? []), ...(round.generator[beat] ?? [])]]),
     ),
     curator: [...round.curator],
+    metadata: [...recordedInOrder(fixtureResponsesDir('metadata', topic), 'metadata')],
   };
 }
 

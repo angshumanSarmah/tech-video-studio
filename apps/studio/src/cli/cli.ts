@@ -1,6 +1,7 @@
 import { parseCommand, USAGE, UsageError } from './args.ts';
 import { assetsCommand } from './commands/assets.ts';
 import { evalCommand } from './commands/eval.ts';
+import { exportsMetadataCommand } from './commands/exports.ts';
 import { gateCommand } from './commands/gate.ts';
 import { renderCommand } from './commands/render.ts';
 import { resumeCommand } from './commands/resume.ts';
@@ -37,6 +38,8 @@ export async function runCli(argv: readonly string[], ctx: CliContext): Promise<
         return costCommand(ctx, cmd.runId);
       case 'usage':
         return usageCommand(ctx, cmd.videos);
+      case 'exports-metadata':
+        return exportsMetadataCommand(ctx, cmd.exportId);
       case 'rules':
         return await rulesCommand(ctx, cmd);
       case 'references':

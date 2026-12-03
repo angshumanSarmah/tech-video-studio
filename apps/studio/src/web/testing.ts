@@ -16,6 +16,7 @@ import {
   type EventDto,
   type DirectorPlan,
   type ExportDto,
+  type ExportMetadataDto,
   type GateDto,
   type MissingAssetDto,
   type ResearchNotes,
@@ -554,6 +555,21 @@ export function makeDraftGate(overrides: Partial<GateDto> = {}, subjectId = 12):
   };
 }
 
+/** An export's metadata as the final writes it (invented cache topic). */
+export function makeExportMetadata(overrides: Partial<ExportMetadataDto> = {}): ExportMetadataDto {
+  return {
+    status: 'ready',
+    titles: ['How an example cache works', 'Why a cache answers fast', 'Keep hot keys close'],
+    chosenTitle: 0,
+    description: 'What a cache keeps close and why.\nSources: Example cache notes',
+    hashtags: ['#cache', '#systemdesign', '#shorts'],
+    error: null,
+    specVersionId: 7,
+    updatedAt: '2026-11-18T11:01:00.000Z',
+    ...overrides,
+  };
+}
+
 /** An export of run 1 (the invented cache topic), poster included. */
 export function makeExport(overrides: Partial<ExportDto> = {}): ExportDto {
   return {
@@ -569,6 +585,7 @@ export function makeExport(overrides: Partial<ExportDto> = {}): ExportDto {
     mp4Path: 'exports/1/how-an-example-cache-works.mp4',
     srtPath: 'exports/1/how-an-example-cache-works.srt',
     thumbnailPath: 'exports/1/how-an-example-cache-works.png',
+    metadata: null,
     createdAt: '2026-11-18T11:00:00.000Z',
     ...overrides,
   };

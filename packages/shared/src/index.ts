@@ -37,6 +37,7 @@ export * from './domain/run.ts';
 export * from './domain/sources.ts';
 export * from './domain/worker.ts';
 export * from './director/index.ts';
+export * from './export-metadata/index.ts';
 export * from './generator/index.ts';
 export * from './research/index.ts';
 export * from './script/index.ts';

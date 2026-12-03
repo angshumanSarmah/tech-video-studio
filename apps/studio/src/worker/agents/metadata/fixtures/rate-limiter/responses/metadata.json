@@ -1,0 +1,18 @@
+[
+  {
+    "content": "{\"titles\": [\"How a rate limiter with a shared store works\", \"What breaks when the rate limiter's store gets slow\", \"Refuse what you can't count\"], \"description\": \"A rate limiter gives each client a token bucket: a pile of passes it spends per request.\\nWhy the bucket lives in one shared store, and what happens when that store gets slow.\\nHow one checkout outage turned uncounted requests into failures, and the fix.\\nSources: A field guide to token-bucket rate limiting; quotaflow; Post-incident report: checkout errors on 14 March 2025\", \"hashtags\": [\"#ratelimiter\", \"#systemdesign\", \"#backend\", \"#distributedsystems\", \"#shorts\"]}",
+    "reasoningContent": null,
+    "servedModel": "deepseek-flash",
+    "finishReason": "stop",
+    "usage": {
+      "prompt_tokens": 2400,
+      "completion_tokens": 900,
+      "prompt_cache_hit_tokens": 1280,
+      "prompt_cache_miss_tokens": 1120,
+      "completion_tokens_details": {
+        "reasoning_tokens": 640
+      },
+      "total_tokens": 3300
+    }
+  }
+]

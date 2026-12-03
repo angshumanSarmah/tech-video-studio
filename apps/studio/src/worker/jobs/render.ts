@@ -20,6 +20,7 @@ import { latestDoneStep } from '#core/db/repositories/run-steps.ts';
 import { getRun } from '#core/db/repositories/runs.ts';
 import { NotFoundError } from '#core/errors.ts';
 import { latestDirection } from '#core/services/direction.ts';
+import { metadataNeeded } from '#core/services/export-metadata.ts';
 import { writeFinalCheck } from '#core/services/final-check.ts';
 import { referenceUsage } from '#core/services/reference-retrieval.ts';
 import {
@@ -28,6 +29,7 @@ import {
   type DraftPaths,
   type DraftResult,
 } from '../render/draft.ts';
+import { writeExportMetadata, type MetadataDeps } from '../agents/metadata/write.ts';
 import { renderFinal } from '../render/final.ts';
 import {
   exportSlug,
@@ -52,6 +54,12 @@ export interface RenderJobDeps {
   readonly db: Db;
   readonly dataDir: string;
   readonly tools: RenderTools;
+  /**
+   * The final's export metadata call (P1D.9). Without them (render-only tests) the final writes
+   * no metadata.
+   */
+  readonly llm?: MetadataDeps['llm'];
+  readonly prompts?: MetadataDeps['prompts'];
 }
 
 /**
@@ -115,7 +123,7 @@ function finalJob(deps: RenderJobDeps) {
   return defineJobHandler({
     type: RENDER_JOB_TYPES.final,
     description:
-      'Renders the whole video at the final preset, muxes the narration, writes the SRT and records the export and its usage history.',
+      'Renders the whole video at the final preset, muxes the narration, writes the SRT, records the export and its usage history, then writes its metadata.',
     payloadSchema: RunPayloadSchema,
     async run(ctx) {
       const { runId, input, tools } = load(deps, ctx);
@@ -141,7 +149,7 @@ function finalJob(deps: RenderJobDeps) {
       const shown = pipelineVideo
         ? referenceUsage(latestDirection(deps.db, deps.dataDir, runId)?.input)
         : [];
-      recordExport(deps.db, {
+      const exported = recordExport(deps.db, {
         runId,
         mp4Path: rel.video,
         srtPath: rel.subtitles,
@@ -154,8 +162,37 @@ function finalJob(deps: RenderJobDeps) {
         'info',
         `Final (spec v${input.specVersion}, ${result.frames} frames, ${result.cues} subtitle cues) written to ${rel.video} and ${rel.subtitles}.`,
       );
+      if (pipelineVideo) {
+        await finalMetadata(deps, ctx, {
+          exportId: exported.id,
+          runId,
+          specVersionId: ctx.payload.specVersionId,
+          lengthSec: result.durationSec,
+        });
+      }
     },
   });
+}
+
+/**
+ * After the export is written: its metadata (title options, description, hashtags), unless this
+ * spec version already has an answer or the person's edit. It never fails the export.
+ */
+async function finalMetadata(
+  deps: RenderJobDeps,
+  ctx: JobContext<unknown>,
+  target: { exportId: number; runId: number; specVersionId: number; lengthSec: number },
+): Promise<void> {
+  const { llm, prompts } = deps;
+  if (!llm || !prompts) return;
+  if (!metadataNeeded(deps.db, target.exportId, target.specVersionId)) {
+    ctx.log('info', 'Metadata kept: this version already has it.');
+    return;
+  }
+  await writeExportMetadata(
+    { db: deps.db, dataDir: deps.dataDir, llm, prompts },
+    { ...target, signal: ctx.signal, log: ctx.log },
+  );
 }
 
 function stillsJob(deps: RenderJobDeps) {

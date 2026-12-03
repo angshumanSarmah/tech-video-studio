@@ -1,4 +1,4 @@
-import type { ModelRole } from '@explainer-studio/shared';
+import type { LlmCallRole } from '@explainer-studio/shared';
 
 export interface ChatMessage {
   readonly role: 'system' | 'user' | 'assistant';
@@ -26,7 +26,7 @@ export interface TokenUsage {
 }
 
 export interface TransportRequest {
-  readonly role: ModelRole;
+  readonly role: LlmCallRole;
   readonly model: string;
   readonly messages: readonly ChatMessage[];
   readonly signal?: AbortSignal;

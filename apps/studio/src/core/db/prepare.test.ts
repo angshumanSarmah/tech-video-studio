@@ -18,6 +18,7 @@ const EXPECTED_TABLES = [
   'assets',
   'channels',
   'events',
+  'export_metadata',
   'exports',
   'gates',
   'jobs',

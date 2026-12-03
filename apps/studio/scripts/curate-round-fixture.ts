@@ -15,7 +15,7 @@
  */
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
-import type { ModelRole } from '@explainer-studio/shared';
+import type { LlmCallRole } from '@explainer-studio/shared';
 import { loadConfig, type AppConfig } from '#core/config.ts';
 import { closeDatabase, migrationsDirFor, openDatabase, type Db } from '#core/db/client.ts';
 import { prepareDatabase } from '#core/db/prepare.ts';
@@ -44,7 +44,7 @@ import { printAttempts, recordKeyedResponses, recordResponses, topicArg } from '
 
 const AUTO = { research: true, beat_sheet: true, scenes: true, draft: true };
 const REPLAYED = ['researcher', 'director', 'scriptwriter', 'generator'] as const;
-const replays = (role: ModelRole) => (REPLAYED as readonly ModelRole[]).includes(role);
+const replays = (role: LlmCallRole) => (REPLAYED as readonly LlmCallRole[]).includes(role);
 
 function withTimeout(config: AppConfig): AppConfig {
   const i = process.argv.indexOf('--timeout');

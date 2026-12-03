@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { MODEL_ROLES, ModelRoleSchema, type ModelRole } from '@explainer-studio/shared';
+import { LLM_CALL_ROLES, LlmCallRoleSchema, type LlmCallRole } from '@explainer-studio/shared';
 import { z } from 'zod';
 import { RawUsageSchema, parseUsage } from './usage.ts';
 import type { LlmTransport } from './types.ts';
@@ -28,7 +28,7 @@ export const DryRunRecordingSchema = z.union([
 ]);
 
 /** Recorded answers per role. */
-export type DryRunFixtures = Partial<Record<ModelRole, DryRunRecording>>;
+export type DryRunFixtures = Partial<Record<LlmCallRole, DryRunRecording>>;
 
 export class DryRunExhaustedError extends Error {
   override readonly name = 'DryRunExhaustedError';
@@ -43,8 +43,8 @@ type Parsed = z.output<typeof DryRunResponseSchema>;
  */
 export function dryRunTransport(fixtures: DryRunFixtures): LlmTransport {
   const queues = new Map<string, Parsed[]>();
-  const keyed = new Set<ModelRole>();
-  for (const role of MODEL_ROLES) {
+  const keyed = new Set<LlmCallRole>();
+  for (const role of LLM_CALL_ROLES) {
     const recording = fixtures[role] ?? [];
     if (isOrdered(recording)) {
       queues.set(
@@ -94,7 +94,7 @@ function isOrdered(recording: DryRunRecording): recording is readonly DryRunResp
   return Array.isArray(recording);
 }
 
-const queueName = (role: ModelRole, key: string) => `${role}\u0000${key}`;
+const queueName = (role: LlmCallRole, key: string) => `${role}\u0000${key}`;
 
 /**
  * Loads `<dir>/<role>.json` files, each recorded answers in call order or per replay key. Other
@@ -103,7 +103,7 @@ const queueName = (role: ModelRole, key: string) => `${role}\u0000${key}`;
 export function loadDryRunFixtures(dir: string): DryRunFixtures {
   const fixtures: DryRunFixtures = {};
   for (const file of readdirSync(dir)) {
-    const role = ModelRoleSchema.safeParse(file.replace(/\.json$/, ''));
+    const role = LlmCallRoleSchema.safeParse(file.replace(/\.json$/, ''));
     if (!file.endsWith('.json') || !role.success) continue;
     const json: unknown = JSON.parse(readFileSync(join(dir, file), 'utf8'));
     fixtures[role.data] = DryRunRecordingSchema.parse(json);
@@ -112,7 +112,7 @@ export function loadDryRunFixtures(dir: string): DryRunFixtures {
 }
 
 /** One role's recording in `dir`, which must be in call order (every role but the Generator's). */
-export function recordedInOrder(dir: string, role: ModelRole): readonly DryRunResponse[] {
+export function recordedInOrder(dir: string, role: LlmCallRole): readonly DryRunResponse[] {
   const recording = loadDryRunFixtures(dir)[role];
   if (!recording) throw new Error(`No ${role}.json in ${dir}`);
   if (!isOrdered(recording)) throw new Error(`${role}.json in ${dir} is recorded per key`);

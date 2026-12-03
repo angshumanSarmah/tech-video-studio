@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { ModelRole } from '@explainer-studio/shared';
+import type { LlmCallRole } from '@explainer-studio/shared';
 
 /**
  * Agent prompt files: `<name>.v<version>.md` in this directory, copied verbatim from the design
@@ -8,7 +8,7 @@ import type { ModelRole } from '@explainer-studio/shared';
  * then bump the version here; every LLM call records the versions it used.
  */
 
-/** Roles with a role prompt: every model role. */
+/** Roles with a role prompt: every call role (`LLM_CALL_ROLES`). */
 export const PROMPT_ROLES = [
   'researcher',
   'director',
@@ -18,7 +18,8 @@ export const PROMPT_ROLES = [
   'analyst',
   'reference',
   'asset',
-] as const satisfies readonly ModelRole[];
+  'metadata',
+] as const satisfies readonly LlmCallRole[];
 export type PromptRole = (typeof PROMPT_ROLES)[number];
 
 export type PromptName = 'preamble' | PromptRole;
@@ -33,6 +34,7 @@ export const PROMPT_VERSIONS: Readonly<Record<PromptName, number>> = {
   analyst: 2,
   reference: 1,
   asset: 1,
+  metadata: 1,
 };
 
 /** Relative to the workspace root, like other repo paths in config (works in dev and build). */

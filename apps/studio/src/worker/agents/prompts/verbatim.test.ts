@@ -29,6 +29,7 @@ const HEADINGS: Record<PromptName, string> = {
   analyst: 'Analyst (memory rules)',
   reference: 'Reference analyst',
   asset: 'Asset drafter',
+  metadata: 'Export metadata (scriptwriter role, prompt metadata.v1)',
 };
 
 /** `**Heading**` followed by a ```text block, inside the "## Agent system prompts" section. */

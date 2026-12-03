@@ -1,0 +1,18 @@
+[
+  {
+    "content": "{\"titles\": [\"How an LLM tokenizer works\", \"Why one word gets different token counts\", \"Count tokens with the model's own tokenizer\"], \"description\": \"A tokenizer turns text into tokens: chunks that each become a number.\\nSee how merges learned from raw bytes decide where text splits, and why a space or capitals change the count.\\nWhy word counts miss real tokens, and how to budget in tokens instead.\\nSources: A field guide to subword merges; glyphcut; Field notes: counting tokens before you pay for them\", \"hashtags\": [\"#tokenizer\", \"#ai\", \"#llm\", \"#machinelearning\", \"#shorts\"]}",
+    "reasoningContent": null,
+    "servedModel": "deepseek-flash",
+    "finishReason": "stop",
+    "usage": {
+      "prompt_tokens": 2400,
+      "completion_tokens": 900,
+      "prompt_cache_hit_tokens": 1280,
+      "prompt_cache_miss_tokens": 1120,
+      "completion_tokens_details": {
+        "reasoning_tokens": 640
+      },
+      "total_tokens": 3300
+    }
+  }
+]

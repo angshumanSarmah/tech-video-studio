@@ -1,9 +1,10 @@
 import { randomBytes } from 'node:crypto';
 import {
+  modelRoleOf,
   toJsonPath,
+  type LlmCallRole,
   type LlmSettings,
   type LogLevel,
-  type ModelRole,
   type NormalizerFix,
 } from '@explainer-studio/shared';
 import type { z } from 'zod';
@@ -44,13 +45,16 @@ export interface LlmClientDeps {
 }
 
 export interface CallJsonRequest<S extends z.ZodType> {
-  readonly role: ModelRole;
+  /** Recorded on the call; its model is the run's (or client's) model for `modelRoleOf(role)`. */
+  readonly role: LlmCallRole;
   readonly prompt: BuiltPrompt;
   readonly schema: S;
   /** Null (or omitted) for calls outside a run. */
   readonly runId?: number | null;
   readonly stepId?: number | null;
   readonly aliases?: readonly FieldAlias[];
+  /** Repair turns after the first answer (default `MAX_REPAIR_ATTEMPTS`). */
+  readonly maxRepairs?: number;
   /**
    * Checks beyond the schema (e.g. registry checks); its issues are repaired the same way. It runs
    * on every answer that parses as JSON, also one that fails the schema (then on the parsed JSON),
@@ -91,12 +95,13 @@ export interface CallJsonResult<T> {
 export class LlmOutputInvalidError extends Error {
   override readonly name = 'LlmOutputInvalidError';
   constructor(
-    readonly role: ModelRole,
+    readonly role: LlmCallRole,
     readonly issues: readonly OutputIssue[],
     readonly callIds: readonly number[],
+    repairs: number = MAX_REPAIR_ATTEMPTS,
   ) {
     super(
-      `${role} output is still invalid after ${MAX_REPAIR_ATTEMPTS} repair attempts:\n` +
+      `${role} output is still invalid after ${repairs} repair attempt${repairs === 1 ? '' : 's'}:\n` +
         formatIssues(issues),
     );
   }
@@ -200,15 +205,19 @@ function checkUnvalidated(
   }
 }
 
-function describeFix(role: ModelRole, fix: NormalizerFix): string {
+function describeFix(role: LlmCallRole, fix: NormalizerFix): string {
   const where = fix.path ? ` at ${fix.path}` : '';
   return `${role}: normalizer ${fix.kind}${where}: ${fix.message}`;
 }
 
 /** Unique per call, sortable by time: `20261120T091500123Z-director-a0-3fa2c1`. */
-function callKey(at: Date, role: ModelRole, attempt: number): string {
+function callKey(at: Date, role: LlmCallRole, attempt: number): string {
   const stamp = at.toISOString().replace(/[-:.]/g, '');
   return `${stamp}-${role}-a${attempt}-${randomBytes(3).toString('hex')}`;
+}
+
+function repairsOf(request: Pick<CallJsonRequest<z.ZodType>, 'maxRepairs'>): number {
+  return request.maxRepairs ?? MAX_REPAIR_ATTEMPTS;
 }
 
 /** Requests in flight at once when the settings do not say (`llm.maxConcurrent`). */
@@ -247,7 +256,7 @@ export function createLlmClient(deps: LlmClientDeps): LlmClient {
     const { role } = request;
     checkBudget(request.runId);
     const { models, prices } = modelsAndPrices(request.runId);
-    const model = models[role];
+    const model = models[modelRoleOf(role)];
     const price = prices[model];
     if (!price) throw new LlmConfigError(`Model "${model}" has no entry in llm.prices`);
     const startedAt = now();
@@ -316,7 +325,7 @@ export function createLlmClient(deps: LlmClientDeps): LlmClient {
       usage: response.rawUsage,
     });
     const outcome = evaluateAnswer(response, request, {
-      final: attemptNo >= MAX_REPAIR_ATTEMPTS,
+      final: attemptNo >= repairsOf(request),
     });
     const row = insertLlmCall(deps.db, {
       ...base,
@@ -348,12 +357,13 @@ export function createLlmClient(deps: LlmClientDeps): LlmClient {
           const costUsd = rows.reduce((sum, r) => sum + r.costUsd, 0);
           return { value: outcome.value, callIds, costUsd, fixes: outcome.fixes };
         }
-        if (attemptNo >= MAX_REPAIR_ATTEMPTS) {
-          throw new LlmOutputInvalidError(request.role, outcome.issues, callIds);
+        const repairs = repairsOf(request);
+        if (attemptNo >= repairs) {
+          throw new LlmOutputInvalidError(request.role, outcome.issues, callIds, repairs);
         }
         request.log?.(
           'warn',
-          `${request.role}: invalid output (${outcome.issues.length} issue(s)); repair ${attemptNo + 1}/${MAX_REPAIR_ATTEMPTS}`,
+          `${request.role}: invalid output (${outcome.issues.length} issue(s)); repair ${attemptNo + 1}/${repairs}`,
         );
         messages.push(
           { role: 'assistant', content },

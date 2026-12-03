@@ -322,9 +322,14 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
       golden still, so refresh them in the same change.
 - [ ] **P1B.1 — TTS cache growth.** `<DATA_DIR>/tts/cache` is never pruned (~0.5 MB per beat).
       Add a cleanup (entries no spec version references) if it grows.
-- [ ] **P1C.9 — Export metadata.** `render_final` records the `exports` row with duration, the
-      run's LLM cost and `meta.title`; `thumbnail_path`, `description` and `hashtags` stay null
-      until something produces them (the Scriptwriter's tags, a thumbnail still).
+- [x] **P1C.9 — Export metadata.** Built (P1D.9's deferred part): `export_metadata`, prompt
+      metadata.v1. `exports.description` and `exports.hashtags` stay null (superseded).
+- [ ] **P1D.9 — Record the metadata fixtures live.** `agents/metadata/fixtures/<topic>/` are
+      hand-written dry-run answers. Add a `metadata:fixture [--topic] [--record]` script (the
+      topic's exported spec, the call live) like the other agents' when the prompt changes.
+- [ ] **P1D.9 — Style rules for export metadata.** The metadata call reads no style rules (no
+      scope reaches it). Add a scope, or let `scriptwriter` rules reach it, if notes about titles
+      or hashtags start to repeat.
 - [ ] **P1B.3 — Subtitle chunking is English-only.** The words that must not end a cue
       (`LEANING_WORDS`, `MAGNITUDES` in `subtitles/chunking.ts`) are an English list. Hinglish
       captions need their own list (or a per-language one).

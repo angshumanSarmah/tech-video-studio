@@ -97,6 +97,7 @@ function worker(round?: CurateRound, topic: FixtureTopicId = TOPIC): JobRegistry
       scriptwriter: [...recorded('scriptwriter'), ...(round?.scriptwriter ?? [])],
       generator,
       curator: round?.curator ?? reviewOf(fixtureGeneratedSpec(topic)),
+      metadata: recordedInOrder(fixtureResponsesDir('metadata', topic), 'metadata'),
     }),
   });
   const tts = fixtureTts(topic, join(t.dataDir, 'fake-tts')).provider;

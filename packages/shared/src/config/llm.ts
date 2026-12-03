@@ -15,6 +15,26 @@ export const MODEL_ROLES = [
 export const ModelRoleSchema = z.enum(MODEL_ROLES);
 export type ModelRole = z.infer<typeof ModelRoleSchema>;
 
+/**
+ * What an LLM call is recorded under (`llm_calls.role`, cost per role): every model role, plus
+ * tasks that have their own prompt and cost line but borrow a model role's model. `metadata`
+ * (export metadata, P1D.9) runs on the Scriptwriter's model.
+ */
+export const LLM_CALL_ROLES = [...MODEL_ROLES, 'metadata'] as const;
+export const LlmCallRoleSchema = z.enum(LLM_CALL_ROLES);
+export type LlmCallRole = z.infer<typeof LlmCallRoleSchema>;
+
+const BORROWED_MODELS: Readonly<Record<Exclude<LlmCallRole, ModelRole>, ModelRole>> = {
+  metadata: 'scriptwriter',
+};
+
+/** The model role whose model a call role uses. */
+export function modelRoleOf(role: LlmCallRole): ModelRole {
+  return role in BORROWED_MODELS
+    ? BORROWED_MODELS[role as keyof typeof BORROWED_MODELS]
+    : (role as ModelRole);
+}
+
 /** OpenAI-compatible endpoint. Source: https://api-docs.deepseek.com (checked 2026-11-18). */
 export const DEEPSEEK_BASE_URL = 'https://api.deepseek.com';
 

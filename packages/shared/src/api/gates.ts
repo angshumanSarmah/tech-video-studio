@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ModelRoleSchema } from '../config/llm.ts';
+import { LlmCallRoleSchema } from '../config/llm.ts';
 import { GateBadgeSchema } from '../curator/report.ts';
 import { RegenerateOutcomeSchema } from '../curator/repair-outcome.ts';
 import { FixFieldSchema } from '../curator/review.ts';
@@ -63,7 +63,7 @@ export const RunCostDtoSchema = z.object({
   totalUsd: z.number().min(0),
   byRole: z.array(
     z.object({
-      role: ModelRoleSchema,
+      role: LlmCallRoleSchema,
       costUsd: z.number().min(0),
       calls: z.number().int().min(0),
     }),

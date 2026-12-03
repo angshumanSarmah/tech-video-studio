@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import type { ExportDto, RunDetailDto } from '@explainer-studio/shared';
 import { computed } from 'vue';
+import ExportMetadata from '#web/components/ExportMetadata.vue';
 import { fileUrl } from '#web/http/files.ts';
 import { finalState, formatClock } from '#web/lib/draft-gate.ts';
 import { readableError } from '#web/lib/readable-error.ts';
 
 /**
  * After G4 is approved: the final render as it runs (its job's progress, from the page's event
- * stream), then the export it wrote, with its poster, downloads and a link to Exports. A failed
+ * stream), then the export it wrote, with its poster, downloads, a link to Exports and its upload
+ * metadata (`ExportMetadata`). A failed
  * final is the run banner's to resume.
  */
 const props = defineProps<{
@@ -81,6 +83,13 @@ const exported = computed(() => props.exports[0] ?? null);
         </div>
       </div>
     </div>
-    <p v-else class="text-sm text-ink-muted">Done; reading the export…</p>
+    <ExportMetadata
+      v-if="state.kind === 'done' && exported?.metadata"
+      :key="exported.id"
+      :item="exported"
+    />
+    <p v-else-if="state.kind === 'done' && !exported" class="text-sm text-ink-muted">
+      Done; reading the export…
+    </p>
   </section>
 </template>

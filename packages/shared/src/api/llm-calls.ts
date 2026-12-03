@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ModelRoleSchema } from '../config/llm.ts';
+import { LlmCallRoleSchema } from '../config/llm.ts';
 import { NormalizerFixSchema } from '../domain/llm-call.ts';
 import { listOf } from './common.ts';
 
@@ -17,7 +17,7 @@ export const LlmCallSummaryDtoSchema = z.object({
    */
   jobId: z.number().int().nullable(),
   stepId: z.number().int().nullable(),
-  role: ModelRoleSchema,
+  role: LlmCallRoleSchema,
   /** The role prompt, e.g. `director@v3`. */
   promptVersion: z.string(),
   preambleVersion: z.string().nullable(),

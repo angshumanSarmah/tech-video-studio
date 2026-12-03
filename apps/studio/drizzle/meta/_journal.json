@@ -85,6 +85,13 @@
       "when": 1796279005072,
       "tag": "0011_source_title_derived",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1796280263319,
+      "tag": "0012_export_metadata",
+      "breakpoints": true
     }
   ]
 }

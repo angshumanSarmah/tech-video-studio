@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from 'node:child_process';
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, openSync, readFileSync, statSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
@@ -92,7 +92,11 @@ import {
  * - G4 and Exports (U6): `draftGateCheck`, on the seeded run waiting at G4: a still seeks the
  *   player; a board-only regenerate of one beat renders only its clip again (the other clips'
  *   ETags the same) and the player loads the new draft; Approve final is followed to the export;
- *   Exports shows it with its poster, and its MP4 and SRT download byte for byte;
+ *   Exports shows it with its poster, and its MP4 and SRT download byte for byte; G4's exported
+ *   view shows its metadata;
+ * - export metadata (P1D.9): `exportMetadataCheck`: on Exports, a picked title and an edited
+ *   description and hashtags saved, both Copy buttons, a Regenerate whose new answer arrives
+ *   live, and `studio exports metadata` printing it;
  * - the export player: `playerCheck`, on an exported run: its poster on Exports plays it (metadata
  *   loaded, the SRT's cues on a showing subtitles track, a seek that lands), Esc closes it; Watch
  *   on Runs opens the same player in place, a click outside closes it;
@@ -168,6 +172,8 @@ function screensDryRunDir(): string {
         draftAnswer(),
         ...Array.from({ length: ASSET_DRAFTS + 1 }, (_, n) => draftAnswer(numberedDraftSvgs(n))),
       ],
+      // G4's final (the recorded answer), then the metadata check's Regenerate.
+      metadata: [...(fixtures.metadata as DryRunResponse[]), regeneratedMetadataAnswer()],
       // G1's proposal (the Analyst's first recorded answer, a Scriptwriter rule), then the
       // Memory check's from G3's board note (its second, a Generator rule).
       analyst: recordedInOrder(join(real.workspaceRoot, ANALYST_RESPONSES_DIR), 'analyst').slice(
@@ -1610,6 +1616,18 @@ async function draftGateCheck(page: Page, runs: readonly RunDto[]): Promise<void
     following && exported && item !== undefined,
     `Approve final: the page followed the final (${Math.round((Date.now() - started) / 1000)} s after the first progress) to ${item?.mp4Path ?? 'no export'}`,
   );
+  const panel = page.getByTestId('export-metadata');
+  const g4Metadata = await page
+    .locator('[data-testid="export-metadata"][data-status="ready"]')
+    .waitFor({ timeout: LIVE_TIMEOUT_MS })
+    .then(() => true)
+    .catch(() => false);
+  check(
+    g4Metadata &&
+      (await panel.getByTestId('metadata-title-input').count()) === 3 &&
+      item?.metadata?.status === 'ready',
+    `G4's exported view shows the export's metadata: 3 titles, "${item?.metadata?.titles[0] ?? 'none'}" first`,
+  );
   await shot(page, 'g4-exported', false);
   if (!item) return;
 
@@ -1650,6 +1668,108 @@ async function draftGateCheck(page: Page, runs: readonly RunDto[]): Promise<void
     );
   }
   check(await neverReloaded(page), 'the run, gate and Exports pages never reloaded');
+}
+
+/** The regenerate's answer: told apart from the recorded one by its first title. */
+const REGENERATED_TITLE = 'Why the same word gets new token counts';
+
+function regeneratedMetadataAnswer(): DryRunResponse {
+  return {
+    content: JSON.stringify({
+      titles: [REGENERATED_TITLE, 'How text turns into tokens', 'Budget in tokens, not words'],
+      description:
+        'How a tokenizer cuts text into tokens, and why counts change with spaces and capitals.\n' +
+        'Sources: A field guide to subword merges; glyphcut; Field notes: counting tokens before you pay for them',
+      hashtags: ['#tokenizer', '#ai', '#llm', '#shorts'],
+    }),
+  };
+}
+
+/**
+ * Export metadata (P1D.9) on Exports, for G4's export, with the page never reloaded: a title
+ * picked, the description and hashtags edited and saved (`edited`); Copy title and Copy
+ * description + hashtags put exactly that on the clipboard; Regenerate is queued and the
+ * worker's new answer arrives live; `studio exports metadata` prints it.
+ */
+async function exportMetadataCheck(page: Page): Promise<void> {
+  console.log('Export metadata (live, no reload):');
+  const items = await api('/exports', (b) => ExportListResponseSchema.parse(b).items);
+  const item = items.find((e) => e.metadata?.status === 'ready');
+  if (!item) {
+    check(false, "an export with metadata (G4's final)");
+    return;
+  }
+  const row = page.locator(`[data-testid="export-row"][data-run-id="${item.runId}"]`);
+  const panel = row.getByTestId('export-metadata');
+  await panel.waitFor();
+  const titles = await panel
+    .getByTestId('metadata-title-input')
+    .evaluateAll((els) => els.map((el) => (el as HTMLInputElement).value));
+  check(
+    JSON.stringify(titles) === JSON.stringify(item.metadata!.titles),
+    `Exports shows its 3 title options: ${titles.map((t) => `"${t}"`).join(', ')}`,
+  );
+
+  await panel.getByTestId('metadata-title-pick').nth(1).check();
+  const description = `${item.metadata!.description}`.replace(
+    /^([^\n]*)/,
+    '$1 Edited on the page.',
+  );
+  await panel.getByTestId('metadata-description').fill(description);
+  await panel.getByTestId('metadata-hashtags').fill('#tokenizer #ai #shorts');
+  await panel.getByTestId('metadata-save').click();
+  await row.locator('[data-testid="export-metadata"][data-status="edited"]').waitFor({
+    timeout: LIVE_TIMEOUT_MS,
+  });
+  const saved = (await api('/exports', (b) => ExportListResponseSchema.parse(b).items)).find(
+    (e) => e.id === item.id,
+  )?.metadata;
+  check(
+    saved?.status === 'edited' &&
+      saved.chosenTitle === 1 &&
+      saved.description === description &&
+      saved.hashtags.join(' ') === '#tokenizer #ai #shorts',
+    `a picked title, an edited description and hashtags are saved as "edited"`,
+  );
+  await shot(page, 'exports-metadata', false);
+
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE });
+  const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
+  await panel.getByTestId('metadata-copy-title').click();
+  const copiedTitle = await clipboard();
+  await panel.getByTestId('metadata-copy-description').click();
+  const copiedDescription = await clipboard();
+  check(
+    copiedTitle === item.metadata!.titles[1] &&
+      copiedDescription === `${description}\n\n#tokenizer #ai #shorts`,
+    `Copy title copies the picked one ("${copiedTitle}"); Copy description adds the hashtags`,
+  );
+
+  const [queued] = await Promise.all([
+    page.waitForResponse((res) => res.url().endsWith(`/exports/${item.id}/metadata/regenerate`)),
+    panel.getByTestId('metadata-regenerate').click(),
+  ]);
+  const ready = await row
+    .locator('[data-testid="export-metadata"][data-status="ready"]')
+    .waitFor({ timeout: LIVE_TIMEOUT_MS })
+    .then(() => true)
+    .catch(() => false);
+  const first = ready ? await panel.getByTestId('metadata-title-input').first().inputValue() : '';
+  check(
+    queued.status() === 202 && ready && first === REGENERATED_TITLE,
+    `Regenerate: queued (${queued.status()}), then the worker's new answer live ("${first}")`,
+  );
+
+  const cli = spawnSync('pnpm', ['studio', 'exports', 'metadata', String(item.id)], {
+    cwd: real.workspaceRoot,
+    env: { ...process.env, DATA_DIR: scratch },
+    encoding: 'utf8',
+  });
+  check(
+    cli.status === 0 && cli.stdout.includes(`* 1. ${REGENERATED_TITLE}`),
+    `studio exports metadata ${item.id} prints it, the picked title marked`,
+  );
+  check(await neverReloaded(page), 'Exports never reloaded');
 }
 
 /** Where the player seeks to, as a share of the video's length. */
@@ -2389,6 +2509,7 @@ async function main(): Promise<number> {
     await scenesGateCheck(page, runs);
     await missingAssetsCheck(page, runs);
     await draftGateCheck(page, runs);
+    await exportMetadataCheck(page);
     await playerCheck(page);
     await settingsCheck(page, runs);
     await logoSlotCheck(page, runs);

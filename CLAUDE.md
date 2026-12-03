@@ -619,6 +619,8 @@ a; b`, then one paragraph per row, `- a: 1; b: 2`, so a row is citable alone and
   LLM cost, title, `thumbnail_path`). The row is
   written last, only once both files exist, and is refreshed (not duplicated) when the job
   reruns. A run with an exports row cannot be deleted (`RunHasExportsError`, `restrict` FK).
+  Then, for a pipeline video (a finished `direct` step), its metadata (see "Export metadata";
+  `RenderJobDeps.llm`/`prompts`, absent in render-only tests): never a reason to fail the job.
 - **Every output records its spec version** (`{ specVersionId, version }`) in a JSON sidecar
   (`render/manifests.ts`; schemas in `#core/render-manifests.ts`): a clip's `.draft.json` (with its cache key), `draft.json`,
   `stills/stills.json` and `<slug>.json`. The version is not part of the cache key: a reused
@@ -732,7 +734,10 @@ stepId?, aliases?, check?, signal?, log? })`** is the only way to call a model (
   with `schema` and run `check` (e.g. registry checks) on it, both together: `check` also runs on
   JSON that fails the schema, so it takes `unknown` and must accept any shape (a throw there is
   ignored). On failure all the errors go back in one assistant + user turn, at most
-  `MAX_REPAIR_ATTEMPTS` (2) times, then `LlmOutputInvalidError`. `check(value, { final })`:
+  `MAX_REPAIR_ATTEMPTS` (2) times (a call's `maxRepairs` sets fewer), then
+  `LlmOutputInvalidError`. `role` is a call role (`LLM_CALL_ROLES`, shared `config/llm.ts`):
+  every model role plus `metadata`, which has its own prompt and cost line but runs on the
+  Scriptwriter's model (`modelRoleOf`). `check(value, { final })`:
   `final` is true on the last attempt, so a check may mark what it would have repaired `soft`
   and handle it after the call (the Curator drops unverified issues instead of failing).
 - **Transports:** `httpTransport` (`createLlmTransport(config.llm)`) posts to
@@ -1567,6 +1572,55 @@ beginner|intermediate|expert] [--record]` runs the Scriptwriter live (the others
   proposal per event), `style-rules.test.ts`, the CLI (`cli.test.ts`: a terminal note to an
   active rule, then `rules`), shared `memory/*.test.ts`.
 
+### Export metadata (P1D.9's deferred part; prompt `metadata.v1`)
+
+- **What:** per export, 3 title options (one picked), a description ending in a "Sources:" line,
+  and hashtags, for the person to edit and copy; nothing is uploaded. Shapes in shared
+  `export-metadata/` (`ExportMetadataOutputSchema`, `EXPORT_METADATA_LIMITS`), DTOs in
+  `api/exports.ts` (`ExportDto.metadata`).
+- **The call** (`#worker/agents/metadata`: `input.ts` the user message, `context.ts` reads it
+  from the run, `write.ts` `writeExportMetadata`): call role `metadata` on the Scriptwriter's
+  model, costed on the run (the export's `cost_usd` is refreshed after it), the preamble and
+  `metadata.v1` with the default video settings, `METADATA_REPAIRS` (1) repair. Input: the
+  exported spec version's title, main term (`mainTerm` with the plan's research glossary), hook
+  kind, ending, every beat's narration and headline, the run's sources (`runMetadataSources`: the
+  run's pinned sources, a part's parent's, each title with its link for a `url` source), series,
+  handle, level, the export's length. **It never throws:** a failed check after the repair, the
+  provider, the cost cap (`RunBudgetReachedError`, so a done run is never paused) or an abort
+  leaves the metadata `missing` with the reason (`missingReason`) and a `warn` log line.
+- **Checks** (`exportMetadataProblems`, shared, pure, any JSON; the call's `check`, and warnings
+  on a person's edit): `title_too_long` (over 60 characters), `hashtag_format` (`#` then
+  lowercase letters and digits, a letter among them; `hashtagProblem` says why: a space,
+  capitals, no `#`), `hashtag_count` (3 to 6), `number_not_in_narration` (each number in the
+  titles and the description before its "Sources:" line, `numberMentions` by `numberKey`,
+  everyday one to three free unless a unit follows), `sources_line_missing` and
+  `source_missing` (every run source's title, and its link when it has one, on the "Sources:"
+  line), `url_not_a_source` (any other link).
+- **Storage** (`export_metadata`, migration 0012, one row per export; `#core/services/
+export-metadata.ts`): status `generating` | `ready` | `edited` | `missing`, titles,
+  `chosen_title`, description, hashtags, error, `spec_version_id`. Apart from `exports` because
+  `recordExport` refreshes that row on a rerun; a rerun of the same spec version's final keeps a
+  `ready` or `edited` row (`metadataNeeded`; "Metadata kept" log line) and writes `missing` or a
+  new version's again. `exports.description` and `exports.hashtags` predate it and stay null.
+- **API** (`routes/exports.ts`): `GET /api/exports` carries each export's metadata (null for one
+  from before, or a scratch render); `PUT /api/exports/:id/metadata`
+  (`UpdateExportMetadataRequestSchema`: 3 titles, the picked index, description, hashtags) saves
+  it `edited` and returns the checks as `warnings` (the save succeeds anyway); `POST
+/api/exports/:id/metadata/regenerate` (202 `{ jobId }`, `requestMetadataRegenerate`) queues an
+  `export_metadata` job on the export's run (`failsRun: false`; requeued after a shutdown's
+  abort) and marks it `generating` in one transaction; 409 while a metadata job or the run's
+  final is queued or running (`metadataJobActive`), and for a scratch render. The version comes
+  from the metadata row, else the final's sidecar (`exportSpecVersionId`).
+- **Fixtures:** `agents/metadata/fixtures/<topic>/responses/metadata.json`, hand-written dry-run
+  answers with no numbers (they pass whatever the Curator round repaired), in
+  `topicDryRunFixtures`, the orchestrator test's transport and the `Harness` (its `drop` and
+  `Answers` take `metadata`). Tests: shared `export-metadata/checks.test.ts`,
+  `acceptance/export-metadata.test.ts` (a dry-run export gets metadata on the Scriptwriter's
+  model and the run's cost; an edit with warnings kept through a rerun of the same final; a
+  regenerate, 409 while one is queued; a failing model: two calls, metadata `missing`, the export
+  and its files intact), the CLI's `metadataLines`, the web's `lib/export-metadata.test.ts`,
+  `ExportsView.test.ts` and `GateView.test.ts`.
+
 ### Reference library (P1C.11: records, seeding, API, CLI, Director retrieval, originality)
 
 - **`ReferenceRecord`** (shared `reference/record.ts`): a reference video's structure only:
@@ -1749,7 +1803,9 @@ job that last started running before it was recorded (`callJobIds`; the worker r
 time). `POST /api/runs/:id/rerun` (`RerunRequestSchema`: `from`, `only`) is `rerunRun`.
 **Exports (U6):** `GET /api/exports[?runId=]` (`ExportListResponseSchema`, newest first;
 `listExportSummaries`, one query with the run's topic, series and part): each export's MP4, SRT
-and poster as data-dir paths, served (and downloaded with `?download=1`) by the file route.
+and poster as data-dir paths, served (and downloaded with `?download=1`) by the file route,
+and its metadata (`PUT /api/exports/:id/metadata`, `POST …/metadata/regenerate`: see "Export
+metadata").
 **Settings (U7):** `PUT /api/settings` (`UpdateSettingsRequestSchema`: the whole settings as
 `GET` sent them; **any `llm.apiKey` field is refused**, 400 with `API_KEY_NOT_EDITABLE`, nothing
 written; `nextAppSettings`, `#core/services/app-settings.ts`, carries the stored key over and
@@ -1832,6 +1888,8 @@ pbpaste | pnpm studio run "Consistent hashing" --series system-design --text "Te
   **`references show <ref> [--json]`**, **`references edit <ref> [<record.json>]`** (`$EDITOR`
   on a copy in a terminal) and **`references reanalyze <ref>`** (`<ref>`: slug or id; see
   "Reference library"),
+  **`exports metadata <export>`** (`metadataLines`: the titles with the picked one marked and
+  each one's length, the description, the hashtags; or why it is missing),
   **`render <spec.json> [--draft|--final]`** (`startRenderRun`: a scratch run, the spec as its
   `external` version 1, its scenes gate approved; the draft, and with `--final` gate 4 approves
   itself when nothing blocks and the final exports; no LLM calls).
@@ -2109,7 +2167,13 @@ src/web/
   `StatusBadge` reads backlog and reference statuses too.
 - **Exports** (`ExportsView`, `/exports`, U6; `lib/exports.ts`): every export newest first, live
   (`{ all: true }`), each with its poster, title (the video's, else the topic's), series, part,
-  length and cost, Download MP4 / SRT (`?download=1`), Copy title, and its run; `#export-<id>`
+  length and cost, Download MP4 / SRT (`?download=1`), its run, and its upload metadata
+  (`ExportMetadata`, `lib/export-metadata.ts`: the 3 titles each editable with a length count
+  against 60 and a radio to pick one, the description and the hashtags, saved whole (the
+  server's warnings listed by name, never a path), Copy title (the picked one) and Copy
+  description + hashtags, Regenerate; a reload replaces the draft only while it has no unsaved
+  edit; G4's `FinalRender` shows the same panel); an export from before metadata keeps its Copy
+  title; `#export-<id>`
   (G4's link) scrolls to it and marks it. Its poster opens `ExportPlayer` (an overlay: the MP4
   from the file route, so it seeks; the SRT fetched and turned into a WebVTT blob, `srtToVtt`,
   since a `<track>` reads only WebVTT; Esc or a click outside the video closes it). A run with
@@ -2182,9 +2246,13 @@ src/web/
   review), then G4 and Exports on the seeded run waiting at G4 (`draftGateCheck`: the banner
   opens it; a still seeks the player; a board note on b6 regenerates it and only b6's draft clip
   is served with a new ETag, the player loading the new draft; Approve final is followed to its
-  export; Exports shows it with its poster, and its MP4 and SRT download byte for byte as on
-  disk; its answers are in `scenesAnswers` too: b6's
-  board queued after G3's, a fourth quiet review), then Settings (`settingsCheck`: a director
+  export, its metadata shown in G4's exported view; Exports shows it with its poster, and its
+  MP4 and SRT download byte for byte as on disk; its answers are in `scenesAnswers` too: b6's
+  board queued after G3's, a fourth quiet review), then its metadata (`exportMetadataCheck`: on
+  Exports a picked title, an edited description and hashtags saved as `edited`; both Copy
+  buttons read back from the clipboard; Regenerate queued (202) and the worker's second
+  answer, `regeneratedMetadataAnswer`, arriving live; `studio exports metadata` printing it,
+  the picked title marked), then Settings (`settingsCheck`: a director
   model and a pace saved from the page reach a run started after and not one started before; a
   too-long series label refused with its room on the page; Test voice plays the worker's
   sample, Chrome started with autoplay allowed; a save naming a key refused with nothing

@@ -70,6 +70,8 @@ export interface Answers {
   readonly analyst?: readonly DryRunResponse[];
   /** Asset drafts (P1C.12): never recorded per topic, only what a test gives. */
   readonly asset?: readonly DryRunResponse[];
+  /** Export metadata (P1D.9), after the topic's recorded answer. */
+  readonly metadata?: readonly DryRunResponse[];
 }
 
 export class Harness {
@@ -129,6 +131,7 @@ export class Harness {
       'curator',
       'analyst',
       'asset',
+      'metadata',
     ] as const) {
       push(role, answers[role]);
     }
@@ -138,7 +141,7 @@ export class Harness {
   }
 
   /** Empties a role's queue: its next call finds no answer and fails (a job that fails). */
-  drop(role: 'researcher' | 'director' | 'scriptwriter' | 'curator'): void {
+  drop(role: 'researcher' | 'director' | 'scriptwriter' | 'curator' | 'metadata'): void {
     if (this.queues.size === 0) this.loadRecordings();
     this.queues.set(role, []);
   }
@@ -192,7 +195,7 @@ export class Harness {
   }
 
   private loadRecordings(): void {
-    for (const role of ['researcher', 'director', 'scriptwriter'] as const) {
+    for (const role of ['researcher', 'director', 'scriptwriter', 'metadata'] as const) {
       this.queues.set(role, [...recordedInOrder(fixtureResponsesDir(role, this.topic), role)]);
     }
     const keyed = loadDryRunFixtures(fixtureResponsesDir('generator', this.topic)).generator;

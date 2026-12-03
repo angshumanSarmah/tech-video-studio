@@ -223,6 +223,7 @@ export type Command =
   | { readonly kind: 'status'; readonly runId?: number }
   | { readonly kind: 'cost'; readonly runId: number }
   | { readonly kind: 'usage'; readonly videos: number }
+  | { readonly kind: 'exports-metadata'; readonly exportId: number }
   | RulesCommand
   | ReferencesCommand
   | AssetsCommand
@@ -290,6 +291,8 @@ export const USAGE = `Usage: pnpm studio <command> [options]
   assets reject <id> --note "<why>" · assets regenerate <id> --note "<feedback>" [--dry-run <dir>]
   usage [--videos <n>]    What the last n exported videos used (default ${DEFAULT_USAGE_VIDEOS}): each
                           video's hook, ending and main patterns, then counts per kind.
+  exports metadata <export>   An export's title options (the picked one marked), description
+                              and hashtags, to copy for the upload.
   render <spec.json> [--draft|--final] [--series ai|system-design] [--dry-run <dir>]
         Render a saved spec (no LLM calls): the draft, or the final as well.
   eval preflight <batch.json>     Check an eval batch can run unattended: API key, a data dir
@@ -326,6 +329,8 @@ export function parseCommand(argv: readonly string[]): Command {
       return { kind: 'cost', runId: runIdOf(positionals(rest, 1, 'cost <run>')[0]) };
     case 'usage':
       return parseUsage(rest);
+    case 'exports':
+      return parseExports(rest);
     case 'rules':
       return parseRules(rest);
     case 'references':
@@ -873,6 +878,12 @@ function parseUsage(args: readonly string[]): Command {
     throw new UsageError(`--videos takes a whole number from 1 to ${MAX_USAGE_VIDEOS}.`);
   }
   return { kind: 'usage', videos };
+}
+
+function parseExports(args: readonly string[]): Command {
+  const [sub, id] = positionals(args, 2, 'exports metadata <export>');
+  if (sub !== 'metadata') throw new UsageError('Expected: exports metadata <export>');
+  return { kind: 'exports-metadata', exportId: idOf('export', id) };
 }
 
 function parseRender(args: readonly string[]): Command {

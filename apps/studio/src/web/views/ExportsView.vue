@@ -2,6 +2,7 @@
 import type { ExportDto } from '@explainer-studio/shared';
 import { nextTick, onMounted, ref, shallowRef } from 'vue';
 import { useRoute } from 'vue-router';
+import ExportMetadata from '#web/components/ExportMetadata.vue';
 import ExportPlayer from '#web/components/ExportPlayer.vue';
 import PageHeader from '#web/components/PageHeader.vue';
 import { useLiveRefresh } from '#web/composables/useLiveRefresh.ts';
@@ -12,8 +13,9 @@ import { exportedAt, exportFacts, uploadTitle } from '#web/lib/exports.ts';
 
 /**
  * Finished videos (P1D.9, Phase 1D U6), newest first: each with its poster, title, series, part,
- * length and cost, the MP4 and SRT to download (served as the files are on disk), its title to
- * copy for the upload, and its run. Its poster plays it in `ExportPlayer`. Live: a final that
+ * length and cost, the MP4 and SRT to download (served as the files are on disk), its upload
+ * metadata (title options, description, hashtags: edit, copy, regenerate; an export from before
+ * metadata has its title to copy instead), and its run. Its poster plays it in `ExportPlayer`. Live: a final that
  * ends adds its row. `#export-<id>` (G4's link) scrolls to that video and marks it.
  */
 const route = useRoute();
@@ -127,6 +129,7 @@ async function copyTitle(e: ExportDto) {
               >Download SRT</a
             >
             <button
+              v-if="!e.metadata"
               type="button"
               class="label-mono text-ink-muted hover:text-ink"
               data-testid="copy-title"
@@ -140,6 +143,7 @@ async function copyTitle(e: ExportDto) {
               >Run #{{ e.runId }}</RouterLink
             >
           </div>
+          <ExportMetadata v-if="e.metadata" :item="e" />
         </div>
       </li>
     </ul>

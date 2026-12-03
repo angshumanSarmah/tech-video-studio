@@ -11,12 +11,13 @@ import {
   BACKLOG_STATUSES,
   DECIDED_BY,
   EVENT_TYPES,
+  EXPORT_METADATA_STATUSES,
   GATE_IDS,
   GATE_STATUSES,
   JOB_STATUSES,
   MEMORY_RULE_SCOPES,
   MEMORY_RULE_STATUSES,
-  MODEL_ROLES,
+  LLM_CALL_ROLES,
   PIPELINE_STEP_IDS,
   REFERENCE_ORIGINS,
   REFERENCE_STATUSES,
@@ -322,7 +323,7 @@ export const llmCalls = sqliteTable(
     id: id(),
     runId: integer('run_id').references(() => runs.id, { onDelete: 'cascade' }),
     stepId: integer('step_id').references(() => runSteps.id, { onDelete: 'set null' }),
-    role: text('role', { enum: MODEL_ROLES }).notNull(),
+    role: text('role', { enum: LLM_CALL_ROLES }).notNull(),
     /** The role prompt's id and version, e.g. `director@v3`. */
     promptVersion: text('prompt_version').notNull(),
     /** The shared preamble's version, e.g. `preamble@v1`; null for a prompt without one. */
@@ -601,6 +602,31 @@ export const exports = sqliteTable(
   },
   (t) => [index('exports_run_idx').on(t.runId)],
 );
+
+/**
+ * An export's metadata (P1D.9, prompt metadata.v1): one row per export, written by the final's
+ * metadata call (or a regenerate) and by the person's edits. Kept apart from `exports` because
+ * `recordExport` refreshes that row when a final reruns; this one survives it, and a rerun of the
+ * same spec version keeps an `ready` or `edited` row (`spec_version_id`). `exports.description`
+ * and `exports.hashtags` predate it and stay null.
+ */
+export const exportMetadata = sqliteTable('export_metadata', {
+  exportId: integer('export_id')
+    .primaryKey()
+    .references(() => exports.id, { onDelete: 'cascade' }),
+  status: text('status', { enum: EXPORT_METADATA_STATUSES }).notNull(),
+  titles: jsonStringArray('titles'),
+  /** Index into `titles`; null when there are none. */
+  chosenTitle: integer('chosen_title'),
+  description: text('description').notNull().default(''),
+  hashtags: jsonStringArray('hashtags'),
+  /** Why the metadata is `missing`. */
+  error: text('error'),
+  specVersionId: integer('spec_version_id')
+    .notNull()
+    .references(() => specVersions.id, { onDelete: 'cascade' }),
+  updatedAt: updatedAt(),
+});
 
 /**
  * What a seeding step last applied (P1C.12): `key` names the seed (`assets`), `hash` the inputs it

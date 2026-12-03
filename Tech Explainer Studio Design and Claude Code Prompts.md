@@ -131,7 +131,7 @@ The channel borrows storytelling techniques from reference videos, never their l
 - Emphasis style "mark": `highlight` = a highlighter swipe behind the element (a frame band on elements over 360 px); `pulse` = a 1.06 scale bump plus one ink ripple. A `reject` ends a held highlight.
 - Focus: areas use the theme's focus fill; resting focus text and numbers get a highlighter underline, replaced by the swipe while highlighted.
 - Series accents are adjusted per theme to reach 4.5:1 contrast. Display sizes are scaled so each line holds the same text as in the old theme.
-- `blueprint-dark` is parked: still registered, selectable with `themeId` and tested, but new primitives are only reviewed in the default theme. It resembles a reference creator's look, so review it before any published use. The Studio web UI keeps its dark colours.
+- `blueprint-dark` is parked: still registered, selectable with `themeId` and tested, but new primitives are only reviewed in the default theme. It resembles a reference creator's look, so review it before any published use. The Studio web UI has a dark mode and a light mode, switched by the user (default: follow the system setting). Both are separate from the video themes.
 
 **Our voice**
 
@@ -1138,6 +1138,47 @@ Common mistakes to avoid
 7. Reusing an example's shape for a different thing.
 ```
 
+**Export metadata (scriptwriter role, prompt metadata.v1)**
+
+```text
+Role: Export metadata. The video is finished. You write what goes around it when it is posted:
+title options, a description and hashtags. Nothing is uploaded; the person edits and copies them.
+
+You receive: the plan's meta (title, main term, hook kind, ending), the final narration of every
+beat, the on-screen headlines, the sources (title and link), the series name, the channel handle,
+the level and the final length.
+
+DO
+- Write 3 title options, each at most 60 characters, each naming the main term or what the video
+  explains in plain words. Vary them: one plain ("How X works"), one built on the video's question
+  or problem, one built on its payoff.
+- Write a description of 2 to 4 short lines in plain English: what the viewer learns, in the
+  video's own terms and order. Then a "Sources:" line listing each source title with its link.
+- Write 3 to 6 hashtags: lowercase, no spaces, the main term first, then the topic area
+  (e.g. #systemdesign), then at most two broader ones. Add #shorts last.
+- Use only claims and numbers the narration actually says. If the narration rounds a number, round
+  it the same way.
+- Keep the video's level: a beginner video gets beginner words.
+
+DO NOT
+- Promise anything the video does not show ("everything you need", "never again", "secret").
+- Use clickbait shapes: all caps words, "you won't believe", fake urgency, question marks on a
+  statement.
+- Name people, companies or products unless the narration names them.
+- Add emoji, links other than the sources, or calls to like or subscribe.
+- Repeat the hook sentence word for word as a title.
+
+Return only JSON matching the schema: { titles: string[3], description: string, hashtags: string[] }.
+
+Common mistakes
+1. A title that is a full sentence over 60 characters: cut it to the main term and one idea.
+2. A number in the description that the narration never says: remove it or use the narration's.
+3. Hashtags that are sentences (#howredisworksexplained): keep each one a term.
+4. A description that retells every beat: keep it to what the viewer learns.
+```
+
+Checked in code after the call: title lengths, the hashtag format, every number in the titles and description must appear in the narration (digits or words), sources listed match the run's sources, and no URL other than a source link. One repair attempt, then the export shows the metadata as missing with a Regenerate button; the export itself never fails because of metadata.
+
 The asset drafter's rules live in `docs/asset-style.md` (P1C.12).
 
 ## Phase 1C: Agents
@@ -1564,14 +1605,13 @@ GET /api/runs/estimate, GET/PUT /api/settings, GET /api/exports, LLM-call endpoi
 Security: the server binds to 127.0.0.1 and refuses requests whose Host or Origin is not the app's
 own (blocks other websites and DNS rebinding). The file route serves only listed data-dir folders,
 with Range/206, ETag and ?download=1; it never serves config/, studio.db* or runs/*/llm/. The API
-key appears in no response and is never set through the API: Settings shows only whether it is
-set and where from (.env or config.json); PUT /api/settings refuses any key field.
+key appears in no response.
 UI: no component, chart or editor library; JSON edit is a textarea with parse errors by line and
 the server's issues by path. One SSE stream per page (video filter); events trigger a debounced
 refetch. A 409 keeps the user's edit and notes, saved per run, gate and subject.
 Deferred until real use shows a need: the schema-driven form editor and GET /api/catalogue, the
-spec diff, export metadata (title, description, hashtags), which needs its own prompt written into
-this doc first.
+spec diff. Export metadata (title, description, hashtags) was built after U11, from the
+Export metadata prompt (metadata.v1) in the agent prompts section.
 U8 is a reliability check, not a polish pass: gate decisions as a typical user would make them;
 UI bugs are fixed; pipeline or output defects are logged in docs/TODO.md, not tuned in U8. Cost is
 judged against the measured $0.34-0.40 per Short and the $0.75 cap.
@@ -1683,8 +1723,7 @@ Acceptance: adding a reference creates backlog entries for its missing primitive
 ```text
 Build Memory: proposed style rules (accept, edit, reject), active rules by scope (toggle, delete),
 usage history charts (devices/layouts/patterns over the last N videos).
-Build Settings: LLM base URL, API key status (set or not, from .env or config.json; not editable),
-model per role, price table, request timeout (under
+Build Settings: LLM base URL/key (masked), model per role, price table, request timeout (under
 an "Advanced" section), TTS voice and speed with a
 "test voice" button, pacing (beat gap, landing hold, end tail, Scriptwriter words per second),
 video length (min, max, the "needs a reason" threshold; the 170 s hard cap shown read-only), parts
@@ -1692,8 +1731,8 @@ video length (min, max, the "needs a reason" threshold; the 170 s hard cap shown
 series names, tags and accent colours. Validate the channel handle and series labels against
 their HUD cell widths on save (text_truncated), so they can never be cut off in a video.
 Endpoints: GET /api/memory/rules, PATCH /api/memory/rules/:id, GET /api/memory/usage,
-GET/PUT /api/settings (API key never returned or accepted: GET says whether it is set and from
-where, PUT refuses a key field), POST /api/settings/test-voice,
+GET/PUT /api/settings (API key never returned: masked in GET, a masked value in PUT means unchanged;
+show when DEEPSEEK_API_KEY in .env overrides it), POST /api/settings/test-voice,
 GET/PUT /api/pronunciations, GET/PUT /api/series/:id (label, tag, accent colour).
 Acceptance: changing the model for a role takes effect on the next run; changing pace, length or
 parts defaults changes the next run's prompts (their filled-in values) without editing a prompt;

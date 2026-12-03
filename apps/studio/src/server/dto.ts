@@ -4,6 +4,7 @@ import type {
   BacklogRequestDto,
   EventDto,
   ExportDto,
+  ExportMetadataDto,
   GateDto,
   JobDto,
   MemoryRuleDto,
@@ -15,7 +16,7 @@ import type {
   SourceDto,
   TopicDto,
 } from '@explainer-studio/shared';
-import { GATE_IDS, type GateId, type ModelRole } from '@explainer-studio/shared';
+import { GATE_IDS, type GateId, type LlmCallRole } from '@explainer-studio/shared';
 import { posix } from 'node:path';
 import { GATE_STEPS } from '#core/orchestrator/pipeline.ts';
 import type { StoredEvent } from '#core/db/repositories/events.ts';
@@ -25,6 +26,7 @@ import type { RunSummary } from '#core/db/repositories/runs.ts';
 import type { Series } from '#core/db/repositories/series.ts';
 import type { Source } from '#core/db/repositories/sources.ts';
 import type { Topic } from '#core/db/repositories/topics.ts';
+import type { ExportMetadataRow } from '#core/services/export-metadata.ts';
 import type { GateView } from '#core/services/gates.ts';
 import type { MemoryRule } from '#core/services/style-rules.ts';
 import type { BacklogRequest } from '#core/db/repositories/backlog.ts';
@@ -69,7 +71,20 @@ export function toRunDto(r: RunSummary, beatIds: readonly string[]): RunDto {
   };
 }
 
-export function toExportDto(e: ExportSummary): ExportDto {
+export function toExportMetadataDto(m: ExportMetadataRow): ExportMetadataDto {
+  return {
+    status: m.status,
+    titles: m.titles,
+    chosenTitle: m.chosenTitle,
+    description: m.description,
+    hashtags: m.hashtags,
+    error: m.error,
+    specVersionId: m.specVersionId,
+    updatedAt: m.updatedAt.toISOString(),
+  };
+}
+
+export function toExportDto(e: ExportSummary, metadata?: ExportMetadataRow): ExportDto {
   return {
     id: e.id,
     runId: e.runId,
@@ -86,6 +101,7 @@ export function toExportDto(e: ExportSummary): ExportDto {
     mp4Path: e.mp4Path,
     srtPath: e.srtPath,
     thumbnailPath: e.thumbnailPath,
+    metadata: metadata ? toExportMetadataDto(metadata) : null,
     createdAt: e.createdAt.toISOString(),
   };
 }
@@ -113,7 +129,7 @@ export function toRunDetailDto(
     upcoming: d.timeline.upcoming,
     cost: {
       totalUsd: d.run.costUsd,
-      byRole: d.costByRole.map((r) => ({ ...r, role: r.role as ModelRole })),
+      byRole: d.costByRole.map((r) => ({ ...r, role: r.role as LlmCallRole })),
       video: { capRunId: d.budget.capRunId, spentUsd: d.budget.spentUsd, capUsd: d.budget.capUsd },
     },
     parts: d.parts.map(partDto),

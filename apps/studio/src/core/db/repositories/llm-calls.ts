@@ -1,4 +1,4 @@
-import type { ModelRole, NormalizerFix } from '@explainer-studio/shared';
+import type { LlmCallRole, NormalizerFix } from '@explainer-studio/shared';
 import { and, asc, eq, lte, sql } from 'drizzle-orm';
 import type { Executor } from '../client.ts';
 import { llmCalls } from '../schema.ts';
@@ -8,7 +8,7 @@ export type LlmCallRow = typeof llmCalls.$inferSelect;
 export interface NewLlmCall {
   readonly runId: number | null;
   readonly stepId?: number | null;
-  readonly role: ModelRole;
+  readonly role: LlmCallRole;
   /** The role prompt, e.g. `director@v1`. */
   readonly promptVersion: string;
   /** The shared preamble, e.g. `preamble@v1`; null for a prompt without one. */

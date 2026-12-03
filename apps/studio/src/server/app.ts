@@ -84,7 +84,7 @@ function createApi(deps: AppDeps) {
     .route('/backlog', createBacklogRoute(deps.db))
     .route('/assets', createAssetsRoute(deps.db, deps.dataDir))
     .route('/events', createEventsRoute(deps.db, deps.events ?? DEFAULT_EVENT_STREAM_OPTIONS))
-    .route('/exports', createExportsRoute(deps.db))
+    .route('/exports', createExportsRoute(deps.db, deps.dataDir))
     .route('/files', createFilesRoute(deps.dataDir))
     .route('/worker', createWorkerRoute(deps.db));
   if (deps.enableDevRoutes) api.route('/dev', createDevRoute(deps.db));
