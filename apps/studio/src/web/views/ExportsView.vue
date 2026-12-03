@@ -94,7 +94,7 @@ async function copyTitle(e: ExportDto) {
             v-if="e.thumbnailPath"
             :src="fileUrl(e.thumbnailPath, { version: e.createdAt })"
             :alt="`Poster of ${uploadTitle(e)}`"
-            class="aspect-[9/16] w-full rounded-sm border border-line bg-canvas object-contain group-hover:border-concept/70"
+            class="aspect-[9/16] w-full rounded-sm border border-line bg-media object-contain group-hover:border-concept/70"
             data-testid="export-thumbnail"
           />
           <span
@@ -103,12 +103,18 @@ async function copyTitle(e: ExportDto) {
             >no poster</span
           >
           <span
-            class="label-mono absolute inset-x-0 bottom-1 text-center text-concept opacity-80 group-hover:opacity-100"
+            class="label-mono absolute inset-x-0 bottom-1 mx-auto w-fit rounded-sm bg-canvas/90 px-1.5 text-concept"
             >▶ Play</span
           >
         </button>
         <div class="min-w-0 flex-1 space-y-1.5">
-          <p class="label-mono" :style="{ color: e.series.accentColour }">{{ e.series.label }}</p>
+          <p class="label-mono flex items-center gap-1.5 text-ink-muted">
+            <span
+              class="inline-block size-2 rounded-full"
+              :style="{ backgroundColor: e.series.accentColour }"
+            />
+            {{ e.series.label }}
+          </p>
           <h2 class="text-lg font-semibold text-ink" data-testid="export-title">
             {{ uploadTitle(e) }}
           </h2>
@@ -118,13 +124,13 @@ async function copyTitle(e: ExportDto) {
           <div class="flex flex-wrap items-center gap-3 pt-1">
             <a
               :href="fileUrl(e.mp4Path, { download: true })"
-              class="label-mono rounded-sm border border-concept/60 px-3 py-1 text-concept hover:bg-concept/10"
+              class="label-mono rounded-sm border border-concept/80 px-3 py-1 text-concept hover:bg-concept/10"
               data-testid="download-mp4"
               >Download MP4</a
             >
             <a
               :href="fileUrl(e.srtPath, { download: true })"
-              class="label-mono rounded-sm border border-line px-3 py-1 text-ink-muted hover:text-ink"
+              class="label-mono rounded-sm border border-line-strong px-3 py-1 text-ink-muted hover:text-ink"
               data-testid="download-srt"
               >Download SRT</a
             >

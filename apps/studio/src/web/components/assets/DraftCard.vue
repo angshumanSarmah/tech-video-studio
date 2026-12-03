@@ -115,13 +115,13 @@ const reject = () =>
         <label
           class="flex w-32 cursor-pointer flex-col items-center gap-1 rounded-sm border px-1 py-1.5"
           :class="[
-            picked === v.number ? 'border-ok/70' : 'border-line/70',
+            picked === v.number ? 'border-ok/80' : 'border-line-strong',
             v.svgPath ? '' : 'cursor-not-allowed opacity-60',
           ]"
           data-testid="draft-variant"
           :data-variant="v.number"
         >
-          <span class="inline-flex size-16 items-center justify-center rounded-sm bg-ink p-2">
+          <span class="inline-flex size-16 items-center justify-center rounded-sm bg-tile p-2">
             <img v-if="v.svgPath" :src="fileUrl(v.svgPath)" :alt="v.concept" class="size-full" />
             <span v-else class="label-mono text-problem">✗</span>
           </span>
@@ -164,12 +164,12 @@ const reject = () =>
       <input
         v-model="tags"
         placeholder="tags, comma separated"
-        class="w-56 rounded-sm border border-line bg-canvas px-2 py-1 text-xs"
+        class="w-56 rounded-sm border border-line-strong bg-canvas px-2 py-1 text-xs"
         data-testid="draft-tags"
       />
       <button
         type="button"
-        class="label-mono rounded-sm border border-ok/60 px-2 py-1 text-ok hover:bg-ok/10 disabled:opacity-40"
+        class="label-mono rounded-sm border border-ok/80 px-2 py-1 text-ok hover:bg-ok/10 disabled:opacity-40"
         :disabled="busy || !approvable || picked === null"
         data-testid="draft-approve"
         @click="approve"
@@ -179,12 +179,12 @@ const reject = () =>
       <input
         v-model="note"
         placeholder="note for regenerate or reject"
-        class="min-w-48 flex-1 rounded-sm border border-line bg-canvas px-2 py-1 text-xs"
+        class="min-w-48 flex-1 rounded-sm border border-line-strong bg-canvas px-2 py-1 text-xs"
         data-testid="draft-note"
       />
       <button
         type="button"
-        class="label-mono rounded-sm border border-line px-2 py-1 text-ink-muted hover:text-ink disabled:opacity-40"
+        class="label-mono rounded-sm border border-line-strong px-2 py-1 text-ink-muted hover:text-ink disabled:opacity-40"
         :disabled="busy || busyDrawing || !note.trim()"
         data-testid="draft-regenerate"
         @click="regenerate"
@@ -193,7 +193,7 @@ const reject = () =>
       </button>
       <button
         type="button"
-        class="label-mono rounded-sm border border-problem/60 px-2 py-1 text-problem hover:bg-problem/10 disabled:opacity-40"
+        class="label-mono rounded-sm border border-problem/80 px-2 py-1 text-problem hover:bg-problem/10 disabled:opacity-40"
         :disabled="busy || busyDrawing || !note.trim() || draft.status !== 'draft'"
         data-testid="draft-reject"
         @click="reject"

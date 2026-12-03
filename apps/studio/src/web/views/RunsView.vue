@@ -35,7 +35,7 @@ const groupKey = (g: RunGroup) => g.run.id;
         </span>
         <RouterLink
           :to="{ name: 'new-run' }"
-          class="label-mono rounded-sm border border-concept/60 px-3 py-1.5 text-concept hover:bg-concept/10"
+          class="label-mono rounded-sm border border-concept/80 px-3 py-1.5 text-concept hover:bg-concept/10"
         >
           New run
         </RouterLink>

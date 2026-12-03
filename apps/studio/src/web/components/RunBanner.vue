@@ -68,7 +68,7 @@ const plainError = computed(() =>
       </p>
       <RouterLink
         :to="{ name: 'gate', params: { id: run.id, gate: banner.gate } }"
-        class="label-mono rounded-sm border border-focus/60 px-3 py-1 text-focus hover:bg-focus/10"
+        class="label-mono rounded-sm border border-focus/80 px-3 py-1 text-focus hover:bg-focus/10"
         data-testid="open-gate"
       >
         Open {{ gateLabel(banner.gate) }}
@@ -100,7 +100,7 @@ const plainError = computed(() =>
       </label>
       <button
         type="submit"
-        class="label-mono rounded-sm border border-focus/60 px-3 py-1 text-focus hover:bg-focus/10 disabled:opacity-50"
+        class="label-mono rounded-sm border border-focus/80 px-3 py-1 text-focus hover:bg-focus/10 disabled:opacity-50"
         :disabled="busy || problem !== null"
         data-testid="raise-cap"
       >
@@ -125,7 +125,7 @@ const plainError = computed(() =>
       </p>
       <button
         type="button"
-        class="label-mono rounded-sm border border-problem/60 px-3 py-1 text-problem hover:bg-problem/10 disabled:opacity-50"
+        class="label-mono rounded-sm border border-problem/80 px-3 py-1 text-problem hover:bg-problem/10 disabled:opacity-50"
         :disabled="busy"
         data-testid="resume"
         @click="act(() => resumeRun(run.id))"

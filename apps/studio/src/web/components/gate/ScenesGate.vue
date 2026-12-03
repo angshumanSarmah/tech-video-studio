@@ -137,7 +137,7 @@ function save() {
       </p>
       <button
         type="button"
-        class="label-mono rounded-sm border border-concept/60 px-3 py-1 text-concept hover:bg-concept/10 disabled:opacity-40"
+        class="label-mono rounded-sm border border-concept/80 px-3 py-1 text-concept hover:bg-concept/10 disabled:opacity-40"
         :disabled="!canAct || busy"
         data-testid="inline-save"
         @click="save"
@@ -179,7 +179,7 @@ function save() {
             type="button"
             class="flex w-full items-start gap-2 rounded-sm border px-2 py-1.5 text-left hover:bg-panel"
             :class="
-              beat.beatId === selected?.beatId ? 'border-focus/70 bg-panel' : 'border-line/70'
+              beat.beatId === selected?.beatId ? 'border-focus/80 bg-panel' : 'border-line-strong'
             "
             data-testid="scene-beat"
             :data-beat-id="beat.beatId"
@@ -191,7 +191,7 @@ function save() {
               :src="stillUrl(beat)!"
               alt=""
               title="Open full size"
-              class="aspect-[9/16] w-12 shrink-0 cursor-zoom-in rounded-sm border border-line bg-canvas object-contain"
+              class="aspect-[9/16] w-12 shrink-0 cursor-zoom-in rounded-sm border border-line bg-media object-contain"
               data-testid="scene-beat-still"
               @click="zoom(beat)"
             />

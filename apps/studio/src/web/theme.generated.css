@@ -1,5 +1,5 @@
-/* Generated from the renderer theme "blueprint-dark". Do not edit by hand. */
-/* Regenerate: pnpm --filter @explainer-studio/studio gen:theme */
+/* Generated from studio-palette.ts (dark: blueprint-dark, light: drafting-paper). */
+/* Do not edit by hand. Regenerate: pnpm --filter @explainer-studio/studio gen:theme */
 
 @font-face {
   font-family: 'JetBrains Mono';
@@ -46,14 +46,40 @@
   --color-panel: #0b1530;
   --color-panel-raised: #10203f;
   --color-line: #1d3160;
-  --color-grid: rgb(79 140 255 / 0.07);
-  --color-grid-major: rgb(79 140 255 / 0.13);
+  --color-line-strong: #5a71a6;
   --color-ink: #e6edf7;
   --color-ink-muted: #8c9cc0;
-  --color-ink-faint: #56678c;
+  --color-ink-faint: #7d8fb5;
   --color-focus: #ffd84d;
   --color-ok: #3ddc97;
   --color-problem: #ff5c6c;
   --color-concept: #4f8cff;
+  --color-grid: rgb(79 140 255 / 0.07);
+  --color-grid-major: rgb(79 140 255 / 0.13);
+  --color-tile: #e6edf7;
+  --color-tile-ink: #060c1d;
+  --color-media: #060c1d;
   --font-mono: 'JetBrains Mono', 'Inter', ui-monospace, 'SFMono-Regular', 'Cascadia Mono', Menlo, Consolas, monospace;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+:root.light {
+  color-scheme: light;
+  --color-canvas: #F4F1EA;
+  --color-panel: #FAF8F3;
+  --color-panel-raised: #FFFFFF;
+  --color-line: #CFC8B8;
+  --color-line-strong: #8a8373;
+  --color-ink: #1F2328;
+  --color-ink-muted: #585c63;
+  --color-ink-faint: #67635a;
+  --color-focus: #8a5a00;
+  --color-ok: #1a6e43;
+  --color-problem: #b42121;
+  --color-concept: #1F4FD1;
+  --color-grid: rgb(31 79 209 / 0.05);
+  --color-grid-major: rgb(31 79 209 / 0.09);
 }

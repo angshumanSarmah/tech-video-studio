@@ -68,7 +68,7 @@ const line = computed(() => regenerateLine(props.beatId, choice.value));
     </p>
     <button
       type="button"
-      class="label-mono rounded-sm border border-focus/60 px-3 py-1 text-focus hover:bg-focus/10 disabled:opacity-40"
+      class="label-mono rounded-sm border border-focus/80 px-3 py-1 text-focus hover:bg-focus/10 disabled:opacity-40"
       :disabled="!canAct || busy || !hasFeedback"
       data-testid="regenerate-beat-send"
       @click="emit('regenerate', choiceFields(choice))"

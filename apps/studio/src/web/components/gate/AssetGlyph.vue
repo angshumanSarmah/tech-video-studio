@@ -14,11 +14,11 @@ const src = computed(() => (props.path ? fileUrl(props.path) : null));
 
 <template>
   <span
-    class="inline-flex shrink-0 items-center justify-center rounded-sm border border-line bg-ink"
+    class="inline-flex shrink-0 items-center justify-center rounded-sm border border-line bg-tile"
     :class="size === 'sm' ? 'size-8 p-1' : 'size-14 p-2'"
     data-testid="asset-glyph"
   >
     <img v-if="src" :src="src" :alt="label" class="size-full object-contain" />
-    <span v-else class="label-mono text-canvas">?</span>
+    <span v-else class="label-mono text-tile-ink">?</span>
   </span>
 </template>

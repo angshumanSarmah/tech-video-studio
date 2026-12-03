@@ -78,7 +78,7 @@ async function pick(event: Event) {
       v-model="model"
       rows="6"
       spellcheck="false"
-      class="w-full rounded-sm border border-line bg-canvas px-2 py-1 font-mono text-xs text-ink"
+      class="w-full rounded-sm border border-line-strong bg-canvas px-2 py-1 font-mono text-xs text-ink"
       data-testid="svg-text"
     />
     <div class="flex flex-wrap items-start gap-4">

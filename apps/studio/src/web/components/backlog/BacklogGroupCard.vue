@@ -71,7 +71,7 @@ async function move(status: BacklogStatus) {
         v-for="action in statusActions(group.status)"
         :key="action.status"
         type="button"
-        class="label-mono rounded-sm border border-line px-2 py-0.5 text-ink-muted hover:text-ink disabled:opacity-40"
+        class="label-mono rounded-sm border border-line-strong px-2 py-0.5 text-ink-muted hover:text-ink disabled:opacity-40"
         :disabled="busy"
         :data-testid="`backlog-to-${action.status}`"
         @click="move(action.status)"

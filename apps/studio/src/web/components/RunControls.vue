@@ -69,7 +69,7 @@ const plainError = computed(() =>
       <button
         v-if="!confirming"
         type="button"
-        class="label-mono rounded-sm border border-line px-3 py-1 text-ink-muted hover:border-problem/60 hover:text-problem"
+        class="label-mono rounded-sm border border-line-strong px-3 py-1 text-ink-muted hover:border-problem/80 hover:text-problem"
         data-testid="cancel"
         @click="confirming = true"
       >
@@ -81,7 +81,7 @@ const plainError = computed(() =>
         }}</span>
         <button
           type="button"
-          class="label-mono rounded-sm border border-problem/60 px-3 py-1 text-problem hover:bg-problem/10 disabled:opacity-50"
+          class="label-mono rounded-sm border border-problem/80 px-3 py-1 text-problem hover:bg-problem/10 disabled:opacity-50"
           :disabled="busy"
           data-testid="cancel-confirm"
           @click="act(() => cancelRun(run.id))"
@@ -121,7 +121,7 @@ const plainError = computed(() =>
           </label>
           <button
             type="submit"
-            class="label-mono rounded-sm border border-concept/60 px-3 py-1 text-concept hover:bg-concept/10 disabled:opacity-50"
+            class="label-mono rounded-sm border border-concept/80 px-3 py-1 text-concept hover:bg-concept/10 disabled:opacity-50"
             :disabled="busy || from === null"
             data-testid="rerun"
           >

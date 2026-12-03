@@ -74,7 +74,7 @@ const MAX_TAGS = 3;
           <img
             :src="stillUrl"
             :alt="`Still of ${beat.beatId}`"
-            class="aspect-[9/16] w-full rounded-sm border border-line bg-canvas object-contain"
+            class="aspect-[9/16] w-full rounded-sm border border-line bg-media object-contain"
             data-testid="beat-still"
           />
         </button>

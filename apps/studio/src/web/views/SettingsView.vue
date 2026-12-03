@@ -109,7 +109,7 @@ const revert = () => saved.value && (draft.value = cloneSettings(saved.value));
         </span>
         <button
           type="button"
-          class="label-mono rounded-sm border border-line px-3 py-1 text-ink-muted hover:text-ink disabled:opacity-40"
+          class="label-mono rounded-sm border border-line-strong px-3 py-1 text-ink-muted hover:text-ink disabled:opacity-40"
           :disabled="!dirty || saving"
           data-testid="settings-revert"
           @click="revert"
@@ -118,7 +118,7 @@ const revert = () => saved.value && (draft.value = cloneSettings(saved.value));
         </button>
         <button
           type="button"
-          class="label-mono rounded-sm border border-concept/60 px-3 py-1 text-concept hover:bg-concept/10 disabled:opacity-40"
+          class="label-mono rounded-sm border border-concept/80 px-3 py-1 text-concept hover:bg-concept/10 disabled:opacity-40"
           :disabled="!dirty || saving || issues.length > 0"
           data-testid="settings-save"
           @click="save"
@@ -205,7 +205,7 @@ const revert = () => saved.value && (draft.value = cloneSettings(saved.value));
             />
             <button
               type="button"
-              class="label-mono rounded-sm border border-line px-3 py-1 text-ink-muted hover:text-ink"
+              class="label-mono rounded-sm border border-line-strong px-3 py-1 text-ink-muted hover:text-ink"
               @click="addModel"
             >
               Add model

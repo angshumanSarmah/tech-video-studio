@@ -110,7 +110,7 @@ const disabled = computed(() => !props.canAct || props.busy);
             <button
               v-if="v.approvable"
               type="button"
-              class="label-mono rounded-sm border border-ok/60 px-2 py-0.5 text-ok hover:bg-ok/10 disabled:opacity-40"
+              class="label-mono rounded-sm border border-ok/80 px-2 py-0.5 text-ok hover:bg-ok/10 disabled:opacity-40"
               :disabled="disabled"
               data-testid="approve-variant"
               @click="emit('approve', v.number)"
@@ -139,7 +139,7 @@ const disabled = computed(() => !props.canAct || props.busy);
         <li v-for="s in item.suggestions" :key="s.id">
           <button
             type="button"
-            class="flex items-center gap-2 rounded-sm border border-line/70 px-2 py-1 text-left hover:bg-panel disabled:opacity-40"
+            class="flex items-center gap-2 rounded-sm border border-line-strong px-2 py-1 text-left hover:bg-panel disabled:opacity-40"
             :disabled="disabled"
             data-testid="swap-suggestion"
             :data-asset-id="s.id"
@@ -166,12 +166,12 @@ const disabled = computed(() => !props.canAct || props.busy);
         v-model="skipNote"
         type="text"
         placeholder="Why skip (optional)"
-        class="w-48 rounded-sm border border-line bg-canvas px-2 py-0.5 text-xs text-ink placeholder:text-ink-faint"
+        class="w-48 rounded-sm border border-line-strong bg-canvas px-2 py-0.5 text-xs text-ink placeholder:text-ink-faint"
         data-testid="skip-note"
       />
       <button
         type="button"
-        class="label-mono rounded-sm border border-line px-2 py-0.5 text-ink-muted hover:text-ink disabled:opacity-40"
+        class="label-mono rounded-sm border border-line-strong px-2 py-0.5 text-ink-muted hover:text-ink disabled:opacity-40"
         :disabled="disabled"
         data-testid="skip-asset"
         @click="emit('skip', skipNote)"

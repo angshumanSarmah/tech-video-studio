@@ -65,7 +65,7 @@ async function add() {
       <input
         v-model="title"
         maxlength="80"
-        class="w-full rounded-sm border border-line bg-canvas px-2 py-1 text-sm"
+        class="w-full rounded-sm border border-line-strong bg-canvas px-2 py-1 text-sm"
         data-testid="ref-title"
       />
     </label>
@@ -77,7 +77,7 @@ async function add() {
       <textarea
         v-model="breakdown"
         rows="12"
-        class="w-full rounded-sm border border-line bg-canvas px-2 py-1 font-mono text-xs"
+        class="w-full rounded-sm border border-line-strong bg-canvas px-2 py-1 font-mono text-xs"
         data-testid="ref-breakdown"
       />
     </label>
@@ -89,7 +89,7 @@ async function add() {
       <textarea
         v-model="namesText"
         rows="3"
-        class="w-full rounded-sm border border-line bg-canvas px-2 py-1 text-sm"
+        class="w-full rounded-sm border border-line-strong bg-canvas px-2 py-1 text-sm"
         data-testid="ref-names"
       />
     </label>
@@ -123,7 +123,7 @@ async function add() {
       </button>
       <button
         type="button"
-        class="label-mono rounded-sm border border-concept/60 px-3 py-1 text-concept hover:bg-concept/10 disabled:opacity-40"
+        class="label-mono rounded-sm border border-concept/80 px-3 py-1 text-concept hover:bg-concept/10 disabled:opacity-40"
         :disabled="busy || !ready"
         data-testid="ref-add"
         @click="add"

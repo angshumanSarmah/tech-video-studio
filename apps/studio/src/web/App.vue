@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ColorModeSwitch from '#web/components/ColorModeSwitch.vue';
 import WorkerStatus from '#web/components/WorkerStatus.vue';
 import { routes } from '#web/router.ts';
 </script>
@@ -23,6 +24,7 @@ import { routes } from '#web/router.ts';
         </RouterLink>
       </nav>
       <WorkerStatus />
+      <ColorModeSwitch />
     </aside>
     <main class="min-w-0 flex-1 overflow-y-auto px-10 py-8">
       <RouterView />

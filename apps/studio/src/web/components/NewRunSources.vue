@@ -145,7 +145,7 @@ const STATE_CLASSES = { new: 'text-ink-faint', added: 'text-ok', failed: 'text-p
 
     <div
       class="flex flex-wrap items-center gap-3 rounded border border-dashed p-3"
-      :class="dragging ? 'border-concept bg-concept/10' : 'border-line'"
+      :class="dragging ? 'border-concept bg-concept/10' : 'border-line-strong'"
       data-testid="source-drop"
       @dragover.prevent="dragging = true"
       @dragleave="dragging = false"

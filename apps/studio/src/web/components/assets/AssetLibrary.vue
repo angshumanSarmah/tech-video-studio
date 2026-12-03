@@ -79,12 +79,12 @@ defineExpose({ load });
         v-model="query"
         type="search"
         placeholder="Search id, name, tags, aliases"
-        class="w-72 rounded-sm border border-line bg-canvas px-2 py-1 text-sm text-ink placeholder:text-ink-faint"
+        class="w-72 rounded-sm border border-line-strong bg-canvas px-2 py-1 text-sm text-ink placeholder:text-ink-faint"
         data-testid="library-search"
       />
       <select
         v-model="family"
-        class="rounded-sm border border-line bg-canvas px-2 py-1 text-sm"
+        class="rounded-sm border border-line-strong bg-canvas px-2 py-1 text-sm"
         data-testid="library-family"
       >
         <option value="">All families</option>
@@ -110,13 +110,15 @@ defineExpose({ load });
             <button
               type="button"
               class="flex w-full flex-col items-center gap-1 rounded-sm border px-1 py-2 hover:bg-panel"
-              :class="selected?.id === asset.id ? 'border-concept/70' : 'border-line/70'"
+              :class="selected?.id === asset.id ? 'border-concept/80' : 'border-line-strong'"
               :title="`${asset.name} · ${asset.tags.join(', ')}`"
               data-testid="library-tile"
               :data-asset-id="asset.id"
               @click="selected = asset"
             >
-              <span class="inline-flex size-12 items-center justify-center rounded-sm bg-ink p-1.5">
+              <span
+                class="inline-flex size-12 items-center justify-center rounded-sm bg-tile p-1.5"
+              >
                 <img
                   v-if="tileSrc(asset)"
                   :src="tileSrc(asset)!"

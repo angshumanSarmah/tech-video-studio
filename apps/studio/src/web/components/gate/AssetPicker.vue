@@ -55,7 +55,7 @@ onBeforeUnmount(() => clearTimeout(timer));
       v-model="query"
       type="search"
       placeholder="Search approved assets (id, name, tags)"
-      class="w-full rounded-sm border border-line bg-canvas px-2 py-1 text-sm text-ink placeholder:text-ink-faint"
+      class="w-full rounded-sm border border-line-strong bg-canvas px-2 py-1 text-sm text-ink placeholder:text-ink-faint"
       data-testid="asset-search"
     />
     <p v-if="error" class="font-mono text-xs text-problem">{{ error }}</p>
@@ -70,7 +70,7 @@ onBeforeUnmount(() => clearTimeout(timer));
       <li v-for="asset in results" :key="asset.id">
         <button
           type="button"
-          class="flex w-full items-center gap-2 rounded-sm border border-line/70 px-1.5 py-1 text-left hover:bg-panel disabled:opacity-40"
+          class="flex w-full items-center gap-2 rounded-sm border border-line-strong px-1.5 py-1 text-left hover:bg-panel disabled:opacity-40"
           :disabled="disabled"
           data-testid="asset-search-result"
           :data-asset-id="asset.id"

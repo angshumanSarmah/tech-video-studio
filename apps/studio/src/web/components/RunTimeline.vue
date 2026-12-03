@@ -129,7 +129,9 @@ const openJob = (step: TimelineStep) =>
               type="button"
               class="label-mono rounded-sm border px-2 py-0.5"
               :class="
-                open.visit === i ? 'border-concept text-concept' : 'border-line text-ink-muted'
+                open.visit === i
+                  ? 'border-concept text-concept'
+                  : 'border-line-strong text-ink-muted'
               "
               :disabled="attempt.jobId === null"
               @click="open = { step: step.step, visit: i }"

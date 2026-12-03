@@ -44,7 +44,7 @@ const countsOf = (kind: UsageKind) => props.usage.counts[kind] ?? [];
         over the last
         <select
           :value="videos"
-          class="rounded-sm border border-line bg-canvas px-2 py-0.5 text-sm"
+          class="rounded-sm border border-line-strong bg-canvas px-2 py-0.5 text-sm"
           data-testid="usage-videos"
           @change="emit('update:videos', Number(($event.target as HTMLSelectElement).value))"
         >

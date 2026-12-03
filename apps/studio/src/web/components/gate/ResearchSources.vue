@@ -108,13 +108,13 @@ function saveRename(sourceId: number) {
                 <div class="flex gap-2">
                   <input
                     v-model="typed"
-                    class="min-w-0 flex-1 rounded-sm border border-line bg-canvas px-2 py-0.5 text-sm text-ink"
+                    class="min-w-0 flex-1 rounded-sm border border-line-strong bg-canvas px-2 py-0.5 text-sm text-ink"
                     aria-label="Source name"
                     data-testid="source-rename-input"
                   />
                   <button
                     type="submit"
-                    class="label-mono rounded-sm border border-line px-2 py-0.5 text-ink-muted hover:border-concept hover:text-concept disabled:opacity-40"
+                    class="label-mono rounded-sm border border-line-strong px-2 py-0.5 text-ink-muted hover:border-concept hover:text-concept disabled:opacity-40"
                     :disabled="!!typedProblem || busy"
                     data-testid="source-rename-save"
                   >
@@ -203,7 +203,7 @@ function saveRename(sourceId: number) {
               <button
                 v-if="source.read"
                 type="button"
-                class="label-mono block w-full rounded-sm border border-line px-2 py-0.5 whitespace-nowrap text-ink-muted hover:border-concept hover:text-concept disabled:opacity-40"
+                class="label-mono block w-full rounded-sm border border-line-strong px-2 py-0.5 whitespace-nowrap text-ink-muted hover:border-concept hover:text-concept disabled:opacity-40"
                 :disabled="!canAct || busy || renaming === source.sourceId"
                 data-testid="source-rename"
                 @click="startRename(source)"
@@ -212,7 +212,7 @@ function saveRename(sourceId: number) {
               </button>
               <button
                 type="button"
-                class="label-mono block w-full rounded-sm border border-line px-2 py-0.5 whitespace-nowrap text-ink-muted hover:border-concept hover:text-concept disabled:opacity-40"
+                class="label-mono block w-full rounded-sm border border-line-strong px-2 py-0.5 whitespace-nowrap text-ink-muted hover:border-concept hover:text-concept disabled:opacity-40"
                 :disabled="!canAct || busy"
                 data-testid="refetch"
                 @click="emit('refetch', source.sourceId)"

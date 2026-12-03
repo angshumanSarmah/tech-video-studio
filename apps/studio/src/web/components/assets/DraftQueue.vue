@@ -88,7 +88,7 @@ function changed(text: string) {
       </label>
       <button
         type="button"
-        class="label-mono rounded-sm border border-ok/60 px-3 py-1 text-ok hover:bg-ok/10 disabled:opacity-40"
+        class="label-mono rounded-sm border border-ok/80 px-3 py-1 text-ok hover:bg-ok/10 disabled:opacity-40"
         :disabled="busy || items.length === 0"
         data-testid="bulk-approve"
         @click="approveSelected"

@@ -53,7 +53,7 @@ async function draft() {
         <span class="label-mono text-ink-muted">Name</span>
         <input
           v-model="name"
-          class="w-full rounded-sm border border-line bg-canvas px-2 py-1 text-sm"
+          class="w-full rounded-sm border border-line-strong bg-canvas px-2 py-1 text-sm"
           data-testid="draft-name"
         />
       </label>
@@ -61,7 +61,7 @@ async function draft() {
         <span class="label-mono text-ink-muted">Family</span>
         <select
           v-model="family"
-          class="w-full rounded-sm border border-line bg-canvas px-2 py-1 text-sm"
+          class="w-full rounded-sm border border-line-strong bg-canvas px-2 py-1 text-sm"
           data-testid="draft-family"
         >
           <option v-for="f in ASSET_FAMILIES" :key="f" :value="f">{{ f }}</option>
@@ -71,7 +71,7 @@ async function draft() {
         <span class="label-mono text-ink-muted">Description (one line: what it shows)</span>
         <input
           v-model="description"
-          class="w-full rounded-sm border border-line bg-canvas px-2 py-1 text-sm"
+          class="w-full rounded-sm border border-line-strong bg-canvas px-2 py-1 text-sm"
           data-testid="draft-description"
         />
       </label>
@@ -89,7 +89,7 @@ async function draft() {
       >
       <button
         type="button"
-        class="label-mono rounded-sm border border-concept/60 px-3 py-1 text-concept hover:bg-concept/10 disabled:opacity-40"
+        class="label-mono rounded-sm border border-concept/80 px-3 py-1 text-concept hover:bg-concept/10 disabled:opacity-40"
         :disabled="busy || !ready"
         data-testid="draft-create"
         @click="draft"

@@ -33,7 +33,7 @@ async function open() {
   <span class="inline-flex items-center gap-2">
     <button
       type="button"
-      class="label-mono rounded-sm border border-concept/60 px-2 py-0.5 text-concept hover:bg-concept/10 disabled:opacity-60"
+      class="label-mono rounded-sm border border-concept/80 px-2 py-0.5 text-concept hover:bg-concept/10 disabled:opacity-60"
       :disabled="loading"
       :data-run-id="runId"
       data-testid="watch-export"

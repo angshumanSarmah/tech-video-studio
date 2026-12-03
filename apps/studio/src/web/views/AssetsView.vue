@@ -86,8 +86,8 @@ async function libraryChanged() {
           class="label-mono rounded-sm border px-3 py-1"
           :class="
             tab === t.id
-              ? 'border-concept/70 text-concept'
-              : 'border-line text-ink-muted hover:text-ink'
+              ? 'border-concept/80 text-concept'
+              : 'border-line-strong text-ink-muted hover:text-ink'
           "
           :data-testid="`tab-${t.id}`"
           @click="show(t.id)"
@@ -121,11 +121,11 @@ async function libraryChanged() {
             <input
               v-model="notes[row.id]"
               placeholder="what to draw differently"
-              class="min-w-48 flex-1 rounded-sm border border-line bg-canvas px-2 py-1 text-xs"
+              class="min-w-48 flex-1 rounded-sm border border-line-strong bg-canvas px-2 py-1 text-xs"
             />
             <button
               type="button"
-              class="label-mono rounded-sm border border-line px-2 py-1 text-ink-muted hover:text-ink disabled:opacity-40"
+              class="label-mono rounded-sm border border-line-strong px-2 py-1 text-ink-muted hover:text-ink disabled:opacity-40"
               :disabled="!(notes[row.id] ?? '').trim()"
               @click="regenerate(row.id)"
             >

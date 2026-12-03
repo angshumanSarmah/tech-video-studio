@@ -1,6 +1,6 @@
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, openSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, openSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
 import { basename, join, relative } from 'node:path';
 import {
@@ -69,6 +69,9 @@ import {
  * was) and Vite on their own ports (4321, 4320: next to a running `pnpm dev`),
  * then, in the installed Google Chrome (headless; `UI_SCREENS_CHROME` names another binary):
  * - screenshots each page built so far into `--out` (default `<DATA_DIR>/ui/screens`);
+ * - light mode: `lightModeCheck` (the page's OS preference is dark): the sidebar switch, the
+ *   choice kept through a reload and on `<html>` before the app mounts, System following the OS
+ *   live, a still the same pixels in both modes; `runs-light`, `g3-light`, `settings-light`;
  * - the live check: a dry-run run started through the API shows up on the open Runs page and
  *   moves to gate 1 there, then is cancelled, all without a reload;
  * - New run (U2) and the run page (U3): `newRunCheck`, `runPageLiveCheck`, `runPageCapCheck`;
@@ -2474,6 +2477,102 @@ function markSeedUsed(): void {
   writeSeedStamp(scratch, { ...stamp, usedAt: new Date().toISOString() });
 }
 
+/**
+ * The pixels of an element's inside, to compare across modes: 4 px in, clear of its border and
+ * of the antialiased rounded corners, which take the mode's line colour.
+ */
+async function innerPixels(page: Page, selector: string): Promise<Buffer | null> {
+  const box = await page.locator(selector).first().boundingBox();
+  if (!box) return null;
+  const clip = { x: box.x + 4, y: box.y + 4, width: box.width - 8, height: box.height - 8 };
+  return page.screenshot({ clip });
+}
+
+/** The root's colour-mode class as the app mounted (recorded by `MOUNT_CLASS_PROBE`). */
+const MOUNT_CLASS_PROBE = () => {
+  const probe = window as unknown as { classAtMount?: string };
+  new MutationObserver((_, observer) => {
+    const app = document.getElementById('app');
+    if (!app || app.childElementCount === 0) return;
+    probe.classAtMount = document.documentElement.className;
+    observer.disconnect();
+  }).observe(document, { childList: true, subtree: true });
+};
+
+const rootClass = (page: Page) => page.evaluate(() => document.documentElement.className);
+
+const waitForImage = (page: Page, selector: string) =>
+  page.waitForFunction((sel) => {
+    const img = document.querySelector<HTMLImageElement>(sel);
+    return img?.complete === true && img.naturalWidth > 0;
+  }, selector);
+
+/**
+ * G3's still drawn in dark, then light by the sidebar switch on the same page load (so the
+ * layout is the same): the same pixels. Both PNGs are kept in `--out` when they differ.
+ */
+async function stillSameInBothModes(page: Page, g3: string): Promise<void> {
+  const still = '[data-testid="beat-still"]';
+  await page.goto(g3);
+  await page.getByTestId('scenes-gate').waitFor();
+  await page.locator(still).first().waitFor();
+  await waitForImage(page, still);
+  await settle(page);
+  const dark = await innerPixels(page, still);
+  await page.getByTestId('color-mode-light').click();
+  await settle(page);
+  const light = await innerPixels(page, still);
+  const same = dark !== null && light !== null && dark.equals(light);
+  if (!same && dark && light) {
+    writeFileSync(join(out, 'still-dark.png'), dark);
+    writeFileSync(join(out, 'still-light.png'), light);
+  }
+  check(same, 'A still is the same pixels in light as in dark (content keeps its look)');
+  await shot(page, 'g3-light', false);
+}
+
+/**
+ * Light mode (the page's OS preference is dark, so System reads dark): the sidebar switch turns
+ * the UI light, a still is drawn pixel for pixel as in dark, the choice survives a reload and is
+ * on `<html>` before the app mounts (no flash), and System follows the OS live. Shoots the Runs
+ * page, G3 and Settings light. Leaves the page on System (dark) for the later checks.
+ */
+async function lightModeCheck(page: Page, runs: readonly RunDto[]): Promise<void> {
+  console.log('Light mode check:');
+  await page.goto(`${BASE}/runs`);
+  await page.getByTestId('run-row').first().waitFor();
+  check((await rootClass(page)) === 'dark', 'System with a dark OS preference starts dark');
+  const atG3 = runs.find((r) => r.waitingGate === 'scenes');
+  if (atG3) await stillSameInBothModes(page, `${BASE}/runs/${atG3.id}/gates/scenes`);
+  else await page.getByTestId('color-mode-light').click();
+  check((await rootClass(page)) === 'light', 'The sidebar switch turns the UI light at once');
+
+  await page.addInitScript(MOUNT_CLASS_PROBE);
+  await page.goto(`${BASE}/runs`);
+  await page.getByTestId('run-row').first().waitFor();
+  const atMount = await page.evaluate(
+    () => (window as unknown as { classAtMount?: string }).classAtMount,
+  );
+  check(
+    atMount === 'light',
+    `The choice survives a reload, on <html> before the app mounts (no flash): "${atMount}"`,
+  );
+  await page.getByTestId('live-state').filter({ hasText: 'live' }).waitFor();
+  await shot(page, 'runs-light');
+
+  await page.goto(`${BASE}/settings`);
+  await page.getByTestId('api-key-status').waitFor();
+  await tallShot(page, 'settings-light');
+
+  await page.getByTestId('color-mode-system').click();
+  check((await rootClass(page)) === 'dark', 'System again: dark, as the OS prefers');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.waitForFunction(() => document.documentElement.className === 'light');
+  check(true, 'System follows the OS preference live (dark to light, no reload)');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.waitForFunction(() => document.documentElement.className === 'dark');
+}
+
 async function main(): Promise<number> {
   const refusal = seedRefusal();
   if (refusal) {
@@ -2497,8 +2596,11 @@ async function main(): Promise<number> {
     const page = await browser.newPage({
       viewport: { width: 1440, height: 900 },
       deviceScaleFactor: 2,
+      // Playwright's default is light; System then reads dark, as the earlier shots were.
+      colorScheme: 'dark',
     });
     await screenshots(page, runs);
+    await lightModeCheck(page, runs);
     await liveCheck(page, runs);
     await newRunCheck(page);
     await runPageLiveCheck(page, runs);

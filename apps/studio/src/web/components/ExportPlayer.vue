@@ -77,7 +77,7 @@ onBeforeUnmount(() => {
         controls
         autoplay
         preload="metadata"
-        class="max-h-[calc(100%-4rem)] max-w-full rounded-sm border border-line bg-canvas"
+        class="max-h-[calc(100%-4rem)] max-w-full rounded-sm border border-line bg-media"
         data-testid="export-video"
       >
         <track

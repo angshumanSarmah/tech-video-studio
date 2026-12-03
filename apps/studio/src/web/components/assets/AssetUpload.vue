@@ -76,7 +76,7 @@ async function add() {
         <span class="label-mono text-ink-muted">Name</span>
         <input
           v-model="name"
-          class="w-full rounded-sm border border-line bg-canvas px-2 py-1 text-sm"
+          class="w-full rounded-sm border border-line-strong bg-canvas px-2 py-1 text-sm"
           data-testid="upload-name"
         />
       </label>
@@ -84,7 +84,7 @@ async function add() {
         <span class="label-mono text-ink-muted">Id</span>
         <input
           v-model="id"
-          class="w-full rounded-sm border border-line bg-canvas px-2 py-1 font-mono text-sm"
+          class="w-full rounded-sm border border-line-strong bg-canvas px-2 py-1 font-mono text-sm"
           data-testid="upload-id"
           @input="idTyped = true"
         />
@@ -93,7 +93,7 @@ async function add() {
         <span class="label-mono text-ink-muted">Family</span>
         <select
           v-model="family"
-          class="w-full rounded-sm border border-line bg-canvas px-2 py-1 text-sm"
+          class="w-full rounded-sm border border-line-strong bg-canvas px-2 py-1 text-sm"
           data-testid="upload-family"
         >
           <option v-for="f in ASSET_FAMILIES" :key="f" :value="f">{{ f }}</option>
@@ -103,7 +103,7 @@ async function add() {
         <span class="label-mono text-ink-muted">Tags (comma separated)</span>
         <input
           v-model="tags"
-          class="w-full rounded-sm border border-line bg-canvas px-2 py-1 text-sm"
+          class="w-full rounded-sm border border-line-strong bg-canvas px-2 py-1 text-sm"
           data-testid="upload-tags"
         />
       </label>
@@ -111,7 +111,7 @@ async function add() {
         <span class="label-mono text-ink-muted">Licence (SPDX)</span>
         <input
           v-model="licence"
-          class="w-full rounded-sm border border-line bg-canvas px-2 py-1 font-mono text-sm"
+          class="w-full rounded-sm border border-line-strong bg-canvas px-2 py-1 font-mono text-sm"
         />
       </label>
     </div>
@@ -128,7 +128,7 @@ async function add() {
       >
       <button
         type="button"
-        class="label-mono rounded-sm border border-concept/60 px-3 py-1 text-concept hover:bg-concept/10 disabled:opacity-40"
+        class="label-mono rounded-sm border border-concept/80 px-3 py-1 text-concept hover:bg-concept/10 disabled:opacity-40"
         :disabled="busy || !ready"
         data-testid="upload-add"
         @click="add"

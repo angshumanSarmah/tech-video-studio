@@ -87,7 +87,7 @@ const remove = (slot: LogoSlotDto) =>
       >
         <div class="flex items-center gap-2">
           <span
-            class="inline-flex size-12 shrink-0 items-center justify-center rounded-sm border border-line bg-ink p-1"
+            class="inline-flex size-12 shrink-0 items-center justify-center rounded-sm border border-line bg-tile p-1"
           >
             <img
               v-if="slot.path"
@@ -96,7 +96,7 @@ const remove = (slot: LogoSlotDto) =>
               class="size-full object-contain"
               data-testid="logo-image"
             />
-            <span v-else class="label-mono text-canvas">?</span>
+            <span v-else class="label-mono text-tile-ink">?</span>
           </span>
           <div class="min-w-0 flex-1">
             <p class="truncate text-sm text-ink">{{ slot.label }}</p>
@@ -113,7 +113,7 @@ const remove = (slot: LogoSlotDto) =>
         <p v-if="slot.problem" class="font-mono text-xs text-problem">{{ slot.problem }}</p>
         <div v-if="logos.editable" class="flex items-center gap-2">
           <label
-            class="label-mono cursor-pointer rounded-sm border border-line px-2 py-0.5 text-ink-muted hover:text-ink"
+            class="label-mono cursor-pointer rounded-sm border border-line-strong px-2 py-0.5 text-ink-muted hover:text-ink"
           >
             {{ slot.path ? 'Replace' : 'Upload' }}
             <input

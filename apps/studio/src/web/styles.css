@@ -1,10 +1,12 @@
 /*
- * Studio theme: the "blueprint-dark" look (deep navy, blueprint grid, monospace labels), pinned by
- * `STUDIO_THEME_ID` in scripts/theme-css.ts; it does not follow the default video theme.
+ * Studio theme: two colour modes over one set of tokens (blueprint grid, monospace labels). Dark
+ * comes from the "blueprint-dark" video theme, light from "drafting-paper", each with the studio
+ * overrides AA needs (scripts/studio-palette.ts); `<html class="light">` switches them.
  * Tailwind v4: tokens live in `@theme` and become utilities (`bg-canvas`, `text-ok`, `font-mono`).
- * Colour tokens and the mono font are generated from the renderer theme into theme.generated.css
- * (`pnpm --filter @explainer-studio/studio gen:theme`); a test fails if it is out of date.
- * Series accents are data (series.accent_colour), not tokens.
+ * They are generated into theme.generated.css (`pnpm --filter @explainer-studio/studio
+ * gen:theme`); a test fails if it is out of date, or if a token pair falls below WCAG AA.
+ * Controls take `border-line-strong` (or a status colour at /80 or more); `line` is for
+ * decorative dividers and cards. Series accents are data (series.accent_colour), not tokens.
  */
 @import 'tailwindcss' source('.');
 @import './theme.generated.css';
@@ -50,9 +52,9 @@
   text-transform: uppercase;
 }
 
-/* Form inputs: dark field, line border, the concept colour when focused. */
+/* Form inputs: canvas field, a control border (3:1), the concept colour when focused. */
 @utility field {
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-line-strong);
   border-radius: 0.125rem;
   background-color: var(--color-canvas);
   color: var(--color-ink);

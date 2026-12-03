@@ -68,7 +68,7 @@ function reject() {
     <div class="flex flex-wrap items-center gap-2" data-testid="gate-actions">
       <button
         type="button"
-        class="label-mono rounded-sm border border-ok/60 px-3 py-1 text-ok hover:bg-ok/10 disabled:opacity-40"
+        class="label-mono rounded-sm border border-ok/80 px-3 py-1 text-ok hover:bg-ok/10 disabled:opacity-40"
         :disabled="!canAct || busy"
         data-testid="approve"
         @click="emit('approve')"
@@ -77,7 +77,7 @@ function reject() {
       </button>
       <button
         type="button"
-        class="label-mono rounded-sm border border-concept/60 px-3 py-1 text-concept hover:bg-concept/10 disabled:opacity-40"
+        class="label-mono rounded-sm border border-concept/80 px-3 py-1 text-concept hover:bg-concept/10 disabled:opacity-40"
         :disabled="!canAct || busy || json !== null"
         data-testid="edit-json"
         @click="emit('openEdit')"
@@ -88,7 +88,7 @@ function reject() {
         v-for="option in regenerate"
         :key="option.target"
         type="button"
-        class="label-mono rounded-sm border border-focus/60 px-3 py-1 text-focus hover:bg-focus/10 disabled:opacity-40"
+        class="label-mono rounded-sm border border-focus/80 px-3 py-1 text-focus hover:bg-focus/10 disabled:opacity-40"
         :disabled="!canAct || busy"
         :data-testid="`regenerate-${option.target}`"
         @click="emit('regenerate', option.target)"
@@ -99,7 +99,7 @@ function reject() {
         <span class="text-sm text-problem">Reject cancels the run.</span>
         <button
           type="button"
-          class="label-mono rounded-sm border border-problem/60 bg-problem/10 px-3 py-1 text-problem disabled:opacity-40"
+          class="label-mono rounded-sm border border-problem/80 bg-problem/10 px-3 py-1 text-problem disabled:opacity-40"
           :disabled="!canAct || busy"
           data-testid="reject-confirm"
           @click="reject"
@@ -117,7 +117,7 @@ function reject() {
       <button
         v-else
         type="button"
-        class="label-mono ml-auto rounded-sm border border-problem/50 px-3 py-1 text-problem hover:bg-problem/10 disabled:opacity-40"
+        class="label-mono ml-auto rounded-sm border border-problem/80 px-3 py-1 text-problem hover:bg-problem/10 disabled:opacity-40"
         :disabled="!canAct || busy"
         data-testid="reject"
         @click="confirmingReject = true"

@@ -61,8 +61,8 @@ useLiveRefresh({ all: true }, load, { when: (event: EventDto) => event.type === 
           class="label-mono rounded-sm border px-3 py-1"
           :class="
             filter === f
-              ? 'border-concept/70 text-concept'
-              : 'border-line text-ink-muted hover:text-ink'
+              ? 'border-concept/80 text-concept'
+              : 'border-line-strong text-ink-muted hover:text-ink'
           "
           :data-testid="`backlog-filter-${f}`"
           @click="show(f)"

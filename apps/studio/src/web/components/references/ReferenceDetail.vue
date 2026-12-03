@@ -101,7 +101,7 @@ async function reanalyze() {
       <div class="flex gap-2 pt-1">
         <button
           type="button"
-          class="label-mono rounded-sm border border-line px-2 py-0.5 text-ink-muted hover:text-ink disabled:opacity-40"
+          class="label-mono rounded-sm border border-line-strong px-2 py-0.5 text-ink-muted hover:text-ink disabled:opacity-40"
           :disabled="busy || pending"
           data-testid="ref-reanalyze"
           @click="reanalyze"
@@ -111,7 +111,7 @@ async function reanalyze() {
         <button
           v-if="record && !editing"
           type="button"
-          class="label-mono rounded-sm border border-line px-2 py-0.5 text-ink-muted hover:text-ink disabled:opacity-40"
+          class="label-mono rounded-sm border border-line-strong px-2 py-0.5 text-ink-muted hover:text-ink disabled:opacity-40"
           :disabled="busy || pending"
           data-testid="ref-edit"
           @click="startEdit"
@@ -279,7 +279,7 @@ async function reanalyze() {
           <img
             :src="fileUrl(a.path)"
             :alt="a.name"
-            class="h-40 rounded-sm border border-line object-contain"
+            class="h-40 rounded-sm border border-line object-contain bg-media"
           />
         </a>
       </div>

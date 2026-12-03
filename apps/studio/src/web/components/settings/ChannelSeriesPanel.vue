@@ -77,7 +77,7 @@ const saveOne = (row: SeriesDto) =>
         />
         <button
           type="button"
-          class="label-mono rounded-sm border border-concept/60 px-3 py-1 text-concept hover:bg-concept/10"
+          class="label-mono rounded-sm border border-concept/80 px-3 py-1 text-concept hover:bg-concept/10"
           data-testid="channel-save"
           @click="saveHandle"
         >
@@ -117,14 +117,14 @@ const saveOne = (row: SeriesDto) =>
           <input
             v-model="forms[row.id]!.accentColour"
             type="color"
-            class="h-8 w-10 rounded-sm border border-line bg-canvas"
+            class="h-8 w-10 rounded-sm border border-line-strong bg-canvas"
             data-testid="series-accent"
           />
           <span class="font-mono text-xs text-ink-faint">{{ forms[row.id]!.accentColour }}</span>
         </label>
         <button
           type="button"
-          class="label-mono rounded-sm border border-concept/60 px-3 py-1 text-concept hover:bg-concept/10"
+          class="label-mono rounded-sm border border-concept/80 px-3 py-1 text-concept hover:bg-concept/10"
           data-testid="series-save"
           @click="saveOne(row)"
         >

@@ -84,7 +84,7 @@ async function save() {
     <div class="flex items-center gap-3">
       <button
         type="button"
-        class="label-mono rounded-sm border border-line px-3 py-1 text-ink-muted hover:text-ink"
+        class="label-mono rounded-sm border border-line-strong px-3 py-1 text-ink-muted hover:text-ink"
         data-testid="pronunciation-add"
         @click="rows.push({ word: '', say: '' })"
       >
@@ -92,7 +92,7 @@ async function save() {
       </button>
       <button
         type="button"
-        class="label-mono rounded-sm border border-concept/60 px-3 py-1 text-concept hover:bg-concept/10 disabled:opacity-40"
+        class="label-mono rounded-sm border border-concept/80 px-3 py-1 text-concept hover:bg-concept/10 disabled:opacity-40"
         :disabled="!dirty || parsed.problems.length > 0"
         data-testid="pronunciation-save"
         @click="save"

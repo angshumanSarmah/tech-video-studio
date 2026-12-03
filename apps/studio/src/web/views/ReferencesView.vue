@@ -67,7 +67,7 @@ async function added(id: number) {
     <PageHeader title="References">
       <button
         type="button"
-        class="label-mono rounded-sm border border-concept/60 px-3 py-1 text-concept hover:bg-concept/10"
+        class="label-mono rounded-sm border border-concept/80 px-3 py-1 text-concept hover:bg-concept/10"
         data-testid="ref-add-open"
         @click="adding = true"
       >
@@ -83,7 +83,9 @@ async function added(id: number) {
             type="button"
             class="w-full rounded-sm border px-3 py-2 text-left hover:bg-panel"
             :class="
-              detail?.id === item.id && !adding ? 'border-concept/70 bg-panel' : 'border-line/70'
+              detail?.id === item.id && !adding
+                ? 'border-concept/80 bg-panel'
+                : 'border-line-strong'
             "
             data-testid="ref-row"
             :data-ref-id="item.id"

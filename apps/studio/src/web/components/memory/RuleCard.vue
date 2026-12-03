@@ -90,13 +90,13 @@ const remove = () => act(() => deleteRule(props.rule.id));
         <input
           v-model="text"
           :maxlength="MAX_RULE_CHARS"
-          class="w-full rounded-sm border border-line bg-canvas px-2 py-1 text-sm"
+          class="w-full rounded-sm border border-line-strong bg-canvas px-2 py-1 text-sm"
           data-testid="rule-edit-text"
         />
         <div class="flex items-center gap-2">
           <select
             v-model="scope"
-            class="rounded-sm border border-line bg-canvas px-2 py-0.5 text-xs"
+            class="rounded-sm border border-line-strong bg-canvas px-2 py-0.5 text-xs"
             data-testid="rule-edit-scope"
           >
             <option v-for="s in MEMORY_RULE_SCOPES" :key="s" :value="s">{{ s }}</option>
@@ -125,7 +125,7 @@ const remove = () => act(() => deleteRule(props.rule.id));
       <template v-if="rule.status === 'proposed'">
         <button
           type="button"
-          class="label-mono rounded-sm border border-ok/60 px-2 py-0.5 text-ok hover:bg-ok/10 disabled:opacity-40"
+          class="label-mono rounded-sm border border-ok/80 px-2 py-0.5 text-ok hover:bg-ok/10 disabled:opacity-40"
           :disabled="busy || (editing && !textOk)"
           data-testid="rule-accept"
           @click="accept"
@@ -134,7 +134,7 @@ const remove = () => act(() => deleteRule(props.rule.id));
         </button>
         <button
           type="button"
-          class="label-mono rounded-sm border border-problem/60 px-2 py-0.5 text-problem hover:bg-problem/10 disabled:opacity-40"
+          class="label-mono rounded-sm border border-problem/80 px-2 py-0.5 text-problem hover:bg-problem/10 disabled:opacity-40"
           :disabled="busy"
           data-testid="rule-reject"
           @click="reject"
@@ -145,7 +145,7 @@ const remove = () => act(() => deleteRule(props.rule.id));
       <template v-if="rule.status === 'active' && editing">
         <button
           type="button"
-          class="label-mono rounded-sm border border-concept/60 px-2 py-0.5 text-concept hover:bg-concept/10 disabled:opacity-40"
+          class="label-mono rounded-sm border border-concept/80 px-2 py-0.5 text-concept hover:bg-concept/10 disabled:opacity-40"
           :disabled="busy || !textOk || Object.keys(changes).length === 0"
           data-testid="rule-save"
           @click="save"
@@ -165,7 +165,7 @@ const remove = () => act(() => deleteRule(props.rule.id));
       <button
         v-if="rule.status === 'active' || rule.status === 'inactive'"
         type="button"
-        class="label-mono rounded-sm border border-line px-2 py-0.5 text-ink-muted hover:text-ink disabled:opacity-40"
+        class="label-mono rounded-sm border border-line-strong px-2 py-0.5 text-ink-muted hover:text-ink disabled:opacity-40"
         :disabled="busy"
         data-testid="rule-toggle"
         @click="toggle"
@@ -186,7 +186,7 @@ const remove = () => act(() => deleteRule(props.rule.id));
           <span class="text-problem">Delete for good?</span>
           <button
             type="button"
-            class="label-mono rounded-sm border border-problem/60 px-2 py-0.5 text-problem disabled:opacity-40"
+            class="label-mono rounded-sm border border-problem/80 px-2 py-0.5 text-problem disabled:opacity-40"
             :disabled="busy"
             data-testid="rule-delete-confirm"
             @click="remove"

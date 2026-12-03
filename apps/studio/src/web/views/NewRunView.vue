@@ -316,7 +316,7 @@ async function submit(): Promise<void> {
       </p>
       <button
         type="submit"
-        class="label-mono rounded-sm border border-concept/60 px-4 py-2 text-concept hover:bg-concept/10 disabled:opacity-50"
+        class="label-mono rounded-sm border border-concept/80 px-4 py-2 text-concept hover:bg-concept/10 disabled:opacity-50"
         :disabled="submitting"
         data-testid="submit"
       >

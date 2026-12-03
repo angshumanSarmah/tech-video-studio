@@ -33,7 +33,7 @@ const message = computed(() => conflictMessage(props.error));
     </RouterLink>
     <button
       type="button"
-      class="label-mono rounded-sm border border-focus/60 px-3 py-1 text-focus hover:bg-focus/10"
+      class="label-mono rounded-sm border border-focus/80 px-3 py-1 text-focus hover:bg-focus/10"
       data-testid="conflict-reload"
       @click="emit('reload')"
     >

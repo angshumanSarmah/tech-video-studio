@@ -111,7 +111,7 @@ async function save() {
         <span class="label-mono text-ink-muted">Name</span>
         <input
           v-model="form.name"
-          class="w-full rounded-sm border border-line bg-canvas px-2 py-1 text-sm"
+          class="w-full rounded-sm border border-line-strong bg-canvas px-2 py-1 text-sm"
           data-testid="edit-name"
         />
       </label>
@@ -119,7 +119,7 @@ async function save() {
         <span class="label-mono text-ink-muted">Family</span>
         <select
           v-model="form.family"
-          class="w-full rounded-sm border border-line bg-canvas px-2 py-1 text-sm"
+          class="w-full rounded-sm border border-line-strong bg-canvas px-2 py-1 text-sm"
           data-testid="edit-family"
         >
           <option v-for="family in ASSET_FAMILIES" :key="family" :value="family">
@@ -131,7 +131,7 @@ async function save() {
         <span class="label-mono text-ink-muted">Tags (comma separated)</span>
         <input
           v-model="form.tags"
-          class="w-full rounded-sm border border-line bg-canvas px-2 py-1 text-sm"
+          class="w-full rounded-sm border border-line-strong bg-canvas px-2 py-1 text-sm"
           data-testid="edit-tags"
         />
       </label>
@@ -139,7 +139,7 @@ async function save() {
         <span class="label-mono text-ink-muted">Aliases (other ids for this glyph)</span>
         <input
           v-model="form.aliases"
-          class="w-full rounded-sm border border-line bg-canvas px-2 py-1 font-mono text-sm"
+          class="w-full rounded-sm border border-line-strong bg-canvas px-2 py-1 font-mono text-sm"
           data-testid="edit-aliases"
         />
       </label>
@@ -147,7 +147,7 @@ async function save() {
         <span class="label-mono text-ink-muted">Description (one line)</span>
         <input
           v-model="form.description"
-          class="w-full rounded-sm border border-line bg-canvas px-2 py-1 text-sm"
+          class="w-full rounded-sm border border-line-strong bg-canvas px-2 py-1 text-sm"
           data-testid="edit-description"
         />
       </label>
@@ -185,7 +185,7 @@ async function save() {
       }}</span>
       <button
         type="button"
-        class="label-mono rounded-sm border border-concept/60 px-3 py-1 text-concept hover:bg-concept/10 disabled:opacity-40"
+        class="label-mono rounded-sm border border-concept/80 px-3 py-1 text-concept hover:bg-concept/10 disabled:opacity-40"
         :disabled="!canSave"
         data-testid="editor-save"
         @click="save"

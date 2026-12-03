@@ -166,7 +166,7 @@ function zoom(beat: SceneBeat) {
           :src="src"
           controls
           preload="metadata"
-          class="aspect-[9/16] w-full rounded-sm border border-line bg-canvas"
+          class="aspect-[9/16] w-full rounded-sm border border-line bg-media"
           data-testid="draft-player"
           @timeupdate="onTime"
           @seeked="onTime"
@@ -196,7 +196,7 @@ function zoom(beat: SceneBeat) {
               v-for="beat in markers.beats"
               :key="beat.beatId"
               type="button"
-              class="label-mono absolute top-0 h-full truncate border-r border-canvas px-1 text-[10px] hover:bg-concept/20"
+              class="label-mono absolute top-0 h-full truncate border-r border-canvas px-1 text-[10px] hover:bg-concept/10"
               :class="
                 beat.beatId === selected?.beatId ? 'bg-concept/25 text-ink' : 'text-ink-muted'
               "
@@ -273,7 +273,7 @@ function zoom(beat: SceneBeat) {
           <button
             type="button"
             class="block w-full rounded-sm border p-0.5"
-            :class="beat.beatId === selected?.beatId ? 'border-focus' : 'border-line/70'"
+            :class="beat.beatId === selected?.beatId ? 'border-focus' : 'border-line-strong'"
             :title="`Play ${beat.beatId}`"
             data-testid="draft-still"
             :data-beat-id="beat.beatId"
@@ -284,7 +284,7 @@ function zoom(beat: SceneBeat) {
               v-if="stillUrl(beat)"
               :src="stillUrl(beat)!"
               :alt="`Still of ${beat.beatId}`"
-              class="aspect-[9/16] w-full rounded-sm bg-canvas object-contain"
+              class="aspect-[9/16] w-full rounded-sm bg-media object-contain"
             />
             <span
               v-else

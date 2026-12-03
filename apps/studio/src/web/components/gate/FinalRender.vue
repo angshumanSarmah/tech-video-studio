@@ -58,7 +58,7 @@ const exported = computed(() => props.exports[0] ?? null);
         v-if="exported.thumbnailPath"
         :src="fileUrl(exported.thumbnailPath, { version: exported.createdAt })"
         alt="Poster of the export"
-        class="aspect-[9/16] w-20 shrink-0 rounded-sm border border-line bg-canvas object-contain"
+        class="aspect-[9/16] w-20 shrink-0 rounded-sm border border-line bg-media object-contain"
       />
       <div class="min-w-0 space-y-1.5 text-sm">
         <p class="text-ok">Exported: {{ exported.title ?? exported.topicTitle }}</p>

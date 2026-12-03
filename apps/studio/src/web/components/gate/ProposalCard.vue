@@ -92,7 +92,7 @@ async function decide(body: Parameters<typeof updateRule>[1]) {
       <div v-if="state.rule.status === 'proposed'" class="flex gap-2">
         <button
           type="button"
-          class="label-mono rounded-sm border border-ok/60 px-3 py-1 text-ok hover:bg-ok/10 disabled:opacity-50"
+          class="label-mono rounded-sm border border-ok/80 px-3 py-1 text-ok hover:bg-ok/10 disabled:opacity-50"
           :disabled="busy || (editing && !text.trim())"
           data-testid="proposal-accept"
           @click="decide(editing ? { action: 'accept', text: text.trim() } : { action: 'accept' })"
@@ -102,7 +102,7 @@ async function decide(body: Parameters<typeof updateRule>[1]) {
         <button
           v-if="!editing"
           type="button"
-          class="label-mono rounded-sm border border-line px-3 py-1 text-ink-muted hover:text-ink"
+          class="label-mono rounded-sm border border-line-strong px-3 py-1 text-ink-muted hover:text-ink"
           data-testid="proposal-edit"
           @click="editing = true"
         >
@@ -110,7 +110,7 @@ async function decide(body: Parameters<typeof updateRule>[1]) {
         </button>
         <button
           type="button"
-          class="label-mono rounded-sm border border-problem/50 px-3 py-1 text-problem hover:bg-problem/10 disabled:opacity-50"
+          class="label-mono rounded-sm border border-problem/80 px-3 py-1 text-problem hover:bg-problem/10 disabled:opacity-50"
           :disabled="busy"
           data-testid="proposal-reject"
           @click="decide({ action: 'reject' })"

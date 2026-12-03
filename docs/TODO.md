@@ -417,8 +417,9 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
       from `src/web` means updating the web import-boundary message in `eslint.config.js`.
 - [ ] **P3.4 — Theme per channel/series.** Themes are registered by id in the renderer
       (`getTheme`, `listThemes`). When a channel or series stores a theme id, validate it against
-      the registry (or move the id list into `packages/shared`). The studio tokens stay pinned to
-      `STUDIO_THEME_ID` (`blueprint-dark`) unless the UI should follow the video theme.
+      the registry (or move the id list into `packages/shared`). The studio palettes stay on
+      `blueprint-dark` (dark) and `drafting-paper` (light), `scripts/studio-palette.ts`, unless
+      the UI should follow the video theme.
 - [ ] **Parts on `data_block`.** P1A.7 settled the target syntax (`params.parts`, one target).
       Still open: `data_block` fields as parts, so "this `status` flips" highlights one field.
 - [ ] **Layout — Places on a map.** `route_path` and `zone_polygon` over a `map_base` share its

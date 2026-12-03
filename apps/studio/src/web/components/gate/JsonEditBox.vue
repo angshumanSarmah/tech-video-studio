@@ -64,7 +64,7 @@ function save() {
     <div class="flex gap-2">
       <button
         type="button"
-        class="label-mono rounded-sm border border-concept/60 px-3 py-1 text-concept hover:bg-concept/10 disabled:opacity-50"
+        class="label-mono rounded-sm border border-concept/80 px-3 py-1 text-concept hover:bg-concept/10 disabled:opacity-50"
         :disabled="!parsed.ok || busy || !canSave"
         data-testid="json-save"
         @click="save"
@@ -73,7 +73,7 @@ function save() {
       </button>
       <button
         type="button"
-        class="label-mono rounded-sm border border-line px-3 py-1 text-ink-muted hover:text-ink"
+        class="label-mono rounded-sm border border-line-strong px-3 py-1 text-ink-muted hover:text-ink"
         data-testid="json-cancel"
         @click="emit('cancel')"
       >

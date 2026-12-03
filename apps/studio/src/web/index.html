@@ -5,6 +5,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Explainer Studio</title>
+    <!-- Colour mode before first paint, so there is no flash (lib/color-mode.ts is the source). -->
+    <script>
+      (function () {
+        var mode = 'system';
+        try {
+          var stored = window.localStorage.getItem('studio.colorMode');
+          if (stored === 'light' || stored === 'dark') mode = stored;
+        } catch (e) {}
+        var prefersLight =
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(prefers-color-scheme: light)').matches;
+        var light = mode === 'light' || (mode === 'system' && prefersLight);
+        document.documentElement.classList.add(light ? 'light' : 'dark');
+      })();
+    </script>
   </head>
   <body>
     <div id="app"></div>

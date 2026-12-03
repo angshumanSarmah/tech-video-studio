@@ -39,7 +39,7 @@ async function add() {
     <div class="flex flex-wrap items-center gap-2">
       <select
         v-model="scope"
-        class="rounded-sm border border-line bg-canvas px-2 py-1 text-sm"
+        class="rounded-sm border border-line-strong bg-canvas px-2 py-1 text-sm"
         data-testid="add-rule-scope"
       >
         <option v-for="s in MEMORY_RULE_SCOPES" :key="s" :value="s">{{ s }}</option>
@@ -48,13 +48,13 @@ async function add() {
         v-model="text"
         :maxlength="MAX_RULE_CHARS"
         placeholder="One line the agent should follow from now on"
-        class="min-w-72 flex-1 rounded-sm border border-line bg-canvas px-2 py-1 text-sm"
+        class="min-w-72 flex-1 rounded-sm border border-line-strong bg-canvas px-2 py-1 text-sm"
         data-testid="add-rule-text"
         @keydown.enter="ready && !busy && add()"
       />
       <button
         type="button"
-        class="label-mono rounded-sm border border-concept/60 px-3 py-1 text-concept hover:bg-concept/10 disabled:opacity-40"
+        class="label-mono rounded-sm border border-concept/80 px-3 py-1 text-concept hover:bg-concept/10 disabled:opacity-40"
         :disabled="busy || !ready"
         data-testid="add-rule-submit"
         @click="add"

@@ -9,26 +9,24 @@ import {
   type BundledFontKey,
   type Theme,
 } from '@explainer-studio/renderer/theme';
+import { CONTENT_TOKENS, MODE_TOKENS, studioPalette, type ModePalette } from './studio-palette.ts';
 
 /**
- * The studio's Tailwind tokens are generated from the renderer theme so the UI and the video share
- * one palette. Token names are the studio's; the mapping below is the only place they meet.
+ * The studio's Tailwind tokens, generated from its two palettes (`studio-palette.ts`: dark from
+ * `blueprint-dark`, light from `drafting-paper`). Dark is the `@theme` default; light overrides
+ * the same variables under `:root.light`, the class the pre-paint script in `index.html` sets.
  */
-const COLOUR_TOKENS: readonly [token: string, pick: (t: Theme) => string][] = [
-  ['canvas', (t) => t.colours.background],
-  ['panel', (t) => t.colours.surface],
-  ['panel-raised', (t) => t.colours.surfaceRaised],
-  ['line', (t) => t.colours.line],
-  ['grid', (t) => withAlpha(t.grid.colour, t.grid.minorAlpha)],
-  ['grid-major', (t) => withAlpha(t.grid.colour, t.grid.majorAlpha)],
-  ['ink', (t) => t.colours.ink.primary],
-  ['ink-muted', (t) => t.colours.ink.muted],
-  ['ink-faint', (t) => t.colours.ink.faint],
-  ['focus', (t) => t.colours.semantic.focus],
-  ['ok', (t) => t.colours.semantic.ok],
-  ['problem', (t) => t.colours.semantic.problem],
-  ['concept', (t) => t.colours.semantic.concept],
-];
+function modeVariables(p: ModePalette): string[] {
+  return [
+    ...MODE_TOKENS.map((token) => `--color-${token}: ${p.solids[token]};`),
+    `--color-grid: ${withAlpha(p.grid.colour, p.grid.minorAlpha)};`,
+    `--color-grid-major: ${withAlpha(p.grid.colour, p.grid.majorAlpha)};`,
+  ];
+}
+
+function contentVariables(): string[] {
+  return Object.entries(CONTENT_TOKENS).map(([token, hex]) => `--color-${token}: ${hex};`);
+}
 
 export const GENERATED_CSS_PATH = fileURLToPath(
   new URL('../src/web/theme.generated.css', import.meta.url),
@@ -67,34 +65,44 @@ function faceFontFaces(
   );
 }
 
-/** Pure: the CSS file contents for `theme`, with font URLs produced by `fontHref`. */
-export function buildThemeCss(theme: Theme, fontHref: (path: string) => string): string {
-  const tokens = [
-    ...COLOUR_TOKENS.map(([token, pick]) => `  --color-${token}: ${pick(theme)};`),
-    `  --font-mono: ${fontStack(theme, 'mono')};`,
-  ];
+/** Pure: the CSS file contents, with font URLs produced by `fontHref`. */
+export function buildThemeCss(
+  palettes: { dark: ModePalette; light: ModePalette },
+  fontTheme: Theme,
+  fontHref: (path: string) => string,
+): string {
+  const indent = (lines: string[]) => lines.map((line) => `  ${line}`);
   return [
-    `/* Generated from the renderer theme "${theme.id}". Do not edit by hand. */`,
-    '/* Regenerate: pnpm --filter @explainer-studio/studio gen:theme */',
+    '/* Generated from studio-palette.ts (dark: blueprint-dark, light: drafting-paper). */',
+    '/* Do not edit by hand. Regenerate: pnpm --filter @explainer-studio/studio gen:theme */',
     '',
-    ...fontFaces(theme, fontHref).flatMap((face) => [face, '']),
+    ...fontFaces(fontTheme, fontHref).flatMap((face) => [face, '']),
     '@theme {',
-    ...tokens,
+    ...indent(modeVariables(palettes.dark)),
+    ...indent(contentVariables()),
+    `  --font-mono: ${fontStack(fontTheme, 'mono')};`,
+    '}',
+    '',
+    ':root {',
+    '  color-scheme: dark;',
+    '}',
+    '',
+    ':root.light {',
+    '  color-scheme: light;',
+    ...indent(modeVariables(palettes.light)),
     '}',
     '',
   ].join('\n');
 }
 
-/**
- * The Studio UI keeps the dark look whatever the default video theme is, so its tokens are pinned
- * to this theme rather than following `DEFAULT_THEME_ID`.
- */
-export const STUDIO_THEME_ID = 'blueprint-dark';
+/** The mono font (and its bundled fallbacks) comes from this theme in both modes. */
+export const STUDIO_FONT_THEME_ID = 'blueprint-dark';
 
-/** The expected contents of `GENERATED_CSS_PATH` for the studio theme. */
+/** The expected contents of `GENERATED_CSS_PATH`. */
 export function expectedThemeCss(): string {
   const publicDir = rendererPublicDir();
   const cssDir = dirname(GENERATED_CSS_PATH);
   const fontHref = (path: string) => relative(cssDir, join(publicDir, path)).split('\\').join('/');
-  return buildThemeCss(getTheme(STUDIO_THEME_ID), fontHref);
+  const palettes = { dark: studioPalette('dark'), light: studioPalette('light') };
+  return buildThemeCss(palettes, getTheme(STUDIO_FONT_THEME_ID), fontHref);
 }

@@ -41,7 +41,7 @@ async function run() {
   <div class="flex flex-wrap items-center gap-3" data-testid="test-voice">
     <button
       type="button"
-      class="label-mono rounded-sm border border-concept/60 px-3 py-1 text-concept hover:bg-concept/10 disabled:opacity-40"
+      class="label-mono rounded-sm border border-concept/80 px-3 py-1 text-concept hover:bg-concept/10 disabled:opacity-40"
       :disabled="busy || !installed"
       data-testid="test-voice-button"
       @click="run"
