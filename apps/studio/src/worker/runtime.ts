@@ -15,7 +15,7 @@ import {
   type LockHolder,
   type WorkerLock,
 } from '#core/services/worker-lock.ts';
-import { loadPromptTemplates, PROMPTS_DIR } from './agents/prompts/templates.ts';
+import { loadPromptTemplates, PROMPTS_DIR } from '#core/agents/prompts/templates.ts';
 import { createJobHandlers, createJobRegistry } from './jobs/registry.ts';
 import { createLlmClient, workerTransport } from './llm/index.ts';
 import type { LlmTransport } from './llm/types.ts';

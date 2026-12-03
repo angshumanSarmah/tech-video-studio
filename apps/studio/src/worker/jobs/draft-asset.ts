@@ -45,8 +45,8 @@ import {
   type AssetExample,
   type AssetFeedback,
 } from '../agents/asset/input.ts';
-import { buildPrompt } from '../agents/prompt-builder.ts';
-import type { PromptTemplates } from '../agents/prompts/templates.ts';
+import { buildPrompt } from '#core/agents/prompt-builder.ts';
+import type { PromptTemplates } from '#core/agents/prompts/templates.ts';
 import type { LlmClient } from '../llm/client.ts';
 import { browserRetryLine, withSession } from '../render/engine.ts';
 import type { RenderTools } from '../render/target.ts';

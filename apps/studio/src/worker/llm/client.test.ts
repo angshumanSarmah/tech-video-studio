@@ -12,7 +12,6 @@ import { series } from '#core/db/schema.ts';
 import { createTestDb, TEST_APP_SETTINGS, type TestDb } from '#core/db/testing.ts';
 import {
   createLlmClient,
-  invalidOutputError,
   LlmOutputInvalidError,
   MAX_REPAIR_ATTEMPTS,
   type CallJsonRequest,
@@ -20,7 +19,8 @@ import {
 import { dryRunTransport } from './dry-run.ts';
 import { createLlmTransport } from './index.ts';
 import { completion, jsonResponse, scriptedFetch } from './testing.ts';
-import type { BuiltPrompt, LlmTransport } from './types.ts';
+import type { BuiltPrompt } from '#core/agents/types.ts';
+import type { LlmTransport } from './types.ts';
 
 const KEY = 'sk-live-do-not-write-me-7f3a9c';
 /** Monday 02:00 UTC: inside DeepSeek's peak window. */
@@ -454,18 +454,5 @@ describe('callJson: dry run', () => {
       tokensOut: 5,
     });
     await expect(call(c)).rejects.toThrow(/No recorded director response left/);
-  });
-});
-
-describe('invalidOutputError', () => {
-  it('lists each code once, soft ones marked', () => {
-    expect(
-      invalidOutputError([
-        { path: '$.a', message: 'x', code: 'focus_missing' },
-        { path: '$.b', message: 'y', code: 'focus_missing' },
-        { path: '$.c', message: 'z', code: 'unknown_asset', soft: true },
-        { path: '$.d', message: 'w' },
-      ]),
-    ).toBe('Invalid output: 4 issue(s) [focus_missing, ~unknown_asset, invalid]');
   });
 });

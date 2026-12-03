@@ -33,7 +33,7 @@ import {
   type FixtureTopic,
 } from '#worker/agents/fixture-topics.ts';
 import { fixtureGeneratedSpec, recordedNotes } from '#worker/agents/generator/testing.ts';
-import { loadPromptTemplates, PROMPTS_DIR } from '#worker/agents/prompts/templates.ts';
+import { loadPromptTemplates, PROMPTS_DIR } from '#core/agents/prompts/templates.ts';
 import { DIRECT_JOB_TYPE, directJobHandler } from '#worker/jobs/direct.ts';
 import { ingestJobHandler } from '#worker/jobs/ingest.ts';
 import { createJobRegistry } from '#worker/jobs/registry.ts';

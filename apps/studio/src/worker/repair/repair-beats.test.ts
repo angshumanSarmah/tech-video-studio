@@ -28,7 +28,7 @@ import {
   recordedBoards,
   recordedScript,
 } from '../agents/generator/testing.ts';
-import { loadPromptTemplates, PROMPTS_DIR } from '../agents/prompts/templates.ts';
+import { loadPromptTemplates, PROMPTS_DIR } from '#core/agents/prompts/templates.ts';
 import { seedRunWithUploads } from '../agents/researcher/testing.ts';
 import { DIRECT_JOB_TYPE, directJobHandler } from '../jobs/direct.ts';
 import { ingestJobHandler } from '../jobs/ingest.ts';

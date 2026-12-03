@@ -33,7 +33,7 @@ import {
   type FixtureTopicId,
 } from './agents/fixture-topics.ts';
 import { fixtureGeneratedSpec } from './agents/generator/testing.ts';
-import { loadPromptTemplates, PROMPTS_DIR } from './agents/prompts/templates.ts';
+import { loadPromptTemplates, PROMPTS_DIR } from '#core/agents/prompts/templates.ts';
 import { seedRunWithUploads } from './agents/researcher/testing.ts';
 import { createJobHandlers, createJobRegistry, type JobRegistry } from './jobs/registry.ts';
 import { createLlmClient } from './llm/client.ts';

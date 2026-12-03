@@ -2,7 +2,6 @@ import { join } from 'node:path';
 import { SettingsSchema } from '@explainer-studio/shared';
 import { describe, expect, it } from 'vitest';
 import { findWorkspaceRoot } from '#core/workspace-root.ts';
-import type { BuiltPrompt } from '#worker/llm/types.ts';
 import { buildPrompt, fillTemplate, PromptBuildError, type PromptParts } from './prompt-builder.ts';
 import {
   loadPromptTemplates,
@@ -10,6 +9,7 @@ import {
   PROMPTS_DIR,
   type PromptRole,
 } from './prompts/templates.ts';
+import type { BuiltPrompt } from './types.ts';
 
 const templates = loadPromptTemplates(join(findWorkspaceRoot(import.meta.dirname), PROMPTS_DIR));
 const variables = SettingsSchema.parse({}).video;

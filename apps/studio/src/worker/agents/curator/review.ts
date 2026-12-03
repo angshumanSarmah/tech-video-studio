@@ -19,11 +19,12 @@ import {
   type ReviewPass,
 } from '@explainer-studio/shared';
 import type { z } from 'zod';
-import type { CheckAttempt, LlmClient } from '../../llm/client.ts';
-import type { OutputIssue } from '../../llm/types.ts';
-import { buildPrompt } from '../prompt-builder.ts';
-import type { PromptVariables } from '../prompt-variables.ts';
-import type { PromptTemplates } from '../prompts/templates.ts';
+import type { CheckAttempt } from '#core/agents/answer.ts';
+import type { LlmClient } from '../../llm/client.ts';
+import type { OutputIssue } from '#core/agents/types.ts';
+import { buildPrompt } from '#core/agents/prompt-builder.ts';
+import type { PromptVariables } from '#core/agents/prompt-variables.ts';
+import type { PromptTemplates } from '#core/agents/prompts/templates.ts';
 import {
   beatOfPath,
   curatorUserMessage,

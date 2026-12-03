@@ -33,8 +33,8 @@ import {
   type StoryBeat,
 } from '@explainer-studio/shared';
 import type { z } from 'zod';
-import { outputSchemaSection } from '../prompt-builder.ts';
-import { notesWithoutChunks } from '../sections.ts';
+import { outputSchemaSection } from '#core/agents/prompt-builder.ts';
+import { notesWithoutChunks } from '#core/agents/sections.ts';
 
 /**
  * The Curator's run input (the user message, P1C.8). The model reads text only, so each board

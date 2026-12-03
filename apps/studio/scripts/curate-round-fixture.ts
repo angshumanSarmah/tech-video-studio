@@ -26,7 +26,7 @@ import { advanceRun } from '#core/orchestrator/advance.ts';
 import { latestCuration } from '#core/services/curation.ts';
 import { curateRoundDir } from '#worker/agents/curator/testing.ts';
 import { fixtureResponsesDir, fixtureRunSettings } from '#worker/agents/fixture-topics.ts';
-import { loadPromptTemplates, PROMPTS_DIR } from '#worker/agents/prompts/templates.ts';
+import { loadPromptTemplates, PROMPTS_DIR } from '#core/agents/prompts/templates.ts';
 import { seedRunWithUploads } from '#worker/agents/researcher/testing.ts';
 import { createJobHandlers, createJobRegistry } from '#worker/jobs/registry.ts';
 import {

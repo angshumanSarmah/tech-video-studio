@@ -16,7 +16,7 @@ import { latestDoneStep } from '#core/db/repositories/run-steps.ts';
 import { getRun } from '#core/db/repositories/runs.ts';
 import { memoryRules } from '#core/db/schema.ts';
 import { latestDirection } from '#core/services/direction.ts';
-import { STYLE_RULES_HEADING } from '#worker/agents/sections.ts';
+import { STYLE_RULES_HEADING } from '#core/agents/sections.ts';
 import { curateRound } from '#worker/agents/curator/testing.ts';
 import { decided, expectError, Harness } from './harness.ts';
 
@@ -192,7 +192,7 @@ describe('a note becomes a rule for the next run', () => {
       '',
     ].join('\n');
     await expect(snapshot).toMatchFileSnapshot(
-      '../worker/agents/__snapshots__/scriptwriter.with-rule.prompt.txt',
+      '../core/agents/__snapshots__/scriptwriter.with-rule.prompt.txt',
     );
   });
 });

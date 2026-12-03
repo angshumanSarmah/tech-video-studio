@@ -25,7 +25,7 @@ import {
   previewSpec,
 } from '@explainer-studio/shared';
 import { z } from 'zod';
-import type { OutputIssue } from '#worker/llm/types.ts';
+import type { OutputIssue } from '../types.ts';
 
 export interface ScriptwriterCheckDeps extends ScriptCheckContext {
   /** What turns the plan into a spec (id, series, run format, series number). */

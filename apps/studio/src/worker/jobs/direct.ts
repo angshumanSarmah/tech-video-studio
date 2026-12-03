@@ -29,12 +29,12 @@ import { latestDirection } from '#core/services/direction.ts';
 import { directorReferences, referenceNamesToAvoid } from '#core/services/reference-retrieval.ts';
 import { latestResearch } from '#core/services/research-notes.ts';
 import { planCheckDeps } from '#core/checks/plan.ts';
-import { directorCheck } from '../agents/director/check.ts';
-import { directorUserMessage } from '../agents/director/input.ts';
-import { styleRulesSection, withFeedback } from '../agents/sections.ts';
-import { buildPrompt } from '../agents/prompt-builder.ts';
-import { type PromptVariables } from '../agents/prompt-variables.ts';
-import type { PromptTemplates } from '../agents/prompts/templates.ts';
+import { directorCheck } from '#core/agents/director/check.ts';
+import { directorUserMessage } from '#core/agents/director/input.ts';
+import { styleRulesSection, withFeedback } from '#core/agents/sections.ts';
+import { buildPrompt } from '#core/agents/prompt-builder.ts';
+import { type PromptVariables } from '#core/agents/prompt-variables.ts';
+import type { PromptTemplates } from '#core/agents/prompts/templates.ts';
 import type { LlmClient } from '../llm/client.ts';
 import { defineJobHandler, type JobContext, type JobHandler } from './handler.ts';
 

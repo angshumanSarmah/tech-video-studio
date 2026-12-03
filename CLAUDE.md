@@ -727,6 +727,17 @@ durationSec, cached }`, one call per beat. `words` has one entry per `narrationW
 
 ### LLM client (`src/worker/llm`) and agent prompts (`src/worker/agents`)
 
+- **Where things live** (P1C.14 E1): what builds a prompt or judges an answer is pure and lives
+  in `src/core/agents` (`#core/agents`), so the server can export a stage's prompt pack and check
+  a pasted answer: the prompt builder, variables, templates and prompt files, output schemas,
+  `sections.ts`, the normalizer, `answer.ts` (`evaluateAnswer`, `repairMessage`,
+  `formatIssues`, `blockingIssues`, `invalidOutputError`, `CheckAttempt`, `AnswerContract`),
+  `types.ts` (`BuiltPrompt`, `ChatMessage`, `OutputIssue`), and the Researcher's, Director's and
+  Scriptwriter's input builders and checks (`researcher/input.ts`, `select-chunks.ts`,
+  `load-sources.ts`, `director/input.ts`, `check.ts`, `scriptwriter/input.ts`, `check.ts`). The
+  worker keeps the client, transports and every job; the other agents (Generator, Curator,
+  Analyst, Reference, Asset, metadata) and every agent's fixtures and `testing.ts` stay in
+  `src/worker/agents`.
 - **`createLlmClient({ db, dataDir, llm, transport }).callJson({ role, prompt, schema, runId?,
 stepId?, aliases?, check?, signal?, log? })`** is the only way to call a model (rule 6). The
   model and its price come from the run's snapshot (`resolvedSettings.llm`), or from the client's
@@ -777,7 +788,7 @@ stepId?, aliases?, check?, signal?, log? })`** is the only way to call a model (
   rename declared aliases (`{ at: '$.script[*]', from: 'title', to: 'headline' }`, only when
   the target key is absent); turn a plain decimal string into a number where the schema reports
   "expected number" (never inside unions). Nothing else is changed or guessed.
-- **Prompts:** `agents/prompts/<name>.v<n>.md` are verbatim copies of the design doc's "Agent
+- **Prompts:** `core/agents/prompts/<name>.v<n>.md` are verbatim copies of the design doc's "Agent
   system prompts" section (`verbatim.test.ts` compares them; Prettier ignores them). Change the
   doc first, add the next file, bump `PROMPT_VERSIONS` and delete the file it replaces: only
   live versions are kept (a test checks it; each call's prompt file holds the full messages it
@@ -791,7 +802,7 @@ stepId?, aliases?, check?, signal?, log? })`** is the only way to call a model (
   takes values from the run's `resolvedSettings.video` (run override →
   app settings → defaults 45, 150, 90, true, 4, 2.56, `beginner`; `explanationLevel` is
   beginner | intermediate | expert and fills the preamble's audience line); an unknown, unfilled or malformed
-  placeholder throws `PromptBuildError`. `__snapshots__/<role>.prompt.txt` holds each assembled
+  placeholder throws `PromptBuildError`. `core/agents/__snapshots__/<role>.prompt.txt` holds each assembled
   prompt with the defaults: review the diff when one changes.
 
 ### Researcher (`src/worker/agents/researcher`, job in `jobs/research.ts`)

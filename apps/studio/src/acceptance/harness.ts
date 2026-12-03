@@ -33,7 +33,7 @@ import {
   type FixtureTopicId,
 } from '#worker/agents/fixture-topics.ts';
 import { withSourceOffset } from '#worker/agents/fixture-dry-run.ts';
-import { loadPromptTemplates, PROMPTS_DIR } from '#worker/agents/prompts/templates.ts';
+import { loadPromptTemplates, PROMPTS_DIR } from '#core/agents/prompts/templates.ts';
 import { approveDisputedResearch } from '#core/orchestrator/testing.ts';
 import { seedRunWithUploads } from '#worker/agents/researcher/testing.ts';
 import { createJobHandlers, createJobRegistry, type JobRegistry } from '#worker/jobs/registry.ts';

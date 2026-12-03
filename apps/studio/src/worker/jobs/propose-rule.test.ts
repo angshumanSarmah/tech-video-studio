@@ -17,7 +17,7 @@ import {
   seedProposalRun,
   type SeededRun,
 } from '../agents/analyst/testing.ts';
-import { loadPromptTemplates, PROMPTS_DIR } from '../agents/prompts/templates.ts';
+import { loadPromptTemplates, PROMPTS_DIR } from '#core/agents/prompts/templates.ts';
 import { createLlmClient } from '../llm/client.ts';
 import { dryRunTransport, loadDryRunFixtures, type DryRunResponse } from '../llm/dry-run.ts';
 import { runNextJob } from '../runner.ts';

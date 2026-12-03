@@ -47,7 +47,7 @@ import {
   fixtureResponsesDir,
   type FixtureTopic,
 } from '#worker/agents/fixture-topics.ts';
-import { loadPromptTemplates, PROMPTS_DIR } from '#worker/agents/prompts/templates.ts';
+import { loadPromptTemplates, PROMPTS_DIR } from '#core/agents/prompts/templates.ts';
 import { CURATE_JOB_TYPE, curateJobHandler } from '#worker/jobs/curate.ts';
 import { DIRECT_JOB_TYPE } from '#worker/jobs/direct.ts';
 import { GENERATE_JOB_TYPE } from '#worker/jobs/generate.ts';

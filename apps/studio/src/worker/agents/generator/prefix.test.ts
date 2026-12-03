@@ -4,9 +4,9 @@ import { SettingsSchema, validateVideoSpec } from '@explainer-studio/shared';
 import { describe, expect, it } from 'vitest';
 import { findWorkspaceRoot } from '#core/workspace-root.ts';
 import { FIXTURE_TOPIC_IDS, type FixtureTopicId } from '../fixture-topics.ts';
-import { buildPrompt } from '../prompt-builder.ts';
-import { styleRulesSection } from '../sections.ts';
-import { loadPromptTemplates, PROMPTS_DIR } from '../prompts/templates.ts';
+import { buildPrompt } from '#core/agents/prompt-builder.ts';
+import { styleRulesSection } from '#core/agents/sections.ts';
+import { loadPromptTemplates, PROMPTS_DIR } from '#core/agents/prompts/templates.ts';
 import { generatorUserMessage } from './input.ts';
 import { fixtureScriptedSpec, recordedNotes } from './testing.ts';
 

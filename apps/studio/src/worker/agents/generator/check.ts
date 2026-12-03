@@ -22,8 +22,8 @@ import {
   type SpecError,
   type StoryBeat,
 } from '@explainer-studio/shared';
-import type { CheckAttempt } from '#worker/llm/client.ts';
-import type { OutputIssue } from '#worker/llm/types.ts';
+import type { CheckAttempt } from '#core/agents/answer.ts';
+import type { OutputIssue } from '#core/agents/types.ts';
 import { boardStart, placeholderScene, spliceBoards, type GeneratorBoards } from './board.ts';
 
 /**

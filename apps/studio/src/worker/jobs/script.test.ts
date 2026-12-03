@@ -21,7 +21,7 @@ import { latestScript } from '#core/services/script.ts';
 import { findWorkspaceRoot } from '#core/workspace-root.ts';
 import { fixtureRunSettings } from '../agents/fixture-topics.ts';
 import { DIRECTOR_RESPONSES_DIR } from '../agents/director/testing.ts';
-import { loadPromptTemplates, promptId, PROMPTS_DIR } from '../agents/prompts/templates.ts';
+import { loadPromptTemplates, promptId, PROMPTS_DIR } from '#core/agents/prompts/templates.ts';
 import {
   RATE_LIMITER_RESPONSES_DIR,
   RATE_LIMITER_SOURCE_FILES,

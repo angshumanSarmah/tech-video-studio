@@ -1,7 +1,7 @@
 import { sanitizeAssetSvg, serializeHouseSvg } from '@explainer-studio/renderer/catalog';
 import type { AssetShape } from '@explainer-studio/shared';
-import type { CheckAttempt } from '#worker/llm/client.ts';
-import type { OutputIssue } from '#worker/llm/types.ts';
+import type { CheckAttempt } from '#core/agents/answer.ts';
+import type { OutputIssue } from '#core/agents/types.ts';
 
 /**
  * The Asset drafter's check (P1C.12 A4): every variant through the sanitizer in draft mode

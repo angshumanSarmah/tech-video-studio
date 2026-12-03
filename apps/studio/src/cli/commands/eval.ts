@@ -19,7 +19,7 @@ import {
 import { buildEvalReport, reportPath, shownPath } from '#core/eval/build.ts';
 import { gitState } from '#core/eval/git.ts';
 import { EvalReportFileSchema, renderReport, type EvalReportFile } from '#core/eval/report.ts';
-import { PROMPT_VERSIONS } from '#worker/agents/prompts/templates.ts';
+import { PROMPT_VERSIONS } from '#core/agents/prompts/templates.ts';
 import { preflight, type PreflightResult } from '#worker/eval/preflight.ts';
 import type { EvalCommand, RunCommand } from '../args.ts';
 import { CliError, EXIT, type CliContext, type CliIo } from '../context.ts';

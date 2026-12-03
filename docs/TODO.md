@@ -4,6 +4,16 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
 
 ## Open
 
+- [ ] **P1C.14 — External Generator and Curator stages.** Phase 1 of external stages covers
+      research, direct and script only (design doc "P1C.14 decisions", rev 243). Still to do: the
+      Generator exported one beat at a time in board order (the system part and catalogue once
+      per chat, ~35k tokens; a beat's pack only after the beat it continues is imported), each
+      beat checked with `generatorCheck` against the boards imported so far, then the generate
+      job reusing them with the post-pass and icon drift but no model retry; one board redrawn
+      externally at G3/G4 through the `repair` step; the Curator's two passes (`claims`, `story`)
+      exported and imported with `passCheck`, run as one review round with no repair loop (a
+      new `CURATE_STOPS` value). Move `generator/input.ts`, `check.ts` and `curator/input.ts`,
+      `review.ts`'s `passCheck` to `#core/agents` first, as E1 did for the other three.
 - [ ] **Eval batch — Vertical fill of boards.** Boards seem to fill only the top ~60% of the
       frame, the lower part empty except the caption (seen on b1 and b6 of the tokenizer
       fixture). Measure the vertical fill per still across the eval runs before changing layout.

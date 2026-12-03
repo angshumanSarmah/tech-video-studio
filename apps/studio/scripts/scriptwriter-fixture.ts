@@ -28,7 +28,7 @@ import { latestDirection } from '#core/services/direction.ts';
 import { researchOfStep } from '#core/services/research-notes.ts';
 import { latestScript } from '#core/services/script.ts';
 import { fixtureResponsesDir, type FixtureTopic } from '#worker/agents/fixture-topics.ts';
-import { loadPromptTemplates, PROMPTS_DIR } from '#worker/agents/prompts/templates.ts';
+import { loadPromptTemplates, PROMPTS_DIR } from '#core/agents/prompts/templates.ts';
 import { DIRECT_JOB_TYPE, directJobHandler } from '#worker/jobs/direct.ts';
 import { ingestJobHandler } from '#worker/jobs/ingest.ts';
 import { createJobRegistry, type JobRegistry } from '#worker/jobs/registry.ts';

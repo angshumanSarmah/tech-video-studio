@@ -41,7 +41,7 @@ import { saveSpecVersion } from '#core/services/spec-versions.ts';
 import { fixtureResponsesDir, type FixtureTopic } from '#worker/agents/fixture-topics.ts';
 import { beatDependents } from '#worker/agents/generator/schedule.ts';
 import { loadTimingFixture, withFixtureTiming } from '#worker/agents/generator/timing-fixture.ts';
-import { loadPromptTemplates, PROMPTS_DIR } from '#worker/agents/prompts/templates.ts';
+import { loadPromptTemplates, PROMPTS_DIR } from '#core/agents/prompts/templates.ts';
 import { DIRECT_JOB_TYPE, directJobHandler } from '#worker/jobs/direct.ts';
 import { GENERATE_JOB_TYPE, generateJobHandler } from '#worker/jobs/generate.ts';
 import { ingestJobHandler } from '#worker/jobs/ingest.ts';

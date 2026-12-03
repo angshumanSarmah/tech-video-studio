@@ -2,7 +2,7 @@ import { planOfSpec, type BeatScript } from '@explainer-studio/shared';
 import { describe, expect, it } from 'vitest';
 import { FIXTURE_WORDS_PER_SEC } from '../fixture-topics.ts';
 import { fixtureGeneratedSpec, recordedNotes, recordedScript } from '../generator/testing.ts';
-import type { ScriptwriterCheckDeps } from './check.ts';
+import type { ScriptwriterCheckDeps } from '#core/agents/scriptwriter/check.ts';
 import {
   REVISE_VISUAL_RULE,
   reviseCheck,

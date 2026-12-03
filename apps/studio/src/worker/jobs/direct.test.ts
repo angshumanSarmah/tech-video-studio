@@ -24,7 +24,7 @@ import { editReferenceRecord, requireReference } from '#core/services/references
 import { seedRecord } from '#core/services/references-testing.ts';
 import { findWorkspaceRoot } from '#core/workspace-root.ts';
 import { DIRECTOR_RESPONSES_DIR } from '../agents/director/testing.ts';
-import { loadPromptTemplates, promptId, PROMPTS_DIR } from '../agents/prompts/templates.ts';
+import { loadPromptTemplates, promptId, PROMPTS_DIR } from '#core/agents/prompts/templates.ts';
 import {
   RATE_LIMITER_RESPONSES_DIR,
   RATE_LIMITER_SOURCE_FILES,
@@ -36,7 +36,7 @@ import { dryRunTransport, recordedInOrder, type DryRunResponse } from '../llm/dr
 import { runNextJob } from '../runner.ts';
 import { DIRECT_JOB_TYPE, directJobHandler, summarize } from './direct.ts';
 import { ingestJobHandler } from './ingest.ts';
-import { STYLE_RULES_HEADING } from '../agents/sections.ts';
+import { STYLE_RULES_HEADING } from '#core/agents/sections.ts';
 import { createJobRegistry, type JobRegistry } from './registry.ts';
 import { RESEARCH_JOB_TYPE, researchJobHandler } from './research.ts';
 
@@ -175,7 +175,7 @@ describe('direct job (rate-limiter fixture, dry run)', () => {
     expect(user!.content).toContain('"label": "Reference A"');
     expect(user!.content).not.toContain('database-failover-split-brain');
     await expect(user!.content).toMatchFileSnapshot(
-      '../agents/__snapshots__/director.user.with-references.txt',
+      '../../core/agents/__snapshots__/director.user.with-references.txt',
     );
 
     expect(logs(runId).map((l) => l.message)).toEqual(

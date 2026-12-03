@@ -18,12 +18,12 @@ import { getRun } from '#core/db/repositories/runs.ts';
 import { createTestDb, type TestDb } from '#core/db/testing.ts';
 import { latestResearch } from '#core/services/research-notes.ts';
 import { findWorkspaceRoot } from '#core/workspace-root.ts';
-import { loadPromptTemplates, promptId, PROMPTS_DIR } from '../agents/prompts/templates.ts';
+import { loadPromptTemplates, promptId, PROMPTS_DIR } from '#core/agents/prompts/templates.ts';
 import {
   buildOversizedSource,
   RELEVANT_MARKER,
 } from '../agents/researcher/fixtures/oversized-source.ts';
-import { citableChunks } from '../agents/researcher/input.ts';
+import { citableChunks } from '#core/agents/researcher/input.ts';
 import {
   RATE_LIMITER_RESPONSES_DIR,
   RATE_LIMITER_SOURCE_FILES,

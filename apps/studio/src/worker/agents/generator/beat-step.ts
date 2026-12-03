@@ -29,10 +29,10 @@ import {
   startRunStep,
 } from '#core/db/repositories/run-steps.ts';
 import type { LlmClient } from '#worker/llm/client.ts';
-import type { BuiltPrompt } from '#worker/llm/types.ts';
-import { buildPrompt } from '../prompt-builder.ts';
-import type { PromptVariables } from '../prompt-variables.ts';
-import type { PromptTemplates } from '../prompts/templates.ts';
+import type { BuiltPrompt } from '#core/agents/types.ts';
+import { buildPrompt } from '#core/agents/prompt-builder.ts';
+import type { PromptVariables } from '#core/agents/prompt-variables.ts';
+import type { PromptTemplates } from '#core/agents/prompts/templates.ts';
 import { settleAssetRequests } from './asset-requests.ts';
 import { generatorAssetSwaps, generatorCheck } from './check.ts';
 import { generatorUserMessage } from './input.ts';

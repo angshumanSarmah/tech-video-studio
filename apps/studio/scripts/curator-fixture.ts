@@ -40,7 +40,7 @@ import {
 import { fixtureTopic, type FixtureTopic } from '#worker/agents/fixture-topics.ts';
 import { fixtureGeneratedSpec } from '#worker/agents/generator/testing.ts';
 import { NO_TTS } from '#worker/repair/testing.ts';
-import { loadPromptTemplates, PROMPTS_DIR } from '#worker/agents/prompts/templates.ts';
+import { loadPromptTemplates, PROMPTS_DIR } from '#core/agents/prompts/templates.ts';
 import { curateJobHandler } from '#worker/jobs/curate.ts';
 import { DIRECT_JOB_TYPE, directJobHandler } from '#worker/jobs/direct.ts';
 import { ingestJobHandler } from '#worker/jobs/ingest.ts';

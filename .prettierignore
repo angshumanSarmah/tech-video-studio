@@ -6,7 +6,7 @@ pnpm-lock.yaml
 
 # Author-maintained design doc, and the agent prompts copied verbatim from it (a test compares them)
 Tech Explainer Studio Design and Claude Code Prompts.md
-apps/studio/src/worker/agents/prompts/*.md
+apps/studio/src/core/agents/prompts/*.md
 
 # Saved source-ingestion fixtures (read as fetched pages; keep byte-for-byte)
 apps/studio/src/worker/ingest/fixtures/*.html

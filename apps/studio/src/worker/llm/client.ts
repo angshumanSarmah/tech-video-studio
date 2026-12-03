@@ -1,13 +1,21 @@
 import { randomBytes } from 'node:crypto';
 import {
   modelRoleOf,
-  toJsonPath,
   type LlmCallRole,
   type LlmSettings,
   type LogLevel,
   type NormalizerFix,
 } from '@explainer-studio/shared';
 import type { z } from 'zod';
+import {
+  evaluateAnswer,
+  formatIssues,
+  invalidOutputError,
+  repairMessage,
+  type AnswerContract,
+  type AnswerOutcome,
+} from '#core/agents/answer.ts';
+import type { BuiltPrompt, ChatMessage, OutputIssue } from '#core/agents/types.ts';
 import { llmCallPaths, writeDataJson } from '#core/data-files.ts';
 import type { Db } from '#core/db/client.ts';
 import { insertLlmCall, type LlmCallRow } from '#core/db/repositories/llm-calls.ts';
@@ -15,17 +23,10 @@ import { getRun } from '#core/db/repositories/runs.ts';
 import { videoBudget } from '#core/services/budget.ts';
 import { RunBudgetReachedError } from '#core/errors.ts';
 import { callCostUsd } from './cost.ts';
-import { normalizeJsonText, type FieldAlias } from './normalize.ts';
 import { createSemaphore } from './semaphore.ts';
 import { LlmConfigError } from './transport.ts';
 import { ZERO_USAGE } from './usage.ts';
-import type {
-  BuiltPrompt,
-  ChatMessage,
-  LlmTransport,
-  OutputIssue,
-  TransportResponse,
-} from './types.ts';
+import type { LlmTransport, TransportResponse } from './types.ts';
 
 /** Repair retries after the first answer; each sends the validation errors back. */
 export const MAX_REPAIR_ATTEMPTS = 2;
@@ -44,26 +45,15 @@ export interface LlmClientDeps {
   readonly now?: () => Date;
 }
 
-export interface CallJsonRequest<S extends z.ZodType> {
+export interface CallJsonRequest<S extends z.ZodType> extends AnswerContract<S> {
   /** Recorded on the call; its model is the run's (or client's) model for `modelRoleOf(role)`. */
   readonly role: LlmCallRole;
   readonly prompt: BuiltPrompt;
-  readonly schema: S;
   /** Null (or omitted) for calls outside a run. */
   readonly runId?: number | null;
   readonly stepId?: number | null;
-  readonly aliases?: readonly FieldAlias[];
   /** Repair turns after the first answer (default `MAX_REPAIR_ATTEMPTS`). */
   readonly maxRepairs?: number;
-  /**
-   * Checks beyond the schema (e.g. registry checks); its issues are repaired the same way. It runs
-   * on every answer that parses as JSON, also one that fails the schema (then on the parsed JSON),
-   * so one repair message lists every problem: it must accept any JSON value. `attempt.final` is
-   * true on the last attempt (no repair follows): a check may then mark what it would have had
-   * repaired `soft`, so the answer comes back and the caller handles it (the Curator drops
-   * unverified issues instead of failing the review).
-   */
-  readonly check?: (value: unknown, attempt: CheckAttempt) => readonly OutputIssue[];
   readonly signal?: AbortSignal;
   /**
    * Which recorded answers a dry run replays for this call (the Generator's beat id), so calls
@@ -73,14 +63,6 @@ export interface CallJsonRequest<S extends z.ZodType> {
   /** Where normalizer fixes and repairs are reported (a job's `ctx.log`). */
   readonly log?: (level: LogLevel, message: string) => void;
 }
-
-/** Which attempt a `check` runs on. */
-export interface CheckAttempt {
-  /** The last attempt: nothing is repaired after it. */
-  readonly final: boolean;
-}
-
-const FIRST_ATTEMPT: CheckAttempt = { final: false };
 
 export interface CallJsonResult<T> {
   readonly value: T;
@@ -107,102 +89,8 @@ export class LlmOutputInvalidError extends Error {
   }
 }
 
-type Outcome<T> =
-  | { ok: true; value: T; fixes: NormalizerFix[] }
-  | { ok: false; issues: OutputIssue[]; fixes: NormalizerFix[] };
-
 export interface LlmClient {
   callJson<S extends z.ZodType>(request: CallJsonRequest<S>): Promise<CallJsonResult<z.output<S>>>;
-}
-
-export function formatIssues(issues: readonly OutputIssue[]): string {
-  return issues
-    .map((issue) => `- ${issue.path}: ${issue.soft ? '(advisory) ' : ''}${issue.message}`)
-    .join('\n');
-}
-
-/**
- * The `llm_calls.error` of an attempt that failed validation: the count, then each issue code
- * once (soft ones marked "~"), so a failed attempt's codes can be read back without its files.
- */
-export function invalidOutputError(issues: readonly OutputIssue[]): string {
-  const codes = [...new Set(issues.map((i) => `${i.soft ? '~' : ''}${i.code ?? 'invalid'}`))];
-  return `Invalid output: ${issues.length} issue(s) [${codes.join(', ')}]`;
-}
-
-/** Issues that fail an answer: every one but the soft ones. */
-export function blockingIssues(issues: readonly OutputIssue[]): OutputIssue[] {
-  return issues.filter((issue) => !issue.soft);
-}
-
-/** The user turn that asks for a repaired answer. */
-export function repairMessage(issues: readonly OutputIssue[]): string {
-  return [
-    'Your previous answer failed validation. Fix only these problems, keep every other field',
-    'exactly as it was, and return the complete corrected JSON object. No prose, no code fences.',
-    formatIssues(issues),
-  ].join('\n');
-}
-
-/**
- * Normalize, then the schema and the extra check together, so one repair covers both. Reasoning
- * content is never read here.
- */
-export function evaluateAnswer<S extends z.ZodType>(
-  response: Pick<TransportResponse, 'content' | 'finishReason'>,
-  request: Pick<CallJsonRequest<S>, 'schema' | 'aliases' | 'check'>,
-  attempt: CheckAttempt = FIRST_ATTEMPT,
-): Outcome<z.output<S>> {
-  if (!response.content?.trim()) {
-    const reason = response.finishReason ?? 'unknown';
-    return {
-      ok: false,
-      issues: [{ path: '$', message: `No answer (finish_reason: ${reason})` }],
-      fixes: [],
-    };
-  }
-  const normalized = normalizeJsonText(response.content, {
-    aliases: request.aliases,
-    schema: request.schema,
-  });
-  if (!normalized.ok) {
-    return {
-      ok: false,
-      issues: [{ path: '$', message: normalized.error }],
-      fixes: normalized.fixes,
-    };
-  }
-  const parsed = request.schema.safeParse(normalized.value);
-  const issues = parsed.success
-    ? [...(request.check?.(parsed.data, attempt) ?? [])]
-    : [
-        ...schemaIssues(parsed.error),
-        ...checkUnvalidated(request.check, normalized.value, attempt),
-      ];
-  if (!parsed.success || blockingIssues(issues).length > 0) {
-    return { ok: false, issues, fixes: normalized.fixes };
-  }
-  return { ok: true, value: parsed.data, fixes: normalized.fixes };
-}
-
-function schemaIssues(error: z.ZodError): OutputIssue[] {
-  return error.issues.map((i) => ({ path: toJsonPath(i.path), code: i.code, message: i.message }));
-}
-
-/**
- * The extra check on JSON that failed the schema. A check that throws on an unexpected shape
- * adds nothing: the schema issues are repaired alone and the check runs on the next answer.
- */
-function checkUnvalidated(
-  check: CallJsonRequest<z.ZodType>['check'],
-  value: unknown,
-  attempt: CheckAttempt,
-): readonly OutputIssue[] {
-  try {
-    return check?.(value, attempt) ?? [];
-  } catch {
-    return [];
-  }
 }
 
 function describeFix(role: LlmCallRole, fix: NormalizerFix): string {
@@ -252,7 +140,7 @@ export function createLlmClient(deps: LlmClientDeps): LlmClient {
     request: CallJsonRequest<S>,
     messages: readonly ChatMessage[],
     attemptNo: number,
-  ): Promise<{ row: LlmCallRow; outcome: Outcome<z.output<S>>; content: string }> {
+  ): Promise<{ row: LlmCallRow; outcome: AnswerOutcome<z.output<S>>; content: string }> {
     const { role } = request;
     checkBudget(request.runId);
     const { models, prices } = modelsAndPrices(request.runId);

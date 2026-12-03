@@ -25,7 +25,7 @@ import {
   seedProposalRun,
   type FixtureNote,
 } from '#worker/agents/analyst/testing.ts';
-import { loadPromptTemplates, PROMPTS_DIR } from '#worker/agents/prompts/templates.ts';
+import { loadPromptTemplates, PROMPTS_DIR } from '#core/agents/prompts/templates.ts';
 import { proposeRuleJobHandler } from '#worker/jobs/propose-rule.ts';
 import { createJobRegistry } from '#worker/jobs/registry.ts';
 import {

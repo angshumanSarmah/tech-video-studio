@@ -42,7 +42,7 @@ import {
   type FixtureBoard,
 } from '../agents/generator/testing.ts';
 import { loadTimingFixture, withFixtureTiming } from '../agents/generator/timing-fixture.ts';
-import { loadPromptTemplates, PROMPTS_DIR } from '../agents/prompts/templates.ts';
+import { loadPromptTemplates, PROMPTS_DIR } from '#core/agents/prompts/templates.ts';
 import {
   RATE_LIMITER_RESPONSES_DIR,
   RATE_LIMITER_SOURCE_FILES,

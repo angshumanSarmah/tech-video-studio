@@ -8,7 +8,7 @@ import { createJobRegistry } from '../../jobs/registry.ts';
 import { createLlmClient } from '../../llm/client.ts';
 import { dryRunTransport, type DryRunResponse } from '../../llm/dry-run.ts';
 import { runNextJob } from '../../runner.ts';
-import { loadPromptTemplates, PROMPTS_DIR } from '../prompts/templates.ts';
+import { loadPromptTemplates, PROMPTS_DIR } from '#core/agents/prompts/templates.ts';
 
 /** Test-only helpers for the Reference analyst (P1C.11). Not imported by any entrypoint. */
 

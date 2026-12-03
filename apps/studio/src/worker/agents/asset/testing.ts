@@ -8,7 +8,7 @@ import { createLlmClient } from '#worker/llm/client.ts';
 import { dryRunTransport, type DryRunResponse } from '#worker/llm/dry-run.ts';
 import { fakeTools } from '#worker/render/testing.ts';
 import { runNextJob } from '#worker/runner.ts';
-import { loadPromptTemplates, PROMPTS_DIR } from '../prompts/templates.ts';
+import { loadPromptTemplates, PROMPTS_DIR } from '#core/agents/prompts/templates.ts';
 
 /** Test-only helpers for the Asset drafter (P1C.12 A4). Not imported by any entrypoint. */
 

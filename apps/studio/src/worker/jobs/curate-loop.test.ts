@@ -22,7 +22,7 @@ import {
   recordedNotes,
   recordedScript,
 } from '../agents/generator/testing.ts';
-import { loadPromptTemplates, PROMPTS_DIR } from '../agents/prompts/templates.ts';
+import { loadPromptTemplates, PROMPTS_DIR } from '#core/agents/prompts/templates.ts';
 import { seedRunWithUploads } from '../agents/researcher/testing.ts';
 import { createLlmClient } from '../llm/client.ts';
 import { dryRunTransport, recordedInOrder, type DryRunResponse } from '../llm/dry-run.ts';

@@ -24,7 +24,7 @@ import { prepareDatabase } from '#core/db/prepare.ts';
 import { llmCalls } from '#core/db/schema.ts';
 import { assetRow, createDraft, slugOf } from '#core/services/asset-drafts.ts';
 import { judgeVariants, shapeKey } from '#worker/agents/asset/check.ts';
-import { loadPromptTemplates, PROMPTS_DIR } from '#worker/agents/prompts/templates.ts';
+import { loadPromptTemplates, PROMPTS_DIR } from '#core/agents/prompts/templates.ts';
 import { draftAssetJobHandler, draftSheetEntry } from '#worker/jobs/draft-asset.ts';
 import { createJobRegistry } from '#worker/jobs/registry.ts';
 import { createLlmClient, createLlmTransport } from '#worker/llm/index.ts';

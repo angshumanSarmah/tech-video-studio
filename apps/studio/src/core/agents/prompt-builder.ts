@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import type { BuiltPrompt } from '#worker/llm/types.ts';
 import { ROLE_OUTPUT_SCHEMAS } from './output-schemas.ts';
 import { PROMPT_VARIABLE_NAMES, type PromptVariables } from './prompt-variables.ts';
 import type { PromptRole, PromptTemplate, PromptTemplates } from './prompts/templates.ts';
+import type { BuiltPrompt } from './types.ts';
 
 export class PromptBuildError extends Error {
   override readonly name = 'PromptBuildError';

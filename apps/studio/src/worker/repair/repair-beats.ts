@@ -51,12 +51,12 @@ import { activeStyleRules } from '#core/services/style-rules.ts';
 import type { BeatStepContext } from '../agents/generator/beat-step.ts';
 import { placeholderScene } from '../agents/generator/board.ts';
 import { beatAncestors, beatDependents } from '../agents/generator/schedule.ts';
-import { buildPrompt } from '../agents/prompt-builder.ts';
-import { type PromptVariables } from '../agents/prompt-variables.ts';
-import type { PromptTemplates } from '../agents/prompts/templates.ts';
-import { styleRulesSection } from '../agents/sections.ts';
-import type { ScriptwriterCheckDeps } from '../agents/scriptwriter/check.ts';
-import type { ScriptwriterMessage } from '../agents/scriptwriter/input.ts';
+import { buildPrompt } from '#core/agents/prompt-builder.ts';
+import { type PromptVariables } from '#core/agents/prompt-variables.ts';
+import type { PromptTemplates } from '#core/agents/prompts/templates.ts';
+import { styleRulesSection } from '#core/agents/sections.ts';
+import type { ScriptwriterCheckDeps } from '#core/agents/scriptwriter/check.ts';
+import type { ScriptwriterMessage } from '#core/agents/scriptwriter/input.ts';
 import { reviseCheck, reviseUserMessage, spliceRevision } from '../agents/scriptwriter/revise.ts';
 import {
   assetRegistries,
@@ -65,8 +65,9 @@ import {
   redrawBeat,
   redrawDependents,
 } from '../jobs/generate.ts';
-import { formatIssues, LlmOutputInvalidError, type LlmClient } from '../llm/client.ts';
-import type { OutputIssue } from '../llm/types.ts';
+import { formatIssues } from '#core/agents/answer.ts';
+import { LlmOutputInvalidError, type LlmClient } from '../llm/client.ts';
+import type { OutputIssue } from '#core/agents/types.ts';
 import { synthesizeScript, timedSpec } from '../timing/narrate.ts';
 import { timeNarration, type NarratedBeat } from '../timing/step.ts';
 import { type TtsOptions } from '../tts/options.ts';

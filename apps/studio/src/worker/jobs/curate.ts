@@ -51,7 +51,7 @@ import { getTopic } from '#core/db/repositories/topics.ts';
 import { NotFoundError } from '#core/errors.ts';
 import { recentUsage } from '#core/services/director-memory.ts';
 import { activeStyleRules } from '#core/services/style-rules.ts';
-import { styleRulesSection } from '../agents/sections.ts';
+import { styleRulesSection } from '#core/agents/sections.ts';
 import { latestDirection } from '#core/services/direction.ts';
 import { latestCuration } from '#core/services/curation.ts';
 import { researchOfStep } from '#core/services/research-notes.ts';
@@ -67,8 +67,8 @@ import {
   repairRequests,
 } from '../agents/curator/loop.ts';
 import { reviewSpec, type ReviewResult } from '../agents/curator/review.ts';
-import { type PromptVariables } from '../agents/prompt-variables.ts';
-import type { PromptTemplates } from '../agents/prompts/templates.ts';
+import { type PromptVariables } from '#core/agents/prompt-variables.ts';
+import type { PromptTemplates } from '#core/agents/prompts/templates.ts';
 import { LlmOutputInvalidError, type LlmClient } from '../llm/client.ts';
 import { repairBeats, restoreBeats } from '../repair/repair-beats.ts';
 import type { TtsProvider } from '../tts/provider.ts';

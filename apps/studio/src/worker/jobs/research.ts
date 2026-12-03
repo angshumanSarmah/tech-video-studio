@@ -21,17 +21,17 @@ import { getRun, type Run } from '#core/db/repositories/runs.ts';
 import { getSeries } from '#core/db/repositories/series.ts';
 import { getTopic } from '#core/db/repositories/topics.ts';
 import { NotFoundError } from '#core/errors.ts';
-import { buildPrompt } from '../agents/prompt-builder.ts';
-import type { PromptTemplates } from '../agents/prompts/templates.ts';
+import { buildPrompt } from '#core/agents/prompt-builder.ts';
+import type { PromptTemplates } from '#core/agents/prompts/templates.ts';
 import {
   buildResearchInput,
   citableChunks,
   describeSelection,
   researcherUserMessage,
-} from '../agents/researcher/input.ts';
-import { loadRunSources } from '../agents/researcher/load-sources.ts';
+} from '#core/agents/researcher/input.ts';
+import { loadRunSources } from '#core/agents/researcher/load-sources.ts';
 import type { LlmClient } from '../llm/client.ts';
-import { withFeedback } from '../agents/sections.ts';
+import { withFeedback } from '#core/agents/sections.ts';
 import { defineJobHandler, type JobContext, type JobHandler } from './handler.ts';
 
 export const RESEARCH_JOB_TYPE = 'research' satisfies Stage;

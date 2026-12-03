@@ -13,8 +13,8 @@ import {
   saveGeneratedMetadata,
 } from '#core/services/export-metadata.ts';
 import { LlmOutputInvalidError, type LlmClient } from '#worker/llm/client.ts';
-import { buildPrompt } from '../prompt-builder.ts';
-import type { PromptTemplates } from '../prompts/templates.ts';
+import { buildPrompt } from '#core/agents/prompt-builder.ts';
+import type { PromptTemplates } from '#core/agents/prompts/templates.ts';
 import { metadataInput } from './context.ts';
 import { metadataUserMessage } from './input.ts';
 

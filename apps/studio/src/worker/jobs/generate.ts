@@ -55,15 +55,11 @@ import {
   createWarmUp,
   visibleScenes,
 } from '../agents/generator/schedule.ts';
-import type { PromptTemplates } from '../agents/prompts/templates.ts';
-import { styleRulesSection } from '../agents/sections.ts';
-import {
-  blockingIssues,
-  formatIssues,
-  LlmOutputInvalidError,
-  type LlmClient,
-} from '../llm/client.ts';
-import type { OutputIssue } from '../llm/types.ts';
+import type { PromptTemplates } from '#core/agents/prompts/templates.ts';
+import { styleRulesSection } from '#core/agents/sections.ts';
+import { blockingIssues, formatIssues } from '#core/agents/answer.ts';
+import { LlmOutputInvalidError, type LlmClient } from '../llm/client.ts';
+import type { OutputIssue } from '#core/agents/types.ts';
 import { defineJobHandler, type JobContext, type JobHandler } from './handler.ts';
 
 export const GENERATE_JOB_TYPE = 'generate' satisfies Stage;

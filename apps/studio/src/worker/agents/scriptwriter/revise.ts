@@ -6,9 +6,12 @@ import {
   type MeasuredBeat,
   type ScriptwriterOutput,
 } from '@explainer-studio/shared';
-import type { OutputIssue } from '#worker/llm/types.ts';
-import { scriptwriterCheck, type ScriptwriterCheckDeps } from './check.ts';
-import { scriptwriterUserMessage, type ScriptwriterMessage } from './input.ts';
+import type { OutputIssue } from '#core/agents/types.ts';
+import { scriptwriterCheck, type ScriptwriterCheckDeps } from '#core/agents/scriptwriter/check.ts';
+import {
+  scriptwriterUserMessage,
+  type ScriptwriterMessage,
+} from '#core/agents/scriptwriter/input.ts';
 
 /**
  * The Scriptwriter in beat mode (P1C.8 repairs): the same system prompt as the script job (so

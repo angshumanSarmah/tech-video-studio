@@ -1,6 +1,6 @@
 import { DirectorPlanSchema, isAdvisoryPlanCode } from '@explainer-studio/shared';
 import { planIssues, type PlanCheckDeps } from '#core/checks/plan.ts';
-import type { OutputIssue } from '#worker/llm/types.ts';
+import type { OutputIssue } from '../types.ts';
 
 export type DirectorCheckDeps = PlanCheckDeps;
 

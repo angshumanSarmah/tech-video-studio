@@ -25,7 +25,7 @@ import { llmCalls } from '#core/db/schema.ts';
 import { SEED_REFERENCES_DIR } from '#core/services/reference-seed.ts';
 import { addReference, readReferenceRecord, requireReference } from '#core/services/references.ts';
 import { REFERENCE_RESPONSES_DIR } from '#worker/agents/reference/testing.ts';
-import { loadPromptTemplates, PROMPTS_DIR } from '#worker/agents/prompts/templates.ts';
+import { loadPromptTemplates, PROMPTS_DIR } from '#core/agents/prompts/templates.ts';
 import { analyzeReferenceJobHandler } from '#worker/jobs/analyze-reference.ts';
 import { createJobRegistry } from '#worker/jobs/registry.ts';
 import {

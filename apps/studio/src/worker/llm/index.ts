@@ -7,7 +7,6 @@ import type { LlmTransport } from './types.ts';
 export * from './client.ts';
 export { callCostUsd, isOffPeak } from './cost.ts';
 export * from './dry-run.ts';
-export { normalizeJsonText, normalizeValue, type FieldAlias } from './normalize.ts';
 export {
   LlmBodyCutOffError,
   LlmConfigError,

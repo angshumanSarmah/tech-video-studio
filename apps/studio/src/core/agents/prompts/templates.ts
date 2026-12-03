@@ -38,7 +38,7 @@ export const PROMPT_VERSIONS: Readonly<Record<PromptName, number>> = {
 };
 
 /** Relative to the workspace root, like other repo paths in config (works in dev and build). */
-export const PROMPTS_DIR = 'apps/studio/src/worker/agents/prompts';
+export const PROMPTS_DIR = 'apps/studio/src/core/agents/prompts';
 
 export function promptFileName(name: PromptName, version = PROMPT_VERSIONS[name]): string {
   return `${name}.v${version}.md`;

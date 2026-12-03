@@ -30,12 +30,12 @@ import { latestDirection } from '#core/services/direction.ts';
 import { runPart, type RunPart } from '#core/services/parts.ts';
 import { researchOfStep } from '#core/services/research-notes.ts';
 import { activeStyleRules } from '#core/services/style-rules.ts';
-import { buildPrompt } from '../agents/prompt-builder.ts';
-import { type PromptVariables } from '../agents/prompt-variables.ts';
-import type { PromptTemplates } from '../agents/prompts/templates.ts';
-import { scriptwriterCheck } from '../agents/scriptwriter/check.ts';
-import { scriptwriterUserMessage } from '../agents/scriptwriter/input.ts';
-import { styleRulesSection, withFeedback } from '../agents/sections.ts';
+import { buildPrompt } from '#core/agents/prompt-builder.ts';
+import { type PromptVariables } from '#core/agents/prompt-variables.ts';
+import type { PromptTemplates } from '#core/agents/prompts/templates.ts';
+import { scriptwriterCheck } from '#core/agents/scriptwriter/check.ts';
+import { scriptwriterUserMessage } from '#core/agents/scriptwriter/input.ts';
+import { styleRulesSection, withFeedback } from '#core/agents/sections.ts';
 import type { LlmClient } from '../llm/client.ts';
 import { defineJobHandler, type JobContext, type JobHandler } from './handler.ts';
 
