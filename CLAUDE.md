@@ -738,6 +738,18 @@ durationSec, cached }`, one call per beat. `words` has one entry per `narrationW
   worker keeps the client, transports and every job; the other agents (Generator, Curator,
   Analyst, Reference, Asset, metadata) and every agent's fixtures and `testing.ts` stay in
   `src/worker/agents`.
+- **Stage contracts** (P1C.14 E2; `#core/agents/stage-contract.ts`): research, direct and
+  script each have a `StageContract` (`researcher/contract.ts`, `director/contract.ts`,
+  `scriptwriter/contract.ts`): `stage`, `role`, `schema`, `aliases`, the step's `inputPath` /
+  `outputPath`, `freezeInput(deps, run, { feedback })` (the step input file's content plus a
+  `context` of what was read with it, the check's live DB reads included) and, pure on that
+  frozen input, `prompt(templates, frozen)` and `check(frozen)`; `answerContract` gives
+  `evaluateAnswer` / `callJson` the schema, aliases and check together. The three jobs are
+  `runStageJob` (`worker/jobs/stage-job.ts`): prepare (a new step, its input frozen and written)
+  → ask (`callJson`) → finish (output written, summary logged). `stage-job.test.ts`: per fixture
+  topic and stage, the contract's prompt equals the job's sent prompt, its frozen input the step
+  input file, and its answer contract judges each recorded answer as the job did (repair turns
+  included). Thawing a frozen input from its file (for a server-side check days later) is E4/E5.
 - **`createLlmClient({ db, dataDir, llm, transport }).callJson({ role, prompt, schema, runId?,
 stepId?, aliases?, check?, signal?, log? })`** is the only way to call a model (rule 6). The
   model and its price come from the run's snapshot (`resolvedSettings.llm`), or from the client's

@@ -1,6 +1,6 @@
 import { analyzeReferenceJobHandler } from './analyze-reference.ts';
 import { curateJobHandler, type CurateJobDeps } from './curate.ts';
-import { directJobHandler, type DirectJobDeps } from './direct.ts';
+import { directJobHandler } from './direct.ts';
 import { draftAssetJobHandler } from './draft-asset.ts';
 import { exportMetadataJobHandler } from './export-metadata.ts';
 import { generateJobHandler, type GenerateJobDeps } from './generate.ts';
@@ -10,8 +10,9 @@ import { noopJob } from './noop.ts';
 import { proposeRuleJobHandler, type ProposeRuleJobDeps } from './propose-rule.ts';
 import { renderJobHandlers, type RenderJobDeps } from './render.ts';
 import { repairJobHandler } from './repair.ts';
-import { researchJobHandler, type ResearchJobDeps } from './research.ts';
-import { scriptJobHandler, type ScriptJobDeps } from './script.ts';
+import { researchJobHandler } from './research.ts';
+import { scriptJobHandler } from './script.ts';
+import type { StageJobDeps } from './stage-job.ts';
 import { testVoiceJobHandler } from './test-voice.ts';
 import { ttsJobHandler, type TtsJobDeps } from './tts.ts';
 
@@ -37,9 +38,7 @@ export function createJobRegistry(handlers: readonly JobHandler[]): JobRegistry 
 export type WorkerDeps = RenderJobDeps &
   TtsJobDeps &
   IngestJobDeps &
-  ResearchJobDeps &
-  DirectJobDeps &
-  ScriptJobDeps &
+  StageJobDeps &
   GenerateJobDeps &
   CurateJobDeps &
   ProposeRuleJobDeps;
