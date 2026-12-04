@@ -1560,6 +1560,8 @@ fix message; the pipeline resumes correctly after an imported director stage.
 
 **P1C.14 decisions (from the plan).** Prompt assembly, the output schemas and the per-role checks move to core, so the server builds packs and checks pasted answers at once; the worker keeps only the model call. An external stage waits for its answer (status `awaiting_input`); its pack and input are frozen when first exported, and "rebuild pack" freezes a new one. The server checks a pasted answer with exactly the in-app checks and repair message; the stage's own job then finishes it, so everything after the call is the same code path. Every import attempt is an `llm_calls` row (model `external:<label>`, cost $0). Steps carry `created_by = external` and `source_label`, as spec versions do. **Phase 1 scope: research, direct and script only.** External Generator boards (one beat at a time, in board order) and an external Curator review (one round, no repair loop) are deferred until real use shows a need. Endpoints add `POST …/prompt-pack/rebuild` and `POST …/stages/:stage/mode`.
 
+**P1C.14 status (built).** Research, direct and script can be answered externally, end to end in the API, CLI and UI (P1D.11). The Generator and the Curator stay in-app; their external design is deferred. A pack carries the run's source text to a third-party chat, and the run page says so. External calls are recorded at $0, so a run's cost and the eval leave their real cost out. The build plan is `docs/p1c14-plan.md`.
+
 **P1C.15 Custom elements (build after the pipeline works end to end)**
 
 ```text
