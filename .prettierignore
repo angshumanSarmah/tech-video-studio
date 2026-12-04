@@ -14,6 +14,8 @@ apps/studio/src/worker/ingest/fixtures/*.md
 # Researcher fixture sources (chunked as uploaded) and the recorded answers that cite their chunks
 apps/studio/src/worker/agents/researcher/fixtures/**/*.md
 apps/studio/src/worker/agents/researcher/fixtures/**/*.json
+# A real run's saved Researcher input and answers (reliability-1 run 3), as the model sent them
+apps/studio/src/core/agents/researcher/fixtures/**/*.json
 
 # Generated (compared byte-for-byte by a test)
 apps/studio/src/web/theme.generated.css

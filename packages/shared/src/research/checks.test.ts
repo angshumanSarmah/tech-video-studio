@@ -419,6 +419,52 @@ describe('researchNotesProblems', () => {
     ]);
   });
 
+  it('names the other sent chunks that state a value its cited chunk does not', () => {
+    const base = notes().numbers;
+    const problems = researchNotesProblems(
+      notes({
+        numbers: [
+          { ...base[0]!, value: '1,200' },
+          base[1]!,
+          { ...base[2]!, sourceChunkId: C2, asOf: undefined },
+        ],
+      }),
+      CHUNKS,
+    );
+    expect(problems.map((p) => p.message)).toEqual([
+      expect.stringMatching(/^"1,200" is not in source-2#chunk-1, nor in any other chunk/),
+      expect.stringMatching(
+        /^"2\.1" is not in source-2#chunk-1, but source-1#chunk-1 states it\. If one of them says what this number means, cite it as sourceChunkId/,
+      ),
+    ]);
+  });
+
+  it('names only the chunks that write the value with its unit, nearest first', () => {
+    const chunks: CitableChunk[] = [
+      { id: 'source-3#chunk-1', text: 'Version 4 added a second log.' },
+      { id: 'source-3#chunk-2', text: 'The log is cut at about 4 MB, then reset.' },
+      { id: 'source-3#chunk-3', text: 'Readers keep 2 snapshots.' },
+      { id: 'source-3#chunk-4', text: 'Each page is 4096 bytes; 4 readers at most.' },
+      { id: 'source-1#chunk-1', text: 'A 4MB log on another system.' },
+    ];
+    const misattributed = (value: string, unit: string) =>
+      researchNotesProblems(
+        {
+          numbers: [
+            { id: 'num-1', value, unit, context: 'Log size', sourceChunkId: 'source-3#chunk-3' },
+          ],
+        },
+        chunks,
+      )[0]?.message;
+    expect(misattributed('4', 'MB')).toContain('but source-3#chunk-2, source-1#chunk-1 state it.');
+    expect(misattributed('4MB', '')).toContain('but source-3#chunk-2, source-1#chunk-1 state it.');
+    expect(misattributed('4', 'readers')).toContain('but source-3#chunk-4 states it.');
+    // No chunk writes it with its unit: every chunk that states it, nearest first, at most 3.
+    expect(misattributed('4', 'versions')).toContain(
+      'but source-3#chunk-2, source-3#chunk-4, source-3#chunk-1 state it.',
+    );
+  });
+
   it('flags citations of chunks that were not in the input', () => {
     const problems = researchNotesProblems(
       notes({

@@ -349,7 +349,8 @@ writes a `job_status` event in the same transaction (`#core/services/jobs.ts`).
   it cites a chunk a research number comes from, `disputedNumbers`; `all`; `none`; run override
   over app setting), the others advisory `warnings` printed at the top of G1, first among them
   `angle_not_covered` (a `not_covered` open question the Researcher marked `serves`: the sources
-  do not cover what the angle needs; never blocking); more than `MANY_SOURCES` (5) sources read only
+  do not cover what the angle needs; never blocking), then `number_dropped` (the step's
+  fallbacks, see "Researcher"); more than `MANY_SOURCES` (5) sources read only
   warns; a thin fetched page (not pasted text or an upload) warns `source_thin`, one per source: `sourceQuality`, shared
   `research/source-quality.ts`, on its pinned text drops link-only lines, link labels and site
   boilerplate (subscribe, upgrade, share, "you might like"), and under `THIN_SOURCE_CHARS`
@@ -914,7 +915,10 @@ stepId?, aliases?, check?, signal?, log? })`** is the only way to call a model (
 - **Checks** (`researchNotesProblems(notes, chunks)`, pure, shared so gate edits and imports
   run them too; takes any JSON value, so the LLM client runs it before the schema passes):
   `unknown_chunk` (a citation not among the chunks sent), `number_not_in_source`
-  (a number's value not in its chunk: digit tokens compared, words matched as text),
+  (a number's value not in its chunk: digit tokens compared, words matched as text; the message
+  names up to `MAX_CHUNK_HINTS` (3) other sent chunks that state it, only those writing it with
+  its unit ("4MB", "4 MB") when any do, the cited source's nearest first: reliability-1 run 3
+  kept a wrong citation through both repairs when told only "cite the chunk that states it"),
   `unsourced_number` (a quantity in any text that none of the item's own cited chunks states;
   a number's `asOf` and an incident's `date` may come from any chunk of the cited source;
   analogies and open questions that cite nothing also carry no number written as a word,
@@ -925,6 +929,19 @@ stepId?, aliases?, check?, signal?, log? })`** is the only way to call a model (
   (`IPv4`, `L7`, `p99`, `SHA-256`, `HTTP/2`, `UTF-8`, `O(1)`), and so is a status code (100-599)
   after "HTTP", "status" or "error" (`HTTP 429`); digits followed by letters stay quantities
   (`50ms`, `10k`, `5xx`). Glossary entries are checked like any cited item.
+- **Unverifiable numbers on the last attempt** (a fallback): the contract's check marks
+  `number_not_in_source` soft on the last attempt and checks the rest on the notes without those
+  numbers (`dropUnverifiedNumbers`, shared `research/drop-numbers.ts`), and its `settle`
+  (`settleResearchNotes`) saves them so: each number dropped with its id from any `numberIds`, a
+  `number_dropped` fallback. Imports are judged as a first attempt, so they never drop. Test:
+  `researcher/contract.test.ts` on run 3's saved input and three answers.
+- **Fallbacks** (shared `domain/fallbacks.ts`, `#core/services/fallbacks.ts`): a step finished by
+  code doing less than asked instead of failing the run. `StageContract.settle` returns them;
+  `runStageJob`'s `finish` writes `<stage>/fallbacks-<step>.json` (`stageFallbacksPath`, only
+  when there are some) and a `warn` log line each. Gate 1 shows the research step's as advisory
+  warnings (`number_dropped`, path `$.numbers`); the thin-research rule reads the saved notes,
+  so a drop can still block. The eval report counts them by `<stage>:<code>` (`RunFacts.fallbacks`,
+  `repairs.fallbacks`, totals `fallbacks`, a line under Repairs and a compare row).
 - **Source token budget** (`settings.research.sourceTokenBudget`, default 60,000 estimated
   tokens at 4 characters each; `select-chunks.ts`, pure): above it, each source gets a max-min
   fair share, keeps its first `KEEP_FIRST_CHUNKS` (2) chunks even past its share (so the budget

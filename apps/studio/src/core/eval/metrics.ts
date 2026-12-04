@@ -87,6 +87,8 @@ export interface VideoMetrics {
     readonly boardsRedrawn: number;
     readonly beatsRestored: number;
     readonly regenerates: number;
+    /** Fallbacks the run's steps took instead of failing it, by `<stage>:<code>`. */
+    readonly fallbacks: Counts;
   };
   readonly findings: {
     readonly code: SeverityCounts;
@@ -303,6 +305,10 @@ function repairsOf(runs: readonly RunFacts[]): VideoMetrics['repairs'] {
     boardsRedrawn: repairBeats.filter((b) => b.board === 'redrawn').length,
     beatsRestored: rounds.reduce((s, r) => s + r.restored.length, 0),
     regenerates: runs.flatMap((r) => r.gates).filter((g) => g.action === 'regenerate').length,
+    fallbacks: countBy(
+      runs.flatMap((r) => r.fallbacks),
+      (f) => `${f.stage}:${f.code}`,
+    ),
   };
 }
 
@@ -467,6 +473,8 @@ export const EvalTotalsSchema = z.object({
   llmRetries: z.record(z.string(), z.number()),
   llmGaveUp: z.record(z.string(), z.number()),
   curateRounds: z.number(),
+  /** Fallbacks by `<stage>:<code>` (absent in reports from before them). */
+  fallbacks: z.record(z.string(), z.number()).default({}),
   findingsBlocking: z.record(z.string(), z.number()),
   findingsAdvisory: z.record(z.string(), z.number()),
   u8: z.object({
@@ -506,6 +514,7 @@ export function batchTotals(videos: readonly VideoMetrics[]): EvalTotals {
     llmRetries: mergeSums(videos.map((v) => v.repairs.llmRetries)),
     llmGaveUp: mergeSums(videos.map((v) => v.repairs.llmGaveUp)),
     curateRounds: sum(videos.map((v) => v.repairs.curateRounds)),
+    fallbacks: mergeSums(videos.map((v) => v.repairs.fallbacks)),
     findingsBlocking: mergeSums(findings.map(([code, c]) => ({ [code]: c.blocking }))),
     findingsAdvisory: mergeSums(findings.map(([code, c]) => ({ [code]: c.advisory }))),
     u8: {

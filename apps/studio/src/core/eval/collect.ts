@@ -29,6 +29,7 @@ import { stageSteps } from '#core/db/repositories/run-steps.ts';
 import { getRunSummary, listPartSummaries, type RunSummary } from '#core/db/repositories/runs.ts';
 import { getLatestSpecVersion } from '#core/db/repositories/spec-versions.ts';
 import { llmCalls } from '#core/db/schema.ts';
+import { runFallbacks } from '#core/services/fallbacks.ts';
 import { readGate } from '#core/services/gates.ts';
 import type {
   CallFact,
@@ -106,6 +107,7 @@ function runFacts(db: Db, dataDir: string, run: RunSummary, registries: Registri
     curate: stepOutputs(db, dataDir, run.id, 'curate', CuratorReportSchema),
     generate: stepOutputs(db, dataDir, run.id, 'generate', GenerateOutputSchema),
     repairs: stepOutputs(db, dataDir, run.id, 'repair', RepairOutputSchema),
+    fallbacks: fallbacksOf(db, dataDir, run.id),
     gateWarningCodes: gateWarningCodes(db, dataDir, run.id),
     waiting: waitingGate(db, dataDir, run),
     targetSec: spec?.kind === 'spec' ? (spec.spec.meta.targetLengthSec ?? null) : null,
@@ -175,6 +177,15 @@ function stepOutputs<S extends z.ZodType>(
       const parsed = schema.safeParse(readJsonOrUndefined(dataDir, s.outputPath!));
       return parsed.success ? [parsed.data] : [];
     });
+}
+
+/** The run's fallbacks by stage; none when a file cannot be read (the report never stops). */
+function fallbacksOf(db: Db, dataDir: string, runId: number): RunFacts['fallbacks'] {
+  try {
+    return runFallbacks(db, dataDir, runId).map((f) => ({ stage: f.stage, code: f.fallback.code }));
+  } catch {
+    return [];
+  }
 }
 
 /** The advisory codes the beat sheet and scenes gates show (variety, topic history). */

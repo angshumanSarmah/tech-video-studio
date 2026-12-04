@@ -78,10 +78,7 @@ export function researchNotesProblems(
   notes: unknown,
   chunks: Iterable<CitableChunk>,
 ): ResearchIssue[] {
-  const index = new Map<string, ChunkIndex>();
-  for (const chunk of chunks) {
-    index.set(chunk.id, { folded: foldText(chunk.text), numbers: numberSet(chunk.text) });
-  }
+  const index = chunkIndex(chunks);
   const root = asObject(notes);
   if (!root) return [];
   const numbers = asList(root.numbers);
@@ -90,12 +87,20 @@ export function researchNotesProblems(
     ...analogyWordIssues(asList(root.analogies)),
     ...openQuestionWordIssues(asList(root.openQuestions)),
     ...plainSummaryIssues(asString(root.plainSummary), numbers),
-    ...numbers.flatMap((n, i) => numberValueIssues(n, ['numbers', i, 'value'], index)),
+    ...numberValueIssues(numbers, index),
     ...numbers.flatMap((n, i) => numericValueIssues(n, ['numbers', i, 'value'])),
     ...duplicateIds(asList(root.facts), 'facts'),
     ...duplicateIds(numbers, 'numbers'),
     ...openQuestionNumberIdIssues(asList(root.openQuestions), numbers),
   ];
+}
+
+function chunkIndex(chunks: Iterable<CitableChunk>): Map<string, ChunkIndex> {
+  const index = new Map<string, ChunkIndex>();
+  for (const chunk of chunks) {
+    index.set(chunk.id, { folded: foldText(chunk.text), numbers: numberSet(chunk.text) });
+  }
+  return index;
 }
 
 /**
@@ -346,27 +351,112 @@ function plainSummaryIssues(
   );
 }
 
+/** `number_not_in_source`, one per number whose cited chunk does not state its value. */
 function numberValueIssues(
-  number: unknown,
-  path: Path,
+  numbers: readonly unknown[],
   index: ReadonlyMap<string, ChunkIndex>,
 ): ResearchIssue[] {
-  const value = asString(asObject(number)?.value);
-  const chunkId = asString(asObject(number)?.sourceChunkId);
-  const chunk = chunkId === null ? undefined : index.get(chunkId);
-  if (value === null || !chunk) return []; // a schema error, or reported as unknown_chunk
+  return unverifiedIn(numbers, index).map((n) =>
+    issue(['numbers', n.index, 'value'], 'number_not_in_source', notInSourceMessage(n)),
+  );
+}
+
+/** A `numbers[]` entry whose value its cited chunk does not state (`number_not_in_source`). */
+export interface UnverifiedNumber {
+  /** Its place in `numbers`. */
+  readonly index: number;
+  readonly id: string | null;
+  readonly value: string;
+  readonly sourceChunkId: string;
+  /** Other sent chunks that state the value: the cited chunk's source first, nearest first. */
+  readonly statedIn: readonly string[];
+}
+
+/** The numbers `number_not_in_source` reports, in order. Any JSON value. */
+export function unverifiedNumbers(
+  notes: unknown,
+  chunks: Iterable<CitableChunk>,
+): UnverifiedNumber[] {
+  return unverifiedIn(asList(asObject(notes)?.numbers), chunkIndex(chunks));
+}
+
+function unverifiedIn(
+  numbers: readonly unknown[],
+  index: ReadonlyMap<string, ChunkIndex>,
+): UnverifiedNumber[] {
+  return numbers.flatMap((entry, i) => {
+    const number = asObject(entry);
+    const value = asString(number?.value);
+    const chunkId = asString(number?.sourceChunkId);
+    const chunk = chunkId === null ? undefined : index.get(chunkId);
+    // A schema error, an unknown chunk (`unknown_chunk`), or a value the chunk states.
+    if (value === null || chunkId === null || !chunk || statesValue(chunk, value)) return [];
+    const unit = asString(number?.unit) ?? '';
+    const statedIn = chunksStating(value, unit, chunkId, index);
+    return [{ index: i, id: asString(number?.id), value, sourceChunkId: chunkId, statedIn }];
+  });
+}
+
+/** Whether a chunk states a number's value: its digit tokens, or a worded value as text. */
+function statesValue(chunk: ChunkIndex, value: string): boolean {
   const tokens = quantityTokens(value);
-  const stated =
-    tokens.length > 0
-      ? tokens.every((token) => chunk.numbers.has(normalizeNumber(token)))
-      : chunk.folded.includes(foldText(value));
-  if (stated) return [];
+  return tokens.length > 0
+    ? tokens.every((token) => chunk.numbers.has(normalizeNumber(token)))
+    : chunk.folded.includes(foldText(value));
+}
+
+/** At most this many other chunks are named in a `number_not_in_source` message. */
+export const MAX_CHUNK_HINTS = 3;
+
+/**
+ * Names the sent chunks that do state the value (reliability-1 run 3: "4MB" cited from the chunk
+ * after the one that states it, three attempts in a row): told only "cite the chunk that states
+ * it", the model kept the citation and rewrote the value.
+ */
+function notInSourceMessage({ value, sourceChunkId, statedIn }: UnverifiedNumber): string {
+  if (statedIn.length === 0) {
+    return `"${value}" is not in ${sourceChunkId}, nor in any other chunk you were given. Write the value exactly as the chunk does, or remove the number.`;
+  }
+  const named = statedIn.slice(0, MAX_CHUNK_HINTS).join(', ');
+  const verb = statedIn.length === 1 ? 'states' : 'state';
+  return `"${value}" is not in ${sourceChunkId}, but ${named} ${verb} it. If one of them says what this number means, cite it as sourceChunkId and keep the value as it writes it; else remove the number.`;
+}
+
+/**
+ * The other sent chunks that state the value. When some write it with its unit ("4MB", "4 MB"),
+ * only those: a bare "4" is in many chunks. Those of the cited chunk's source first, nearest
+ * first, then the rest in input order.
+ */
+function chunksStating(
+  value: string,
+  unit: string,
+  chunkId: string,
+  index: ReadonlyMap<string, ChunkIndex>,
+): string[] {
+  const cited = parseSourceChunkId(chunkId);
+  const distance = (id: string) => {
+    const other = parseSourceChunkId(id);
+    if (!cited || other?.sourceId !== cited.sourceId) return Number.POSITIVE_INFINITY;
+    return Math.abs(other.n - cited.n);
+  };
+  const stating = [...index].filter(([id, chunk]) => id !== chunkId && statesValue(chunk, value));
+  const phrases = valuePhrases(value, unit);
+  const withUnit = stating.filter(([, chunk]) => phrases.some((p) => chunk.folded.includes(p)));
+  return (withUnit.length > 0 ? withUnit : stating)
+    .map(([id], order) => ({ id, order, distance: distance(id) }))
+    .sort((a, b) => a.distance - b.distance || a.order - b.order)
+    .map((c) => c.id);
+}
+
+/** The value as a chunk would write it with its unit, folded; none when that adds nothing. */
+function valuePhrases(value: string, unit: string): string[] {
+  const v = foldText(value);
+  const u = foldText(unit);
+  if (u !== '') return [`${v}${u}`, `${v} ${u}`];
+  // A unit written into the value ("4MB"): with or without the space.
+  if (!/\p{L}/u.test(v) || !/\d/.test(v)) return [];
   return [
-    issue(
-      path,
-      'number_not_in_source',
-      `"${value}" is not in ${chunkId}. Write the value exactly as that chunk does, or cite the chunk that states it.`,
-    ),
+    ...new Set([v, v.replace(/(\d)\s*(\p{L})/u, '$1 $2'), v.replace(/(\d)\s+(\p{L})/u, '$1$2')]),
   ];
 }
 

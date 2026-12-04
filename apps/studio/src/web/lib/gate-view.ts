@@ -165,7 +165,13 @@ export function issueAnchorId(path: string): string | null {
 }
 
 /** Warning codes in the order the research gate shows them; others follow in their order. */
-const WARNING_ORDER = ['angle_not_covered', 'sources_disagree', 'source_thin', 'sources_many'];
+const WARNING_ORDER = [
+  'angle_not_covered',
+  'sources_disagree',
+  'number_dropped',
+  'source_thin',
+  'sources_many',
+];
 
 export function orderedWarnings(warnings: readonly GateIssue[]): GateIssue[] {
   const rank = (code: string) => {

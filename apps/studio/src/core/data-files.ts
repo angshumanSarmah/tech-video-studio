@@ -87,6 +87,14 @@ export function stageContextPath(runId: number, stage: string, stepId: number): 
   return posix.join(runDir(runId), stage, `context-${stepId}.json`);
 }
 
+/**
+ * The fallbacks an agent step finished with (`StepFallbacksFileSchema`; reliability-1): written
+ * only when there are some, read by the gate that reviews the step and by the eval report.
+ */
+export function stageFallbacksPath(runId: number, stage: string, stepId: number): string {
+  return posix.join(runDir(runId), stage, `fallbacks-${stepId}.json`);
+}
+
 /** An external stage's prompt pack (P1C.14): the text pasted into an external chat model. */
 export function stagePackPath(runId: number, stage: string, stepId: number): string {
   return posix.join(runDir(runId), stage, `pack-${stepId}.txt`);

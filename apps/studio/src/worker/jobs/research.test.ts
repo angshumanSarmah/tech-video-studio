@@ -6,6 +6,8 @@ import {
   researchNotesProblems,
   SettingsSchema,
   SourceChunksFileSchema,
+  unverifiedNumbers,
+  type CitableChunk,
   type ResearchSettings,
 } from '@explainer-studio/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -24,6 +26,9 @@ import {
   RELEVANT_MARKER,
 } from '../agents/researcher/fixtures/oversized-source.ts';
 import { citableChunks } from '#core/agents/researcher/input.ts';
+import { loadRunSources } from '#core/agents/researcher/load-sources.ts';
+import { readStepFallbacks } from '#core/services/fallbacks.ts';
+import { researchReview } from '#core/services/gate-checks.ts';
 import {
   RATE_LIMITER_RESPONSES_DIR,
   RATE_LIMITER_SOURCE_FILES,
@@ -112,6 +117,27 @@ function withUnsourcedNumber(): string {
   return JSON.stringify(notes);
 }
 
+/**
+ * The recorded notes with their first number cited from a chunk of another source that does not
+ * state it, as reliability-1 run 3's Researcher did on every attempt.
+ */
+function withMisattributedNumber(chunks: readonly CitableChunk[]): {
+  content: string;
+  numberId: string;
+} {
+  const notes = JSON.parse(recordedContent) as {
+    numbers: { id: string; sourceChunkId: string }[];
+  };
+  const number = notes.numbers[0]!;
+  const source = number.sourceChunkId.split('#')[0]!;
+  const misattributed = (id: string) =>
+    unverifiedNumbers({ numbers: [{ ...number, sourceChunkId: id }] }, chunks).length > 0;
+  number.sourceChunkId = chunks
+    .map((c) => c.id)
+    .find((id) => !id.startsWith(`${source}#`) && misattributed(id))!;
+  return { content: JSON.stringify(notes), numberId: number.id };
+}
+
 describe('research job (rate-limiter fixture, dry run)', () => {
   it('writes schema-valid notes with no unsourced numbers, as the run’s gate 1 input', async () => {
     const { runId, job } = await research(registry(recorded));
@@ -193,6 +219,57 @@ describe('research job (rate-limiter fixture, dry run)', () => {
     const step = getRunStep(t.db, listRunLlmCalls(t.db, runId)[0]!.stepId!)!;
     expect(step).toMatchObject({ status: 'failed' });
     expect(step.inputPath).not.toBeNull();
+  });
+
+  it('drops a number its chunk never states on the last attempt, a fallback shown at gate 1', async () => {
+    const files = RATE_LIMITER_SOURCE_FILES;
+    const { runId } = seedRunWithUploads(t.db, t.dataDir, RATE_LIMITER_TOPIC, files, {
+      app: settings,
+    });
+    // Ingest first: the misattributed citation is picked from the chunks the Researcher is sent.
+    await runNext(registry([]));
+    const run = getRun(t.db, runId)!;
+    const chunks = loadRunSources(t.db, t.dataDir, runId, run.topicId).flatMap((s) => s.chunks);
+    const { content, numberId } = withMisattributedNumber(chunks);
+    const bad = { content };
+    const queued = enqueueJob(t.db, { type: RESEARCH_JOB_TYPE, runId });
+    await runNext(registry([bad, bad, bad]));
+    const job = getJob(t.db, queued.id)!;
+    expect(job.status).toBe('done');
+
+    const calls = listRunLlmCalls(t.db, runId);
+    expect(calls.map((c) => c.error)).toEqual([
+      expect.stringContaining('[number_not_in_source]'),
+      expect.stringContaining('[number_not_in_source]'),
+      null,
+    ]);
+    const repair = readDataJson(t.dataDir, calls[1]!.promptPath) as {
+      messages: { content: string }[];
+    };
+    expect(repair.messages.at(-1)!.content).toMatch(/is not in source-\d+#chunk-\d+, but /);
+
+    const result = latestResearch(t.db, t.dataDir, runId)!;
+    expect(result.notes.numbers.map((n) => n.id)).not.toContain(numberId);
+    expect(result.notes.numbers).toHaveLength(
+      (JSON.parse(recordedContent) as { numbers: unknown[] }).numbers.length - 1,
+    );
+    const fallbacks = readStepFallbacks(t.dataDir, result.step);
+    expect(fallbacks).toEqual([
+      {
+        code: 'number_dropped',
+        path: '$.numbers',
+        message: expect.stringContaining(`${numberId} (`) as string,
+      },
+    ]);
+    expect(logs(runId).map((l) => [l.level, l.message])).toContainEqual([
+      'warn',
+      `Fallback (number_dropped): ${fallbacks[0]!.message}`,
+    ]);
+
+    const review = researchReview(t.db, t.dataDir, getRun(t.db, runId)!)!;
+    expect(review.warnings).toContainEqual({ ...fallbacks[0]! });
+    expect(review.blocking.map((i) => i.code)).not.toContain('number_dropped');
+    expect(review.checks).toEqual([]);
   });
 
   it('marks an interrupted earlier attempt failed and starts a new step', async () => {

@@ -30,6 +30,7 @@ import {
 } from '../agents/director/contract.ts';
 import { readSavedContext } from '../agents/stage-contract.ts';
 import { latestDirection, type RunDirection } from './direction.ts';
+import { readStepFallbacks } from './fallbacks.ts';
 import { latestResearch, researchOfStep, type RunResearch } from './research-notes.ts';
 
 /**
@@ -47,7 +48,10 @@ export interface ResearchReview {
   readonly sources: ResearchSourceStat[];
   /** The notes' check findings (citations, numbers), then thin research and disagreements. */
   readonly blocking: SpecError[];
-  /** Never blocking: disagreements the run's rule leaves advisory, then many sources. */
+  /**
+   * Never blocking: disagreements the run's rule leaves advisory, many and thin sources, then the
+   * step's fallbacks (a number dropped on the Researcher's last attempt).
+   */
   readonly warnings: SpecError[];
   /** The notes' check findings alone (the gate's `checks`). */
   readonly checks: SpecError[];
@@ -68,8 +72,17 @@ export function researchReview(
     sources,
     checks,
     blocking: [...checks, ...findings.blocking],
-    warnings: findings.warnings,
+    warnings: [...findings.warnings, ...fallbackWarnings(dataDir, research.step)],
   };
+}
+
+/** What the step's agent left undone by code (`number_dropped`): advisory, never blocking. */
+function fallbackWarnings(dataDir: string, step: RunResearch['step']): SpecError[] {
+  return readStepFallbacks(dataDir, step).map(({ path, code, message }) => ({
+    path,
+    code,
+    message,
+  }));
 }
 
 /**

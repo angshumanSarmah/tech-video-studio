@@ -76,6 +76,7 @@ export const RESEARCH_GATE_CODES = [
   'sources_many',
   'source_thin',
   'angle_not_covered',
+  'number_dropped',
 ] as const;
 
 export interface ResearchGateFindings {

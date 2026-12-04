@@ -19,6 +19,7 @@ const base: RunFacts = {
   curate: [],
   generate: [],
   repairs: [],
+  fallbacks: [],
   gateWarningCodes: [],
   waiting: null,
   targetSec: 60,
@@ -92,6 +93,24 @@ describe('renderReport', () => {
     const compared = renderReport(report, previous);
     expect(compared).toContain('## Compared with reliability-test');
     expect(compared).toContain('| Finished alone | 0 | 1 | +1 |');
+    expect(compared).toContain('| Fallbacks | 0 | 0 |');
+  });
+
+  it('lists the fallbacks with the videos that took them', () => {
+    expect(md).toContain('Fallbacks (a step finished by code instead of failing the run): none.');
+    const dropped = { stage: 'research', code: 'number_dropped' };
+    const withDrop = renderReport(reportOf([[base], [{ ...base, id: 9, fallbacks: [dropped] }]]));
+    expect(withDrop).toContain(
+      'Fallbacks (a step finished by code instead of failing the run): research:number_dropped 1 (#2).',
+    );
+  });
+
+  it('reads an earlier report from before fallbacks', () => {
+    const json = JSON.parse(JSON.stringify(reportOf([[failed]]))) as {
+      totals: Record<string, unknown>;
+    };
+    delete json.totals.fallbacks;
+    expect(EvalReportFileSchema.parse(json).totals.fallbacks).toEqual({});
   });
 });
 

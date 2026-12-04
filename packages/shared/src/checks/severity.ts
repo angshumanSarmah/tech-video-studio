@@ -84,6 +84,8 @@ export const ADVISORY_CHECK_CODES = [
   'sources_many',
   'source_thin',
   'angle_not_covered',
+  // A research number dropped on the Researcher's last attempt (a fallback).
+  'number_dropped',
   // Plan and script judgement calls.
   'hook_repeated',
   'narration_describes_visuals',

@@ -184,7 +184,23 @@ function repairsSection(r: EvalReport): string {
       ],
       loopRows,
     ),
+    '',
+    fallbacksLine(r),
   ].join('\n');
+}
+
+/** Fallbacks: steps finished by code doing less than asked, instead of failing the run. */
+function fallbacksLine(r: EvalReport): string {
+  const entries = Object.entries(r.totals.fallbacks).sort(([a], [b]) => (a < b ? -1 : 1));
+  if (entries.length === 0)
+    return 'Fallbacks (a step finished by code instead of failing the run): none.';
+  const videos = (key: string) =>
+    r.videos
+      .filter((v) => (v.repairs.fallbacks[key] ?? 0) > 0)
+      .map((v) => `#${v.index}`)
+      .join(' ');
+  const listed = entries.map(([key, n]) => `${key} ${n} (${videos(key)})`).join(', ');
+  return `Fallbacks (a step finished by code instead of failing the run): ${listed}.`;
 }
 
 /** The Curator loop's columns, or n/a with why when the video never reached a curate report. */
@@ -373,6 +389,7 @@ function compareSection(prev: EvalReportFile, r: EvalReport): string {
         row('Stops needing a person', a.humanStops, b.humanStops),
         row('LLM cost', a.costUsd, b.costUsd, usd),
         row('Curator rounds', a.curateRounds, b.curateRounds),
+        row('Fallbacks', total(a.fallbacks), total(b.fallbacks)),
         row('visual_contradicts', a.u8.visualContradicts, b.u8.visualContradicts),
         row('Labels over cards', a.u8.labelOverlaps, b.u8.labelOverlaps),
         row('Stand-in boards', a.u8.standInBoards, b.u8.standInBoards),
@@ -386,6 +403,9 @@ function compareSection(prev: EvalReportFile, r: EvalReport): string {
     ),
   ].join('\n');
 }
+
+const total = (counts: Readonly<Record<string, number>>) =>
+  Object.values(counts).reduce((s, n) => s + n, 0);
 
 function methodSection(): string {
   return [

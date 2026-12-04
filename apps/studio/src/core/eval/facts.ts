@@ -73,6 +73,8 @@ export interface RunFacts {
   readonly curate: readonly CuratorReport[];
   readonly generate: readonly GenerateOutput[];
   readonly repairs: readonly RepairOutput[];
+  /** Each fallback a finished step of the run took (`number_dropped`), by stage. */
+  readonly fallbacks: readonly { readonly stage: string; readonly code: string }[];
   /** Advisory warning codes the beat sheet and scenes gates show (e.g. `hook_repeated`). */
   readonly gateWarningCodes: readonly string[];
   /** The gate the run waits at, with what blocks it. */

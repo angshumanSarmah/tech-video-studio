@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import type { ExternalStage, LlmCallRole } from '@explainer-studio/shared';
+import type { ExternalStage, LlmCallRole, StepFallback } from '@explainer-studio/shared';
 import type { z } from 'zod';
 import { readDataJson, resolveDataPath, stageContextPath, writeDataJson } from '../data-files.ts';
 import type { Executor } from '../db/client.ts';
@@ -61,6 +61,18 @@ export interface StageContract<I, P, K, S extends z.ZodType> {
   prompt(prompts: PromptTemplates, frozen: FrozenStage<I, P, K>): BuiltPrompt;
   /** The answer's check, from the step's saved input and context. */
   check(saved: SavedStage<I, K>): NonNullable<AnswerContract<S>['check']>;
+  /**
+   * What code does to an answer that passed before it is saved, when the check let something
+   * through soft on the last attempt (the Researcher drops an unverifiable number): the output to
+   * save and each fallback taken. Pure; an answer with nothing to settle comes back as it was.
+   */
+  settle?(output: z.output<S>, saved: SavedStage<I, K>): Settled<z.output<S>>;
+}
+
+/** A settled answer and the fallbacks it took (`StageContract.settle`). */
+export interface Settled<O> {
+  readonly output: O;
+  readonly fallbacks: readonly StepFallback[];
 }
 
 /** Any of the stage contracts, for code that handles a stage by its id. */

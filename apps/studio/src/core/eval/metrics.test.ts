@@ -22,6 +22,7 @@ function run(over: Partial<RunFacts> = {}): RunFacts {
     curate: [],
     generate: [],
     repairs: [],
+    fallbacks: [],
     gateWarningCodes: [],
     waiting: null,
     targetSec: 60,
@@ -387,5 +388,14 @@ describe('batchTotals', () => {
       inRange: 1,
     });
     expect(totals.costUsd).toBeCloseTo(0.1);
+  });
+
+  it('counts fallbacks by stage and code, per video and in all', () => {
+    const dropped = { stage: 'research', code: 'number_dropped' };
+    const one = videoMetrics(video([run({ fallbacks: [dropped, dropped] })]));
+    const none = videoMetrics(video([run({ id: 2 })], { index: 2 }));
+    expect(one.repairs.fallbacks).toEqual({ 'research:number_dropped': 2 });
+    expect(none.repairs.fallbacks).toEqual({});
+    expect(batchTotals([one, none]).fallbacks).toEqual({ 'research:number_dropped': 2 });
   });
 });

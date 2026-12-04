@@ -17,6 +17,7 @@ import {
 } from '#core/db/repositories/run-steps.ts';
 import { getRun, type Run } from '#core/db/repositories/runs.ts';
 import { NotFoundError } from '#core/errors.ts';
+import { writeStepFallbacks } from '#core/services/fallbacks.ts';
 import type { PromptTemplates } from '#core/agents/prompts/templates.ts';
 import {
   answerContract,
@@ -34,7 +35,8 @@ import type { JobContext } from './handler.ts';
  * written), ask (the model, through `callJson`, on the contract's prompt and schema, checked
  * against the saved input and context read back), finish (the answer written as the step's
  * output). Each attempt is its own `run_steps` row, so a regeneration never overwrites what a
- * gate showed before. With an imported answer (`payload.external`) there is no prepare and no
+ * gate showed before. An answer the contract settles (`settle`: what its check let through soft
+ * on the last attempt) is saved settled, with its fallbacks beside it. With an imported answer (`payload.external`) there is no prepare and no
  * model: the step frozen for the prompt pack is finished with the pasted answer, checked again
  * from that step's saved input and context exactly as the import was.
  */
@@ -157,10 +159,17 @@ function finish<I, P, K, S extends z.ZodType>(
   contract: StageContract<I, P, K, S>,
   text: StageJobText<I, P, K, z.output<S>>,
   { run, stepId, saved }: Pick<Prepared<I, P, K>, 'run' | 'stepId' | 'saved'>,
-  output: z.output<S>,
+  answer: z.output<S>,
 ): void {
+  const { output, fallbacks } = contract.settle?.(answer, saved) ?? {
+    output: answer,
+    fallbacks: [],
+  };
   const outputPath = contract.outputPath(run.id, stepId);
+  writeStepFallbacks(deps.dataDir, { runId: run.id, id: stepId, stage: contract.stage }, fallbacks);
   finishRunStep(deps.db, stepId, writeDataJson(deps.dataDir, outputPath, output));
+  for (const fallback of fallbacks)
+    ctx.log('warn', `Fallback (${fallback.code}): ${fallback.message}`);
   for (const line of text.summarize(output, saved.input)) ctx.log('info', line);
   ctx.progress(PROGRESS_DONE_PCT, text.done);
 }

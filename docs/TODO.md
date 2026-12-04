@@ -603,3 +603,9 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
 - [ ] **Check table: what is still outside it.** Export metadata and reference record checks
       keep their own rule (hard in their call, warnings on a person's edit); G1 builds its split
       itself (a test keeps it equal to the table). Fold them in if they ever disagree.
+- [ ] **Researcher: chunk hint for prose numbers.** `number_not_in_source` names the sent chunks
+      that state a misattributed value; `unsourced_number` (a number in a fact or hook) still says
+      only "cite the chunk that states it". Run 3's `fact-21` and `hooks[1]` had the same "4MB".
+- [ ] **Dropped number in a disagreement.** A dropped number leaves the disagreement that named
+      it; when it was its only id, the disagreement reads as one about a choice and no longer
+      blocks G1 under `disagreementBlocks: numbers` (the `number_dropped` warning still shows).
