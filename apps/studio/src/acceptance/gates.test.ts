@@ -1,6 +1,14 @@
 import { DEFAULT_REGISTRIES } from '@explainer-studio/renderer/catalog';
 import { RunDtoSchema, type RenderableVideoSpec } from '@explainer-studio/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { rmSync } from 'node:fs';
+import { DirectCheckContextSchema } from '#core/agents/director/contract.ts';
+import {
+  readDataJson,
+  resolveDataPath,
+  stageContextPath,
+  writeDataJson,
+} from '#core/data-files.ts';
 import { getGate } from '#core/db/repositories/gates.ts';
 import { listRunJobs } from '#core/db/repositories/jobs.ts';
 import { listRunLlmCalls } from '#core/db/repositories/llm-calls.ts';
@@ -184,6 +192,70 @@ describe('the beat-sheet gate, through the API', () => {
       await h.post(runId, 'research', { action: 'regenerate', target: 'researcher' }),
       409,
     );
+  });
+});
+
+describe('the beat-sheet checks’ context (P1C.14)', () => {
+  const contextPath = (runId: number, stepId: number) => stageContextPath(runId, 'direct', stepId);
+  const readContext = (runId: number, stepId: number) =>
+    DirectCheckContextSchema.parse(readDataJson(t().dataDir, contextPath(runId, stepId)));
+
+  /** The Director step's saved context with its facts renumbered: the plan's fact ids are unknown. */
+  function withoutFacts(runId: number, stepId: number) {
+    const context = readContext(runId, stepId);
+    const facts = context.notes.facts.map((fact, i) => ({ ...fact, id: `fact-${900 + i}` }));
+    const changed = { ...context, notes: { ...context.notes, facts } };
+    writeDataJson(t().dataDir, contextPath(runId, stepId), changed);
+    return changed;
+  }
+
+  it('reads the Director step’s saved context, not the run as it is now', async () => {
+    const runId = await h.runUntilWaiting({ research: true });
+    const before = latestDirection(t().db, t().dataDir, runId)!;
+    expect((await h.gate(runId, 'beat_sheet')).blocking).toEqual([]);
+    withoutFacts(runId, before.step.id);
+    const gate = await h.gate(runId, 'beat_sheet');
+    expect(gate.blocking.length).toBeGreaterThan(0);
+    expect(gate.blocking.every((line) => line.startsWith('unknown_fact at '))).toBe(true);
+  });
+
+  it('gives an edited plan its own saved context, the one its checks read', async () => {
+    const runId = await h.runUntilWaiting({ research: true });
+    const before = latestDirection(t().db, t().dataDir, runId)!;
+    const context = withoutFacts(runId, before.step.id);
+    const plan = structuredClone(before.plan);
+    plan.meta.title = `${plan.meta.title}!`;
+    const res = await decided(
+      await h.post(runId, 'beat_sheet', {
+        action: 'edit',
+        subjectId: before.step.id,
+        content: plan,
+      }),
+    );
+    expect(res.issues.map((i) => i.code)).toContain('unknown_fact');
+    expect(readContext(runId, res.saved!.id)).toEqual(context);
+    const gate = await h.gate(runId, 'beat_sheet');
+    expect(gate.subject?.id).toBe(res.saved!.id);
+    expect(gate.blocking.every((line) => line.startsWith('unknown_fact at '))).toBe(true);
+  });
+
+  it('reads a step frozen before saved contexts from the run, and saves it for an edit', async () => {
+    const runId = await h.runUntilWaiting({ research: true });
+    const before = latestDirection(t().db, t().dataDir, runId)!;
+    const saved = readContext(runId, before.step.id);
+    rmSync(resolveDataPath(t().dataDir, contextPath(runId, before.step.id)));
+    expect(await h.gate(runId, 'beat_sheet')).toMatchObject({ checks: [], blocking: [] });
+
+    const plan = structuredClone(before.plan);
+    plan.meta.title = `${plan.meta.title}!`;
+    const res = await decided(
+      await h.post(runId, 'beat_sheet', {
+        action: 'edit',
+        subjectId: before.step.id,
+        content: plan,
+      }),
+    );
+    expect(readContext(runId, res.saved!.id)).toEqual(saved);
   });
 });
 

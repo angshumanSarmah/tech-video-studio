@@ -233,6 +233,8 @@ export interface ExternalImportCommand {
   readonly checkOnly: boolean;
   /** Also write the fix message to this file when the answer fails. */
   readonly fixOut?: string;
+  /** The worker that follows the run after a passing import replays answers from here. */
+  readonly dryRun?: string;
 }
 
 export type Command =
@@ -332,10 +334,11 @@ export const USAGE = `Usage: pnpm studio <command> [options]
         The prompt pack of the external stage the run waits at, to paste into a chat model:
         frozen on first export, the same after; --rebuild freezes a new one. --out - prints it.
   external <run> import [<file>|-] [--stage <stage>] [--label <chat>] [--step <id>]
-                        [--check-only] [--fix-out <file>]
+                        [--check-only] [--fix-out <file>] [--dry-run <dir>]
         Check a chat model's answer to that pack (stdin by default), exactly as the app checks
         its own agent's; --check-only records nothing. Exit 1 with the issues and the fix
-        message to paste back into the chat.
+        message to paste back into the chat. An answer that passes finishes the stage (no
+        model call) and the run is followed.
   render <spec.json> [--draft|--final] [--series ai|system-design] [--dry-run <dir>]
         Render a saved spec (no LLM calls): the draft, or the final as well.
   eval preflight <batch.json>     Check an eval batch can run unattended: API key, a data dir
@@ -934,7 +937,7 @@ function parseExports(args: readonly string[]): Command {
 const EXTERNAL_FORMS =
   'external <run> export [--stage <stage>] [--out <file|->] [--rebuild], or ' +
   'external <run> import [<file>|-] [--stage <stage>] [--label <chat>] [--step <id>] ' +
-  '[--check-only] [--fix-out <file>]';
+  '[--check-only] [--fix-out <file>] [--dry-run <dir>]';
 
 function parseExternal(args: readonly string[]): ExternalExportCommand | ExternalImportCommand {
   const [run, sub, ...rest] = args;
@@ -972,6 +975,7 @@ function parseExternalImport(
     step: { type: 'string' },
     'check-only': { type: 'boolean' },
     'fix-out': { type: 'string' },
+    'dry-run': { type: 'string' },
   });
   if (found.length > 1) throw new UsageError(`Expected: ${EXTERNAL_FORMS}`);
   return {
@@ -983,6 +987,7 @@ function parseExternalImport(
     ...optional('stepId', values.step === undefined ? undefined : idOf('step', text(values.step))),
     checkOnly: values['check-only'] === true,
     ...optional('fixOut', text(values['fix-out'])),
+    ...optional('dryRun', text(values['dry-run'])),
   };
 }
 

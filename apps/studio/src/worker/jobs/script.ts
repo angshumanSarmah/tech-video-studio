@@ -4,17 +4,11 @@ import {
   type ScriptwriterOutput,
   type Stage,
 } from '@explainer-studio/shared';
-import { z } from 'zod';
 import { scriptContract } from '#core/agents/scriptwriter/contract.ts';
 import { defineJobHandler, type JobHandler } from './handler.ts';
-import { runStageJob, type StageJobDeps } from './stage-job.ts';
+import { runStageJob, StagePayloadSchema, type StageJobDeps } from './stage-job.ts';
 
 export const SCRIPT_JOB_TYPE = 'script' satisfies Stage;
-
-const PayloadSchema = z.strictObject({
-  /** A reviewer's note from a gate's regenerate: the user message's FEEDBACK section. */
-  feedback: z.string().trim().min(1).optional(),
-});
 
 /**
  * The Scriptwriter (P1C.6): writes each beat's narration and on-screen text from the run's
@@ -27,7 +21,7 @@ export function scriptJobHandler(deps: StageJobDeps): JobHandler {
   return defineJobHandler({
     type: SCRIPT_JOB_TYPE,
     description: 'Write narration, headlines and on-screen text for each beat of the plan.',
-    payloadSchema: PayloadSchema,
+    payloadSchema: StagePayloadSchema,
     run: (ctx) =>
       runStageJob(deps, ctx, scriptContract, {
         interrupted: 'An earlier Scriptwriter attempt was interrupted; starting a new one.',

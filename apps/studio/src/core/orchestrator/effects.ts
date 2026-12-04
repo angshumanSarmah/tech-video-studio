@@ -13,7 +13,12 @@ import { appendEvent } from '../db/repositories/events.ts';
 import { specAssetRequests } from '../assets/run-asset-requests.ts';
 import { recordAssetRequests } from '../db/repositories/asset-requests.ts';
 import { recordMissingPrimitives } from '../db/repositories/backlog.ts';
-import { finishRunStep, setRunStepInput, startRunStep } from '../db/repositories/run-steps.ts';
+import {
+  finishRunStep,
+  setRunStepInput,
+  startRunStep,
+  type RunStep,
+} from '../db/repositories/run-steps.ts';
 import { createRun, type Run } from '../db/repositories/runs.ts';
 import { getSeries } from '../db/repositories/series.ts';
 import { getLatestSpecVersion } from '../db/repositories/spec-versions.ts';
@@ -117,8 +122,23 @@ function spec(ctx: EffectContext, then: PipelineStepId): PipelineStepId {
     const issues = assembled.errors.map((e) => `${e.path}: ${e.message}`).join('; ');
     throw new OrchestratorStateError(`The plan and script do not make a valid spec: ${issues}`);
   }
-  saveSpecVersionIn(tx, dataDir, { runId: run.id, spec: assembled.spec, createdBy: 'agent' });
+  saveSpecVersionIn(tx, dataDir, {
+    runId: run.id,
+    spec: assembled.spec,
+    ...specAuthorOf(script.step),
+  });
   return then;
+}
+
+/**
+ * Who wrote the spec version the script makes (P1C.14): an external chat model, with its label,
+ * when the script step was answered externally, else the agent.
+ */
+function specAuthorOf(
+  step: RunStep,
+): { createdBy: 'agent' } | { createdBy: 'external'; sourceLabel: string } {
+  if (step.createdBy !== 'external') return { createdBy: 'agent' };
+  return { createdBy: 'external', sourceLabel: step.sourceLabel ?? 'external' };
 }
 
 /** A part run's spec carries its part (`meta.part`: PART n/N, the part-aware checks). */

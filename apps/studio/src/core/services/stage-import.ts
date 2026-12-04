@@ -1,6 +1,9 @@
 import {
+  EXTERNAL_STAGE_STEPS,
   externalModel,
   ImportStageAnswerRequestSchema,
+  type ExternalAnswer,
+  type ExternalLabel,
   type ExternalStage,
   type ImportStageAnswerRequest,
   type StageAnswerCheckDto,
@@ -10,7 +13,14 @@ import { preambleOf } from '../agents/prompt-builder.ts';
 import { readPackHeader } from '../agents/prompt-pack.ts';
 import { checkStageAnswer, type StageAnswerCheck } from '../agents/stage-answer.ts';
 import { STAGE_CONTRACTS } from '../agents/stage-contracts.ts';
-import { llmCallKey, llmCallPaths, readDataText, writeDataJson } from '../data-files.ts';
+import {
+  llmCallKey,
+  llmCallPaths,
+  readDataText,
+  stageAnswerPath,
+  writeDataJson,
+  writeDataText,
+} from '../data-files.ts';
 import type { Executor } from '../db/client.ts';
 import { appendEvent } from '../db/repositories/events.ts';
 import { countStepLlmCalls, insertLlmCall, type LlmCallRow } from '../db/repositories/llm-calls.ts';
@@ -19,7 +29,10 @@ import {
   setRunStepSourceLabel,
   type RunStep,
 } from '../db/repositories/run-steps.ts';
+import { setStepRequests, type Run } from '../db/repositories/runs.ts';
 import { ConflictError } from '../errors.ts';
+import { advanceRun } from '../orchestrator/advance.ts';
+import { requireRun } from '../orchestrator/snapshot.ts';
 import { packPathOf, requireWaitingAt, type PromptPackDeps } from './prompt-pack.ts';
 
 /**
@@ -29,7 +42,9 @@ import { packPathOf, requireWaitingAt, type PromptPackDeps } from './prompt-pack
  * import that is not a check only is an `llm_calls` row on the step: model `external:<label>`,
  * cost $0, the pack as its prompt file and the pasted text as its response file, so the LLM
  * viewer, call counts and the eval's retry counts see external work as they see the app's.
- * Handing a passing answer to the stage's job is the next step (E6); until then the run waits.
+ * A passing import hands the answer to the stage's job (E6): saved beside the step, named in the
+ * step's request, and the run advanced in the same transaction, so the orchestrator queues the
+ * job, which checks it again and finishes the frozen step without calling a model.
  */
 
 export function importStageAnswer(
@@ -47,6 +62,10 @@ export function importStageAnswer(
     const call = request.checkOnly
       ? null
       : recordAttempt(tx, deps, { step, stage, label, text: request.text, outcome });
+    const jobId =
+      outcome.ok && !request.checkOnly
+        ? handOff(tx, deps.dataDir, { run, stage, step }, { label, text: request.text })
+        : null;
     return {
       runId: run.id,
       stage,
@@ -58,6 +77,7 @@ export function importStageAnswer(
       fixes: outcome.fixes,
       fixMessage: outcome.fixMessage,
       callId: call?.id ?? null,
+      jobId,
     };
   });
 }
@@ -139,4 +159,32 @@ function recordAttempt(tx: Executor, deps: PromptPackDeps, attempt: Attempt): Ll
         },
   });
   return row;
+}
+
+/**
+ * A passing answer goes to the stage's job: its text saved beside the step, the step's request
+ * naming it (`ExternalAnswer`), then the run advanced, which queues the job (unless other jobs of
+ * the run are still active: then once they end). Returns the job queued now, or null.
+ */
+function handOff(
+  tx: Executor,
+  dataDir: string,
+  {
+    run,
+    stage,
+    step,
+  }: { readonly run: Run; readonly stage: ExternalStage; readonly step: RunStep },
+  answer: { readonly label: ExternalLabel; readonly text: string },
+): number | null {
+  const pipelineStep = EXTERNAL_STAGE_STEPS[stage];
+  const imported: ExternalAnswer = {
+    stepId: step.id,
+    label: answer.label,
+    answerPath: writeDataText(dataDir, stageAnswerPath(run.id, stage, step.id), answer.text),
+  };
+  const request = { ...run.stepRequests[pipelineStep], external: imported };
+  setStepRequests(tx, run.id, { ...run.stepRequests, [pipelineStep]: request });
+  advanceRun(tx, dataDir, run.id);
+  const after = requireRun(tx, run.id);
+  return after.pipelineStep === pipelineStep ? after.stepJobId : null;
 }

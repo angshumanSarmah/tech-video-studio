@@ -92,6 +92,14 @@ export function stagePackPath(runId: number, stage: string, stepId: number): str
   return posix.join(runDir(runId), stage, `pack-${stepId}.txt`);
 }
 
+/**
+ * An external stage's imported answer (P1C.14): the pasted text that passed its checks, which the
+ * stage's job checks again and finishes the step with.
+ */
+export function stageAnswerPath(runId: number, stage: string, stepId: number): string {
+  return posix.join(runDir(runId), stage, `answer-${stepId}.txt`);
+}
+
 /** What one `generate` job read (`GenerateInputSchema`): the pinned spec, the beat to redo. */
 export function generateInputPath(runId: number, stepId: number): string {
   return posix.join(runDir(runId), 'generate', `input-${stepId}.json`);

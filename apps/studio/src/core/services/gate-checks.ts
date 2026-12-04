@@ -1,4 +1,3 @@
-import { referenceNamesToAvoid } from './reference-retrieval.ts';
 import {
   sourceQuality,
   type SourceThinReason,
@@ -17,7 +16,6 @@ import { readFileSync } from 'node:fs';
 import { readDataJson, resolveDataPath, sourceChunksPath, sourceTextPath } from '../data-files.ts';
 import type { Executor } from '../db/client.ts';
 import type { Run } from '../db/repositories/runs.ts';
-import { getSeries, seriesChannelHandle } from '../db/repositories/series.ts';
 import {
   getSource,
   listTopicSources,
@@ -25,7 +23,13 @@ import {
   type Source,
 } from '../db/repositories/sources.ts';
 import { OrchestratorStateError } from '../errors.ts';
-import { latestDirection } from './direction.ts';
+import {
+  directCheckContext,
+  directContract,
+  type DirectCheckContext,
+} from '../agents/director/contract.ts';
+import { readSavedContext } from '../agents/stage-contract.ts';
+import { latestDirection, type RunDirection } from './direction.ts';
 import { latestResearch, researchOfStep, type RunResearch } from './research-notes.ts';
 
 /**
@@ -129,7 +133,7 @@ function describe(source: Source | undefined, sourceId: number, origin: string) 
 }
 
 export interface BeatSheetReview {
-  readonly direction: NonNullable<ReturnType<typeof latestDirection>>;
+  readonly direction: RunDirection;
   /** Every plan issue. */
   readonly issues: SpecError[];
   /** The plan issues that keep the gate from approving itself. */
@@ -148,7 +152,8 @@ export function beatSheetReview(
 ): BeatSheetReview | undefined {
   const direction = latestDirection(db, dataDir, run.id);
   if (!direction) return undefined;
-  const issues = planIssues(direction.plan, planDeps(db, dataDir, run, direction.input));
+  const context = beatSheetContext(db, dataDir, run, direction);
+  const issues = planIssues(direction.plan, planDeps(context, direction.input));
   const { blocking, warnings } = splitPlanIssues(issues);
   return {
     direction,
@@ -167,29 +172,39 @@ function similarTopicWarnings(input: DirectorInput): SpecError[] {
   }));
 }
 
-/** The beat-sheet checks' context, from the Director step's input (as the Director had it). */
-export function planDeps(
+/**
+ * The beat-sheet checks' context (P1C.14): the Director step's saved check context, what its own
+ * check read when the step was frozen (a gate edit's step has its own copy). A step frozen before
+ * saved contexts (E4) has none: its context is read from the run as it is now.
+ */
+export function beatSheetContext(
   db: Executor,
   dataDir: string,
   run: Run,
-  input: NonNullable<ReturnType<typeof latestDirection>>['input'],
-) {
+  direction: RunDirection,
+): DirectCheckContext {
+  return (
+    readSavedContext(dataDir, directContract, direction.step) ??
+    liveBeatSheetContext(db, dataDir, run, direction.input)
+  );
+}
+
+function liveBeatSheetContext(
+  db: Executor,
+  dataDir: string,
+  run: Run,
+  input: DirectorInput,
+): DirectCheckContext {
   const research = researchOfStep(db, dataDir, input.researchStepId);
   if (!research) {
     throw new OrchestratorStateError(`Research step ${input.researchStepId} is not finished.`);
   }
-  const series = getSeries(db, run.seriesId);
-  if (!series) throw new OrchestratorStateError(`Run ${run.id} has no series.`);
-  return planCheckDeps({
-    runId: run.id,
-    input,
-    notes: research.notes,
-    sources: research.input.sources,
-    video: run.resolvedSettings.video,
-    series,
-    channelHandle: seriesChannelHandle(db, series.id),
-    references: referenceNamesToAvoid(db, dataDir),
-  });
+  return directCheckContext({ db, dataDir }, run, research);
+}
+
+/** The beat-sheet checks' deps: a Director step's input with its check context. */
+export function planDeps(context: DirectCheckContext, input: DirectorInput) {
+  return planCheckDeps({ ...context, input });
 }
 
 /** How much the pinned version's text says (`sourceQuality`), for `source_thin`. */

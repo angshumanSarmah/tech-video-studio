@@ -342,7 +342,9 @@ writes a `job_status` event in the same transaction (`#core/services/jobs.ts`).
   and finishes when every part has (`done` only if all are). Part n+1's script waits until part
   n is done or its scenes gate is approved (step 9), so a recap reads approved narration. `spec` assembles plan + script (`assembleScriptedSpec`, the run's format
   override, series number = the Director's `nextNumber` + part offset, a part's `meta.part`,
-  `partRefOf`) as the next version (`saveSpecVersionIn`). `board_backlog` records the
+  `partRefOf`) as the next version (`saveSpecVersionIn`; `created_by = external` with the
+  script step's `source_label` when an external chat wrote the script, P1C.14 E6, else
+  `agent`). `board_backlog` records the
   Generator's missing-primitive requests in the backlog and its asset requests in
   `asset_requests` (P1C.12: `specAssetRequests`, `#core/assets/run-asset-requests.ts`: one per
   id the latest spec's boards still use and the library lacks, with the beats using it;
@@ -426,8 +428,9 @@ version }`: a step's `version` is its place among the run's finished attempts at
     request at the top of the gate (`↻ b2 board: changed`, `✗ b2 board: unchanged: <reason>`).
   - **Edits** (`editAtGate`): the whole subject, parsed with its schema (`InvalidEditError`, 400
     with issues; nothing saved). Notes and plans become the user's finished step
-    (`run_steps.created_by = user`, reading the replaced step's input file); the gate reopens on
-    it and the response carries the checks' findings. A spec (`prepareSpecEdit`, pure) moves a
+    (`run_steps.created_by = user`, reading the replaced step's input file; a plan's step also
+    gets its own saved check context, `direct/context-<step>.json`, the replaced step's, which
+    its checks read); the gate reopens on it and the response carries the checks' findings. A spec (`prepareSpecEdit`, pure) moves a
     narration-edited beat's untouched board onto the new words (`remapAnchors`; anchors that
     cannot move are reported, `anchor_word_removed`), drops the timing when narration changed
     (else only its event cache), must validate with the registry checks (warnings returned), and
@@ -510,8 +513,23 @@ prompt-pack-size.<topic>.json` (no sha there: the research prompt holds fetch da
   back with `packMessages`, the pasted text as the response file's `content`, `error` from
   `invalidOutputError`), sets the step's `source_label` and logs the outcome; `callJobIds` places
   such a call in no job (`isExternalModel`). The label defaults to the step's (the run's
-  `settings.external.label`, else `external`). A passing import leaves the run waiting: handing
-  it to the stage's job is E6. Acceptance: `acceptance/external-import.test.ts`.
+  `settings.external.label`, else `external`). Acceptance: `acceptance/external-import.test.ts`.
+- **Hand-off** (P1C.14 E6; `handOff` in `stage-import.ts`): a passing import that is not a check
+  only saves the pasted text as `runs/<id>/<stage>/answer-<step>.txt` (`stageAnswerPath`), sets
+  `step_requests[<step>].external` to the `ExternalAnswer` (`stepId`, `label`, `answerPath`) and
+  advances the run in the same transaction, so the orchestrator queues the stage's job with it
+  in the payload (`StagePayloadSchema`, `worker/jobs/stage-job.ts`: `feedback?`, `external?`;
+  one schema for the three jobs) and keeps the frozen step (`skipAwaitingSteps`' `keep`); the
+  DTO's `jobId` names that job. The job (`runStageJob`'s `finishImported`) calls no model: it
+  reads the step's saved input and context (`readFrozen`), checks the saved text again with
+  `evaluateAnswer` (one that no longer passes fails the step and the run: export again), and
+  finishes the frozen step (`created_by = external`, its label) with the parsed answer as its
+  output, so everything after it (gates, the `spec` transition) is the in-app path. The CLI's
+  import then follows the run (`withWorker` + `driveRun`, `--dry-run` for the stages after).
+  Acceptance: `acceptance/external-handoff.test.ts` (each stage round-tripped with the
+  tokenizer's recorded answer pasted fenced, the role's replay queue emptied, so the import is
+  its one call; an imported plan through G2's approve to the in-app Scriptwriter and G3; research
+  and script external with the Director in-app; a saved answer changed on disk fails the job).
 - **Dry run:** `LLM_DRY_RUN_DIR` (env, or the CLI's `--dry-run`) makes the worker replay
   `<role>.json` recordings from that directory (`workerTransport`) instead of calling the API.
   `dry-run:dir [--topic]` writes a fixture topic's recordings, Curator round included
@@ -817,8 +835,11 @@ saved)` gives `evaluateAnswer` / `callJson` the schema, aliases and check togeth
   finish (output written, summary logged). `stage-job.test.ts`: per fixture topic and stage, the
   contract's prompt equals the job's sent prompt, its frozen input and context the saved files,
   and the check from the saved context judges each recorded answer as the in-memory freeze's does
-  and as the job did (repair turns included). Gate 2's beat-sheet checks still build their
-  context live (`gate-checks.ts`).
+  and as the job did (repair turns included). With an imported answer in its payload the job
+  skips prepare and ask (see "Hand-off"). Gate 2's beat-sheet checks read the Director step's
+  saved context too (`beatSheetContext`, `gate-checks.ts`: `readSavedContext`; a step frozen
+  before E4 has none and is read from the run now, `directCheckContext`, the builder the freeze
+  uses), so a source renamed after the Director step reaches G2's checks only through a new step.
 - **`createLlmClient({ db, dataDir, llm, transport }).callJson({ role, prompt, schema, runId?,
 stepId?, aliases?, check?, signal?, log? })`** is the only way to call a model (rule 6). The
   model and its price come from the run's snapshot (`resolvedSettings.llm`), or from the client's
@@ -1993,9 +2014,11 @@ pbpaste | pnpm studio run "Consistent hashing" --series system-design --text "Te
   at; prints the pack's summary and its data-dir path, copies it with `--out <file>`, prints it
   with `--out -` (the summary to stderr); a run waiting for no external answer is exit 1),
   **`external <run> import [<file>|-] [--stage] [--label <chat>] [--step <id>] [--check-only]
-[--fix-out <file>]`** (`importStageAnswer`; stdin by default; `answerLines`: the outcome, the
-  fixes, each issue by path, the call it was recorded as, then the fix message to paste back;
-  exit 1 when the answer fails, `--fix-out` also writes the fix message to a file),
+[--fix-out <file>] [--dry-run <dir>]`** (`importStageAnswer`; stdin by default; `answerLines`:
+  the outcome, the fixes, each issue by path, the call it was recorded as, the job it was handed
+  to, then the fix message to paste back; exit 1 when the answer fails, `--fix-out` also writes
+  the fix message to a file; an answer that passes, not `--check-only`, is finished by the
+  stage's job and the run followed to its next stop, as after a gate decision),
   **`render <spec.json> [--draft|--final]`** (`startRenderRun`: a scratch run, the spec as its
   `external` version 1, its scenes gate approved; the draft, and with `--final` gate 4 approves
   itself when nothing blocks and the final exports; no LLM calls).

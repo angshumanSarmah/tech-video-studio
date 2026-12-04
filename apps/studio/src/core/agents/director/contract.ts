@@ -18,7 +18,7 @@ import { NotFoundError } from '../../errors.ts';
 import { directorMemory, nextSeriesNumber } from '../../services/director-memory.ts';
 import { latestDirection } from '../../services/direction.ts';
 import { directorReferences, referenceNamesToAvoid } from '../../services/reference-retrieval.ts';
-import { latestResearch } from '../../services/research-notes.ts';
+import { latestResearch, type RunResearch } from '../../services/research-notes.ts';
 import {
   checkReferences,
   checkSources,
@@ -137,15 +137,29 @@ function freezeDirect(
   return {
     input,
     promptContext: null,
-    context: {
-      runId: run.id,
-      series: { tag: series.tag, name: series.name, label: series.label },
-      notes: research.notes,
-      sources: checkSources(research.input.sources),
-      video: variables,
-      // What the check reads live from the DB, read once with the input.
-      channelHandle: seriesChannelHandle(db, series.id),
-      references: checkReferences(referenceNamesToAvoid(db, dataDir)),
-    },
+    context: directCheckContext({ db, dataDir }, run, research),
+  };
+}
+
+/**
+ * What the Director's check reads besides its input, read from the run now: once when a step is
+ * frozen, and for a step frozen before saved contexts (P1C.14 E4), which has none.
+ */
+export function directCheckContext(
+  { db, dataDir }: StageDeps,
+  run: Run,
+  research: Pick<RunResearch, 'notes' | 'input'>,
+): DirectCheckContext {
+  const series = getSeries(db, run.seriesId);
+  if (!series) throw new NotFoundError('series', run.seriesId);
+  return {
+    runId: run.id,
+    series: { tag: series.tag, name: series.name, label: series.label },
+    notes: research.notes,
+    sources: checkSources(research.input.sources),
+    video: run.resolvedSettings.video,
+    // What the check reads live from the DB, read once with the input.
+    channelHandle: seriesChannelHandle(db, series.id),
+    references: checkReferences(referenceNamesToAvoid(db, dataDir)),
   };
 }

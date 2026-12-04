@@ -84,5 +84,11 @@ export const StageAnswerCheckDtoSchema = z.strictObject({
   fixMessage: z.string().nullable(),
   /** The `llm_calls` row recording this attempt; null for a check only. */
   callId: z.number().int().positive().nullable(),
+  /**
+   * The stage's job a passing import handed the answer to (it finishes the step, calling no
+   * model); null for a check only, a failed answer, or a run whose other jobs are still active
+   * (the job is queued once they end).
+   */
+  jobId: z.number().int().positive().nullable(),
 });
 export type StageAnswerCheckDto = z.infer<typeof StageAnswerCheckDtoSchema>;

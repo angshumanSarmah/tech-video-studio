@@ -16,6 +16,8 @@ import {
   type VideoSpec,
 } from '@explainer-studio/shared';
 import type { z } from 'zod';
+import { directContract } from '../agents/director/contract.ts';
+import { writeSavedContext } from '../agents/stage-contract.ts';
 import { planIssues } from '../checks/plan.ts';
 import { directPlanPath, researchNotesPath, writeDataJson } from '../data-files.ts';
 import type { Executor } from '../db/client.ts';
@@ -31,7 +33,7 @@ import { InvalidEditError } from '../errors.ts';
 import { advanceRun, moveTo } from '../orchestrator/advance.ts';
 import { OrchestratorStateError } from '../orchestrator/snapshot.ts';
 import { latestDirection } from './direction.ts';
-import { planDeps } from './gate-checks.ts';
+import { beatSheetContext, planDeps } from './gate-checks.ts';
 import { currentSubject, readSpecVersion, stepSubjectDto, subjectDto } from './gates.ts';
 import { latestResearch } from './research-notes.ts';
 import { saveSpecVersionIn } from './spec-versions.ts';
@@ -105,10 +107,13 @@ function editPlan(
   const current = latestDirection(tx, dataDir, run.id);
   if (!current) throw new OrchestratorStateError(`Run ${run.id} has no beat sheet to edit.`);
   if (sameJson(current.plan, plan)) return { saved: null, issues: [] };
+  const context = beatSheetContext(tx, dataDir, run, current);
   const step = userStep(tx, run, 'direct', current.step, (id) =>
     writeDataJson(dataDir, directPlanPath(run.id, id), plan),
   );
-  const issues = planIssues(plan, planDeps(tx, dataDir, run, current.input));
+  // The edit's step keeps the context its checks read, as an agent's step does.
+  writeSavedContext(dataDir, directContract, step, context);
+  const issues = planIssues(plan, planDeps(context, current.input));
   const saved = stepSubjectDto(tx, step.id);
   onSaved(saved);
   advanceRun(tx, dataDir, run.id);

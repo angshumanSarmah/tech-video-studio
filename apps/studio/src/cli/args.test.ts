@@ -187,7 +187,17 @@ describe('parseCommand: external', () => {
     });
     const args = ['external', '12', 'import', 'answer.md', '--stage', 'direct', '--label'];
     expect(
-      parseCommand([...args, 'chatgpt', '--step', '7', '--check-only', '--fix-out', 'fix.txt']),
+      parseCommand([
+        ...args,
+        'chatgpt',
+        '--step',
+        '7',
+        '--check-only',
+        '--fix-out',
+        'fix.txt',
+        '--dry-run',
+        'replays',
+      ]),
     ).toEqual({
       kind: 'external-import',
       runId: 12,
@@ -197,6 +207,7 @@ describe('parseCommand: external', () => {
       stepId: 7,
       checkOnly: true,
       fixOut: 'fix.txt',
+      dryRun: 'replays',
     });
   });
 

@@ -8,12 +8,15 @@ import {
 } from '@explainer-studio/shared';
 import { loadPromptTemplates, PROMPTS_DIR } from '#core/agents/prompts/templates.ts';
 import { resolveDataPath, stagePackPath } from '#core/data-files.ts';
+import { latestEventId } from '#core/db/repositories/events.ts';
 import { getRun } from '#core/db/repositories/runs.ts';
 import { NotFoundError } from '#core/errors.ts';
 import { exportPromptPack, rebuildPromptPack } from '#core/services/prompt-pack.ts';
 import { importStageAnswer } from '#core/services/stage-import.ts';
 import type { ExternalExportCommand, ExternalImportCommand } from '../args.ts';
 import { CliError, EXIT, type CliContext } from '../context.ts';
+import { withWorker } from '../host.ts';
+import { driveRun } from '../session.ts';
 
 /**
  * `studio external <run> export` (P1C.14): the prompt pack of the external stage the run waits
@@ -37,8 +40,9 @@ export function externalExportCommand(ctx: CliContext, cmd: ExternalExportComman
 
 /**
  * `studio external <run> import` (P1C.14): a chat model's answer to the stage's frozen pack (a
- * file, or stdin), checked as the API's `POST …/import` checks it. Exit 0 when it passes, 1 with
- * its issues and the fix message to paste back into the chat (also to `--fix-out`).
+ * file, or stdin), checked as the API's `POST …/import` checks it. Exit 1 with its issues and the
+ * fix message to paste back into the chat (also to `--fix-out`). An answer that passes (not
+ * `--check-only`) is handed to the stage's job, and the run is followed as after a gate decision.
  */
 export async function externalImportCommand(
   ctx: CliContext,
@@ -47,6 +51,7 @@ export async function externalImportCommand(
   const stage = cmd.stage ?? waitingStage(ctx, cmd.runId);
   const text = cmd.file === '-' ? await ctx.io.readStdin() : readAnswer(ctx, cmd.file);
   if (text.trim() === '') throw new CliError('The answer is empty: paste the chat model’s reply.');
+  const after = latestEventId(ctx.db);
   const result = importStageAnswer(packDeps(ctx), cmd.runId, stage, {
     text,
     checkOnly: cmd.checkOnly,
@@ -59,19 +64,31 @@ export async function externalImportCommand(
     writeFileSync(path, `${result.fixMessage}\n`);
     ctx.io.out(`Fix message: ${path}`);
   }
-  return result.ok ? EXIT.ok : EXIT.failed;
+  if (!result.ok) return EXIT.failed;
+  if (result.checkOnly) return EXIT.ok;
+  return followImported(ctx, cmd, after);
+}
+
+/** The run after its imported answer: its stage's job finishes it, then on to its next stop. */
+function followImported(ctx: CliContext, cmd: ExternalImportCommand, after: number) {
+  const run = getRun(ctx.db, cmd.runId);
+  if (!run) throw new NotFoundError('Run', cmd.runId);
+  return withWorker(ctx, cmd.dryRun, () => driveRun(ctx, run.parentRunId ?? run.id, after));
 }
 
 /** Pure: an import's outcome, then (when it failed) the fix message to paste into the chat. */
 export function answerLines(result: StageAnswerCheckDto): string[] {
   const what = `${result.stage} answer from ${result.label} (step ${result.stepId})`;
   const recorded = result.callId === null ? [] : [`Recorded as LLM call ${result.callId}.`];
+  const handedOff =
+    result.jobId === null ? [] : [`The ${result.stage} job (${result.jobId}) finishes it.`];
   const fixes = result.fixes.map((fix) => `  fixed: ${fix.message}`);
   if (result.ok) {
     return [
       `${what} passes every check${result.checkOnly ? ' (checked only, nothing recorded)' : ''}.`,
       ...fixes,
       ...recorded,
+      ...handedOff,
     ];
   }
   return [

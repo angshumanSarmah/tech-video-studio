@@ -1,16 +1,10 @@
 import type { ResearchNotes, Stage } from '@explainer-studio/shared';
-import { z } from 'zod';
 import { researchContract } from '#core/agents/researcher/contract.ts';
 import { describeSelection } from '#core/agents/researcher/input.ts';
 import { defineJobHandler, type JobHandler } from './handler.ts';
-import { runStageJob, type StageJobDeps } from './stage-job.ts';
+import { runStageJob, StagePayloadSchema, type StageJobDeps } from './stage-job.ts';
 
 export const RESEARCH_JOB_TYPE = 'research' satisfies Stage;
-
-const PayloadSchema = z.strictObject({
-  /** A reviewer's note from a gate's regenerate: the user message's FEEDBACK section. */
-  feedback: z.string().trim().min(1).optional(),
-});
 
 /**
  * The Researcher (P1C.3): reads the chunks pinned to the run (within the source token budget),
@@ -23,7 +17,7 @@ export function researchJobHandler(deps: StageJobDeps): JobHandler {
   return defineJobHandler({
     type: RESEARCH_JOB_TYPE,
     description: 'Write cited research notes from the run’s sources (gate 1 input).',
-    payloadSchema: PayloadSchema,
+    payloadSchema: StagePayloadSchema,
     run: (ctx) =>
       runStageJob(deps, ctx, researchContract, {
         interrupted: 'An earlier research attempt was interrupted; starting a new one.',

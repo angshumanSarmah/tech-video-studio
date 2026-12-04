@@ -25,7 +25,8 @@ import { expectError, Harness } from './harness.ts';
  * with prose passes; JSON that breaks is placed by line and column, an answer that stops early is
  * called cut off; the fix message is the in-app repair message, capped; every import that is not
  * a check only is an `llm_calls` row (`external:<label>`, $0, the pack and the pasted text); a
- * run not waiting for that answer is a 409.
+ * run not waiting for that answer is a 409. What a passing import hands on is E6's
+ * (`external-handoff.test.ts`).
  */
 
 const TOPIC = 'tokenizer';
@@ -250,10 +251,22 @@ describe('studio external <run> import', () => {
       [],
     );
 
+    // A passing answer goes to the Director's job (E6), which the CLI's worker runs, calling
+    // no model, and the run is followed to gate 2.
     const good = fakeIo([], recorded('direct'));
     const real = ['external', String(runId), 'import', '--label', 'claude-web'];
     expect(await runCli(real, cliContext(h.t, good, TOPIC))).toBe(0);
     expect(good.lines[0]).toMatch(/^direct answer from claude-web \(step \d+\) passes every check/);
-    expect(good.lines.at(-1)).toMatch(/^Recorded as LLM call \d+\.$/);
+    expect(good.lines).toContainEqual(expect.stringMatching(/^Recorded as LLM call \d+\.$/));
+    expect(good.lines).toContainEqual(
+      expect.stringMatching(/^The direct job \(\d+\) finishes it\.$/),
+    );
+    expect(getRun(h.t.db, runId)).toMatchObject({
+      status: 'awaiting_review',
+      pipelineStep: 'gate_beat_sheet',
+    });
+    expect(listRunLlmCalls(h.t.db, runId).filter((c) => c.role === 'director')).toEqual([
+      expect.objectContaining({ model: 'external:claude-web' }),
+    ]);
   });
 });

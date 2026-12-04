@@ -1,6 +1,7 @@
+import { existsSync } from 'node:fs';
 import type { ExternalStage, LlmCallRole } from '@explainer-studio/shared';
 import type { z } from 'zod';
-import { readDataJson, stageContextPath, writeDataJson } from '../data-files.ts';
+import { readDataJson, resolveDataPath, stageContextPath, writeDataJson } from '../data-files.ts';
 import type { Executor } from '../db/client.ts';
 import type { Run } from '../db/repositories/runs.ts';
 import type { AnswerContract } from './answer.ts';
@@ -101,4 +102,29 @@ export function readFrozen<I, P, K>(
     input: contract.inputSchema.parse(input),
     context: contract.contextSchema.parse(context),
   };
+}
+
+/**
+ * A step's saved check context alone, or undefined when the step has none (frozen before saved
+ * contexts, P1C.14 E4). For a step whose input file is another step's (a gate edit's).
+ */
+export function readSavedContext<I, P, K>(
+  dataDir: string,
+  contract: StageContract<I, P, K, z.ZodType>,
+  step: { readonly runId: number; readonly id: number },
+): K | undefined {
+  const path = stageContextPath(step.runId, contract.stage, step.id);
+  if (!existsSync(resolveDataPath(dataDir, path))) return undefined;
+  return contract.contextSchema.parse(readDataJson(dataDir, path));
+}
+
+/** Saves `context` as a step's check context (a gate edit's step: the one its checks read). */
+export function writeSavedContext<I, P, K>(
+  dataDir: string,
+  contract: StageContract<I, P, K, z.ZodType>,
+  step: { readonly runId: number; readonly id: number },
+  context: K,
+): string {
+  const path = stageContextPath(step.runId, contract.stage, step.id);
+  return writeDataJson(dataDir, path, contract.contextSchema.parse(context));
 }
