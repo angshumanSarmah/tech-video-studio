@@ -5,6 +5,7 @@ import type { OutputIssue } from '#core/agents/types.ts';
 import type { Db } from '#core/db/client.ts';
 import { boardStart } from '../../agents/generator/board.ts';
 import { generatorCheck, type GeneratorCheckDeps } from '../../agents/generator/check.ts';
+import { boardFallback, type CheckedAnswer } from '../../agents/generator/layout-fallback.ts';
 import { visibleScenes } from '../../agents/generator/schedule.ts';
 import { MAX_REPAIR_ATTEMPTS } from '../../llm/client.ts';
 import { boardMetrics, type MetricsResult } from './board-metrics.ts';
@@ -83,6 +84,32 @@ export interface UnparsedAnswer {
 
 export type ReplayEntry = ReplayedAnswer | UnparsedAnswer;
 
+/**
+ * How a beat step ends today: its last answer passes, or (it failed on layout codes only, in a
+ * `generate` job) a layout fallback keeps a board (`boardFallback`: split or kept_best), else it
+ * fails as it did. A repair's beat steps never fall back (the Curator's repairs keep the earlier
+ * board instead).
+ */
+export const BEAT_STEP_OUTCOMES = ['passed', 'split', 'kept_best', 'failed', 'unreadable'] as const;
+export type BeatStepOutcome = (typeof BEAT_STEP_OUTCOMES)[number];
+
+export interface ReplayedBeatStep {
+  readonly run: number;
+  readonly step: number;
+  readonly beat: string;
+  readonly answers: number;
+  readonly outcome: BeatStepOutcome;
+  /** What the last answer failed on (a fallback's codes). */
+  readonly codes: readonly string[];
+  /** A split board's carried elements. */
+  readonly carried: readonly string[];
+}
+
+export interface ReplayResult {
+  readonly entries: ReplayEntry[];
+  readonly steps: ReplayedBeatStep[];
+}
+
 export interface ReplayOptions {
   readonly db: Db;
   readonly dataDir: string;
@@ -91,14 +118,26 @@ export interface ReplayOptions {
   readonly theme?: Theme;
 }
 
-export function replayGenerator(runIds: readonly number[], options: ReplayOptions): ReplayEntry[] {
-  return runIds.flatMap((runId) => replayRun(runId, options));
+export function replayGenerator(runIds: readonly number[], options: ReplayOptions): ReplayResult {
+  const runs = runIds.map((runId) => replayRun(runId, options));
+  return { entries: runs.flatMap((r) => r.entries), steps: runs.flatMap((r) => r.steps) };
 }
 
-function replayRun(runId: number, options: ReplayOptions): ReplayEntry[] {
+/** A beat step's answers as the job's fallback reads them, with the boards they were checked in. */
+interface StepAnswers {
+  readonly beat: string;
+  readonly run: number;
+  readonly repair: boolean;
+  deps?: GeneratorCheckDeps;
+  readonly checked: CheckedAnswer[];
+  readonly entries: ReplayEntry[];
+}
+
+function replayRun(runId: number, options: ReplayOptions): ReplayResult {
   const steps = replaySteps(options.db, runId);
   const reader = new RunContextReader(options.db, options.dataDir, steps);
   const out: ReplayEntry[] = [];
+  const byStep = new Map<number, StepAnswers>();
   for (const call of generatorCalls(options.db, runId)) {
     const beatStep = steps.find((s) => s.id === call.stepId);
     if (!beatStep?.beatId) continue;
@@ -112,13 +151,48 @@ function replayRun(runId: number, options: ReplayOptions): ReplayEntry[] {
     };
     const answer = savedAnswer(options.dataDir, call.responsePath);
     const ctx = answer ? reader.contextFor(beatStep) : undefined;
+    const step = byStep.get(beatStep.id) ?? {
+      beat: beatStep.beatId,
+      run: runId,
+      repair: ctx?.job.stage === 'repair',
+      checked: [],
+      entries: [],
+    };
+    byStep.set(beatStep.id, step);
     if (!answer || !ctx) {
-      out.push({ ...head, unparsed: true });
+      const entry: UnparsedAnswer = { ...head, unparsed: true };
+      out.push(entry);
+      step.entries.push(entry);
       continue;
     }
-    out.push(replayAnswer(head, ctx, answer, options));
+    const replayed = replayAnswer(head, ctx, answer, options);
+    out.push(replayed.entry);
+    step.entries.push(replayed.entry);
+    step.checked.push(replayed.checked);
+    step.deps = replayed.deps;
   }
-  return out;
+  return {
+    entries: out,
+    steps: [...byStep].map(([id, step]) => beatStepOutcome(id, step)),
+  };
+}
+
+function beatStepOutcome(id: number, step: StepAnswers): ReplayedBeatStep {
+  const last = step.entries.at(-1);
+  const base = { run: step.run, step: id, beat: step.beat, answers: step.entries.length };
+  if (!last || !('replay' in last)) {
+    return { ...base, outcome: 'unreadable', codes: [], carried: [] };
+  }
+  const codes = distinct(last.replay);
+  if (codes.length === 0) return { ...base, outcome: 'passed', codes, carried: [] };
+  const fallback = !step.repair && step.deps ? boardFallback(step.deps, step.checked) : undefined;
+  if (!fallback) return { ...base, outcome: 'failed', codes, carried: [] };
+  return {
+    ...base,
+    outcome: fallback.fallback.kind,
+    codes: fallback.fallback.codes,
+    carried: fallback.carried ?? [],
+  };
 }
 
 type Head = Pick<ReplayedAnswer, 'call' | 'run' | 'beat' | 'attempt' | 'recorded'>;
@@ -138,7 +212,7 @@ function replayAnswer(
   ctx: AnswerContext,
   answer: GeneratorOutput,
   options: ReplayOptions,
-): ReplayedAnswer {
+): { entry: ReplayedAnswer; checked: CheckedAnswer; deps: GeneratorCheckDeps } {
   const base = options.theme ?? getTheme();
   const whatIfs = new Set(options.whatIfs ?? []);
   const beatIndex = ctx.spec.story.beats.findIndex((b) => b.id === head.beat);
@@ -156,7 +230,7 @@ function replayAnswer(
   const issues = generatorCheck({ ...deps, theme: base })(answer, attempt);
   const replay = blockingCodes(issues);
   const depth = beatIndex - boardStart(ctx.spec, beatIndex);
-  return {
+  const entry: ReplayedAnswer = {
     call: head.call,
     run: head.run,
     beat: head.beat,
@@ -181,6 +255,7 @@ function replayAnswer(
         ? freshResult(base, ctx, scenes, beatIndex, answer, deps, check)
         : null,
   };
+  return { entry, checked: { value: answer, issues, final: attempt.final }, deps };
 }
 
 function sameSet(a: readonly string[], b: readonly string[]): boolean {

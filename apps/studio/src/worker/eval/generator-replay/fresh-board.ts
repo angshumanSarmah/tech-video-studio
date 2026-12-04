@@ -1,9 +1,12 @@
 import type { BeatScene, GeneratorOutput, VideoSpec } from '@explainer-studio/shared';
 import { boardStart } from '../../agents/generator/board.ts';
+import { carriedIds, type InheritedItem } from '../../agents/generator/split-board.ts';
 
 /**
  * The `fresh` what-if: a continuing beat drawn as a new board instead, carrying over only the
- * inherited elements and patterns its answer refers to (and what those refer to in turn). Pure.
+ * inherited elements and patterns its answer refers to (and what those refer to in turn), as the
+ * Generator's layout fallback does (`splitBoard`), but patterns carried too and no entrances
+ * added: a probe of the room, not the board the job keeps. Pure.
  */
 export interface FreshBoard {
   /** The spec with this beat starting its own board (its chain's layout mode when it has none). */
@@ -14,40 +17,7 @@ export interface FreshBoard {
   readonly dropped: number;
 }
 
-/** Every string anywhere in the value: candidate ids. */
-function stringsIn(value: unknown, out: Set<string>): Set<string> {
-  if (typeof value === 'string') out.add(value);
-  else if (Array.isArray(value)) value.forEach((v) => stringsIn(v, out));
-  else if (value && typeof value === 'object')
-    Object.values(value).forEach((v) => stringsIn(v, out));
-  return out;
-}
-
-/** `<instance>/<id>` refers to the instance. */
-const ownerId = (id: string) => id.split('/')[0]!;
-
-type Inherited = { readonly id: string; readonly refs: unknown };
-
-/** Ids reachable from the answer's own references through the inherited items' props. */
-function carriedIds(
-  answer: GeneratorOutput,
-  inherited: ReadonlyMap<string, Inherited>,
-): Set<string> {
-  const wanted = stringsIn(
-    { e: answer.elements, p: answer.patterns, ev: answer.events, f: answer.focus },
-    new Set(),
-  );
-  const carry = new Set<string>();
-  const queue = [...wanted].map(ownerId);
-  while (queue.length > 0) {
-    const id = queue.pop()!;
-    const item = inherited.get(id);
-    if (carry.has(id) || !item) continue;
-    carry.add(id);
-    for (const ref of stringsIn(item.refs, new Set())) queue.push(ownerId(ref));
-  }
-  return carry;
-}
+type Inherited = InheritedItem & { readonly id: string };
 
 export function freshBoard(
   spec: VideoSpec,
@@ -63,7 +33,8 @@ export function freshBoard(
     ...elements.map((e) => [e.id, { id: e.id, refs: e.props }] as const),
     ...patterns.map((p) => [p.id, { id: p.id, refs: p.params }] as const),
   ]);
-  const carry = carriedIds(answer, inherited);
+  const { elements: e, patterns: p, events: ev, focus: f } = answer;
+  const carry = carriedIds({ e, p, ev, f }, inherited);
   const own = new Set(answer.elements.map((e) => e.id));
   const carriedElements = elements.filter((e) => carry.has(e.id) && !own.has(e.id));
   const carriedPatterns = patterns.filter((p) => carry.has(p.id));

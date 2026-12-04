@@ -146,7 +146,7 @@ describe('eval replay-generator (rate limiter, dry run)', () => {
         dataDir: t.dataDir,
         registries: approvedRegistries(t.db, t.dataDir),
         whatIfs: ['allBands', 'fresh'],
-      }),
+      }).entries,
     );
 
     expect(entries.map((e) => e.call)).toEqual(calls.map((c) => c.id));
@@ -221,7 +221,9 @@ describe('eval replay-generator (rate limiter, dry run)', () => {
     ]);
     expect(io.lines).toContainEqual(
       expect.stringMatching(
-        new RegExp(`^Run ${runId}: \\d+/\\d+ answers pass, 1 fail; .* 0 differ from the record$`),
+        new RegExp(
+          `^Run ${runId}: \\d+/\\d+ answers pass, 1 fail; .* 0 differ from the record; beat steps: \\d+ passed$`,
+        ),
       ),
     );
     const out = join(t.dataDir, 'eval', 'fixture-1', 'generator-replay.json');

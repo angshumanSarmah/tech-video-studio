@@ -212,6 +212,24 @@ export function countBoard(): FixtureBoard {
   };
 }
 
+/**
+ * beat4 with a wide card added in `zone` (layout fallbacks): too small to read on beat3's board.
+ * On the left it fits a board of its own (a split passes); `pinned` also pins the tag to the
+ * shared store, which keeps the split board too wide (the best attempt is kept).
+ */
+export function crowdedCountBoard(zone: 'left' | 'pinned'): FixtureBoard {
+  const board = countBoard();
+  if (zone === 'pinned') board.elements[0]!.props.pin = { to: 'shared', side: 'left' };
+  board.elements.push({
+    id: 'extra',
+    primitive: 'node_card',
+    props: { title: 'Second store copy', subtitle: 'kept on every gateway node', icon: 'database' },
+    zone: zone === 'left' ? 'left' : 'right',
+  });
+  board.events.push({ at: word(17), action: 'enter', targets: ['extra'] });
+  return board;
+}
+
 /** beat5 (stacked_list): every check crosses the network to the store. */
 export function tripBoard(): FixtureBoard {
   return {

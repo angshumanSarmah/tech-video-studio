@@ -1,8 +1,8 @@
 import { getTheme } from '@explainer-studio/renderer/theme';
 import { describe, expect, it } from 'vitest';
 import { recordedCodes } from './context.ts';
-import type { ReplayedAnswer, UnparsedAnswer } from './replay.ts';
-import { answerLine, runLine, summarizeRuns } from './summary.ts';
+import type { ReplayedAnswer, ReplayedBeatStep, UnparsedAnswer } from './replay.ts';
+import { answerLine, beatStepLine, runLine, summarizeRuns } from './summary.ts';
 import { extraHeightTheme, firstClearing, hudNeeded, range, whatIfThemes } from './what-ifs.ts';
 
 function answer(over: Partial<ReplayedAnswer>): ReplayedAnswer {
@@ -69,11 +69,33 @@ describe('generator replay summary', () => {
       beatsPassing: 1,
       beats: 2,
       whatIfs: { allBands: { passed: 2, failed: 1 } },
+      steps: {},
     });
     expect(two).toMatchObject({ run: 2, answers: 1, unparsed: 1, beats: 1, beatsPassing: 0 });
     expect(runLine(one!)).toBe(
       'Run 1: 1/3 answers pass, 2 fail; 1/2 beats pass on their last answer; 1 differ from the record; what-ifs: allBands 2/3',
     );
+  });
+
+  it('counts beat steps by how they end, layout fallbacks included', () => {
+    const step = (outcome: ReplayedBeatStep['outcome'], extra: Partial<ReplayedBeatStep> = {}) => ({
+      run: 1,
+      step: 7,
+      beat: 'b3',
+      answers: 3,
+      outcome,
+      codes: outcome === 'passed' ? [] : ['text_too_small'],
+      carried: [],
+      ...extra,
+    });
+    const steps = [step('passed'), step('split', { carried: ['own', 'link'] }), step('kept_best')];
+    const [one] = summarizeRuns([answer({})], steps);
+    expect(one?.steps).toEqual({ passed: 1, split: 1, kept_best: 1 });
+    expect(runLine(one!)).toMatch(/; beat steps: 1 passed, 1 split, 1 kept_best$/);
+    expect(beatStepLine(steps[1]!)).toBe(
+      '↳ run 1 · step 7 · b3: split (text_too_small); carried: own, link',
+    );
+    expect(beatStepLine(steps[2]!)).toBe('↳ run 1 · step 7 · b3: kept_best (text_too_small)');
   });
 
   it('writes one line per answer', () => {

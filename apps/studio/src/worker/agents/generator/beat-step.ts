@@ -1,15 +1,14 @@
 import { createHash } from 'node:crypto';
-import { withAssetSwaps, type Registries } from '@explainer-studio/renderer/catalog';
+import type { Registries } from '@explainer-studio/renderer/catalog';
 import {
   GeneratorBeatInputSchema,
   GeneratorBeatOutputSchema,
   GeneratorOutputSchema,
-  generatorScene,
-  toJsonPath,
   type BeatScene,
   type BeatStepReason,
   type GeneratorBeatInput,
   type GeneratorBeatOutput,
+  type GeneratorOutput,
   type LogLevel,
   type ResearchNotes,
   type VideoSpec,
@@ -28,14 +27,20 @@ import {
   setRunStepInput,
   startRunStep,
 } from '#core/db/repositories/run-steps.ts';
-import type { LlmClient } from '#worker/llm/client.ts';
+import { LlmOutputInvalidError, type LlmClient } from '#worker/llm/client.ts';
 import type { BuiltPrompt } from '#core/agents/types.ts';
 import { buildPrompt } from '#core/agents/prompt-builder.ts';
 import type { PromptVariables } from '#core/agents/prompt-variables.ts';
 import type { PromptTemplates } from '#core/agents/prompts/templates.ts';
-import { settleAssetRequests } from './asset-requests.ts';
-import { generatorAssetSwaps, generatorCheck } from './check.ts';
+import { generatorCheck, type GeneratorCheckDeps } from './check.ts';
 import { generatorUserMessage } from './input.ts';
+import {
+  answerBoard,
+  boardFallback,
+  recordingCheck,
+  type CheckedAnswer,
+  type ChosenFallback,
+} from './layout-fallback.ts';
 
 /**
  * One Generator beat attempt (P1C.7): build the beat's prompt, reuse a finished step with the
@@ -59,6 +64,12 @@ export interface BeatStepContext {
   readonly notes: ResearchNotes;
   readonly registries: Registries;
   readonly warmUp: <T>(call: () => Promise<T>) => Promise<T>;
+  /**
+   * Keep a board that still fails on layout codes only after the last repair, split onto a fresh
+   * board or as it is (`chooseLayoutFallback`), instead of failing the beat. The generate job
+   * sets it; the Curator's repairs do not (a failed redraw there keeps the earlier board).
+   */
+  readonly layoutFallback?: boolean;
   readonly signal: AbortSignal;
   readonly log: (level: LogLevel, message: string) => void;
 }
@@ -149,6 +160,62 @@ function reusableStep(
   return undefined;
 }
 
+/** The model's answer, or (when the last repair failed on layout codes only) a fallback's. */
+async function askBeat(
+  c: BeatStepContext,
+  prompt: BuiltPrompt,
+  input: GeneratorBeatInput,
+  stepId: number,
+  boards: GeneratorCheckDeps,
+): Promise<{ value: GeneratorOutput; fallback?: ChosenFallback }> {
+  const answers: CheckedAnswer[] = [];
+  const check = generatorCheck(boards);
+  try {
+    const result = await c.warmUp(() =>
+      c.llm.callJson({
+        role: 'generator',
+        prompt,
+        schema: GeneratorOutputSchema,
+        runId: c.runId,
+        stepId,
+        check: c.layoutFallback ? recordingCheck(check, answers) : check,
+        replayKey: input.beatId,
+        signal: c.signal,
+        log: (level, message) => c.log(level, `Beat ${input.beatId}: ${message}`),
+      }),
+    );
+    return { value: result.value };
+  } catch (error) {
+    if (!(error instanceof LlmOutputInvalidError) || !c.layoutFallback) throw error;
+    const fallback = boardFallback(boards, answers);
+    if (!fallback) throw error;
+    logFallback(c, input.beatId, fallback);
+    return { value: fallback.value, fallback };
+  }
+}
+
+function logFallback(c: BeatStepContext, beatId: string, chosen: ChosenFallback): void {
+  const codes = chosen.fallback.codes.join(', ');
+  const message =
+    chosen.fallback.kind === 'split'
+      ? `moved onto a fresh board, carrying ${chosen.carried?.length ?? 0} element(s) ` +
+        `(${chosen.carried?.join(', ') || 'none'}): it did not fit its board (${codes}).`
+      : `the best attempt is kept with ${codes} for the post-pass and the Curator to try again.`;
+  c.log('warn', `Beat ${beatId}: the last repair still failed on layout only; ${message}`);
+}
+
+/** An answer as the beat's board (`answerBoard`), its settling notes logged. */
+function boardOutput(
+  c: BeatStepContext,
+  boards: GeneratorCheckDeps,
+  value: GeneratorOutput,
+): GeneratorBeatOutput {
+  const { output, notes } = answerBoard(boards, value);
+  const beatId = output.scene.beatId;
+  for (const note of notes) c.log('warn', `Beat ${beatId}: ${note}`);
+  return output;
+}
+
 async function callBeat(
   c: BeatStepContext,
   req: BeatRequest,
@@ -159,7 +226,7 @@ async function callBeat(
   try {
     const inputPath = beatSceneInputPath(c.runId, input.beatId, step.id);
     setRunStepInput(c.db, step.id, writeDataJson(c.dataDir, inputPath, input));
-    const boards = {
+    const boards: GeneratorCheckDeps = {
       spec: req.spec,
       scenes: req.checkScenes ?? req.scenes,
       beatIndex: req.beatIndex,
@@ -167,30 +234,10 @@ async function callBeat(
       registries: c.registries,
       ...(req.crossBoard ? { crossBoard: true } : {}),
     };
-    const result = await c.warmUp(() =>
-      c.llm.callJson({
-        role: 'generator',
-        prompt,
-        schema: GeneratorOutputSchema,
-        runId: c.runId,
-        stepId: step.id,
-        check: generatorCheck(boards),
-        replayKey: input.beatId,
-        signal: c.signal,
-        log: (level, message) => c.log(level, `Beat ${input.beatId}: ${message}`),
-      }),
-    );
-    const swaps = generatorAssetSwaps(result.value, boards);
-    const settled = settleAssetRequests(withAssetSwaps(result.value, swaps), c.registries);
-    const board = settled.board;
-    for (const note of settled.notes) c.log('warn', `Beat ${input.beatId}: ${note}`);
-    const beat = req.spec.story.beats[req.beatIndex];
-    if (!beat) throw new Error(`No story beat at index ${req.beatIndex}.`);
-    const output: GeneratorBeatOutput = {
-      scene: generatorScene(board, beat),
-      swaps: swaps.map((s) => ({ path: toJsonPath(s.path), from: s.from, to: s.to })),
-      missingPrimitiveRequests: board.missingPrimitiveRequests ?? [],
-    };
+    const answer = await askBeat(c, prompt, input, step.id, boards);
+    const output = answer.fallback
+      ? { ...boardOutput(c, boards, answer.value), scene: answer.fallback.scene }
+      : boardOutput(c, boards, answer.value);
     for (const s of output.swaps) {
       c.log('info', `Beat ${input.beatId}: asset "${s.from}" read as "${s.to}" (${s.path}).`);
     }

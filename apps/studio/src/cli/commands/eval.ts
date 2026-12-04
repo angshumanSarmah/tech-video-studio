@@ -22,7 +22,12 @@ import { EvalReportFileSchema, renderReport, type EvalReportFile } from '#core/e
 import { PROMPT_VERSIONS } from '#core/agents/prompts/templates.ts';
 import { approvedRegistries } from '#core/assets/library.ts';
 import { replayGenerator } from '#worker/eval/generator-replay/replay.ts';
-import { answerLine, runLine, summarizeRuns } from '#worker/eval/generator-replay/summary.ts';
+import {
+  answerLine,
+  beatStepLine,
+  runLine,
+  summarizeRuns,
+} from '#worker/eval/generator-replay/summary.ts';
 import { preflight, type PreflightResult } from '#worker/eval/preflight.ts';
 import type { EvalCommand, RunCommand } from '../args.ts';
 import { CliError, EXIT, type CliContext, type CliIo } from '../context.ts';
@@ -370,14 +375,15 @@ function replayGeneratorCommand(
     e.runId,
     ...listPartRuns(ctx.db, e.runId).map((p) => p.id),
   ]);
-  const entries = replayGenerator(runIds, {
+  const { entries, steps } = replayGenerator(runIds, {
     db: ctx.db,
     dataDir: ctx.config.dataDir,
     registries: approvedRegistries(ctx.db, ctx.config.dataDir),
     whatIfs: cmd.whatIfs,
   });
   for (const entry of entries) ctx.io.out(answerLine(entry));
-  const summaries = summarizeRuns(entries);
+  for (const step of steps) if (step.outcome !== 'passed') ctx.io.out(beatStepLine(step));
+  const summaries = summarizeRuns(entries, steps);
   for (const summary of summaries) ctx.io.out(runLine(summary));
   const out = cmd.out
     ? isAbsolute(cmd.out)

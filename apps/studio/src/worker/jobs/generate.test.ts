@@ -23,6 +23,8 @@ import { doneBeatSteps, getRunStep } from '#core/db/repositories/run-steps.ts';
 import { getLatestSpecVersion } from '#core/db/repositories/spec-versions.ts';
 import { createTestDb, type TestDb } from '#core/db/testing.ts';
 import { latestGeneration } from '#core/services/generation.ts';
+import { boardFallbackBadges } from '#core/services/board-fallbacks.ts';
+import { runFallbacks } from '#core/services/fallbacks.ts';
 import { saveSpecVersion } from '#core/services/spec-versions.ts';
 import { findWorkspaceRoot } from '#core/workspace-root.ts';
 import { DIRECTOR_RESPONSES_DIR } from '../agents/director/testing.ts';
@@ -39,6 +41,7 @@ import {
   rateLimiterBoards,
   storeBoard,
   countBoard,
+  crowdedCountBoard,
   type FixtureBoard,
 } from '../agents/generator/testing.ts';
 import { loadTimingFixture, withFixtureTiming } from '../agents/generator/timing-fixture.ts';
@@ -502,6 +505,88 @@ describe('generate job (rate-limiter fixture, hand-written boards, dry run)', ()
         expect.objectContaining({ beatId: 'beat6', code: 'static_beats', soft: false }),
       ]);
       expect(logs(runId).some((l) => /beat6: the retry still failed/.test(l.message))).toBe(true);
+    });
+  });
+
+  describe('layout fallbacks (reliability-1 fixes 3 and 4)', () => {
+    const beat4Calls = (runId: number) =>
+      generatorCalls(runId).filter((c) => getRunStep(t.db, c.stepId!)?.beatId === 'beat4');
+
+    it('moves a continuing beat that cannot fit its board onto a fresh board, and records it', async () => {
+      const { runId, specVersionId } = await scripted();
+      const crowded = answer(crowdedCountBoard('left'));
+      const job = await generate(
+        registry({ ...cleanAnswers(), beat4: [crowded, crowded, crowded] }),
+        runId,
+        { specVersionId },
+      );
+      expect(job.status).toBe('done');
+      expect(beat4Calls(runId)).toHaveLength(3);
+
+      const output = latestGeneration(t.db, t.dataDir, runId)!.output;
+      const fallback = { kind: 'split', codes: ['text_too_small'] };
+      expect(output.fallbacks).toEqual([{ beatId: 'beat4', ...fallback }]);
+      expect(output.warnings.filter((w) => !w.soft)).toEqual([]);
+      const spec = latestSpec(runId);
+      expect(spec.scenes?.[3]).toMatchObject({
+        beatId: 'beat4',
+        continuesPrevious: false,
+        layoutMode: 'versus_split',
+        fallback,
+      });
+      expect(spec.scenes?.[3]?.elements.map((e) => e.id)).toEqual(['own', 'double', 'extra']);
+      expect(logs(runId).map((l) => l.message)).toContainEqual(
+        expect.stringMatching(/^Beat beat4: the last repair still failed on layout only; moved/),
+      );
+
+      // Counted as a step fallback (the eval report) and badged at G3, read from the board.
+      expect(
+        runFallbacks(t.db, t.dataDir, runId).map((f) => [
+          f.stage,
+          f.fallback.code,
+          f.fallback.path,
+        ]),
+      ).toEqual([['generate', 'board_split', '$.scenes[3]']]);
+      expect(boardFallbackBadges(spec)).toEqual([
+        expect.objectContaining({
+          beatId: 'beat4',
+          code: 'board_split',
+          severity: 'advisory',
+          owner: 'generator',
+        }),
+      ]);
+    });
+
+    it('keeps the best attempt when no split fits; a post-pass retry no better leaves it', async () => {
+      const { runId, specVersionId } = await scripted();
+      const crowded = answer(crowdedCountBoard('pinned'));
+      const job = await generate(
+        registry({ ...cleanAnswers(), beat4: Array.from({ length: 6 }, () => crowded) }),
+        runId,
+        { specVersionId },
+      );
+      expect(job.status).toBe('done');
+      // Three attempts, then one post-pass retry (three more); beat3, crowded by beat4, is not retried.
+      expect(beat4Calls(runId)).toHaveLength(6);
+
+      const output = latestGeneration(t.db, t.dataDir, runId)!.output;
+      expect(output.fallbacks).toEqual([
+        { beatId: 'beat4', kind: 'kept_best', codes: ['text_too_small'] },
+      ]);
+      expect(output.beats.filter((b) => b.retried)).toEqual([]);
+      expect(output.warnings).toContainEqual(
+        expect.objectContaining({ beatId: 'beat4', code: 'text_too_small', soft: false }),
+      );
+      expect(latestSpec(runId).scenes?.[3]).toMatchObject({
+        continuesPrevious: true,
+        fallback: { kind: 'kept_best' },
+      });
+      expect(logs(runId).map((l) => l.message)).toContainEqual(
+        expect.stringMatching(/beat4: the retry is no better/),
+      );
+      expect(runFallbacks(t.db, t.dataDir, runId).map((f) => f.fallback.code)).toEqual([
+        'board_kept_best',
+      ]);
     });
   });
 

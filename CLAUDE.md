@@ -941,7 +941,9 @@ stepId?, aliases?, check?, signal?, log? })`** is the only way to call a model (
   when there are some) and a `warn` log line each. Gate 1 shows the research step's as advisory
   warnings (`number_dropped`, path `$.numbers`); the thin-research rule reads the saved notes,
   so a drop can still block. The eval report counts them by `<stage>:<code>` (`RunFacts.fallbacks`,
-  `repairs.fallbacks`, totals `fallbacks`, a line under Repairs and a compare row).
+  `repairs.fallbacks`, totals `fallbacks`, a line under Repairs and a compare row). The
+  Generator's board fallbacks (`board_split`, `board_kept_best`) are written the same way by the
+  `generate` job (see "Generator").
 - **Source token budget** (`settings.research.sourceTokenBudget`, default 60,000 estimated
   tokens at 4 characters each; `select-chunks.ts`, pure): above it, each source gets a max-min
   fair share, keeps its first `KEEP_FIRST_CHUNKS` (2) chunks even past its share (so the budget
@@ -1303,6 +1305,33 @@ beginner|intermediate|expert] [--record]` runs the Scriptwriter live (the others
     `inputHash` (model, prompt versions and messages, check kind, a regenerate's job id) is
     reused without a call. `latestDoneStep` ignores beat rows; `doneBeatSteps` lists them.
     `latestGeneration` (`#core/services/generation.ts`) is gate 3's read.
+  - **Layout fallbacks** (reliability-1 fixes 3 and 4; `generator/layout-fallback.ts`,
+    `split-board.ts`, pure; `BeatStepContext.layoutFallback`, on in the `generate` job only, never
+    in the Curator's repairs): when a beat's last repair still fails and every failing code is a
+    layout code (`LAYOUT_FALLBACK_CODES`, shared `domain/fallbacks.ts`: `text_too_small`,
+    `key_element_too_small`, `too_many_elements`, `overlap`, `avoid_zone`, `connector_crosses`,
+    `text_covered`; never validity, numbers, script text, registry or asset codes), the step
+    keeps a board instead of failing the run, with no new call (`recordingCheck` keeps each
+    parsed answer with its issues; `boardFallback`): (a) **split**: on a continuing beat, the best
+    answer that, moved onto a fresh board (`splitBoard`: `continuesPrevious` false, the chain's
+    layout mode, only the inherited elements it refers to in props, events and focus and what
+    those refer to, each entering on word 0, the earlier boards' asset requests for ids they
+    draw; never when it needs an inherited pattern instance), passes every check; (b) else
+    **kept_best**: the answer with the fewest failing issues (the later on a tie), its issues
+    left for the post-pass (one retry, kept only when it leaves fewer blocking issues,
+    `betterThan`; a board crowded only by a later `kept_best` beat of its chain is not retried)
+    and the Curator's loop; still unreadable, `text_too_small_on_screen` blocks G3, so an auto
+    run waits there instead of failing. The board carries `fallback` (`BeatScene.fallback`,
+    `BoardFallbackSchema`: kind and codes; kept and remapped with the board, gone once it is
+    drawn again); the job output lists them (`GenerateOutput.fallbacks`), writes them as step
+    fallbacks (`board_split` / `board_kept_best` at `$.scenes[i]`: the eval report counts them)
+    and logs each; G3 and G4 badge them, read live from the gate's spec (`boardFallbackBadges`,
+    `#core/services/board-fallbacks.ts`, advisory, Generator). `boardStart` reads a drawn
+    board's own `continuesPrevious` before the plan's, so the beats after a split continue the
+    new board. Tests: `layout-fallback.test.ts` (reliability-1's saved contexts and answers,
+    `fixtures/reliability-1/`: runs 1 and 6 split, run 5 kept), `split-board.test.ts`,
+    `jobs/generate.test.ts` (`crowdedCountBoard`: a split, and a kept board whose retry is no
+    better).
   - **Post-pass:** with every board in place, each beat drawn in this job is checked again
     (`generatorSceneCheck` with `crossBoard`: also `layerWarnings`, and what needs the next
     board); one that fails (on a code the one table repairs on: `static_beats`,
@@ -2197,13 +2226,16 @@ DATA_DIR=data/eval/reliability-1 pnpm studio eval replay-generator reliability-1
   step's pinned spec, the plan's notes, the boards the same job drew before it; a repair's is
   approximate, `approx`), so a check change can be measured on a batch's answers before a new
   batch. Prints pass/fail per answer (with the codes the call recorded when they differ) and per
-  run (`summary.ts`: answers, beats passing on their last answer, what-ifs), and writes one entry
+  run (`summary.ts`: answers, beats passing on their last answer, beat steps by how they end
+  today (`ReplayedBeatStep`: passed, `split`, `kept_best` (the job's `boardFallback` on the
+  step's answers; never for a repair's), failed, unreadable; a `↳` line each that did not
+  pass), what-ifs), and writes one entry
   per answer (`ReplayEntry`: codes, messages, `metrics` from the layout, what-ifs) to
   `<DATA_DIR>/eval/<batch>/generator-replay.json`. What-ifs (`names.ts`; `what-ifs.ts`): theme
   variants with tighter safe-area bands (`hudTight`, `hudHead`, `allBands`,
   `allBandsGutter48`), probes for the board room that clears the layout codes (`extraH`,
   `gutter`, `head2`) and `fresh` (a continuing beat redrawn on a new board,
-  `fresh-board.ts`); none by default, `all` for every one.
+  `fresh-board.ts`, `carriedIds` as the split); none by default, `all` for every one.
 - **Tests:** `core/eval/*.test.ts`, `worker/eval/preflight.test.ts`, `cli/args.test.ts`,
   `worker/eval/generator-replay/summary.test.ts`, `cli/commands/replay-generator.test.ts` (the
   rate limiter's Generator job in a dry run, one beat failing once, replayed with its recorded

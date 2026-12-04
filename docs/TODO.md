@@ -24,6 +24,16 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
       (`directCheckContext` rebuilt from the run) can go once no such run is kept. (6) An
       external call's real cost is unknown ($0 rows): the eval and the cost estimate count it
       as free, so a batch with external stages reads cheaper than it was.
+- [ ] **Generator layout fallbacks — follow-ups** (reliability-1 fixes 3 and 4). (1) A split
+      board's carried elements start fresh: a reject, lock or held highlight they had on the
+      board they left is not carried, and one that board had exited comes back (it enters on
+      word 0). Carry held state, or refuse the split when a carried element had any. (2) The
+      Curator's repairs (`repairBeats`) never fall back: a redraw that fails on layout keeps the
+      earlier board, so a `kept_best` board reaches G3 unchanged when the loop's redraw fails
+      too. (3) A split changes only the scene layer: the plan's `continuesPrevious` and the
+      checks that read it (`scene_too_long`, `layout_mode_repeated` on `planOfSpec`) still see
+      the old chain at G3 (advisory there). (4) The design doc has no wording for fixes 3 and 4
+      yet (P1C.7's Generator section): propose it with the next export.
 - [ ] **Dev entrypoints — the worker.** `src/server/dev-entrypoints.test.ts` loads Vite's config
       and starts the server entry as `pnpm dev` does; the worker entry (`tsx src/worker/index.ts`)
       is not covered: it needs a migrated data dir and takes the worker lock. Start it on a

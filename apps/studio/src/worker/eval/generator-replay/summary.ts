@@ -1,4 +1,4 @@
-import type { ReplayEntry, ReplayedAnswer } from './replay.ts';
+import type { BeatStepOutcome, ReplayEntry, ReplayedAnswer, ReplayedBeatStep } from './replay.ts';
 
 /**
  * Pass / fail of `eval replay-generator`, per answer and per run. An answer passes when the
@@ -22,6 +22,8 @@ export interface RunReplaySummary {
   readonly beatsPassing: number;
   readonly beats: number;
   readonly whatIfs: Readonly<Record<string, WhatIfTally>>;
+  /** Beat steps by how they end today, layout fallbacks included (absent outcomes: 0). */
+  readonly steps: Readonly<Partial<Record<BeatStepOutcome, number>>>;
 }
 
 export function isReplayed(entry: ReplayEntry): entry is ReplayedAnswer {
@@ -63,7 +65,11 @@ function lastPerBeat(entries: readonly ReplayEntry[]): ReplayEntry[] {
   return [...last.values()];
 }
 
-export function summarizeRun(run: number, entries: readonly ReplayEntry[]): RunReplaySummary {
+export function summarizeRun(
+  run: number,
+  entries: readonly ReplayEntry[],
+  steps: readonly ReplayedBeatStep[] = [],
+): RunReplaySummary {
   const replayed = entries.filter(isReplayed);
   const passed = replayed.filter((e) => e.replay.length === 0).length;
   const lasts = lastPerBeat(entries);
@@ -77,18 +83,55 @@ export function summarizeRun(run: number, entries: readonly ReplayEntry[]): RunR
     beatsPassing: lasts.filter((e) => answerPasses(e) === true).length,
     beats: lasts.length,
     whatIfs: tally(replayed),
+    steps: countOutcomes(steps),
   };
 }
 
+function countOutcomes(
+  steps: readonly ReplayedBeatStep[],
+): Partial<Record<BeatStepOutcome, number>> {
+  const out: Partial<Record<BeatStepOutcome, number>> = {};
+  for (const step of steps) out[step.outcome] = (out[step.outcome] ?? 0) + 1;
+  return out;
+}
+
 /** One summary per run, in the order runs first appear. */
-export function summarizeRuns(entries: readonly ReplayEntry[]): RunReplaySummary[] {
+export function summarizeRuns(
+  entries: readonly ReplayEntry[],
+  steps: readonly ReplayedBeatStep[] = [],
+): RunReplaySummary[] {
   const runs = [...new Set(entries.map((e) => e.run))];
   return runs.map((run) =>
     summarizeRun(
       run,
       entries.filter((e) => e.run === run),
+      steps.filter((s) => s.run === run),
     ),
   );
+}
+
+/**
+ * A beat step that did not pass on its last answer: `↳ run 1 · step 40 · b3: split
+ * (text_too_small); carried: cdn, origin`, or kept_best, failed (its codes) or unreadable.
+ */
+export function beatStepLine(step: ReplayedBeatStep): string {
+  const where = `run ${step.run} · step ${step.step} · ${step.beat}`;
+  const codes = step.codes.length > 0 ? ` (${step.codes.join(', ')})` : '';
+  const carried = step.outcome === 'split' ? `; carried: ${step.carried.join(', ') || 'none'}` : '';
+  return `↳ ${where}: ${step.outcome}${codes}${carried}`;
+}
+
+const STEP_ORDER: readonly BeatStepOutcome[] = [
+  'passed',
+  'split',
+  'kept_best',
+  'failed',
+  'unreadable',
+];
+
+function stepsPart(s: RunReplaySummary): string {
+  const parts = STEP_ORDER.flatMap((o) => (s.steps[o] ? [`${s.steps[o]} ${o}`] : []));
+  return parts.length > 0 ? `; beat steps: ${parts.join(', ')}` : '';
 }
 
 /** `✓ run 3 · call 41 · b2 · attempt 0` with the codes and how they compare with the record. */
@@ -113,6 +156,6 @@ export function runLine(s: RunReplaySummary): string {
     `Run ${s.run}: ${s.passed}/${s.answers} answers pass, ${s.failed} fail` +
     `${s.unparsed > 0 ? `, ${s.unparsed} unreadable` : ''}; ` +
     `${s.beatsPassing}/${s.beats} beats pass on their last answer; ` +
-    `${s.mismatched} differ from the record${ifs ? `; what-ifs: ${ifs}` : ''}`
+    `${s.mismatched} differ from the record${stepsPart(s)}${ifs ? `; what-ifs: ${ifs}` : ''}`
   );
 }

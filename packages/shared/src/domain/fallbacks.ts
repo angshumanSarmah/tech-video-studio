@@ -9,6 +9,10 @@ import { z } from 'zod';
 export const FALLBACK_CODES = [
   /** A research number whose cited chunk never stated its value, dropped on the last attempt. */
   'number_dropped',
+  /** A continuing beat's board that did not fit its board, moved onto a fresh board by code. */
+  'board_split',
+  /** A board still too crowded to read after the Generator's last repair, kept as it was. */
+  'board_kept_best',
 ] as const;
 export type FallbackCode = (typeof FALLBACK_CODES)[number];
 
@@ -22,3 +26,65 @@ export const StepFallbackSchema = z.strictObject({
 export type StepFallback = z.infer<typeof StepFallbackSchema>;
 
 export const StepFallbacksFileSchema = z.array(StepFallbackSchema);
+
+/**
+ * The layout engine's codes (reliability-1 fixes 3 and 4): what a board's room decides, never
+ * whether the spec is valid, its numbers or script text are right, or its ids exist. When these
+ * are all an answer still fails on after the Generator's last repair, code keeps the board
+ * instead of failing the run (`BoardFallback`).
+ */
+export const LAYOUT_FALLBACK_CODES = [
+  'text_too_small',
+  'key_element_too_small',
+  'too_many_elements',
+  'overlap',
+  'avoid_zone',
+  'connector_crosses',
+  'text_covered',
+] as const;
+
+const LAYOUT_FALLBACK: ReadonlySet<string> = new Set(LAYOUT_FALLBACK_CODES);
+
+/** Every code is a layout code (and there is at least one). */
+export function onlyLayoutCodes(codes: readonly (string | undefined)[]): boolean {
+  return codes.length > 0 && codes.every((code) => code !== undefined && LAYOUT_FALLBACK.has(code));
+}
+
+/**
+ * - `split`: a continuing beat moved onto a fresh board carrying only the elements it uses; it
+ *   passed every check there.
+ * - `kept_best`: the attempt with the fewest layout issues kept as it is; the post-pass and the
+ *   Curator's repair loop try again, and an unreadable board blocks G3
+ *   (`text_too_small_on_screen`).
+ */
+export const BOARD_FALLBACK_KINDS = ['split', 'kept_best'] as const;
+export type BoardFallbackKind = (typeof BOARD_FALLBACK_KINDS)[number];
+
+/** Board data (`BeatScene.fallback`): follows the board through keep and remap; a redraw drops it. */
+export const BoardFallbackSchema = z.strictObject({
+  kind: z.enum(BOARD_FALLBACK_KINDS),
+  /** The layout codes the Generator's answer still failed on. */
+  codes: z.array(z.string().min(1)).min(1),
+});
+export type BoardFallback = z.infer<typeof BoardFallbackSchema>;
+
+/** The step fallback (and gate badge) code of a board fallback. */
+export function boardFallbackCode(kind: BoardFallbackKind): FallbackCode {
+  return kind === 'split' ? 'board_split' : 'board_kept_best';
+}
+
+/** What a board fallback did and what a person may do about it (step fallback, gate badge). */
+export function boardFallbackMessage(
+  beatId: string,
+  kind: BoardFallbackKind,
+  codes: readonly string[],
+): string {
+  const failed = codes.join(', ');
+  return kind === 'split'
+    ? `Beat ${beatId} did not fit the board it continues (${failed}), so code moved it onto a ` +
+        'fresh board with only the elements it uses. Check that it still reads as the same ' +
+        'picture, or regenerate its board.'
+    : `Beat ${beatId}'s board still failed on layout after the Generator's last repair ` +
+        `(${failed}); its best attempt was kept. Regenerate the board with fewer or smaller ` +
+        'elements, or edit it.';
+}

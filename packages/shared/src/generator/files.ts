@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { BOARD_FALLBACK_KINDS } from '../domain/fallbacks.ts';
 import { SpecIdSchema } from '../spec/ids.ts';
 import { BeatSceneSchema } from '../spec/scene.ts';
 import { MissingPrimitiveRequestSchema } from '../spec/story.ts';
@@ -123,6 +124,19 @@ export const GenerateOutputSchema = z.strictObject({
     }),
   ),
   warnings: z.array(GenerateWarningSchema),
+  /**
+   * Boards code kept when the Generator's last repair still failed on layout codes only: split
+   * onto a fresh board, or the best attempt kept (older outputs have none).
+   */
+  fallbacks: z
+    .array(
+      z.strictObject({
+        beatId: SpecIdSchema,
+        kind: z.enum(BOARD_FALLBACK_KINDS),
+        codes: z.array(z.string().min(1)),
+      }),
+    )
+    .default([]),
   /** Icons the post-pass unified across beats (older outputs have none). */
   iconSwaps: z.array(IconSwapRecordSchema).default([]),
   /** This job's calls only (reused beats cost nothing here). */

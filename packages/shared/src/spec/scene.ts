@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { MissingAssetRequestSchema } from '../domain/assets.ts';
+import { BoardFallbackSchema } from '../domain/fallbacks.ts';
 import { EventTargetSchema, OpenParamsSchema, SpecIdSchema } from './ids.ts';
 
 /**
@@ -123,6 +124,12 @@ export const BeatSceneSchema = z.strictObject({
    * approved. Board data: kept, remapped and redrawn with the board; nothing draws it.
    */
   missingAssetRequests: z.array(MissingAssetRequestSchema).optional(),
+  /**
+   * Set by code when the Generator's last repair still failed on layout codes only
+   * (reliability-1 fixes 3 and 4): the board was split onto a fresh board or kept as it was.
+   * Board data: kept and remapped with the board, gone once it is drawn again; G3 badges it.
+   */
+  fallback: BoardFallbackSchema.optional(),
 });
 export type BeatScene = z.infer<typeof BeatSceneSchema>;
 

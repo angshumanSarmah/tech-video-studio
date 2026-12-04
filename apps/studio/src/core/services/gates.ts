@@ -40,6 +40,7 @@ import { latestCuration } from './curation.ts';
 import { beatSheetReview, researchReview } from './gate-checks.ts';
 import { latestRegenerateOutcome } from './regenerate-outcome.ts';
 import { staleRecapBadge } from './parts.ts';
+import { boardFallbackBadges } from './board-fallbacks.ts';
 
 /**
  * A gate's review payload (P1C.9 step 4): what it reviews and its checks, what blocks it, the
@@ -236,6 +237,7 @@ function specReview(
         curated?.review?.issues ?? [],
       ),
       ...missingAssetBadges(db, run.id, spec),
+      ...boardFallbackBadges(spec),
       ...(stale ? [stale] : []),
     ],
     blocking: [],

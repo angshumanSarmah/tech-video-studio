@@ -52,9 +52,19 @@ export function placeholderScene(beat: StoryBeat): BeatScene {
   };
 }
 
-/** Index of the first beat of the board beat `index` is on (the plan's `continuesPrevious`). */
-export function boardStart(spec: VideoSpec, index: number): number {
+/**
+ * Index of the first beat of the board beat `index` is on: a drawn board's own
+ * `continuesPrevious` (code may split a continuing beat onto a fresh board, `splitBoard`), else
+ * the plan's.
+ */
+export function boardStart(
+  spec: VideoSpec,
+  index: number,
+  scenes: readonly (BeatScene | undefined)[] = [],
+): number {
+  const continues = (k: number) =>
+    scenes[k]?.continuesPrevious ?? spec.story.beats[k]?.continuesPrevious ?? false;
   let first = index;
-  while (first > 0 && spec.story.beats[first]?.continuesPrevious) first -= 1;
+  while (first > 0 && continues(first)) first -= 1;
   return first;
 }

@@ -7,6 +7,10 @@ import {
 } from '@explainer-studio/renderer/catalog';
 import {
   PROGRESS_DONE_PCT,
+  boardFallbackCode,
+  boardFallbackMessage,
+  onlyLayoutCodes,
+  type StepFallback,
   SpecIdSchema,
   validateVideoSpec,
   type BeatScene,
@@ -46,6 +50,7 @@ import { latestDirection } from '#core/services/direction.ts';
 import { researchOfStep } from '#core/services/research-notes.ts';
 import { pinnedSpecVersion, saveSpecVersion } from '#core/services/spec-versions.ts';
 import { activeStyleRules } from '#core/services/style-rules.ts';
+import { writeStepFallbacks } from '#core/services/fallbacks.ts';
 import { drawBeat, type BeatResult, type BeatStepContext } from '../agents/generator/beat-step.ts';
 import { spliceBoards } from '../agents/generator/board.ts';
 import { generatorSceneCheck } from '../agents/generator/check.ts';
@@ -152,6 +157,7 @@ async function generate(deps: GenerateJobDeps, ctx: Ctx): Promise<void> {
       : await drawAll(c, job, ctx);
     const { warnings, iconSwaps } = await postPass(c, job, boards, ctx);
     const output = save(deps, runId, job, boards, { warnings, iconSwaps }, step.id);
+    writeStepFallbacks(deps.dataDir, step, stepFallbacks(job, output));
     finishRunStep(
       deps.db,
       step.id,
@@ -225,6 +231,7 @@ function beatContext(deps: GenerateJobDeps, ctx: Ctx, run: Run, job: GenerateJob
     notes: job.notes,
     registries: job.registries,
     warmUp: createWarmUp(),
+    layoutFallback: true,
     signal: ctx.signal,
     log: ctx.log,
   };
@@ -516,7 +523,7 @@ async function postPass(
       ? boardCheck(c, job.spec, boards, index, true)
       : (before.get(index) ?? []);
     const issues = blockingIssues(found);
-    if (issues.length === 0) continue;
+    if (issues.length === 0 || crowdedByLaterFallback(job, boards, index, issues)) continue;
     const beatId = job.spec.story.beats[index]?.id ?? String(index);
     ctx.log('warn', `Beat ${beatId} fails across boards (${codes(issues)}): one retry.`);
     changed = true;
@@ -530,6 +537,13 @@ async function postPass(
         feedback: formatIssues(issues),
         crossBoard: true,
       });
+      if (!betterThan(c, job, boards, index, result, issues.length)) {
+        ctx.log(
+          'warn',
+          `Beat ${beatId}: the retry is no better; its board goes to the gate as is.`,
+        );
+        continue;
+      }
       record(boards, index, result, true);
     } catch (error) {
       if (!(error instanceof LlmOutputInvalidError)) throw error;
@@ -596,6 +610,14 @@ async function unifyIcons(
         feedback: [...told, formatIssues(added)].join('\n'),
         crossBoard: true,
       });
+      const left = blockingIssues(boardCheck(c, job.spec, boards, i, true)).length;
+      if (!betterThan(c, job, boards, i, result, left)) {
+        ctx.log(
+          'warn',
+          `Beat ${beatId}: the redraw is no better; the swapped board goes to the gate.`,
+        );
+        continue;
+      }
       record(boards, i, result, true);
       redrawn.add(beatId);
     } catch (error) {
@@ -611,6 +633,42 @@ async function unifyIcons(
     to,
     redrawn: redrawn.has(beatId),
   }));
+}
+
+/**
+ * A board whose only failing issues are layout codes while a later beat of its chain holds a
+ * board kept by a layout fallback (`kept_best`): that beat crowds the board and is retried
+ * itself, so this one is not.
+ */
+function crowdedByLaterFallback(
+  job: GenerateJob,
+  boards: Boards,
+  index: number,
+  issues: readonly OutputIssue[],
+): boolean {
+  if (!onlyLayoutCodes(issues.map((i) => i.code))) return false;
+  return beatDependents(job.spec, index).some(
+    (j) => boards.scenes[j]?.fallback?.kind === 'kept_best',
+  );
+}
+
+/**
+ * Whether a retry's board replaces the one in place. A retry the model answered cleanly always
+ * does; one kept by a layout fallback (`kept_best`) only when it leaves fewer blocking issues
+ * than the `before` the board in place has, so a retry never makes a board worse.
+ */
+function betterThan(
+  c: BeatStepContext,
+  job: GenerateJob,
+  boards: Boards,
+  index: number,
+  result: BeatResult,
+  before: number,
+): boolean {
+  if (result.scene.fallback?.kind !== 'kept_best') return true;
+  const trial = { scenes: [...boards.scenes] };
+  trial.scenes[index] = result.scene;
+  return blockingIssues(boardCheck(c, job.spec, trial, index, true)).length < before;
 }
 
 const issueKey = (issue: OutputIssue) => `${issue.path} ${issue.code ?? ''}`;
@@ -666,9 +724,31 @@ function save(
       };
     }),
     warnings,
+    fallbacks: boardFallbacks(job, boards),
     iconSwaps,
     usage: jobUsage(deps.db, runId, jobStepId),
   };
+}
+
+/** The boards this job drew (or reused) that a layout fallback kept, in beat order. */
+function boardFallbacks(job: GenerateJob, boards: Boards): GenerateOutput['fallbacks'] {
+  return job.spec.story.beats.flatMap((beat, i) => {
+    const fallback = boards.scenes[i]?.fallback;
+    const drawn = boards.records.get(i)?.outcome !== 'kept';
+    return fallback && drawn ? [{ beatId: beat.id, ...fallback }] : [];
+  });
+}
+
+/** The job's fallbacks as step fallbacks: the eval report counts them, as the Researcher's. */
+function stepFallbacks(job: GenerateJob, output: GenerateOutput): StepFallback[] {
+  return output.fallbacks.map(({ beatId, kind, codes }) => {
+    const index = job.spec.story.beats.findIndex((b) => b.id === beatId);
+    return {
+      code: boardFallbackCode(kind),
+      path: `$.scenes[${index}]`,
+      message: boardFallbackMessage(beatId, kind, codes),
+    };
+  });
 }
 
 /** The pinned spec with every board and the beats' missing-primitive requests; no errors. */
@@ -727,7 +807,8 @@ export function summarize(output: GenerateOutput): string {
     `Generator: ${output.beats.length} boards (${count('generated')} drawn, ` +
     `${count('reused')} reused, ${count('kept')} kept, ${retried} retried), spec v${output.version}. ` +
     `${calls} calls, $${costUsd.toFixed(4)}; cache hit ${n(inCached)} of ${n(input)} input ` +
-    `tokens (${hit}%), ${n(out)} output. ${output.warnings.length} warnings for gate 3.`
+    `tokens (${hit}%), ${n(out)} output. ${output.warnings.length} warnings for gate 3` +
+    (output.fallbacks.length > 0 ? `, ${output.fallbacks.length} layout fallback(s).` : '.')
   );
 }
 

@@ -107,7 +107,7 @@ function storyBeat(deps: GeneratorCheckDeps): StoryBeat {
 function beatIssues(deps: GeneratorCheckDeps, scene: BeatScene): OutputIssue[] {
   const i = deps.beatIndex;
   const own = scenePrefix(i);
-  const earlier = boardStart(deps.spec, i);
+  const earlier = boardStart(deps.spec, i, withScene(deps.scenes, i, scene));
   const baseline = new Set(specIssues(deps, placeholderScene(storyBeat(deps))).map(issueKey));
   return specIssues(deps, scene)
     .filter((issue) => {
@@ -116,6 +116,16 @@ function beatIssues(deps: GeneratorCheckDeps, scene: BeatScene): OutputIssue[] {
       return k !== undefined && k >= earlier && k < i && !baseline.has(issueKey(issue));
     })
     .map((issue) => toOutputIssue(issue, own, !issue.error && !repairsOn(issue.code)));
+}
+
+function withScene(
+  scenes: readonly (BeatScene | undefined)[],
+  index: number,
+  scene: BeatScene,
+): (BeatScene | undefined)[] {
+  const out = [...scenes];
+  out[index] = scene;
+  return out;
 }
 
 type FoundIssue = SpecError & { readonly error: boolean };

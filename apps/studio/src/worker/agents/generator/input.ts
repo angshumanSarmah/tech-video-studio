@@ -211,7 +211,7 @@ function boardInput(
   input: GeneratorMessageInput,
   registries: Registries,
 ) {
-  const start = boardStart(spec, input.beatIndex);
+  const start = boardStart(spec, input.beatIndex, input.scenes);
   const generated = start < input.beatIndex ? input.scenes[start] : undefined;
   const id = generated
     ? beatLayoutMode(generated, registries.patterns)
