@@ -2130,6 +2130,10 @@ DATA_DIR=data/eval/reliability-1 pnpm studio eval report reliability-1 [--compar
   Generator's post-pass; final findings by code and severity; the U8 items; variety codes;
   cost per role (run-less calls counted with the video running then); job time per type;
   export length against target and range.
+  What a video never reached (it failed, waits or is paused first) reads
+  `n/a (stopped at <step>)` (`VideoMetrics.gaps`: probes, generate, curate, length); the
+  collector reads a run with no spec, or one without boards or timing, without throwing
+  (`specProbes`: the U8 probes or why not, `RunFacts.probeGap`).
 - **U8 checks** (renderer `catalog/eval-probes.ts`, pure, report only: nothing in the pipeline
   reads them), on the run's latest spec at each beat's key frame: `labelOverlaps` (a connector's
   label, placed as `Connector.tsx` draws it, or a pinned element over a present solid other than

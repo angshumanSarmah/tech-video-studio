@@ -92,7 +92,7 @@ function perVideo(videos: readonly VideoMetrics[]): string {
     `$${v.costUsd.toFixed(3)}`,
     minutes(v.wallSec),
     v.length.exportSec === null
-      ? 'n/a'
+      ? na(v.gaps.length)
       : `${v.length.exportSec.toFixed(0)} s / ${v.length.targetSec ?? '?'} s`,
   ]);
   return [
@@ -153,13 +153,10 @@ function repairsSection(r: EvalReport): string {
   });
   const loopRows = r.videos.map((v) => [
     String(v.index),
-    String(v.repairs.curateRounds),
-    v.repairs.curateStops.join(', '),
-    listCounts(v.repairs.repairRequests) || '-',
-    String(v.repairs.scriptsRevised),
-    `${v.repairs.boardsRemapped} / ${v.repairs.boardsRedrawn}`,
-    String(v.repairs.beatsRestored),
-    `${v.repairs.generatorRetried} / ${v.repairs.iconSwaps}`,
+    ...curatorCells(v),
+    v.gaps.generate
+      ? na(v.gaps.generate)
+      : `${v.repairs.generatorRetried} / ${v.repairs.iconSwaps}`,
     String(v.repairs.regenerates),
   ]);
   return [
@@ -188,6 +185,19 @@ function repairsSection(r: EvalReport): string {
       loopRows,
     ),
   ].join('\n');
+}
+
+/** The Curator loop's columns, or n/a with why when the video never reached a curate report. */
+function curatorCells(v: VideoMetrics): string[] {
+  if (v.gaps.curate) return [na(v.gaps.curate), 'n/a', 'n/a', 'n/a', 'n/a', 'n/a'];
+  return [
+    String(v.repairs.curateRounds),
+    v.repairs.curateStops.join(', '),
+    listCounts(v.repairs.repairRequests) || '-',
+    String(v.repairs.scriptsRevised),
+    `${v.repairs.boardsRemapped} / ${v.repairs.boardsRedrawn}`,
+    String(v.repairs.beatsRestored),
+  ];
 }
 
 function findingsSection(videos: readonly VideoMetrics[]): string {
@@ -233,6 +243,7 @@ function findingsSection(videos: readonly VideoMetrics[]): string {
       : 'No findings.',
     '',
     `Review issues dropped as unverified: ${dropped}.`,
+    ...notMeasured(videos, (v) => v.gaps.curate, 'No curate report').flatMap((line) => ['', line]),
   ].join('\n');
 }
 
@@ -240,16 +251,24 @@ function u8Section(r: EvalReport): string {
   const u = r.totals.u8;
   const detail = (pick: (v: VideoMetrics) => readonly string[]) =>
     r.videos.flatMap((v) => pick(v).map((line) => `  - #${v.index}: ${cell(line)}`));
-  const fillRows = r.videos.map((v) => [
-    String(v.index),
-    v.u8.fill ? pct(v.u8.fill.meanOfFrame) : 'n/a',
-    v.u8.fill ? `${pct(v.u8.fill.minOfFrame)} to ${pct(v.u8.fill.maxOfFrame)}` : 'n/a',
-    v.u8.fill ? pct(v.u8.fill.meanOfBoard) : 'n/a',
-    v.u8.fill ? pct(v.u8.fill.boardOfFrame) : 'n/a',
-  ]);
+  const fillRows = r.videos.map((v) => {
+    const fill = v.u8.fill;
+    if (!fill) return [String(v.index), na(v.gaps.probes), 'n/a', 'n/a', 'n/a'];
+    return [
+      String(v.index),
+      pct(fill.meanOfFrame),
+      `${pct(fill.minOfFrame)} to ${pct(fill.maxOfFrame)}`,
+      pct(fill.meanOfBoard),
+      pct(fill.boardOfFrame),
+    ];
+  });
   return [
     '## U8 follow-ups',
     '',
+    ...notMeasured(r.videos, (v) => v.gaps.probes, 'Boards not measured').map((l) => `- ${l}`),
+    ...notMeasured(r.videos, (v) => v.gaps.curate, 'Not reviewed by the Curator').map(
+      (l) => `- ${l}`,
+    ),
     `- **visual_contradicts:** ${u.visualContradicts} (${u.visualContradictsBlocking} blocking); quoting a number: ${sumOf(r.videos, (v) => v.u8.visualContradicts.quotingNumber)}.`,
     `- **Label drawn over a card:** ${u.labelOverlaps}.`,
     ...detail((v) => v.u8.labelOverlaps),
@@ -309,8 +328,8 @@ function timeSection(r: EvalReport): string {
 function lengthSection(videos: readonly VideoMetrics[]): string {
   const rows = videos.map((v) => [
     String(v.index),
-    v.length.exportSec === null ? 'n/a' : `${v.length.exportSec.toFixed(1)} s`,
-    v.length.targetSec === null ? 'n/a' : `${v.length.targetSec} s`,
+    v.length.exportSec === null ? na(v.gaps.length) : `${v.length.exportSec.toFixed(1)} s`,
+    v.length.targetSec === null ? na(v.gaps.length) : `${v.length.targetSec} s`,
     v.length.overTarget === null ? 'n/a' : pct(v.length.overTarget, true),
     `${v.length.minSec}-${v.length.maxSec} s`,
     v.length.inRange === null ? 'n/a' : v.length.inRange ? 'yes' : 'no',
@@ -405,6 +424,24 @@ function table(head: readonly string[], rows: readonly (readonly string[])[]): s
 function cell(text: string): string {
   const flat = text.replace(/\|/g, '/').replace(/\s+/g, ' ').trim();
   return flat.length > 220 ? `${flat.slice(0, 217)}...` : flat;
+}
+
+/** A missing measure, with why when known: "n/a (stopped at generate)". */
+function na(gap: string | null): string {
+  return gap ? `n/a (${cell(gap)})` : 'n/a';
+}
+
+/** One line naming the videos a group of measures is missing for, with why; none when all have it. */
+function notMeasured(
+  videos: readonly VideoMetrics[],
+  gapOf: (v: VideoMetrics) => string | null,
+  label: string,
+): string[] {
+  const missing = videos.flatMap((v) => {
+    const gap = gapOf(v);
+    return gap ? [`#${v.index} ${na(gap)}`] : [];
+  });
+  return missing.length > 0 ? [`${label}: ${missing.join(', ')}.`] : [];
 }
 
 function pct(n: number, signedValue = false): string {

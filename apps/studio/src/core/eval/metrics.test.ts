@@ -29,6 +29,7 @@ function run(over: Partial<RunFacts> = {}): RunFacts {
     exportSec: 66,
     beats: [],
     probes: null,
+    probeGap: null,
     ...over,
   };
 }
@@ -294,6 +295,65 @@ describe('videoMetrics', () => {
       reason: 'b2: unsupported_claim',
     });
     expect(parts.length.exportSec).toBeNull();
+  });
+});
+
+describe('gaps', () => {
+  const failedAt = (step: string, over: Partial<RunFacts> = {}) =>
+    videoMetrics(
+      video([
+        run({
+          status: 'failed',
+          pipelineStep: step,
+          lastError: 'boom',
+          exportSec: null,
+          probeGap: 'no spec yet',
+          ...over,
+        }),
+      ]),
+    );
+
+  it('marks every group missing on a video that stopped before it, with where it stopped', () => {
+    const m = failedAt('research', { targetSec: null });
+    expect(m.gaps).toEqual({
+      probes: 'stopped at research',
+      generate: 'stopped at research',
+      curate: 'stopped at research',
+      length: 'stopped at research',
+    });
+    expect(m.u8.fill).toBeNull();
+    expect(m.length).toMatchObject({ exportSec: null, targetSec: null, inRange: null });
+  });
+
+  it('keeps what a video measured before it stopped', () => {
+    const waiting = videoMetrics(
+      video([
+        run({
+          status: 'awaiting_review',
+          pipelineStep: 'gate_scenes',
+          exportSec: null,
+          curate: [report({})],
+          generate: [{ beats: [], iconSwaps: [] } as unknown as RunFacts['generate'][number]],
+          probes: { specVersion: 4, fill: [], overlaps: [], texts: [], thin: [] },
+        }),
+      ]),
+    );
+    expect(waiting.gaps).toEqual({
+      probes: null,
+      generate: null,
+      curate: null,
+      length: 'stopped at gate_scenes',
+    });
+  });
+
+  it("gives a finished video the facts' reason instead", () => {
+    const m = videoMetrics(video([run({ probeGap: 'spec v6: layout failed (x)' })]));
+    expect(m.gaps).toEqual({
+      probes: 'spec v6: layout failed (x)',
+      generate: 'no generate output',
+      curate: 'no curate report',
+      length: null,
+    });
   });
 });
 

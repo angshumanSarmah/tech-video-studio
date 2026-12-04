@@ -84,6 +84,8 @@ export interface RunFacts {
   /** Beats of the exported (or latest) spec: planned seconds and timed span. */
   readonly beats: readonly { beatId: string; targetSec: number; spanSec: number | null }[];
   readonly probes: ProbeFacts | null;
+  /** Why `probes` is null (no spec yet, no boards or timing yet, layout failed); null when measured. */
+  readonly probeGap: string | null;
 }
 
 export interface VideoFacts {

@@ -54,6 +54,21 @@ export interface VideoMetrics {
     readonly reason: string | null;
   };
   readonly human: readonly HumanStop[];
+  /**
+   * Why a group of measures is missing, null when it was measured: "stopped at <step>" for a
+   * video that did not finish (failed, waiting, paused), else what the facts say. A video that
+   * stopped early reports zeros in those groups; the report shows them as n/a with this reason.
+   */
+  readonly gaps: {
+    /** The U8 probes (`u8` label overlaps, stand-ins, thin beats, boards, fill). */
+    readonly probes: string | null;
+    /** The Generator's post-pass (`repairs.generatorRetried`, `iconSwaps`). */
+    readonly generate: string | null;
+    /** The Curator (`repairs` loop counts, `findings`, `u8.visualContradicts`). */
+    readonly curate: string | null;
+    /** The export's length (`length.exportSec`, `overTarget`, `inRange`). */
+    readonly length: string | null;
+  };
   readonly gatesAutoApproved: number;
   readonly repairs: {
     /** Calls past an agent's first attempt (its answer failed a check), by role. */
@@ -108,6 +123,7 @@ export function videoMetrics(video: VideoFacts): VideoMetrics {
   const calls = [...runs.flatMap((r) => r.calls), ...video.runlessCalls];
   const human = runs.flatMap(humanStops);
   const outcome = outcomeOf(runs);
+  const length = lengthOf(runs);
   return {
     index: video.index,
     title: video.title,
@@ -116,6 +132,7 @@ export function videoMetrics(video: VideoFacts): VideoMetrics {
     parts: runs.filter((r) => r.partIndex !== null).length,
     outcome: { ...outcome, alone: outcome.finished && human.length === 0 },
     human,
+    gaps: gapsOf(runs, outcome, length),
     gatesAutoApproved: runs
       .flatMap((r) => r.gates)
       .filter((g) => g.status === 'approved' && g.decidedBy !== 'user').length,
@@ -131,7 +148,35 @@ export function videoMetrics(video: VideoFacts): VideoMetrics {
     costUsd: calls.reduce((s, c) => s + c.costUsd, 0),
     stageSec: stageSecOf(runs),
     wallSec: video.wallMs / 1000,
-    length: lengthOf(runs),
+    length,
+  };
+}
+
+// ── Gaps ─────────────────────────────────────────────────────────────────────────────────────
+
+function gapsOf(
+  runs: readonly RunFacts[],
+  outcome: Omit<VideoMetrics['outcome'], 'alone'>,
+  length: VideoMetrics['length'],
+): VideoMetrics['gaps'] {
+  const gap = (measured: boolean, otherwise: string): string | null => {
+    if (measured) return null;
+    return outcome.finished ? otherwise : `stopped at ${outcome.step}`;
+  };
+  return {
+    probes: gap(
+      runs.some((r) => r.probes !== null),
+      runs.find((r) => r.probeGap !== null)?.probeGap ?? 'not measured',
+    ),
+    generate: gap(
+      runs.some((r) => r.generate.length > 0),
+      'no generate output',
+    ),
+    curate: gap(
+      runs.some((r) => r.curate.length > 0),
+      'no curate report',
+    ),
+    length: gap(length.exportSec !== null, 'no export recorded'),
   };
 }
 

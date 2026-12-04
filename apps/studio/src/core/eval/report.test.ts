@@ -26,6 +26,7 @@ const base: RunFacts = {
   exportSec: 58,
   beats: [],
   probes: null,
+  probeGap: null,
 };
 
 function reportOf(runs: RunFacts[][]): EvalReport {
@@ -91,5 +92,46 @@ describe('renderReport', () => {
     const compared = renderReport(report, previous);
     expect(compared).toContain('## Compared with reliability-test');
     expect(compared).toContain('| Finished alone | 0 | 1 | +1 |');
+  });
+});
+
+describe('renderReport on videos that stopped early', () => {
+  const stopped = (id: number, step: string, over: Partial<RunFacts> = {}): RunFacts => ({
+    ...base,
+    id,
+    status: 'failed',
+    pipelineStep: step,
+    lastError: 'boom',
+    exportSec: null,
+    probeGap: 'spec v1: no boards yet',
+    ...over,
+  });
+  const md = renderReport(
+    reportOf([
+      [stopped(1, 'research', { targetSec: null, probeGap: 'no spec yet' })],
+      [stopped(2, 'generate')],
+    ]),
+  );
+
+  it('shows each missing measure as n/a with where the video stopped', () => {
+    expect(md).toContain('| 1 | Example topic 1 | AI | 1 | failed | research | boom | 1 |');
+    expect(md).toContain('n/a (stopped at research) |\n');
+    expect(md).toContain(
+      '| 2 | n/a (stopped at generate) | n/a | n/a | n/a | n/a | n/a | n/a (stopped at generate) | 0 |',
+    );
+    expect(md).toContain('| 2 | n/a (stopped at generate) | n/a | n/a | n/a |');
+    expect(md).toContain(
+      '| 1 | n/a (stopped at research) | n/a (stopped at research) | n/a | 45-150 s | n/a |',
+    );
+    expect(md).toContain('| 2 | n/a (stopped at generate) | 60 s | n/a | 45-150 s | n/a |');
+  });
+
+  it('names the videos a section could not measure', () => {
+    expect(md).toContain(
+      '- Boards not measured: #1 n/a (stopped at research), #2 n/a (stopped at generate).',
+    );
+    expect(md).toContain(
+      'No curate report: #1 n/a (stopped at research), #2 n/a (stopped at generate).',
+    );
   });
 });

@@ -6,6 +6,7 @@ import {
   validateVideoSpec,
   type RenderableVideoSpec,
   type Stage,
+  type VideoSpec,
 } from '@explainer-studio/shared';
 import {
   boardFill,
@@ -80,6 +81,7 @@ export function collectVideoFacts(
 function runFacts(db: Db, dataDir: string, run: RunSummary, registries: Registries): RunFacts {
   const events = listRunEventsOfTypes(db, run.id, ['run_status', 'gate', 'job_status', 'log']);
   const spec = latestSpec(db, dataDir, run.id);
+  const measured = specProbes(spec, registries);
   const exportRow = listRunExports(db, run.id)[0];
   return {
     id: run.id,
@@ -106,14 +108,15 @@ function runFacts(db: Db, dataDir: string, run: RunSummary, registries: Registri
     repairs: stepOutputs(db, dataDir, run.id, 'repair', RepairOutputSchema),
     gateWarningCodes: gateWarningCodes(db, dataDir, run.id),
     waiting: waitingGate(db, dataDir, run),
-    targetSec: spec?.spec.meta.targetLengthSec ?? null,
+    targetSec: spec?.kind === 'spec' ? (spec.spec.meta.targetLengthSec ?? null) : null,
     rangeSec: {
       min: run.resolvedSettings.video.lengthMinSec,
       max: run.resolvedSettings.video.lengthMaxSec,
     },
     exportSec: exportRow ? exportRow.durationMs / 1000 : null,
-    beats: spec ? beatSpans(spec.spec) : [],
-    probes: spec ? probes(spec.spec, spec.version, registries) : null,
+    beats: spec?.kind === 'spec' ? beatSpans(spec.spec) : [],
+    probes: measured.probes,
+    probeGap: measured.gap,
   };
 }
 
@@ -157,7 +160,7 @@ function jobFacts(db: Db, runId: number, events: readonly StoredEvent[]): JobFac
   }));
 }
 
-/** Finished whole-stage steps' outputs, oldest first; one that no longer parses is skipped. */
+/** Finished whole-stage steps' outputs, oldest first; one that is gone or no longer parses is skipped. */
 function stepOutputs<S extends z.ZodType>(
   db: Db,
   dataDir: string,
@@ -169,7 +172,7 @@ function stepOutputs<S extends z.ZodType>(
     .filter((s) => s.status === 'done' && s.outputPath)
     .reverse()
     .flatMap((s) => {
-      const parsed = schema.safeParse(readDataJson(dataDir, s.outputPath!));
+      const parsed = schema.safeParse(readJsonOrUndefined(dataDir, s.outputPath!));
       return parsed.success ? [parsed.data] : [];
     });
 }
@@ -189,23 +192,52 @@ function waitingGate(db: Db, dataDir: string, run: RunSummary): RunFacts['waitin
   if (run.status !== 'awaiting_review') return null;
   const gate = GATE_IDS.find((g) => run.pipelineStep === `gate_${g}`);
   if (!gate) return null;
-  return { gate, blocking: readGate(db, dataDir, run.id, gate).blocking };
+  try {
+    return { gate, blocking: readGate(db, dataDir, run.id, gate).blocking };
+  } catch (error) {
+    // The report is read only: a gate it cannot read is a fact to show, not a reason to stop.
+    return { gate, blocking: [`gate could not be read: ${(error as Error).message}`] };
+  }
 }
 
-function latestSpec(
-  db: Db,
-  dataDir: string,
-  runId: number,
-): { spec: RenderableVideoSpec; version: number } | undefined {
+/**
+ * The run's latest spec version, at whatever stage it was saved (before the Generator it has no
+ * `scenes`; before TTS no `timing`), or why there is none to read.
+ */
+export type LatestSpec =
+  | { readonly kind: 'spec'; readonly spec: VideoSpec; readonly version: number }
+  | { readonly kind: 'unreadable'; readonly version: number; readonly reason: string };
+
+function latestSpec(db: Db, dataDir: string, runId: number): LatestSpec | undefined {
   const row = getLatestSpecVersion(db, runId);
   if (!row) return undefined;
-  const result = validateVideoSpec(readDataJson(dataDir, row.jsonPath));
+  const json = readJsonOrUndefined(dataDir, row.jsonPath);
+  if (json === undefined) {
+    return {
+      kind: 'unreadable',
+      version: row.version,
+      reason: `spec v${row.version} file missing`,
+    };
+  }
+  const result = validateVideoSpec(json);
   return result.spec
-    ? { spec: result.spec as RenderableVideoSpec, version: row.version }
-    : undefined;
+    ? { kind: 'spec', spec: result.spec, version: row.version }
+    : {
+        kind: 'unreadable',
+        version: row.version,
+        reason: `spec v${row.version} does not validate`,
+      };
 }
 
-function beatSpans(spec: RenderableVideoSpec): RunFacts['beats'] {
+function readJsonOrUndefined(dataDir: string, path: string): unknown {
+  try {
+    return readDataJson(dataDir, path);
+  } catch {
+    return undefined;
+  }
+}
+
+function beatSpans(spec: VideoSpec): RunFacts['beats'] {
   const timing = spec.timing;
   return spec.story.beats.map((beat) => {
     const i = timing?.beats.findIndex((b) => b.beatId === beat.id) ?? -1;
@@ -219,25 +251,45 @@ function beatSpans(spec: RenderableVideoSpec): RunFacts['beats'] {
   });
 }
 
-/** The U8 measures on the spec's boards; none before the Generator has drawn them. */
-function probes(
-  spec: RenderableVideoSpec,
-  version: number,
+/** A spec the U8 probes can measure: script, boards and timing all present. */
+type DrawnSpec = RenderableVideoSpec & { readonly timing: NonNullable<VideoSpec['timing']> };
+
+function drawnSpec(spec: VideoSpec): DrawnSpec | string {
+  if (!spec.script) return 'no script yet';
+  if (!spec.scenes || spec.scenes.length === 0) return 'no boards yet';
+  if (!spec.timing) return 'no timing yet';
+  return spec as DrawnSpec;
+}
+
+/**
+ * The U8 measures on the latest spec's boards, or why there are none (`gap`): no spec, a spec
+ * from before the Generator or TTS, one that does not validate, or boards the layout cannot place.
+ */
+export function specProbes(
+  latest: LatestSpec | undefined,
   registries: Registries,
-): ProbeFacts | null {
-  if (spec.scenes.length === 0 || !spec.timing) return null;
+): { readonly probes: ProbeFacts | null; readonly gap: string | null } {
+  if (!latest) return { probes: null, gap: 'no spec yet' };
+  if (latest.kind === 'unreadable') return { probes: null, gap: latest.reason };
+  const spec = drawnSpec(latest.spec);
+  if (typeof spec === 'string') return { probes: null, gap: `spec v${latest.version}: ${spec}` };
   const theme = getTheme();
   try {
     return {
-      specVersion: version,
-      fill: boardFill(spec, theme, registries),
-      overlaps: labelOverlaps(spec, theme, registries),
-      texts: boardTexts(spec, registries),
-      thin: thinContinuingBeats(spec, registries),
+      probes: {
+        specVersion: latest.version,
+        fill: boardFill(spec, theme, registries),
+        overlaps: labelOverlaps(spec, theme, registries),
+        texts: boardTexts(spec, registries),
+        thin: thinContinuingBeats(spec, registries),
+      },
+      gap: null,
     };
-  } catch {
-    // A spec the layout cannot place (a board that never passed validation): nothing to measure.
-    return null;
+  } catch (error) {
+    return {
+      probes: null,
+      gap: `spec v${latest.version}: layout failed (${(error as Error).message})`,
+    };
   }
 }
 
