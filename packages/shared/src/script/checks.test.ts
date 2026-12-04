@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DirectorPlanSchema, type DirectorPlan } from '../director/plan.ts';
 import { ResearchNotesSchema, type ResearchNotes } from '../research/notes.ts';
 import { scriptProblems, sentences, wordBudgets } from './checks.ts';
-import { isAdvisoryCode } from '../checks/severity.ts';
+import { repairsOn } from '../checks/severity.ts';
 import type { ScriptCheckContext } from './context.ts';
 import { EXAMPLE_MARKERS } from './example-markers.ts';
 import { headlineWords } from './screen-checks.ts';
@@ -173,8 +173,8 @@ describe('scriptProblems', () => {
     expect(codes(out)).toEqual(['narration_describes_visuals $.script[1].narration']);
     const [problem] = scriptProblems(out, ctx());
     expect(problem!.message).toContain('"red", "bar", "shown"');
-    expect(isAdvisoryCode(problem!.code, 'beginner')).toBe(true);
-    expect(isAdvisoryCode('digits_in_narration', 'beginner')).toBe(false);
+    expect(repairsOn(problem!.code)).toBe(false);
+    expect(repairsOn('digits_in_narration')).toBe(true);
   });
 
   it("flags a stat card that drops its number's condition (run 1's hook card)", () => {

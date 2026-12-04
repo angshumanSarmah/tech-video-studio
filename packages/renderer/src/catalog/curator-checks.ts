@@ -1,5 +1,5 @@
 import {
-  checkSeverity,
+  laterGateSeverity,
   directorPlanProblems,
   hookNumberRepeats,
   notesTextOf,
@@ -54,8 +54,9 @@ import { patternVarietyWarnings } from './variety-checks.ts';
  *   one (`meta.part`), less what only a plan has (its planned length, a parts plan); the script checks, less the word budgets once the spec is timed
  *   (the measured length replaces them);
  * - the measured length after TTS, the hook's numbers said again, and reading ease.
- * Each warning's severity is the one table's (`checkSeverity`, shared): the same rating the
- * agents' checks and the gates read. Findings are de-duplicated by path and code. Pure.
+ * Each warning's severity is the one table's (`laterGateSeverity`, shared): its `gate` column,
+ * except that a plan rule is advisory here (the beat sheet decided it) and a validity code
+ * always blocks. Findings are de-duplicated by path and code. Pure.
  */
 
 export type CuratorCheckContext = {
@@ -225,7 +226,7 @@ function storyWarnings(spec: RenderableVideoSpec, ctx: CuratorCheckContext): Spe
 }
 
 function warningIssues(warnings: readonly SpecError[], level: ExplanationLevel): CodeIssue[] {
-  return warnings.map((w) => issue(w, checkSeverity(w.code, level)));
+  return warnings.map((w) => issue(w, laterGateSeverity(w.code, level, ownerOfPath(w.path))));
 }
 
 function issue(error: SpecError, severity: IssueSeverity): CodeIssue {

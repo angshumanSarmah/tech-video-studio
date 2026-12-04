@@ -165,7 +165,6 @@ async function callBeat(
       beatIndex: req.beatIndex,
       notes: c.notes,
       registries: c.registries,
-      level: c.variables.explanationLevel,
       ...(req.crossBoard ? { crossBoard: true } : {}),
     };
     const result = await c.warmUp(() =>

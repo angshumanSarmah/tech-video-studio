@@ -1,6 +1,6 @@
 import {
-  CHECK_SEVERITY,
-  checkSeverity,
+  CHECK_RATINGS,
+  laterGateSeverity,
   DEFAULT_VIDEO_SETTINGS,
   DIRECTOR_PROBLEM_CODES,
   ResearchNotesSchema,
@@ -79,7 +79,7 @@ function context(recentPatterns: readonly string[] = []): CuratorCheckContext {
   };
 }
 
-describe('the one severity table (CHECK_SEVERITY)', () => {
+describe('the one table (CHECK_RATINGS)', () => {
   it('rates every code the plan, script, layout, spec, asset and Curator checks can raise', () => {
     const known = [
       ...SPEC_WARNING_CODES,
@@ -92,7 +92,7 @@ describe('the one severity table (CHECK_SEVERITY)', () => {
       SUBTITLE_WORD_TOO_WIDE,
       TERM_SHOWN_LATE,
     ];
-    expect(known.filter((code) => !(code in CHECK_SEVERITY))).toEqual([]);
+    expect(known.filter((code) => !(code in CHECK_RATINGS))).toEqual([]);
   });
 
   it('rates every warning raised on any fixture spec, and the Curator rates it so', () => {
@@ -102,15 +102,17 @@ describe('the one severity table (CHECK_SEVERITY)', () => {
     );
     expect(issues.length).toBeGreaterThan(0);
     const unrated = issues
-      .filter(({ issue }) => !(issue.code in CHECK_SEVERITY))
+      .filter(({ issue }) => !(issue.code in CHECK_RATINGS))
       .map(({ spec, issue }) => `${spec.meta.id} ${issue.code}`);
     expect(unrated).toEqual([]);
     const level = DEFAULT_VIDEO_SETTINGS.explanationLevel;
-    for (const { issue } of issues) expect(issue.severity).toBe(checkSeverity(issue.code, level));
+    for (const { issue } of issues) {
+      expect(issue.severity).toBe(laterGateSeverity(issue.code, level, issue.owner));
+    }
   });
 
-  it('keeps key_element_too_small advisory', () => {
-    expect(CHECK_SEVERITY['key_element_too_small']).toBe('advisory');
+  it('keeps key_element_too_small advisory and never repaired', () => {
+    expect(CHECK_RATINGS['key_element_too_small']).toEqual({ repair: false, gate: 'advisory' });
   });
 });
 

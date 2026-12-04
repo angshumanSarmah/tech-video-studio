@@ -203,17 +203,19 @@ describe('generatorCheck: on-screen text (with the recorded research notes)', ()
   });
 });
 
-describe('generatorCheck: severity from the one table (checkSeverity)', () => {
-  it('marks advisory codes soft and keeps blocking ones and errors hard', () => {
+describe("generatorCheck: the one table's repair column (repairsOn)", () => {
+  it('keeps errors and the codes it repairs on hard, advisory at the gates or not', () => {
     const board = { ...hookBoard(), focus: [] };
     board.elements[0] = { ...board.elements[0]!, primitive: 'node_cardz' };
     const found = issues(0, board);
     expect(found.find((i) => i.code === 'unknown_reference')?.soft).toBeUndefined();
     const unfocused = issues(0, { ...hookBoard(), focus: [] });
-    expect(unfocused.find((i) => i.code === 'focus_missing')).toMatchObject({ soft: true });
+    const focus = unfocused.find((i) => i.code === 'focus_missing');
+    expect(focus).toBeDefined();
+    expect(focus?.soft).toBeUndefined();
   });
 
-  it('keeps an issue caused in an earlier beat as hard as the table says', () => {
+  it('keeps an issue caused in an earlier beat hard when the table repairs on it', () => {
     const scenes = [undefined, undefined, sceneFor(2, storeBoard())];
     const [found] = issues(3, crowdedCountBoard(), scenes);
     expect(found).toMatchObject({ code: 'text_too_small' });

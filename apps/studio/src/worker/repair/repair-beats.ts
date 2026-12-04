@@ -532,7 +532,7 @@ const issueKey = (issue: OutputIssue) => `${issue.code ?? ''}|${issue.path}`;
 
 /**
  * The issues a beat's board has on the repaired narration that it did not have before the
- * repair (advisory ones included): what the new words broke, not what was already accepted.
+ * repair that the Generator repairs on: what the new words broke, not what was already accepted.
  */
 function gainedIssues(
   c: BeatStepContext,

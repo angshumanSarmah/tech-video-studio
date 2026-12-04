@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { beatCheckWarnings, screenTextWarnings } from '@explainer-studio/renderer/catalog';
+import { beatCheckWarnings } from '@explainer-studio/renderer/catalog';
 import {
   GeneratorOutputSchema,
   remapAnchors,
@@ -239,21 +239,21 @@ describe('repairBeats', () => {
     expect(again.version).toBe(resumed.version);
   });
 
-  describe('a remapped board that gains a blocking issue', () => {
+  describe('a remapped board that gains a warning', () => {
     beforeEach(() => {
       tts = fixtureTts('tokenizer', join(t.dataDir, 'fake-tts'));
     });
 
-    it('is drawn again once, with the issue as feedback', async () => {
+    it('is drawn again once, with the warning as feedback', async () => {
       const { runId, specVersionId } = await fixtureRun('tokenizer');
       const result = await repair(
         {
-          scriptwriter: [revisedB7WithTag()],
-          generator: { b7: [answer(remappedB7({ clearCard: true, tag: B7_NEW_TAG }))] },
+          scriptwriter: [revisedBeat('b7', ...B7_REWRITE, 'tokenizer')],
+          generator: { b7: [answer(remappedB7({ clearCard: true }))] },
         },
         runId,
         specVersionId,
-        [narrationAndTagsRequest('b7')],
+        [narrationRequest('b7')],
         'tokenizer',
       );
       expect(result.beats).toEqual([
@@ -261,34 +261,20 @@ describe('repairBeats', () => {
       ]);
       const calls = listRunLlmCalls(t.db, runId).filter((c) => c.role === 'generator');
       expect(calls).toHaveLength(1);
-      expect(JSON.stringify(readDataJson(t.dataDir, calls[0]!.promptPath))).toContain(B7_NEW_TAG);
-      expect(scriptTextCodes(savedSpec(result.specVersionId))).toEqual([]);
+      expect(JSON.stringify(readDataJson(t.dataDir, calls[0]!.promptPath))).toContain(
+        '$.events[1].at: This change happens during the final beat',
+      );
+      expect(beatCheckWarnings(savedSpec(result.specVersionId))).toEqual([]);
     });
 
-    it('keeps the remapped board when the redraw cannot clear it: the issue goes to the gate', async () => {
+    it('keeps the remapped board when the redraw cannot clear it: the warning goes to the gate', async () => {
       const { runId, specVersionId } = await fixtureRun('tokenizer');
-      const unfixed = answer(remappedB7({ clearCard: true }));
+      const unfixed = answer(remappedB7({ clearCard: false }));
       const result = await repair(
         {
-          scriptwriter: [revisedB7WithTag()],
+          scriptwriter: [revisedBeat('b7', ...B7_REWRITE, 'tokenizer')],
           generator: { b7: [unfixed, unfixed, unfixed] },
         },
-        runId,
-        specVersionId,
-        [narrationAndTagsRequest('b7')],
-        'tokenizer',
-      );
-      expect(result.beats).toEqual([
-        expect.objectContaining({ beatId: 'b7', script: 'revised', board: 'remapped' }),
-      ]);
-      expect(roleCalls(runId, 'generator')).toBe(3);
-      expect(scriptTextCodes(savedSpec(result.specVersionId))).toContain('script_text_missing');
-    });
-
-    it('is not drawn again for an advisory warning it gains (the one severity table)', async () => {
-      const { runId, specVersionId } = await fixtureRun('tokenizer');
-      const result = await repair(
-        { scriptwriter: [revisedBeat('b7', ...B7_REWRITE, 'tokenizer')] },
         runId,
         specVersionId,
         [narrationRequest('b7')],
@@ -297,7 +283,7 @@ describe('repairBeats', () => {
       expect(result.beats).toEqual([
         expect.objectContaining({ beatId: 'b7', script: 'revised', board: 'remapped' }),
       ]);
-      expect(roleCalls(runId, 'generator')).toBe(0);
+      expect(roleCalls(runId, 'generator')).toBe(3);
       expect(beatCheckWarnings(savedSpec(result.specVersionId)).map((w) => w.code)).toEqual([
         'events_under_ending_card',
       ]);
@@ -332,43 +318,12 @@ const B7_REWRITE = [
   '. Prompt and reply budgets are written in tokens, with cost reports per language.',
 ] as const;
 
-/** b7's second tag, renamed by a revision that may change tags too. */
-const B7_OLD_TAG = 'budgets in tokens';
-const B7_NEW_TAG = 'budgets per language';
-
-/** b7 with its narration rewritten and its second tag renamed. */
-function revisedB7WithTag(): DryRunResponse {
-  const beat = recordedScript('tokenizer').script.find((b) => b.beatId === 'b7')!;
-  expect(beat.tags).toContain(B7_OLD_TAG);
-  return answer({
-    script: [
-      {
-        ...beat,
-        narration: beat.narration.replace(...B7_REWRITE),
-        tags: beat.tags.map((tag) => (tag === B7_OLD_TAG ? B7_NEW_TAG : tag)),
-      },
-    ],
-  });
-}
-
-const narrationAndTagsRequest = (beatId: string): RepairRequest => ({
-  ...narrationRequest(beatId),
-  fields: ['narration', 'tags'],
-});
-
-/** The blocking screen-text codes a spec's boards raise (the script's items not as written). */
-function scriptTextCodes(spec: RenderableVideoSpec): string[] {
-  return screenTextWarnings(spec)
-    .map((w) => w.code)
-    .filter((code) => code.startsWith('script_text_'));
-}
-
 /**
  * The recorded b7 board with its anchors moved onto the rewritten narration (what the repair's
- * remap makes), with `clearCard` its events in the last sentence moved to the word before it,
- * and with `tag` its second tag renamed (a good redraw).
+ * remap makes), and with `clearCard` its events in the last sentence moved to the word before it
+ * (a good redraw).
  */
-function remappedB7({ clearCard, tag }: { clearCard: boolean; tag?: string }): GeneratorOutput {
+function remappedB7({ clearCard }: { clearCard: boolean }): GeneratorOutput {
   const board = recordedBoards('tokenizer').b7!;
   const spec = fixtureGeneratedSpec('tokenizer');
   const before = spec.script[6]!.narration;
@@ -381,17 +336,7 @@ function remappedB7({ clearCard, tag }: { clearCard: boolean; tag?: string }): G
       ? { ...e, at: { ...e.at, index: lastSentence - 1 } }
       : e,
   );
-  const elements = board.elements.map((e) =>
-    tag && e.primitive === 'tag' && e.props['text'] === B7_OLD_TAG
-      ? { ...e, props: { ...e.props, text: tag } }
-      : e,
-  );
-  return GeneratorOutputSchema.parse({
-    ...board,
-    elements,
-    events,
-    patterns: remap.scene.patterns,
-  });
+  return GeneratorOutputSchema.parse({ ...board, events, patterns: remap.scene.patterns });
 }
 
 /** The recorded board with word anchors from `from` on moved by `by` (a narration grew). */

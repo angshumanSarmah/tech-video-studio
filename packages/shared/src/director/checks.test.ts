@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { isAdvisoryCode } from '../checks/severity.ts';
+import { gateSeverity, repairsOn } from '../checks/severity.ts';
 import { VideoSettingsSchema, type VideoSettings } from '../config/video.ts';
 import { ResearchNotesSchema, type ResearchNotes } from '../research/notes.ts';
 import {
@@ -1013,7 +1013,7 @@ describe('directorPlanProblems', () => {
       ];
       const found = problemsAfter(withPatterns, ctx({ recentStructures }));
       expect(found).toEqual([['$.story.beats[0]', 'structure_repeated']]);
-      expect(isAdvisoryCode('structure_repeated', 'beginner')).toBe(false);
+      expect(gateSeverity('structure_repeated', 'beginner')).toBe('blocking');
       // Another sequence (or none) is not the same structure.
       expect(problemsAfter(() => {}, ctx({ recentStructures }))).toEqual([]);
     });
@@ -1023,7 +1023,8 @@ describe('directorPlanProblems', () => {
       expect(problemsAfter(() => {}, ctx({ recentStructures }))).toEqual([
         ['$.story.beats[0]', 'hook_repeated'],
       ]);
-      expect(isAdvisoryCode('hook_repeated', 'beginner')).toBe(true);
+      expect(gateSeverity('hook_repeated', 'beginner')).toBe('advisory');
+      expect(repairsOn('hook_repeated')).toBe(false);
       // Only the previous video's hook counts; a puzzle hook is another hook.
       const older = [recent('Newest', ['puzzle/x']), recent('Older', ['problem/contention_hook'])];
       expect(problemsAfter(() => {}, ctx({ recentStructures: older }))).toEqual([]);
@@ -1097,8 +1098,8 @@ describe('off_angle (researcher@v4 tags)', () => {
     expect(problemsAfter(() => undefined).filter(([, code]) => code === 'off_angle')).toEqual([]);
   });
 
-  it('blocks, for the Director and at the gates alike (one severity table)', () => {
-    expect(isAdvisoryCode('off_angle', 'beginner')).toBe(false);
-    expect(isAdvisoryCode('hook_repeated', 'beginner')).toBe(true);
+  it('is repaired by the Director, a warning at the gates (one table)', () => {
+    expect(repairsOn('off_angle')).toBe(true);
+    expect(gateSeverity('off_angle', 'beginner')).toBe('advisory');
   });
 });

@@ -6,13 +6,19 @@ import { SCRIPT_PROBLEM_CODES } from '../script/context.ts';
 import { SPEC_ERROR_CODES, SPEC_WARNING_CODES } from '../spec/integrity/issue.ts';
 import {
   ADVISORY_CHECK_CODES,
-  CHECK_SEVERITY,
+  CHECK_RATINGS,
   LEVEL_CHECK_CODES,
+  PLAN_ACCURACY_CODES,
+  PLAN_RULE_CODES,
+  REPAIRED_ADVISORY_CHECK_CODES,
   SETTING_RATED_CHECK_CODES,
-  checkSeverity,
+  VALIDITY_CHECK_CODES,
+  gateSeverity,
+  laterGateSeverity,
+  repairsOn,
 } from './severity.ts';
 
-describe('CHECK_SEVERITY', () => {
+describe('CHECK_RATINGS', () => {
   it('rates every research, plan, script and spec warning code (but the setting-rated one)', () => {
     const codes = [
       ...RESEARCH_ISSUE_CODES,
@@ -21,38 +27,89 @@ describe('CHECK_SEVERITY', () => {
       ...SCRIPT_PROBLEM_CODES,
       ...SPEC_WARNING_CODES,
     ].filter((code) => !(SETTING_RATED_CHECK_CODES as readonly string[]).includes(code));
-    expect(codes.filter((code) => !(code in CHECK_SEVERITY))).toEqual([]);
+    expect(codes.filter((code) => !(code in CHECK_RATINGS))).toEqual([]);
   });
 
   it('never rates a code advisory that is also a validation error (errors always block)', () => {
     const advisory = SPEC_ERROR_CODES.filter(
-      (code) => checkSeverity(code, 'expert') === 'advisory',
+      (code) => gateSeverity(code, 'expert') === 'advisory' || !repairsOn(code),
     );
     expect(advisory).toEqual([]);
   });
 
-  it('lists each advisory code once, and none with a level rating', () => {
-    expect(new Set(ADVISORY_CHECK_CODES).size).toBe(ADVISORY_CHECK_CODES.length);
-    expect(ADVISORY_CHECK_CODES.filter((code) => code in LEVEL_CHECK_CODES)).toEqual([]);
+  it('lists each code in one list only, and none with a level rating', () => {
+    const listed = [
+      ...VALIDITY_CHECK_CODES,
+      ...REPAIRED_ADVISORY_CHECK_CODES,
+      ...ADVISORY_CHECK_CODES,
+    ];
+    expect(new Set(listed).size).toBe(listed.length);
+    expect(listed.filter((code) => code in LEVEL_CHECK_CODES)).toEqual([]);
   });
 
-  it('blocks every plan and script rule but the judgement calls', () => {
-    const advisory = [...DIRECTOR_PROBLEM_CODES, ...SCRIPT_PROBLEM_CODES].filter(
-      (code) => checkSeverity(code, 'beginner') === 'advisory',
+  it('repairs and blocks every validity code, at every gate, whoever owns it', () => {
+    for (const code of VALIDITY_CHECK_CODES) {
+      expect(repairsOn(code)).toBe(true);
+      expect(gateSeverity(code, 'expert')).toBe('blocking');
+      expect(laterGateSeverity(code, 'expert', 'director')).toBe('blocking');
+    }
+  });
+
+  it('repairs on every Generator code that was hard before the table, as the Curator rated it', () => {
+    for (const code of REPAIRED_ADVISORY_CHECK_CODES) {
+      expect(repairsOn(code)).toBe(true);
+      expect(laterGateSeverity(code, 'beginner', 'generator')).toBe('advisory');
+    }
+    expect(repairsOn('static_beats')).toBe(true);
+    expect(repairsOn('unknown_asset')).toBe(false);
+  });
+
+  it('keeps key_element_too_small and subtitle_word_too_wide out of repairs, advisory', () => {
+    for (const code of ['key_element_too_small', 'subtitle_word_too_wide']) {
+      expect(CHECK_RATINGS[code]).toEqual({ repair: false, gate: 'advisory' });
+    }
+  });
+
+  it('blocks every plan rule at G2 but the judgement calls and off_angle, which is repaired', () => {
+    const advisory = DIRECTOR_PROBLEM_CODES.filter(
+      (code) => gateSeverity(code, 'beginner') === 'advisory',
     );
-    expect(advisory.sort()).toEqual([
-      'hook_repeated',
-      'narration_describes_visuals',
-      'topic_term_unclear',
-    ]);
-    expect(checkSeverity('off_angle', 'expert')).toBe('blocking');
+    expect(advisory.sort()).toEqual(['hook_repeated', 'off_angle']);
+    expect(repairsOn('off_angle')).toBe(true);
+    expect(repairsOn('hook_repeated')).toBe(false);
   });
 
-  it('rates by level where clarity is at stake, and blocks an unknown code', () => {
-    expect(checkSeverity('term_shown_late', 'beginner')).toBe('blocking');
-    expect(checkSeverity('term_shown_late', 'expert')).toBe('advisory');
-    expect(checkSeverity('key_element_too_small', 'beginner')).toBe('advisory');
-    expect(checkSeverity('not_a_code', 'expert')).toBe('blocking');
+  it('rates plan rules advisory at G3 and G4 (decided at G2), on the plan only', () => {
+    for (const code of PLAN_RULE_CODES) {
+      expect(laterGateSeverity(code, 'beginner', 'director')).toBe('advisory');
+    }
+    expect(laterGateSeverity('layout_mode_not_allowed', 'beginner', 'generator')).toBe('advisory');
+    expect(laterGateSeverity('source_label_bare', 'beginner', 'scriptwriter')).toBe('blocking');
+    expect(laterGateSeverity('text_truncated', 'beginner', 'director')).toBe('blocking');
+  });
+
+  it("keeps the plan's accuracy and originality codes blocking at G3 and G4, whoever wrote it", () => {
+    expect(PLAN_ACCURACY_CODES.filter((code) => PLAN_RULE_CODES.includes(code))).toEqual([]);
+    for (const code of PLAN_ACCURACY_CODES) {
+      for (const owner of ['director', 'scriptwriter', 'generator'] as const) {
+        expect(laterGateSeverity(code, 'expert', owner)).toBe('blocking');
+      }
+    }
+  });
+
+  it('keeps the script rules blocking at G3 and G4 but the judgement calls', () => {
+    const advisory = SCRIPT_PROBLEM_CODES.filter(
+      (code) => laterGateSeverity(code, 'beginner', 'scriptwriter') === 'advisory',
+    );
+    expect(advisory.sort()).toEqual(['narration_describes_visuals', 'topic_term_unclear']);
+    for (const code of advisory) expect(repairsOn(code)).toBe(false);
+  });
+
+  it('rates by level where clarity is at stake, and repairs and blocks an unknown code', () => {
+    expect(gateSeverity('term_shown_late', 'beginner')).toBe('blocking');
+    expect(gateSeverity('term_shown_late', 'expert')).toBe('advisory');
+    expect(gateSeverity('not_a_code', 'expert')).toBe('blocking');
+    expect(repairsOn('not_a_code')).toBe(true);
   });
 
   it("agrees with the research gate's split", () => {
@@ -75,7 +132,7 @@ describe('CHECK_SEVERITY', () => {
       { disagreementBlocks: 'none' },
     );
     expect(blocking.length).toBeGreaterThan(0);
-    for (const f of blocking) expect(checkSeverity(f.code, 'beginner')).toBe('blocking');
-    for (const f of warnings) expect(checkSeverity(f.code, 'beginner')).toBe('advisory');
+    for (const f of blocking) expect(gateSeverity(f.code, 'beginner')).toBe('blocking');
+    for (const f of warnings) expect(gateSeverity(f.code, 'beginner')).toBe('advisory');
   });
 });
