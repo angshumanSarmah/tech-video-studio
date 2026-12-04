@@ -1,11 +1,7 @@
+import { WHOLE_VIDEO_DEVICES } from '../catalogues/devices.ts';
 import { containsPhrase } from '../text/phrase.ts';
 import { builtInNamed } from './built-ins.ts';
-import {
-  ReferenceRecordSchema,
-  WHOLE_VIDEO_DEVICES,
-  type AvoidName,
-  type ReferenceRecord,
-} from './record.ts';
+import { ReferenceRecordSchema, type AvoidName, type ReferenceRecord } from './record.ts';
 
 /**
  * Code checks on a reference record (P1C.11): the Reference analyst's `check` (failures are

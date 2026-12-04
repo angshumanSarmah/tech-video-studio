@@ -31,7 +31,7 @@ import {
   statCardProblems,
   tagProblems,
 } from './screen-checks.ts';
-import { mainTermOf, mentionsTerm } from './terms.ts';
+import { mainTermOf, mentionsTerm, namesMainTerm } from './terms.ts';
 import { EXAMPLE_MARKERS, hasExampleMarker } from './example-markers.ts';
 import { incidentNames } from './incident-names.ts';
 import { containsPhrase } from '../text/phrase.ts';
@@ -567,7 +567,8 @@ export const TOPIC_DEFINED_BY_BEAT = 2;
 
 /**
  * At the beginner level, the first `TOPIC_DEFINED_BY_BEAT` beats of each video name the topic's
- * main term (`mainTermOf`), so the viewer knows what the video is about. Skipped when the plan
+ * main term (`mainTermOf`; `namesMainTerm`: its abbreviation or expansion, or the head noun of a
+ * longer term, count), so the viewer knows what the video is about. Skipped when the plan
  * introduces that term later (`newTerms`): the plan decided where it is named. When the topic
  * title gave no short main term (its subject is a guess), the finding is the advisory
  * `topic_term_unclear`, which never asks for a phrase word for word.
@@ -587,7 +588,7 @@ function topicProblems(output: ScriptToCheck, ctx: ScriptCheckContext): ScriptPr
     if (introducedLater || first === undefined) return [];
     const named = early.some((id) => {
       const i = indexOf.get(id);
-      return i !== undefined && mentionsTerm(output.script[i]!.narration, term);
+      return i !== undefined && namesMainTerm(output.script[i]!.narration, term);
     });
     if (named) return [];
     if (!clear) return [unclearTopicProblem(first, early, ctx.topicTitle)];

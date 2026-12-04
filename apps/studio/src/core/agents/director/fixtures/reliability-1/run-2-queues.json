@@ -1,0 +1,1086 @@
+{
+  "runId": 2,
+  "stepId": 14,
+  "input": {
+    "topic": {
+      "title": "How message queues keep services from falling over",
+      "notes": "Buffering bursts, and the cost of delay"
+    },
+    "series": {
+      "tag": "system-design",
+      "name": "System Design",
+      "label": "SYSTEM DESIGN",
+      "nextNumber": 1
+    },
+    "length": {
+      "minSec": 45,
+      "maxSec": 150,
+      "reasonAboveSec": 90
+    },
+    "parts": {
+      "allowed": true,
+      "max": 4
+    },
+    "explanationLevel": "beginner",
+    "researchStepId": 13,
+    "memory": {
+      "styleRules": [],
+      "recent": {
+        "videos": 0,
+        "devices": [],
+        "layouts": [],
+        "patterns": [],
+        "combos": [],
+        "structures": [],
+        "referencesShown": {}
+      },
+      "pastTopics": [],
+      "similarTopics": []
+    },
+    "catalogueVersions": "topic-classes@v2, devices@v1, layout-modes@v1, metaphor-worlds@v1",
+    "titleMaxChars": 44,
+    "references": {
+      "candidateDevices": [
+        "what_breaks",
+        "failure_before_fix",
+        "brute_force_first",
+        "versus_split",
+        "counterfactual",
+        "seen_this_bug",
+        "hero_metric"
+      ],
+      "picks": [
+        {
+          "slug": "database-failover-split-brain",
+          "score": 3,
+          "reasons": [
+            "devices failure_before_fix, what_breaks +2",
+            "series system-design +1"
+          ]
+        },
+        {
+          "slug": "live-score-fanout",
+          "score": 3,
+          "reasons": [
+            "devices failure_before_fix, counterfactual +2",
+            "series system-design +1"
+          ]
+        },
+        {
+          "slug": "quick-commerce-dark-store",
+          "score": 3,
+          "reasons": [
+            "devices hero_metric, brute_force_first +2",
+            "series system-design +1"
+          ]
+        }
+      ],
+      "briefs": [
+        {
+          "label": "Reference A",
+          "topicClass": "internals",
+          "secondaryTopicClass": "concept",
+          "format": "card",
+          "lengthSec": 50,
+          "whyPicked": "devices failure_before_fix, what_breaks; series system-design",
+          "hook": "puzzle/failure_before_fix: A primary database dies overnight and writes stop, framed as a mismatch between a brief glitch and a long outage.",
+          "arc": "failure hook → failover mechanism → open question → dated incident → split-brain twist → new rule → two-line close",
+          "videoDevices": [],
+          "beats": [
+            "hook: An application writes to a primary database until it dies overnight and the writes stop, framed as a tiny hiccup with a long aftermath. [devices failure_before_fix; patterns failover; layout pipeline]",
+            "step: A follower is handed the leader badge, the other followers re-point to copy from it, and the application's writes re-route to the new primary. [patterns failover; layout pipeline; continues the previous board]",
+            "twist: The board dims behind a short question card asking whether the old primary is really gone, and the question is left open. [devices planted_question; layout centered_focus; continues the previous board]",
+            "step: A sourced, dated case: two regional databases joined through a network hub lose their link, an outage clock runs, and the standby is promoted. [devices real_incident; patterns split_brain; layout versus_split]",
+            "twist: The link returns with both sides holding the leader badge and their own new writes; the divergence is named and the merge turns out to be manual. [devices ownership_twist, what_breaks; patterns split_brain; layout versus_split; continues the previous board]",
+            "payoff: A rule label states the new policy the team adopted: no automatic promotion across regions. [layout centered_focus; continues the previous board]",
+            "ending: A two-line contrast closes the lesson, one line on what is easy and one on what is hard, then a pointer to a longer video appears. [devices contrast_takeaway; layout centered_focus; continues the previous board]"
+          ],
+          "pacing": [
+            "The failover demo moves fast; the incident and the divergence get the most screen time.",
+            "Two still moments: the open question and the closing contrast, both over a dimmed board.",
+            "The rule lands straight after the damage is shown, before any summary."
+          ]
+        },
+        {
+          "label": "Reference B",
+          "topicClass": "product-design",
+          "format": "full",
+          "whyPicked": "devices failure_before_fix, counterfactual; series system-design",
+          "hook": "puzzle/persona_hook: A person sneaks a glance at a live score on a phone at work, and the question of where that number is born is left hanging.",
+          "arc": "Persona hook with an open question → six steps through the write path, queue, workers and cache → the answer → callback ending",
+          "videoDevices": [],
+          "beats": [
+            "hook: A person sneaks a look at a live score on a phone at work, and the question of where that number comes from is left open. [devices persona_hook, planted_question; layout centered_focus]",
+            "step: The moment on the field becomes a record with an identity, a value, the people involved and a line of commentary. [devices object_to_data; layout centered_focus]",
+            "step: The record reaches a write endpoint; a second copy carrying the same identity is refused as a repeat, so the work happens once. [patterns reject_duplicate; layout pipeline; continues the previous board]",
+            "step: The accepted record is stored in a database and then handed to a queue as a waiting job. [layout pipeline; continues the previous board]",
+            "step: Workers take jobs off the queue; one assembles a summary panel and puts it in a fast store kept close to the readers. [patterns worker_pool; layout pipeline; continues the previous board]",
+            "step: One notification is copied once per delivery service and then spreads to a crowd of phones that keeps growing. [patterns fan_out; layout pipeline]",
+            "trap: At peak, many phones hit one central server at once; the request rate climbs and the node fails. [devices failure_before_fix; patterns flood_then_funnel; layout pipeline; continues the previous board]",
+            "step: A cache layer in front takes the flood and lets one steady request through to the origin, at the cost of a short lifetime. [devices counterfactual; patterns flood_then_funnel, cache_hit_miss; layout pipeline; continues the previous board]",
+            "payoff: The chain is traced back to a person at the venue keying the result in by hand, which answers the question planted at the start. [devices planted_question; layout pipeline]",
+            "ending: Return to the person from the opening, now holding the answer, and close on a share line. [devices callback_ending; layout centered_focus]"
+          ],
+          "pacing": [
+            "Open question in the first seconds, answer only near the end; keep the middle moving.",
+            "Each step grows the same board, so the flow reads as one system rather than a tour.",
+            "Slow down on the flood so the climbing rate lands, then resolve the fix in one beat."
+          ]
+        },
+        {
+          "label": "Reference C",
+          "topicClass": "product-design",
+          "format": "full",
+          "whyPicked": "devices hero_metric, brute_force_first; series system-design",
+          "hook": "problem/hero_metric: One order's promise is pinned as a constant while a running clock starts, so every later step visibly spends from a fixed budget.",
+          "arc": "Hook pins the promise and the clock → three viewer questions announced → one chapter per question, source then stock then speed → payoff on where the time goes.",
+          "videoDevices": [
+            "hero_metric",
+            "question_chapters"
+          ],
+          "beats": [
+            "hook: A rider leaves a warehouse while a pinned promise and a running clock frame the whole trip, and a route draws from the store to the door. [layout map]",
+            "setup: Three questions the viewer would ask are listed up front and become the chapters that follow. [layout centered_focus]",
+            "step: A route with a distance tag runs from a nearby warehouse to the customer, and the warehouse turns out to serve online orders only. [layout map]",
+            "step: Each store's delivery area is drawn as a polygon, and a customer outside it gets no delivery at all. [layout map; continues the previous board]",
+            "step: With many overlapping areas, checking them one by one is shown as slow before any shortcut exists. [devices brute_force_first; patterns brute_force_then_index; layout map; continues the previous board]",
+            "step: A grid drops over the map and only the customer's cell and the areas crossing it light up. [patterns brute_force_then_index; layout map; continues the previous board]",
+            "step: Payment succeeds and one unit is locked to the order, a second order for the same unit is rejected, and the stock count drops by one. [patterns atomic_lock; layout hub_spoke]",
+            "payoff: A time bar splits the promise between packing and riding, and a picker walks straight to a lit shelf slot because items sit in fixed places. [layout two_column]"
+          ],
+          "pacing": [
+            "The pinned promise and running clock carry tension while the map underneath changes from beat to beat.",
+            "Each chapter question is asked and answered before the next appears, so the open sub-problem is always clear.",
+            "The concept beats stay short; most of the attention goes to the stock race and the split of the time budget."
+          ]
+        }
+      ]
+    }
+  },
+  "context": {
+    "runId": 2,
+    "series": {
+      "tag": "system-design",
+      "name": "System Design",
+      "label": "SYSTEM DESIGN"
+    },
+    "notes": {
+      "mechanism": {
+        "summary": "A producer puts a message describing the work on a queue instead of calling the service directly. The queue stores the message and hides it from other consumers while one consumer processes it. Consumers pull messages at their own rate and acknowledge or delete them when done; unacknowledged messages are redelivered. The queue absorbs bursts, but a producer rate that stays above the consumer rate becomes a growing backlog and rising latency.",
+        "sourceChunkIds": [
+          "source-4#chunk-1",
+          "source-4#chunk-2",
+          "source-4#chunk-3",
+          "source-5#chunk-4",
+          "source-6#chunk-4"
+        ],
+        "steps": [
+          {
+            "text": "The task posts a message containing the data the service needs to the queue, instead of calling the service directly.",
+            "sourceChunkIds": [
+              "source-4#chunk-1"
+            ]
+          },
+          {
+            "text": "The queue stores the message; a hosted queue such as SQS keeps it redundantly across multiple servers.",
+            "sourceChunkIds": [
+              "source-5#chunk-3",
+              "source-5#chunk-4"
+            ]
+          },
+          {
+            "text": "A consumer retrieves messages at the service's own pace, so variable request rates from many producers pass through the same buffer.",
+            "sourceChunkIds": [
+              "source-4#chunk-1",
+              "source-4#chunk-2"
+            ]
+          },
+          {
+            "text": "While the message is being processed it stays in the queue but is not returned to other receive requests for the visibility timeout.",
+            "sourceChunkIds": [
+              "source-5#chunk-4"
+            ]
+          },
+          {
+            "text": "On success the consumer deletes the message (SQS) or sends an acknowledgement (RabbitMQ) that lets the broker delete it.",
+            "sourceChunkIds": [
+              "source-5#chunk-4",
+              "source-6#chunk-4"
+            ]
+          },
+          {
+            "text": "If the consumer dies before acknowledging, the broker treats the message as unprocessed and redelivers it, often to another consumer.",
+            "sourceChunkIds": [
+              "source-6#chunk-4"
+            ]
+          },
+          {
+            "text": "Consumers limit their own handling rate and prefetch, because passing spikes straight to the next stage defeats the leveling.",
+            "sourceChunkIds": [
+              "source-4#chunk-2",
+              "source-6#chunk-8"
+            ]
+          },
+          {
+            "text": "Queue depth is monitored: if the producer rate stays above the consumer rate the backlog and the wait time keep growing.",
+            "sourceChunkIds": [
+              "source-4#chunk-3"
+            ]
+          },
+          {
+            "text": "Messages that always fail are routed to a dead-letter queue so they do not cycle forever and block the rest.",
+            "sourceChunkIds": [
+              "source-4#chunk-4"
+            ]
+          },
+          {
+            "text": "Messages that stay in the queue past the retention period are deleted automatically, processed or not.",
+            "sourceChunkIds": [
+              "source-5#chunk-5"
+            ]
+          }
+        ]
+      },
+      "plainSummary": "A queue is a waiting line for work that has not been done yet. The sender drops a task into the line and moves on immediately. A worker, a program that does the tasks, takes one at a time at its own speed. Bursts pile up in the line instead of hitting the worker all at once. The price is waiting: the result arrives later, not now.",
+      "analogies": [
+        {
+          "analogy": "A restaurant order rail: waiters clip paper orders onto it and go back to serving, cooks take tickets off at the speed their kitchen can cook.",
+          "matches": "Waiters are the producers, the rail is the queue, cooks are the consumers. A rush of orders makes the rail full, not the kitchen chaotic, and waiters are never blocked by a busy kitchen.",
+          "breaksDown": "A ticket on a rail never expires and is never handed to two cooks; a real queue deletes messages after its retention period and can deliver the same message twice."
+        },
+        {
+          "analogy": "A reservoir between a river that floods and a pipe that needs a steady flow.",
+          "matches": "The reservoir absorbs the burst and releases water at the rate the pipe can take, just as the queue holds messages and lets consumers drain them at their own rate.",
+          "breaksDown": "Water needs no confirmation and cannot be delivered twice; a reservoir also has no side channel for water that can never be released, unlike a dead-letter queue."
+        }
+      ],
+      "glossary": [
+        {
+          "term": "queue-based load leveling",
+          "plainMeaning": "Putting a queue between tasks and the service they call so bursts are absorbed instead of hitting the service at once.",
+          "sourceChunkIds": [
+            "source-4#chunk-1"
+          ]
+        },
+        {
+          "term": "producer",
+          "plainMeaning": "The component that sends messages into the queue instead of calling the service directly.",
+          "sourceChunkIds": [
+            "source-5#chunk-3"
+          ]
+        },
+        {
+          "term": "consumer / worker",
+          "plainMeaning": "The component that takes messages out of the queue and does the actual work.",
+          "sourceChunkIds": [
+            "source-5#chunk-3",
+            "source-6#chunk-1"
+          ]
+        },
+        {
+          "term": "visibility timeout",
+          "plainMeaning": "The window after a consumer receives a message in which the queue hides it from other consumers; the message is not gone yet.",
+          "sourceChunkIds": [
+            "source-5#chunk-4"
+          ]
+        },
+        {
+          "term": "message retention period",
+          "plainMeaning": "How long the queue keeps a message before deleting it, whether or not anyone processed it.",
+          "sourceChunkIds": [
+            "source-5#chunk-5"
+          ]
+        },
+        {
+          "term": "acknowledgement (ack)",
+          "plainMeaning": "The consumer's signal back to the broker saying the message was processed, so it can be deleted.",
+          "sourceChunkIds": [
+            "source-6#chunk-4"
+          ]
+        },
+        {
+          "term": "dead-letter queue",
+          "plainMeaning": "A side queue for messages that keep failing, so they stop blocking the main queue and can be inspected.",
+          "sourceChunkIds": [
+            "source-4#chunk-4"
+          ]
+        },
+        {
+          "term": "at-least-once delivery",
+          "plainMeaning": "The queue guarantees a message is delivered, but may deliver it more than once.",
+          "sourceChunkIds": [
+            "source-4#chunk-3",
+            "source-5#chunk-2"
+          ]
+        },
+        {
+          "term": "idempotent consumer",
+          "plainMeaning": "Consumer code written so that processing the same message twice produces the same result, with no duplicate records or charges.",
+          "sourceChunkIds": [
+            "source-4#chunk-3"
+          ]
+        },
+        {
+          "term": "queue depth (backlog)",
+          "plainMeaning": "The number of messages waiting in the queue; if it keeps rising, consumers are falling behind producers.",
+          "sourceChunkIds": [
+            "source-4#chunk-3",
+            "source-6#chunk-8"
+          ]
+        },
+        {
+          "term": "durable queue / persistent message",
+          "plainMeaning": "Settings that tell the broker to keep the queue and its messages on disk so they survive a restart.",
+          "sourceChunkIds": [
+            "source-6#chunk-6",
+            "source-6#chunk-7"
+          ]
+        },
+        {
+          "term": "prefetch_count",
+          "plainMeaning": "A per-worker limit on how many unacknowledged messages the broker hands out at once; a low value spreads work fairly.",
+          "sourceChunkIds": [
+            "source-6#chunk-8"
+          ]
+        }
+      ],
+      "facts": [
+        {
+          "id": "fact-1",
+          "statement": "A queue placed between a task and the service it invokes acts as a buffer that smooths intermittent heavy loads which would otherwise make the service fail or the task time out.",
+          "sourceChunkIds": [
+            "source-4#chunk-1"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-2",
+          "statement": "The task and the service run asynchronously: the task posts a message with the data the service requires, and the queue stores it until the service retrieves it.",
+          "sourceChunkIds": [
+            "source-4#chunk-1"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-3",
+          "statement": "Because the queue decouples them, the service handles messages at its own pace even when many concurrent tasks generate a high volume of requests.",
+          "sourceChunkIds": [
+            "source-4#chunk-2"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-4",
+          "statement": "Tasks are not delayed when the service is unavailable at the moment they post their message to the queue.",
+          "sourceChunkIds": [
+            "source-4#chunk-2"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-5",
+          "statement": "Load leveling lets you run only enough service instances for average load instead of peak load, which is how the pattern controls cost.",
+          "sourceChunkIds": [
+            "source-4#chunk-2",
+            "source-4#chunk-5"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-6",
+          "statement": "Some services throttle once demand crosses a threshold that risks system failure, which reduces functionality; routing requests through a queue keeps demand below that threshold.",
+          "sourceChunkIds": [
+            "source-4#chunk-2",
+            "source-4#chunk-8"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-7",
+          "statement": "The consumer side must still control the rate at which it handles messages, so demand spikes are not simply passed to the next stage of the system.",
+          "sourceChunkIds": [
+            "source-4#chunk-2"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-8",
+          "statement": "Autoscaling consumers without bounding their aggregate downstream rate only moves the overload to downstream dependencies, increasing contention and weakening the queue's leveling effect.",
+          "sourceChunkIds": [
+            "source-4#chunk-3"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-9",
+          "statement": "If the average producer rate exceeds the consumer rate, the queue keeps growing and latency increases; the stated remedies are monitoring queue depth, scaling consumers within safe limits, or shedding work at the producer.",
+          "sourceChunkIds": [
+            "source-4#chunk-3"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-10",
+          "statement": "The pattern depends on queue durability: if the broker does not persist messages to durable storage, a crash or a capacity limit can lose enqueued data before consumers process it.",
+          "sourceChunkIds": [
+            "source-4#chunk-3"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-11",
+          "statement": "Most queue services deliver messages at least once, so consumers can receive the same message more than once; consumer logic must be idempotent to avoid duplicate records or repeated charges.",
+          "sourceChunkIds": [
+            "source-4#chunk-3"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-12",
+          "statement": "Messages that always fail, such as malformed data or missing resources, should be routed to a dead-letter queue rather than cycling indefinitely and blocking the queue, and that queue's depth should be monitored.",
+          "sourceChunkIds": [
+            "source-4#chunk-4"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-13",
+          "statement": "Adding a queue between producer and consumer does not preserve the original submission order under all conditions, especially when multiple consumers process in parallel; strict ordering needs features such as message sessions in Azure Service Bus.",
+          "sourceChunkIds": [
+            "source-4#chunk-4"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-14",
+          "statement": "The pattern is not suitable when the caller needs a low-latency synchronous response, or when workload volume is predictably low and stable, where the queueing complexity buys little.",
+          "sourceChunkIds": [
+            "source-4#chunk-4"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-15",
+          "statement": "In the Azure example, concurrent web app instances overwhelm an external data store with writes, causing timeouts and throttling; a queue with workers that scale on backlog and tuned trigger concurrency protects the store, and without that tuning the worker layer reintroduces back-end contention.",
+          "sourceChunkIds": [
+            "source-4#chunk-6"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-16",
+          "statement": "Amazon SQS stores messages on multiple servers; standard queues support at-least-once delivery, while FIFO queues support exactly-once processing and a high-throughput mode.",
+          "sourceChunkIds": [
+            "source-5#chunk-2"
+          ],
+          "confidence": "high",
+          "angle": "background"
+        },
+        {
+          "id": "fact-17",
+          "statement": "A received SQS message stays in the queue and is not returned to other receive requests for the visibility timeout; the consumer then deletes it so it is not processed again when that timeout expires.",
+          "sourceChunkIds": [
+            "source-5#chunk-4"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-18",
+          "statement": "SQS automatically deletes messages that have been in a queue longer than the maximum message retention period: 4 days by default, settable from 60 seconds to 1,209,600 seconds.",
+          "sourceChunkIds": [
+            "source-5#chunk-5"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-19",
+          "statement": "RabbitMQ work queues encapsulate a task as a message so a background worker executes it later; the source motivates this with complex tasks that cannot be handled inside a short HTTP request window.",
+          "sourceChunkIds": [
+            "source-6#chunk-1"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-20",
+          "statement": "RabbitMQ dispatches messages to consumers in round-robin order, one after another, and does not look at how many messages a consumer has not acknowledged yet, so heavy and light tasks can unbalance workers.",
+          "sourceChunkIds": [
+            "source-6#chunk-4",
+            "source-6#chunk-8"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-21",
+          "statement": "Without acknowledgements RabbitMQ marks a delivered message for deletion immediately, so a dying worker loses the task it was running and the ones dispatched to it; with acknowledgements, unacknowledged messages are requeued and redelivered to another consumer.",
+          "sourceChunkIds": [
+            "source-6#chunk-4"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-22",
+          "statement": "Forgetting the acknowledgement is described as a common mistake with serious consequences: messages are redelivered when the client quits, which looks like random redelivery, and RabbitMQ holds more and more memory because it cannot release unacknowledged messages.",
+          "sourceChunkIds": [
+            "source-6#chunk-6"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-23",
+          "statement": "To survive a broker restart, both the queue and its messages must be marked durable and persistent, but persistence is not a strong guarantee: RabbitMQ does not fsync every message and has a window before saving it, so publisher confirms are needed for stronger guarantees.",
+          "sourceChunkIds": [
+            "source-6#chunk-6",
+            "source-6#chunk-7"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-24",
+          "statement": "If all workers are busy the queue can fill up; the source advises watching queue size and adding workers or setting a message TTL.",
+          "sourceChunkIds": [
+            "source-6#chunk-8"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-25",
+          "statement": "Amazon SQS is a queue service that typically processes each message through a single subscriber; Amazon SNS does publisher-subscriber fanout, and Amazon MQ targets migration from brokers that speak protocols such as AMQP, MQTT or JMS.",
+          "sourceChunkIds": [
+            "source-5#chunk-5",
+            "source-5#chunk-6",
+            "source-5#chunk-7"
+          ],
+          "confidence": "high",
+          "angle": "off"
+        }
+      ],
+      "numbers": [
+        {
+          "id": "num-1",
+          "value": "1",
+          "unit": "MiB",
+          "context": "Message size that Amazon SQS stores directly; larger contents go to Amazon S3 or DynamoDB with the queue holding a pointer, or are split into smaller messages",
+          "sourceChunkId": "source-5#chunk-2",
+          "angle": "background"
+        },
+        {
+          "id": "num-2",
+          "value": "4",
+          "unit": "days",
+          "context": "Default message retention period in Amazon SQS, after which messages are deleted automatically",
+          "sourceChunkId": "source-5#chunk-5",
+          "angle": "serves"
+        },
+        {
+          "id": "num-3",
+          "value": "60",
+          "unit": "seconds",
+          "context": "Shortest message retention period that can be configured on an SQS queue with SetQueueAttributes",
+          "sourceChunkId": "source-5#chunk-5",
+          "angle": "background"
+        },
+        {
+          "id": "num-4",
+          "value": "1,209,600",
+          "unit": "seconds",
+          "context": "Longest message retention period that can be configured on an SQS queue; the source writes the same limit as 14 days",
+          "sourceChunkId": "source-5#chunk-5",
+          "angle": "serves"
+        },
+        {
+          "id": "num-5",
+          "value": "30",
+          "unit": "minutes",
+          "context": "Default timeout RabbitMQ enforces on consumer delivery acknowledgement, used to detect stuck consumers that never acknowledge",
+          "sourceChunkId": "source-6#chunk-5",
+          "angle": "serves"
+        },
+        {
+          "id": "num-6",
+          "value": "1",
+          "unit": "",
+          "context": "prefetch_count value that tells RabbitMQ to give a worker no more than one unacknowledged message at a time",
+          "sourceChunkId": "source-6#chunk-8",
+          "angle": "background"
+        }
+      ],
+      "tradeOffs": [
+        {
+          "choice": "Put a queue between tasks and the service instead of calling it directly",
+          "gains": "Availability and responsiveness under intermittent heavy load; tasks are never blocked by an unavailable service, and the service works at its own pace.",
+          "costs": "The call becomes asynchronous and returns later; tasks and services may need redesign to talk through messages.",
+          "sourceChunkIds": [
+            "source-4#chunk-1",
+            "source-4#chunk-2",
+            "source-4#chunk-7"
+          ],
+          "angle": "serves"
+        },
+        {
+          "choice": "Provision service instances for average load rather than peak load",
+          "gains": "Lower cost, because you no longer overprovision for the spike.",
+          "costs": "You must bound the consumer rate and watch queue depth; an unbounded backlog grows and every request waits longer.",
+          "sourceChunkIds": [
+            "source-4#chunk-2",
+            "source-4#chunk-3",
+            "source-4#chunk-5"
+          ],
+          "angle": "serves"
+        },
+        {
+          "choice": "Autoscale workers based on queue backlog with configured bounds",
+          "gains": "Throughput follows demand without manual provisioning.",
+          "costs": "If the aggregate downstream rate is not bounded, scaling consumers pushes the same overload into shared dependencies and contention.",
+          "sourceChunkIds": [
+            "source-4#chunk-3",
+            "source-4#chunk-6"
+          ],
+          "angle": "serves"
+        },
+        {
+          "choice": "Accept at-least-once delivery",
+          "gains": "No message is silently dropped; the broker can redeliver after a consumer failure.",
+          "costs": "Duplicate deliveries, so consumers must be idempotent to avoid duplicate records or repeated charges.",
+          "sourceChunkIds": [
+            "source-4#chunk-3",
+            "source-5#chunk-2"
+          ],
+          "angle": "serves"
+        },
+        {
+          "choice": "Let multiple consumers process messages in parallel",
+          "gains": "Easy scaling by adding workers, and messages handled in any order are simpler to parallelise.",
+          "costs": "Original submission order is not preserved; strict ordering needs extra mechanisms such as message sessions.",
+          "sourceChunkIds": [
+            "source-4#chunk-4",
+            "source-6#chunk-3"
+          ],
+          "angle": "serves"
+        },
+        {
+          "choice": "Make the queue durable and messages persistent",
+          "gains": "Tasks survive a broker restart or crash instead of being forgotten.",
+          "costs": "The guarantee is weaker than it looks: there is a window between accepting and saving a message, and RabbitMQ does not fsync every message; stronger guarantees need publisher confirms.",
+          "sourceChunkIds": [
+            "source-6#chunk-6",
+            "source-6#chunk-7"
+          ],
+          "angle": "serves"
+        },
+        {
+          "choice": "Fair dispatch with prefetch_count=1",
+          "gains": "A worker gets no new message until it acknowledged the previous one, so busy workers are skipped and idle ones get work.",
+          "costs": "Throughput per worker drops, and if all workers are busy the queue fills up.",
+          "sourceChunkIds": [
+            "source-6#chunk-8"
+          ],
+          "angle": "serves"
+        },
+        {
+          "choice": "Route poison messages to a dead-letter queue",
+          "gains": "One unprocessable message no longer cycles forever and blocks the rest of the queue.",
+          "costs": "Extra queue to monitor and operate, and someone must investigate and resubmit the messages.",
+          "sourceChunkIds": [
+            "source-4#chunk-4"
+          ],
+          "angle": "serves"
+        }
+      ],
+      "rejectedAlternatives": [
+        {
+          "alternative": "Send the burst straight through to the service and overprovision for peak load",
+          "reason": "Demand peaks can overload the service, causing timeouts or failure; with a queue you only need enough instances for average load.",
+          "sourceChunkIds": [
+            "source-4#chunk-1",
+            "source-4#chunk-2"
+          ],
+          "angle": "serves"
+        },
+        {
+          "alternative": "Autoscale consumers purely on load without bounding their aggregate downstream rate",
+          "reason": "It only moves the overload downstream, increases contention for shared resources and diminishes the queue's leveling effect.",
+          "sourceChunkIds": [
+            "source-4#chunk-3"
+          ],
+          "angle": "serves"
+        },
+        {
+          "alternative": "Let failing messages stay in the queue and retry forever",
+          "reason": "They cycle indefinitely and block the queue; they should go to a dead-letter queue for investigation.",
+          "sourceChunkIds": [
+            "source-4#chunk-4"
+          ],
+          "angle": "serves"
+        },
+        {
+          "alternative": "Put a queue in front of a call that needs a low-latency synchronous answer",
+          "reason": "The pattern is not suitable when the caller requires a low-latency, synchronous response.",
+          "sourceChunkIds": [
+            "source-4#chunk-4"
+          ],
+          "angle": "serves"
+        },
+        {
+          "alternative": "Add queueing to a workload that is predictably low and stable",
+          "reason": "The volume provides no peaks to level, so the added queueing complexity buys little benefit.",
+          "sourceChunkIds": [
+            "source-4#chunk-4"
+          ],
+          "angle": "serves"
+        },
+        {
+          "alternative": "Turn off manual acknowledgements (auto_ack) to simplify the worker",
+          "reason": "The broker marks the message for deletion as soon as it is delivered, so a worker that dies loses its current task and everything dispatched to it.",
+          "sourceChunkIds": [
+            "source-6#chunk-4"
+          ],
+          "angle": "serves"
+        },
+        {
+          "alternative": "Rely on message persistence alone for a strong no-loss guarantee",
+          "reason": "Persistence only means the message is saved to disk eventually; RabbitMQ does not fsync every message, so publisher confirms are needed for stronger guarantees.",
+          "sourceChunkIds": [
+            "source-6#chunk-7"
+          ],
+          "angle": "serves"
+        },
+        {
+          "alternative": "Redeclare an existing RabbitMQ queue with different parameters to make it durable",
+          "reason": "RabbitMQ rejects redefinition of an existing queue with different parameters and returns an error to the program; the tutorial declares a new queue name instead.",
+          "sourceChunkIds": [
+            "source-6#chunk-7"
+          ],
+          "angle": "background"
+        }
+      ],
+      "misconceptions": [
+        {
+          "belief": "Adding a queue makes the request faster.",
+          "correction": "A queue adds a hop and defers the work: it absorbs bursts and decouples rates, which buys availability and cost, not lower latency.",
+          "sourceChunkIds": [
+            "source-4#chunk-4",
+            "source-6#chunk-1"
+          ],
+          "angle": "serves"
+        },
+        {
+          "belief": "Once a queue is in front of an overloaded service, the service is safe.",
+          "correction": "Only if the consumers' aggregate rate is bounded; unbounded consumer autoscaling just moves the overload to downstream dependencies.",
+          "sourceChunkIds": [
+            "source-4#chunk-3",
+            "source-4#chunk-6"
+          ],
+          "angle": "serves"
+        },
+        {
+          "belief": "A queued message waits until someone processes it, however long that takes.",
+          "correction": "Queues delete messages after their retention period: in SQS 4 days by default, configurable up to 1,209,600 seconds.",
+          "sourceChunkIds": [
+            "source-5#chunk-5"
+          ],
+          "angle": "serves"
+        },
+        {
+          "belief": "Queues deliver each message exactly once.",
+          "correction": "Most queue services deliver at least once, so duplicates happen and consumers must be idempotent.",
+          "sourceChunkIds": [
+            "source-4#chunk-3",
+            "source-5#chunk-2"
+          ],
+          "angle": "serves"
+        },
+        {
+          "belief": "Marking messages persistent guarantees they cannot be lost.",
+          "correction": "There is a window between acceptance and saving, and RabbitMQ does not fsync every message; publisher confirms are needed for stronger guarantees.",
+          "sourceChunkIds": [
+            "source-6#chunk-7"
+          ],
+          "angle": "serves"
+        },
+        {
+          "belief": "A queue preserves the order in which messages were sent.",
+          "correction": "Not under all conditions, especially with several consumers in parallel; strict ordering needs extra features such as message sessions.",
+          "sourceChunkIds": [
+            "source-4#chunk-4"
+          ],
+          "angle": "serves"
+        }
+      ],
+      "failureModes": [
+        {
+          "kind": "failure_mode",
+          "description": "The producer rate stays above the consumer rate: the queue grows without bound and latency rises for every request. Scaling consumers within safe limits or shedding work at the producer are the stated remedies.",
+          "sourceChunkIds": [
+            "source-4#chunk-3"
+          ],
+          "angle": "serves"
+        },
+        {
+          "kind": "failure_mode",
+          "description": "The broker does not persist messages, or a size quota or retention limit is reached: data already in the queue is lost before consumers process it, and tasks are never done.",
+          "sourceChunkIds": [
+            "source-4#chunk-3",
+            "source-5#chunk-5"
+          ],
+          "angle": "serves"
+        },
+        {
+          "kind": "failure_mode",
+          "description": "Consumers autoscale without a bound on their combined downstream rate: contention moves into shared dependencies and the queue stops leveling anything.",
+          "sourceChunkIds": [
+            "source-4#chunk-3",
+            "source-4#chunk-6"
+          ],
+          "angle": "serves"
+        },
+        {
+          "kind": "failure_mode",
+          "description": "A worker dies mid-task: without acknowledgements the task is lost; with acknowledgements it is requeued and redelivered, so the work is delayed but not dropped, and consumer logic must tolerate the repeat.",
+          "sourceChunkIds": [
+            "source-6#chunk-4"
+          ],
+          "angle": "serves"
+        },
+        {
+          "kind": "failure_mode",
+          "description": "A forgotten acknowledgement: messages are redelivered when the client quits, which looks like random redelivery, and the broker's memory grows because unacknowledged messages are never released.",
+          "sourceChunkIds": [
+            "source-6#chunk-6"
+          ],
+          "angle": "serves"
+        },
+        {
+          "kind": "edge_case",
+          "description": "A stuck consumer that never acknowledges holds its message until the delivery acknowledgement timeout expires; the default is 30 minutes, so that message's delay is measured in tens of minutes.",
+          "sourceChunkIds": [
+            "source-6#chunk-5"
+          ],
+          "angle": "serves"
+        },
+        {
+          "kind": "edge_case",
+          "description": "Messages that always fail, due to malformed data or missing resources, cycle indefinitely and block progress unless they are routed to a dead-letter queue.",
+          "sourceChunkIds": [
+            "source-4#chunk-4"
+          ],
+          "angle": "serves"
+        },
+        {
+          "kind": "edge_case",
+          "description": "Parallel consumers break submission order, so order-dependent work silently processes out of sequence.",
+          "sourceChunkIds": [
+            "source-4#chunk-4"
+          ],
+          "angle": "serves"
+        },
+        {
+          "kind": "edge_case",
+          "description": "When every worker is busy the queue fills up; queue size has to be watched and workers added or a message TTL set.",
+          "sourceChunkIds": [
+            "source-6#chunk-8"
+          ],
+          "angle": "serves"
+        },
+        {
+          "kind": "edge_case",
+          "description": "RabbitMQ refuses to redefine an existing queue with different parameters and returns an error, so a durability change means deploying under a new queue name on both producer and consumer.",
+          "sourceChunkIds": [
+            "source-6#chunk-7"
+          ],
+          "angle": "background"
+        }
+      ],
+      "hooks": [
+        {
+          "situation": "Your consumers are down for longer than the queue's retention: messages sit unprocessed for 4 days, then the queue deletes them and the work is gone.",
+          "sourceChunkIds": [
+            "source-5#chunk-5"
+          ]
+        },
+        {
+          "situation": "A worker grabs a message, hangs and never acknowledges it, so that message is held until the delivery acknowledgement timeout of 30 minutes expires.",
+          "sourceChunkIds": [
+            "source-6#chunk-5"
+          ]
+        },
+        {
+          "situation": "Two workers, one queue of mixed heavy and light jobs: RabbitMQ hands messages out in turn without checking unacknowledged counts; prefetch_count=1 caps each worker at 1 unacknowledged message.",
+          "sourceChunkIds": [
+            "source-6#chunk-8"
+          ]
+        }
+      ],
+      "openQuestions": [
+        {
+          "question": "The sources say a queue defers work and that latency grows when producers outrun consumers, but give no figure for how much delay one queue hop adds.",
+          "reason": "not_covered",
+          "sourceChunkIds": [],
+          "angle": "serves"
+        },
+        {
+          "question": "What queue depth is still safe, and what throughput a broker or queue can sustain? No source gives a number for either.",
+          "reason": "not_covered",
+          "sourceChunkIds": [],
+          "angle": "serves"
+        },
+        {
+          "question": "The sources describe backlog growth and message loss as risks but include no incidents or post-mortems with dates and measured impact.",
+          "reason": "not_covered",
+          "sourceChunkIds": [],
+          "angle": "serves"
+        },
+        {
+          "question": "How should retention period or message TTL be chosen, and what does holding a large backlog cost in storage or money? The sources give limits but no guidance or pricing.",
+          "reason": "not_covered",
+          "sourceChunkIds": [],
+          "angle": "serves"
+        },
+        {
+          "question": "FIFO and standard queues are contrasted on delivery semantics (exactly-once vs at-least-once) but not on throughput or latency, so the cost of ordering is unclear.",
+          "reason": "not_covered",
+          "sourceChunkIds": [
+            "source-5#chunk-2"
+          ],
+          "angle": "serves"
+        }
+      ]
+    },
+    "sources": [
+      {
+        "sourceId": 4,
+        "title": "Queue-Based Load Leveling Pattern - Azure Architecture Center",
+        "origin": "https://learn.microsoft.com/en-us/azure/architecture/patterns/queue-based-load-leveling"
+      },
+      {
+        "sourceId": 5,
+        "title": "What is Amazon Simple Queue Service?",
+        "origin": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/welcome.html"
+      },
+      {
+        "sourceId": 6,
+        "title": "RabbitMQ tutorial - Work Queues | RabbitMQ",
+        "origin": "https://www.rabbitmq.com/tutorials/tutorial-two-python"
+      }
+    ],
+    "video": {
+      "lengthMinSec": 45,
+      "lengthMaxSec": 150,
+      "lengthReasonAboveSec": 90,
+      "allowParts": true,
+      "maxParts": 4,
+      "wordsPerSec": 2.56,
+      "explanationLevel": "beginner"
+    },
+    "channelHandle": null,
+    "references": [
+      {
+        "slug": "database-failover-split-brain",
+        "names": [
+          {
+            "text": "seconds of glitch, a day of degradation",
+            "kind": "phrase"
+          },
+          {
+            "text": "DevMonk",
+            "kind": "brand"
+          }
+        ]
+      },
+      {
+        "slug": "food-delivery-eta",
+        "names": [
+          {
+            "text": "Zomato",
+            "kind": "brand"
+          },
+          {
+            "text": "DevMonk",
+            "kind": "brand"
+          }
+        ]
+      },
+      {
+        "slug": "live-score-fanout",
+        "names": [
+          {
+            "text": "Cricbuzz",
+            "kind": "brand"
+          },
+          {
+            "text": "DevMonk",
+            "kind": "brand"
+          }
+        ]
+      },
+      {
+        "slug": "quick-commerce-dark-store",
+        "names": [
+          {
+            "text": "Flipkart Minutes",
+            "kind": "brand"
+          },
+          {
+            "text": "DevMonk",
+            "kind": "brand"
+          }
+        ]
+      },
+      {
+        "slug": "ride-hailing-demand-heatmap",
+        "names": [
+          {
+            "text": "Uber",
+            "kind": "brand"
+          },
+          {
+            "text": "DevMonk",
+            "kind": "brand"
+          }
+        ]
+      },
+      {
+        "slug": "seat-booking-contention",
+        "names": [
+          {
+            "text": "BookMyShow",
+            "kind": "brand"
+          },
+          {
+            "text": "DevMonk",
+            "kind": "brand"
+          }
+        ]
+      }
+    ]
+  },
+  "answers": [
+    {
+      "callId": 22,
+      "recorded": "Invalid output: 1 issue(s) [number_not_in_notes]",
+      "content": "{\n  \"meta\": {\n    \"title\": \"Buffering bursts, and the delay cost\",\n    \"topicClass\": \"concept\",\n    \"format\": \"full\",\n    \"targetLengthSec\": 70\n  },\n  \"story\": {\n    \"devices\": [\n      \"planted_question\",\n      \"failure_before_fix\",\n      \"what_breaks\",\n      \"named_traps\",\n      \"spec_card_ending\"\n    ],\n    \"hook\": {\n      \"kind\": \"puzzle\"\n    },\n    \"metaphorWorld\": \"kitchen\",\n    \"runningExample\": \"A waiter clips an order ticket onto a rail and returns to the floor; the kitchen takes tickets at its own pace.\",\n    \"chapters\": [\n      {\n        \"id\": \"ch-problem\",\n        \"title\": \"The problem\"\n      },\n      {\n        \"id\": \"ch-buffer\",\n        \"title\": \"The queue buffer\"\n      },\n      {\n        \"id\": \"ch-cost\",\n        \"title\": \"The cost of delay\"\n      }\n    ],\n    \"beats\": [\n      {\n        \"id\": \"b1\",\n        \"chapterId\": \"ch-problem\",\n        \"intent\": \"Why does inserting a waiting line between senders and the service stop a burst from taking the service down?\",\n        \"device\": \"planted_question\",\n        \"targetSec\": 8,\n        \"factIds\": [\n          \"fact-1\"\n        ],\n        \"continuesPrevious\": false,\n        \"layoutMode\": \"centered_focus\",\n        \"suggestedPatternIds\": []\n      },\n      {\n        \"id\": \"b2\",\n        \"chapterId\": \"ch-problem\",\n        \"intent\": \"A burst of requests hits the service directly and overwhelms it, so calls time out.\",\n        \"device\": \"failure_before_fix\",\n        \"targetSec\": 9,\n        \"factIds\": [\n          \"fact-1\"\n        ],\n        \"continuesPrevious\": false,\n        \"layoutMode\": \"pipeline\",\n        \"suggestedPatternIds\": []\n      },\n      {\n        \"id\": \"b3\",\n        \"chapterId\": \"ch-buffer\",\n        \"intent\": \"Producers drop messages into a queue and move on, while the service consumes at its own pace, so the burst no longer hits it directly.\",\n        \"targetSec\": 11,\n        \"factIds\": [\n          \"fact-2\",\n          \"fact-3\"\n        ],\n        \"continuesPrevious\": true,\n        \"suggestedPatternIds\": [\n          \"flood_then_funnel\"\n        ],\n        \"newTerms\": [\n          \"queue-based load leveling\"\n        ]\n      },\n      {\n        \"id\": \"b4\",\n        \"chapterId\": \"ch-buffer\",\n        \"intent\": \"A worker takes one message; while it runs, the message stays hidden for the visibility timeout, and on success the worker deletes it so it is not processed again.\",\n        \"targetSec\": 11,\n        \"factIds\": [\n          \"fact-17\"\n        ],\n        \"continuesPrevious\": true,\n        \"suggestedPatternIds\": [\n          \"worker_pool\"\n        ],\n        \"newTerms\": [\n          \"visibility timeout\"\n        ]\n      },\n      {\n        \"id\": \"b5\",\n        \"chapterId\": \"ch-cost\",\n        \"intent\": \"When producers keep outrunning consumers, the queue depth grows and every message waits longer; this is the cost of absorbing the burst.\",\n        \"device\": \"what_breaks\",\n        \"targetSec\": 11,\n        \"factIds\": [\n          \"fact-9\"\n        ],\n        \"continuesPrevious\": false,\n        \"layoutMode\": \"centered_focus\",\n        \"suggestedPatternIds\": [],\n        \"newTerms\": [\n          \"queue depth (backlog)\"\n        ]\n      },\n      {\n        \"id\": \"b6\",\n        \"chapterId\": \"ch-cost\",\n        \"intent\": \"A message that always fails would cycle forever, so it is moved to a side queue for inspection; the main queue keeps moving.\",\n        \"device\": \"named_traps\",\n        \"targetSec\": 10,\n        \"factIds\": [\n          \"fact-12\"\n        ],\n        \"continuesPrevious\": true,\n        \"suggestedPatternIds\": []\n      },\n      {\n        \"id\": \"b7\",\n        \"chapterId\": \"ch-cost\",\n        \"intent\": \"A 3-line spec card summarises the design: queue between producers and consumers, average not peak instances, bound consumer rate and monitor depth.\",\n        \"device\": \"spec_card_ending\",\n        \"targetSec\": 10,\n        \"factIds\": [\n          \"fact-5\",\n          \"fact-7\",\n          \"fact-9\"\n        ],\n        \"continuesPrevious\": false,\n        \"layoutMode\": \"stacked_list\",\n        \"suggestedPatternIds\": []\n      }\n    ],\n    \"plantedQuestion\": {\n      \"text\": \"Why does inserting a waiting line stop the burst from taking the service down?\",\n      \"beatId\": \"b1\",\n      \"payoffBeatId\": \"b3\"\n    },\n    \"rejectedAlternative\": {\n      \"beatId\": \"b2\",\n      \"summary\": \"Send the burst straight through to the service and overprovision for peak load\",\n      \"chosenBeatId\": \"b3\"\n    },\n    \"ending\": {\n      \"kind\": \"spec_card_ending\",\n      \"cta\": \"Share this with an engineer debugging a growing backlog.\",\n      \"specCard\": {\n        \"lines\": [\n          \"Queue between producers and consumers\",\n          \"Run for average, not peak load\",\n          \"Bound consumers; monitor depth\"\n        ]\n      }\n    },\n    \"missingPrimitiveRequests\": []\n  }\n}"
+    }
+  ]
+}

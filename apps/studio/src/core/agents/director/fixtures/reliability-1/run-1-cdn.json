@@ -1,0 +1,1067 @@
+{
+  "runId": 1,
+  "stepId": 2,
+  "input": {
+    "topic": {
+      "title": "How a CDN gets videos to you faster",
+      "notes": "Why nearby copies beat one far server, and what goes stale"
+    },
+    "series": {
+      "tag": "system-design",
+      "name": "System Design",
+      "label": "SYSTEM DESIGN",
+      "nextNumber": 1
+    },
+    "length": {
+      "minSec": 45,
+      "maxSec": 150,
+      "reasonAboveSec": 90
+    },
+    "parts": {
+      "allowed": true,
+      "max": 4
+    },
+    "explanationLevel": "beginner",
+    "researchStepId": 1,
+    "memory": {
+      "styleRules": [],
+      "recent": {
+        "videos": 0,
+        "devices": [],
+        "layouts": [],
+        "patterns": [],
+        "combos": [],
+        "structures": [],
+        "referencesShown": {}
+      },
+      "pastTopics": [],
+      "similarTopics": []
+    },
+    "catalogueVersions": "topic-classes@v2, devices@v1, layout-modes@v1, metaphor-worlds@v1",
+    "titleMaxChars": 44,
+    "references": {
+      "candidateDevices": [
+        "what_breaks",
+        "failure_before_fix",
+        "brute_force_first",
+        "versus_split",
+        "counterfactual",
+        "seen_this_bug",
+        "hero_metric"
+      ],
+      "picks": [
+        {
+          "slug": "database-failover-split-brain",
+          "score": 3,
+          "reasons": [
+            "devices failure_before_fix, what_breaks +2",
+            "series system-design +1"
+          ]
+        },
+        {
+          "slug": "live-score-fanout",
+          "score": 3,
+          "reasons": [
+            "devices failure_before_fix, counterfactual +2",
+            "series system-design +1"
+          ]
+        },
+        {
+          "slug": "quick-commerce-dark-store",
+          "score": 3,
+          "reasons": [
+            "devices hero_metric, brute_force_first +2",
+            "series system-design +1"
+          ]
+        }
+      ],
+      "briefs": [
+        {
+          "label": "Reference A",
+          "topicClass": "internals",
+          "secondaryTopicClass": "concept",
+          "format": "card",
+          "lengthSec": 50,
+          "whyPicked": "devices failure_before_fix, what_breaks; series system-design",
+          "hook": "puzzle/failure_before_fix: A primary database dies overnight and writes stop, framed as a mismatch between a brief glitch and a long outage.",
+          "arc": "failure hook → failover mechanism → open question → dated incident → split-brain twist → new rule → two-line close",
+          "videoDevices": [],
+          "beats": [
+            "hook: An application writes to a primary database until it dies overnight and the writes stop, framed as a tiny hiccup with a long aftermath. [devices failure_before_fix; patterns failover; layout pipeline]",
+            "step: A follower is handed the leader badge, the other followers re-point to copy from it, and the application's writes re-route to the new primary. [patterns failover; layout pipeline; continues the previous board]",
+            "twist: The board dims behind a short question card asking whether the old primary is really gone, and the question is left open. [devices planted_question; layout centered_focus; continues the previous board]",
+            "step: A sourced, dated case: two regional databases joined through a network hub lose their link, an outage clock runs, and the standby is promoted. [devices real_incident; patterns split_brain; layout versus_split]",
+            "twist: The link returns with both sides holding the leader badge and their own new writes; the divergence is named and the merge turns out to be manual. [devices ownership_twist, what_breaks; patterns split_brain; layout versus_split; continues the previous board]",
+            "payoff: A rule label states the new policy the team adopted: no automatic promotion across regions. [layout centered_focus; continues the previous board]",
+            "ending: A two-line contrast closes the lesson, one line on what is easy and one on what is hard, then a pointer to a longer video appears. [devices contrast_takeaway; layout centered_focus; continues the previous board]"
+          ],
+          "pacing": [
+            "The failover demo moves fast; the incident and the divergence get the most screen time.",
+            "Two still moments: the open question and the closing contrast, both over a dimmed board.",
+            "The rule lands straight after the damage is shown, before any summary."
+          ]
+        },
+        {
+          "label": "Reference B",
+          "topicClass": "product-design",
+          "format": "full",
+          "whyPicked": "devices failure_before_fix, counterfactual; series system-design",
+          "hook": "puzzle/persona_hook: A person sneaks a glance at a live score on a phone at work, and the question of where that number is born is left hanging.",
+          "arc": "Persona hook with an open question → six steps through the write path, queue, workers and cache → the answer → callback ending",
+          "videoDevices": [],
+          "beats": [
+            "hook: A person sneaks a look at a live score on a phone at work, and the question of where that number comes from is left open. [devices persona_hook, planted_question; layout centered_focus]",
+            "step: The moment on the field becomes a record with an identity, a value, the people involved and a line of commentary. [devices object_to_data; layout centered_focus]",
+            "step: The record reaches a write endpoint; a second copy carrying the same identity is refused as a repeat, so the work happens once. [patterns reject_duplicate; layout pipeline; continues the previous board]",
+            "step: The accepted record is stored in a database and then handed to a queue as a waiting job. [layout pipeline; continues the previous board]",
+            "step: Workers take jobs off the queue; one assembles a summary panel and puts it in a fast store kept close to the readers. [patterns worker_pool; layout pipeline; continues the previous board]",
+            "step: One notification is copied once per delivery service and then spreads to a crowd of phones that keeps growing. [patterns fan_out; layout pipeline]",
+            "trap: At peak, many phones hit one central server at once; the request rate climbs and the node fails. [devices failure_before_fix; patterns flood_then_funnel; layout pipeline; continues the previous board]",
+            "step: A cache layer in front takes the flood and lets one steady request through to the origin, at the cost of a short lifetime. [devices counterfactual; patterns flood_then_funnel, cache_hit_miss; layout pipeline; continues the previous board]",
+            "payoff: The chain is traced back to a person at the venue keying the result in by hand, which answers the question planted at the start. [devices planted_question; layout pipeline]",
+            "ending: Return to the person from the opening, now holding the answer, and close on a share line. [devices callback_ending; layout centered_focus]"
+          ],
+          "pacing": [
+            "Open question in the first seconds, answer only near the end; keep the middle moving.",
+            "Each step grows the same board, so the flow reads as one system rather than a tour.",
+            "Slow down on the flood so the climbing rate lands, then resolve the fix in one beat."
+          ]
+        },
+        {
+          "label": "Reference C",
+          "topicClass": "product-design",
+          "format": "full",
+          "whyPicked": "devices hero_metric, brute_force_first; series system-design",
+          "hook": "problem/hero_metric: One order's promise is pinned as a constant while a running clock starts, so every later step visibly spends from a fixed budget.",
+          "arc": "Hook pins the promise and the clock → three viewer questions announced → one chapter per question, source then stock then speed → payoff on where the time goes.",
+          "videoDevices": [
+            "hero_metric",
+            "question_chapters"
+          ],
+          "beats": [
+            "hook: A rider leaves a warehouse while a pinned promise and a running clock frame the whole trip, and a route draws from the store to the door. [layout map]",
+            "setup: Three questions the viewer would ask are listed up front and become the chapters that follow. [layout centered_focus]",
+            "step: A route with a distance tag runs from a nearby warehouse to the customer, and the warehouse turns out to serve online orders only. [layout map]",
+            "step: Each store's delivery area is drawn as a polygon, and a customer outside it gets no delivery at all. [layout map; continues the previous board]",
+            "step: With many overlapping areas, checking them one by one is shown as slow before any shortcut exists. [devices brute_force_first; patterns brute_force_then_index; layout map; continues the previous board]",
+            "step: A grid drops over the map and only the customer's cell and the areas crossing it light up. [patterns brute_force_then_index; layout map; continues the previous board]",
+            "step: Payment succeeds and one unit is locked to the order, a second order for the same unit is rejected, and the stock count drops by one. [patterns atomic_lock; layout hub_spoke]",
+            "payoff: A time bar splits the promise between packing and riding, and a picker walks straight to a lit shelf slot because items sit in fixed places. [layout two_column]"
+          ],
+          "pacing": [
+            "The pinned promise and running clock carry tension while the map underneath changes from beat to beat.",
+            "Each chapter question is asked and answered before the next appears, so the open sub-problem is always clear.",
+            "The concept beats stay short; most of the attention goes to the stock race and the split of the time budget."
+          ]
+        }
+      ]
+    }
+  },
+  "context": {
+    "runId": 1,
+    "series": {
+      "tag": "system-design",
+      "name": "System Design",
+      "label": "SYSTEM DESIGN"
+    },
+    "notes": {
+      "mechanism": {
+        "summary": "A CDN keeps copies of your content on edge servers (POPs) around the world and sends each viewer to the one that can serve fastest, usually the nearest by latency. On a hit the edge answers immediately; on a miss it asks a larger regional edge cache, and only then the origin server. The object is cached on the way back at both tiers, so the next nearby viewer is served locally. A copy is used until its TTL expires or it is evicted; after expiry the CDN revalidates with the origin.",
+        "sourceChunkIds": [
+          "source-1#chunk-1",
+          "source-1#chunk-3",
+          "source-1#chunk-4",
+          "source-2#chunk-1"
+        ],
+        "steps": [
+          {
+            "text": "A viewer requests an object, such as an image, an HTML file or a video segment, from the site or app.",
+            "sourceChunkIds": [
+              "source-1#chunk-1"
+            ]
+          },
+          {
+            "text": "DNS routes the request to the POP that can best serve it, typically the nearest edge location in terms of latency.",
+            "sourceChunkIds": [
+              "source-1#chunk-1",
+              "source-1#chunk-3"
+            ]
+          },
+          {
+            "text": "The POP checks its cache. On a hit it returns the object to the viewer right away.",
+            "sourceChunkIds": [
+              "source-1#chunk-1"
+            ]
+          },
+          {
+            "text": "On a miss the POP typically goes to the nearest regional edge cache to fetch the object.",
+            "sourceChunkIds": [
+              "source-1#chunk-3"
+            ]
+          },
+          {
+            "text": "If the regional edge cache has it, the object is forwarded to the POP; the POP starts streaming to the viewer as soon as the first byte arrives and caches its own copy.",
+            "sourceChunkIds": [
+              "source-1#chunk-4"
+            ]
+          },
+          {
+            "text": "If both caches miss, the request is forwarded to the origin server according to the distribution's configuration.",
+            "sourceChunkIds": [
+              "source-1#chunk-1",
+              "source-1#chunk-4"
+            ]
+          },
+          {
+            "text": "As soon as the first byte arrives from the origin, CloudFront starts forwarding it to the viewer, and it caches the object at the regional edge cache as well as the POP.",
+            "sourceChunkIds": [
+              "source-1#chunk-2",
+              "source-1#chunk-4"
+            ]
+          },
+          {
+            "text": "Caching the object at the regional edge cache lets all POPs in a region share a local cache, so the origin is not hit once per POP.",
+            "sourceChunkIds": [
+              "source-1#chunk-4"
+            ]
+          },
+          {
+            "text": "Some traffic skips this hierarchy: proxy HTTP methods, requests classified as dynamic, and S3 origins in the same region as the regional cache go straight from the POP to the origin.",
+            "sourceChunkIds": [
+              "source-1#chunk-4"
+            ]
+          },
+          {
+            "text": "When the cached copy expires, the next request revalidates with the origin: 304 Not Modified keeps the cached copy, 200 OK brings a new version; a rarely requested object may be evicted before it expires.",
+            "sourceChunkIds": [
+              "source-2#chunk-1"
+            ]
+          }
+        ]
+      },
+      "plainSummary": "Popular files are copied onto many small servers placed near the people watching. When you ask for a video, the network sends you to the closest copy. If that copy is missing, it is fetched from the original server and kept. Each copy carries an expiry time, after which the network checks the original. A copy can also be dropped early to make room for something newer.",
+      "analogies": [
+        {
+          "analogy": "A chain of corner shops keeps a few popular items on the shelf, a district depot keeps a wider range, and a central warehouse holds everything.",
+          "matches": "The corner shop is the POP, the depot is the regional edge cache, the warehouse is the origin. A shop that runs out asks the depot first and only calls the warehouse if the depot is out too, then keeps a few of the item on its own shelf.",
+          "breaksDown": "A shop restocks on its own schedule, while a CDN cache only refills when a viewer asks for something it does not have, and it throws stock away silently when shelf space is needed."
+        },
+        {
+          "analogy": "A newspaper stand keeps handing out yesterday's edition while the new one is being printed, and keeps doing so even if the printing plant is closed.",
+          "matches": "That is stale-while-revalidate (hand out the old copy while the fresh one is fetched in the background) and stale-if-error (keep handing out the old copy while the origin is broken).",
+          "breaksDown": "The stand hands out old editions without limit, while a CDN stops serving stale copies once the maximum TTL is reached, whatever the directive says."
+        }
+      ],
+      "glossary": [
+        {
+          "term": "POP (point of presence, edge location)",
+          "plainMeaning": "A CDN site close to viewers that serves cached content directly to them.",
+          "sourceChunkIds": [
+            "source-1#chunk-1",
+            "source-1#chunk-3",
+            "source-3#chunk-3"
+          ]
+        },
+        {
+          "term": "Regional edge cache",
+          "plainMeaning": "A larger cache between the origin and the POPs that holds less-popular objects longer.",
+          "sourceChunkIds": [
+            "source-1#chunk-2",
+            "source-1#chunk-3"
+          ]
+        },
+        {
+          "term": "Origin server",
+          "plainMeaning": "The server or storage bucket that holds the authoritative copy of the content.",
+          "sourceChunkIds": [
+            "source-1#chunk-1",
+            "source-3#chunk-3"
+          ]
+        },
+        {
+          "term": "Cache hit / cache miss",
+          "plainMeaning": "A hit means the edge already has the object and returns it; a miss means the request has to go deeper, to the regional cache or the origin.",
+          "sourceChunkIds": [
+            "source-1#chunk-1"
+          ]
+        },
+        {
+          "term": "TTL (time to live)",
+          "plainMeaning": "How long a cached copy stays usable before the CDN checks the origin again.",
+          "sourceChunkIds": [
+            "source-2#chunk-1",
+            "source-2#chunk-2"
+          ]
+        },
+        {
+          "term": "Revalidation",
+          "plainMeaning": "Asking the origin whether the cached copy is still current; a 304 answer means yes, a 200 means here is a new version.",
+          "sourceChunkIds": [
+            "source-2#chunk-1"
+          ]
+        },
+        {
+          "term": "Cache invalidation",
+          "plainMeaning": "Explicitly removing an object from POP and regional caches so the next request fetches the latest version.",
+          "sourceChunkIds": [
+            "source-1#chunk-4"
+          ]
+        },
+        {
+          "term": "Eviction",
+          "plainMeaning": "Removing an object before it expires because it is not requested often enough to deserve the space.",
+          "sourceChunkIds": [
+            "source-2#chunk-1",
+            "source-1#chunk-3"
+          ]
+        },
+        {
+          "term": "stale-while-revalidate",
+          "plainMeaning": "Serve the expired copy immediately while a fresh one is fetched in the background.",
+          "sourceChunkIds": [
+            "source-2#chunk-5"
+          ]
+        },
+        {
+          "term": "stale-if-error",
+          "plainMeaning": "Keep serving the expired copy when the origin is unreachable or returns an error.",
+          "sourceChunkIds": [
+            "source-2#chunk-6"
+          ]
+        },
+        {
+          "term": "End-user mapping (edns-client-subnet)",
+          "plainMeaning": "Picking the nearest edge using the client's own network address instead of the address of the DNS resolver it happens to use.",
+          "sourceChunkIds": [
+            "source-3#chunk-11"
+          ]
+        }
+      ],
+      "facts": [
+        {
+          "id": "fact-1",
+          "statement": "A CDN is a geographically distributed network of proxy servers and data centers that provides high availability and performance by distributing content closer to end users.",
+          "sourceChunkIds": [
+            "source-3#chunk-1"
+          ],
+          "confidence": "high",
+          "angle": "background"
+        },
+        {
+          "id": "fact-2",
+          "statement": "Requests are typically directed algorithmically to nodes that are optimal in some way: fewest hops or shortest time to the client or highest server performance when optimizing for performance, and cheapest location when optimizing for cost.",
+          "sourceChunkIds": [
+            "source-3#chunk-2",
+            "source-3#chunk-6"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-3",
+          "statement": "In an optimal scenario the performance and cost goals align, because edge servers close to the end user can have an advantage in both performance and cost.",
+          "sourceChunkIds": [
+            "source-3#chunk-2"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-4",
+          "statement": "CloudFront's DNS routes each request to the POP (edge location) that can best serve it, typically the nearest POP in terms of latency.",
+          "sourceChunkIds": [
+            "source-1#chunk-1",
+            "source-1#chunk-3"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-5",
+          "statement": "If the object is in the POP's cache, CloudFront returns it to the user; if not, it compares the request with the distribution's specifications and forwards it to the origin server.",
+          "sourceChunkIds": [
+            "source-1#chunk-1"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-6",
+          "statement": "As soon as the first byte arrives from the origin, CloudFront begins forwarding the object to the user, and it adds the object to the cache for the next requester.",
+          "sourceChunkIds": [
+            "source-1#chunk-2"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-7",
+          "statement": "Individual POPs might remove objects to make room for more popular content; regional edge caches have a larger cache than an individual POP, so objects remain cached longer, fewer requests go back to the origin, and overall performance improves.",
+          "sourceChunkIds": [
+            "source-1#chunk-3"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-8",
+          "statement": "Regional edge caches help content that is not popular enough to stay at a POP, such as user-generated video, photos, e-commerce assets, and news content that suddenly finds new popularity.",
+          "sourceChunkIds": [
+            "source-1#chunk-2"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-9",
+          "statement": "On a POP miss, the POP typically goes to the nearest regional edge cache; on a hit there, CloudFront forwards the object to the POP and starts forwarding to the user as soon as the first byte arrives.",
+          "sourceChunkIds": [
+            "source-1#chunk-3",
+            "source-1#chunk-4"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-10",
+          "statement": "An object missing at both caches is fetched from the origin and added to the regional edge cache as well as the POP, so all POPs in a region share a local cache and multiple requests to the origin are eliminated.",
+          "sourceChunkIds": [
+            "source-1#chunk-4"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-11",
+          "statement": "A cache invalidation request removes an object from both POP caches and regional edge caches before it expires; the next viewer request goes to the origin for the latest version.",
+          "sourceChunkIds": [
+            "source-1#chunk-4"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-12",
+          "statement": "Proxy HTTP methods (PUT, POST, PATCH, OPTIONS, DELETE) and requests classified as dynamic go directly from POPs to the origin and do not proxy through regional edge caches.",
+          "sourceChunkIds": [
+            "source-1#chunk-4"
+          ],
+          "confidence": "high",
+          "angle": "background"
+        },
+        {
+          "id": "fact-13",
+          "statement": "When the origin is an S3 bucket in the same AWS Region as the request's optimal regional edge cache, the POP skips the regional edge cache and goes directly to the bucket.",
+          "sourceChunkIds": [
+            "source-1#chunk-4"
+          ],
+          "confidence": "high",
+          "angle": "background"
+        },
+        {
+          "id": "fact-14",
+          "statement": "Reducing the cache duration lets you serve dynamic content; increasing it gives better performance because files are more likely to be served from the edge cache, and it reduces the load on the origin.",
+          "sourceChunkIds": [
+            "source-2#chunk-1"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-15",
+          "statement": "After a file expires, the next request goes to the origin to verify the cache: if the cache already has the latest version the origin returns 304 Not Modified, otherwise 200 OK with the latest version.",
+          "sourceChunkIds": [
+            "source-2#chunk-1"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-16",
+          "statement": "A file that is not frequently requested may be evicted from an edge location before its expiration date, to make room for files requested more recently.",
+          "sourceChunkIds": [
+            "source-2#chunk-1"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-17",
+          "statement": "If you opt out of using a cache policy, the default TTL is 24 hours, and Minimum TTL, Maximum TTL and Default TTL can override it for matching path patterns.",
+          "sourceChunkIds": [
+            "source-2#chunk-2"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-18",
+          "statement": "Cache duration for an individual file comes from a Cache-Control max-age or s-maxage directive or an Expires header, and the distribution's minimum and maximum TTL clamp the result.",
+          "sourceChunkIds": [
+            "source-2#chunk-2",
+            "source-2#chunk-10"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-19",
+          "statement": "If both Cache-Control max-age and Expires are specified, CloudFront uses only max-age, and AWS recommends max-age over Expires for controlling caching.",
+          "sourceChunkIds": [
+            "source-2#chunk-4"
+          ],
+          "confidence": "high",
+          "angle": "background"
+        },
+        {
+          "id": "fact-20",
+          "statement": "A viewer cannot use Cache-Control or Pragma headers on a GET request to force CloudFront back to the origin; CloudFront ignores those header fields in viewer requests.",
+          "sourceChunkIds": [
+            "source-2#chunk-4"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-21",
+          "statement": "stale-while-revalidate lets CloudFront serve the stale copy from cache while it asynchronously fetches a fresh version from the origin, so viewers get an immediate response and the fresh content is ready for later requests.",
+          "sourceChunkIds": [
+            "source-2#chunk-5"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-22",
+          "statement": "stale-if-error lets CloudFront serve stale content when the origin is unreachable or returns a status code between 500 and 600, so viewers can still access content during an origin outage.",
+          "sourceChunkIds": [
+            "source-2#chunk-6"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-23",
+          "statement": "Stale content is served only up to the smaller of the directive value and the CloudFront maximum TTL; after the maximum TTL the stale object is unavailable from the edge cache regardless of the directive.",
+          "sourceChunkIds": [
+            "source-2#chunk-6",
+            "source-2#chunk-7"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-24",
+          "statement": "Caching is a balance between performance and freshness; stale directives suit cases where content needs refreshing but the latest version is not essential, while content that rarely changes is better served by a long cache duration because revalidation would add unnecessary network requests.",
+          "sourceChunkIds": [
+            "source-2#chunk-8"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-25",
+          "statement": "If the minimum TTL is greater than zero, CloudFront uses that minimum TTL even when the origin sends Cache-Control no-cache, no-store or private, and if the origin is unreachable it can serve the object it fetched previously.",
+          "sourceChunkIds": [
+            "source-2#chunk-12"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-26",
+          "statement": "CDNs traditionally geolocate a client by the IP of its recursive DNS resolver, which gives poor performance when that resolver is far away — for example routing a client in India to an edge server in Singapore because the client uses a public resolver in Singapore.",
+          "sourceChunkIds": [
+            "source-3#chunk-11",
+            "source-3#chunk-6"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-27",
+          "statement": "The edns-client-subnet EDNS0 option, called end-user mapping, lets CDNs route by the client's subnet instead of its resolver's address; it sharply cuts round-trip latency for users of non-local resolvers but weakens resolver caching, adds DNS traffic and exposes the client's subnet.",
+          "sourceChunkIds": [
+            "source-3#chunk-11"
+          ],
+          "confidence": "high",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-28",
+          "statement": "When a CDN rolled out the EDNS0 extension, the latency (RTT) experienced by clients behind non-local resolvers dropped drastically, while clients with local resolvers were unaffected.",
+          "sourceChunkIds": [
+            "source-3#chunk-10"
+          ],
+          "confidence": "medium",
+          "angle": "serves"
+        },
+        {
+          "id": "fact-29",
+          "statement": "Telco CDNs own the last mile and can cache deep inside their own networks, which minimizes the distance video data travels over the general Internet.",
+          "sourceChunkIds": [
+            "source-3#chunk-8"
+          ],
+          "confidence": "medium",
+          "angle": "background"
+        },
+        {
+          "id": "fact-30",
+          "statement": "Combining several CDNs keeps a content provider from relying on a single one, especially during high peak audience for live events, with traffic allocated by performance, availability or cost.",
+          "sourceChunkIds": [
+            "source-3#chunk-10"
+          ],
+          "confidence": "high",
+          "angle": "off"
+        }
+      ],
+      "numbers": [
+        {
+          "id": "num-1",
+          "value": "24",
+          "unit": "hours",
+          "context": "Default TTL for cached objects when a CloudFront distribution opts out of using a cache policy.",
+          "sourceChunkId": "source-2#chunk-2",
+          "angle": "serves"
+        },
+        {
+          "id": "num-2",
+          "value": "0",
+          "unit": "seconds",
+          "context": "Minimum expiration time CloudFront supports for the Cache-Control max-age directive.",
+          "sourceChunkId": "source-2#chunk-3",
+          "angle": "background"
+        },
+        {
+          "id": "num-3",
+          "value": "100",
+          "unit": "years",
+          "context": "Maximum value CloudFront supports for the Cache-Control max-age directive.",
+          "sourceChunkId": "source-2#chunk-3",
+          "angle": "serves"
+        },
+        {
+          "id": "num-4",
+          "value": "3600",
+          "unit": "seconds",
+          "context": "Cache-Control max-age in the example directive that keeps an object in the cache for one hour.",
+          "sourceChunkId": "source-2#chunk-4",
+          "angle": "serves"
+        },
+        {
+          "id": "num-5",
+          "value": "600",
+          "unit": "seconds",
+          "context": "stale-while-revalidate value in the example header, so stale content is served for up to 10 minutes while it is revalidated.",
+          "sourceChunkId": "source-2#chunk-6",
+          "angle": "serves"
+        },
+        {
+          "id": "num-6",
+          "value": "86400",
+          "unit": "seconds",
+          "context": "stale-if-error value in the example header, so stale content is served for up to 24 hours when the origin errors or is down.",
+          "sourceChunkId": "source-2#chunk-7",
+          "angle": "serves"
+        },
+        {
+          "id": "num-7",
+          "value": "a thousand",
+          "unit": "miles",
+          "context": "Median distance between clients and their recursive DNS resolvers in many countries where public DNS resolvers are in popular use, as cited in a study; given as an upper figure (\"as high as\").",
+          "sourceChunkId": "source-3#chunk-11",
+          "angle": "serves"
+        }
+      ],
+      "tradeOffs": [
+        {
+          "choice": "Longer cache duration (TTL) versus shorter",
+          "gains": "Longer: users get better performance because files are more likely served straight from the edge cache, and the origin carries less load.",
+          "costs": "Longer: content changes are not visible until the copy expires; shorter durations are needed to serve dynamic content, which pushes more requests to the origin.",
+          "sourceChunkIds": [
+            "source-2#chunk-1"
+          ],
+          "angle": "serves"
+        },
+        {
+          "choice": "Serve stale while revalidating (stale-while-revalidate)",
+          "gains": "Viewers get an immediate response from the edge without waiting for the background fetch, and fresh content is loaded for future requests.",
+          "costs": "Viewers can see stale content for the whole directive window, and for content that rarely changes it adds unnecessary network requests.",
+          "sourceChunkIds": [
+            "source-2#chunk-5",
+            "source-2#chunk-8"
+          ],
+          "angle": "serves"
+        },
+        {
+          "choice": "Serve stale on origin errors (stale-if-error)",
+          "gains": "Content stays available to viewers while the origin is unreachable or returning errors.",
+          "costs": "Viewers get content that may no longer be current, so the setting has to match how fresh the content must be.",
+          "sourceChunkIds": [
+            "source-2#chunk-6",
+            "source-2#chunk-8"
+          ],
+          "angle": "serves"
+        },
+        {
+          "choice": "Add a regional edge cache tier between POPs and the origin",
+          "gains": "A larger cache keeps less-popular objects near viewers for longer, reducing origin fetches and improving performance for content that is not popular enough to stay at a POP.",
+          "costs": "An extra hop in the path, and the tier is bypassed for proxy HTTP methods, dynamic requests, and S3 origins in the same region as the regional cache.",
+          "sourceChunkIds": [
+            "source-1#chunk-3",
+            "source-1#chunk-4"
+          ],
+          "angle": "serves"
+        },
+        {
+          "choice": "Use the client's subnet for routing (EDNS Client Subnet / end-user mapping) instead of the resolver's IP",
+          "gains": "Accurate localization that drastically reduces round-trip latency for clients behind public or other non-local DNS resolvers.",
+          "costs": "Less effective caching at recursive resolvers, more total DNS resolution traffic, and the privacy exposure of the client's subnet.",
+          "sourceChunkIds": [
+            "source-3#chunk-11"
+          ],
+          "angle": "serves"
+        },
+        {
+          "choice": "Route for performance versus route for cost",
+          "gains": "Choosing the fewest hops or shortest time to the client optimizes delivery; the two goals tend to align because edges near users can be cheaper too.",
+          "costs": "They are not the same objective, so a node chosen for cost may not be the best node for the viewer.",
+          "sourceChunkIds": [
+            "source-3#chunk-2"
+          ],
+          "angle": "background"
+        }
+      ],
+      "rejectedAlternatives": [
+        {
+          "alternative": "Serving everything from one central origin server",
+          "reason": "CDNs exist to distribute content geographically closer to end users for high availability and performance, alleviating the performance bottlenecks of the Internet as it became a critical medium.",
+          "sourceChunkIds": [
+            "source-3#chunk-1"
+          ],
+          "angle": "serves"
+        },
+        {
+          "alternative": "Geolocating clients purely by the IP of their recursive DNS resolver",
+          "reason": "It performs poorly when the client uses a far-away resolver, for instance routing a client in India to an edge in Singapore because its public resolver is in Singapore.",
+          "sourceChunkIds": [
+            "source-3#chunk-11"
+          ],
+          "angle": "serves"
+        },
+        {
+          "alternative": "Controlling cache duration with the Expires header",
+          "reason": "AWS recommends the Cache-Control max-age directive instead, and when both are present CloudFront uses only max-age.",
+          "sourceChunkIds": [
+            "source-2#chunk-4"
+          ],
+          "angle": "background"
+        },
+        {
+          "alternative": "Relying on a single CDN provider",
+          "reason": "Combining several CDN services lets content providers avoid depending on one CDN, especially for high peak audiences during live events.",
+          "sourceChunkIds": [
+            "source-3#chunk-10"
+          ],
+          "angle": "off"
+        }
+      ],
+      "misconceptions": [
+        {
+          "belief": "Once an object is cached at the edge it stays until it expires.",
+          "correction": "An infrequently requested object can be evicted before its expiration date to make room for files that have been requested more recently, and each POP and regional cache holds its own copy.",
+          "sourceChunkIds": [
+            "source-2#chunk-1",
+            "source-1#chunk-3"
+          ],
+          "angle": "serves"
+        },
+        {
+          "belief": "A browser can force a fresh copy by sending Cache-Control or Pragma on its request.",
+          "correction": "CloudFront ignores those header fields in viewer GET requests; you have to invalidate the object or wait for the TTL.",
+          "sourceChunkIds": [
+            "source-2#chunk-4"
+          ],
+          "angle": "serves"
+        },
+        {
+          "belief": "Origin headers such as no-store or private always win, so private objects are never cached.",
+          "correction": "If the distribution's minimum TTL is greater than zero, CloudFront caches for that minimum TTL even when the origin sends no-cache, no-store or private, and can serve that stored object when the origin is unreachable.",
+          "sourceChunkIds": [
+            "source-2#chunk-12"
+          ],
+          "angle": "serves"
+        },
+        {
+          "belief": "With a CDN, every viewer is routed to the edge nearest to them.",
+          "correction": "Traditional DNS-based routing uses the IP of the viewer's recursive resolver, so a far-away public resolver can send a client to an edge in another country.",
+          "sourceChunkIds": [
+            "source-3#chunk-11"
+          ],
+          "angle": "serves"
+        },
+        {
+          "belief": "Every request flows through the full cache hierarchy.",
+          "correction": "Proxy HTTP methods, requests classified as dynamic, and requests where the optimal regional edge cache is in the same region as an S3 origin all skip the regional edge cache and go directly to the origin.",
+          "sourceChunkIds": [
+            "source-1#chunk-4"
+          ],
+          "angle": "background"
+        },
+        {
+          "belief": "If stale-while-revalidate says so, a stale copy can be served indefinitely.",
+          "correction": "Stale serving is capped at the smaller of the directive value and the maximum TTL; after the maximum TTL the stale object is not available from the edge cache.",
+          "sourceChunkIds": [
+            "source-2#chunk-6"
+          ],
+          "angle": "serves"
+        }
+      ],
+      "failureModes": [
+        {
+          "kind": "failure_mode",
+          "description": "After an object expires, the next request has to reach the origin. If the origin is slow, that viewer waits through a cache miss; if it is unreachable or errors, stale content is only served when stale-if-error or custom error handling is configured, otherwise CloudFront returns the stale object or forwards the error depending on whether the object is in the edge cache.",
+          "sourceChunkIds": [
+            "source-2#chunk-1",
+            "source-2#chunk-7"
+          ],
+          "angle": "serves"
+        },
+        {
+          "kind": "edge_case",
+          "description": "A cache policy with a minimum TTL greater than zero overrides origin no-cache, no-store and private directives, so an object meant to be private can be cached and even served from the edge cache when the origin is unreachable.",
+          "sourceChunkIds": [
+            "source-2#chunk-12"
+          ],
+          "angle": "serves"
+        },
+        {
+          "kind": "failure_mode",
+          "description": "A viewer behind a distant public DNS resolver is routed to a far-away edge and gets bad performance even though closer capacity exists — the routing data, not the network, is the problem.",
+          "sourceChunkIds": [
+            "source-3#chunk-11"
+          ],
+          "angle": "serves"
+        },
+        {
+          "kind": "edge_case",
+          "description": "Stale serving stops at the maximum TTL: once that limit is passed, the stale object is gone from the edge cache regardless of the stale-if-error value, so a long origin outage eventually becomes a full outage for viewers.",
+          "sourceChunkIds": [
+            "source-2#chunk-7"
+          ],
+          "angle": "serves"
+        },
+        {
+          "kind": "incident",
+          "description": "A German court forbade the use of a CDN on a university website because it caused the user's IP address to be transmitted to the CDN, which the court found violated the GDPR.",
+          "incident": {
+            "date": "2021",
+            "publisher": "taylorwessing.com"
+          },
+          "sourceChunkIds": [
+            "source-3#chunk-4",
+            "source-3#chunk-18"
+          ],
+          "angle": "off"
+        },
+        {
+          "kind": "failure_mode",
+          "description": "CDNs serving JavaScript have been targeted as a way to inject malicious content into pages that use them, which led to the Subresource Integrity mechanism that pins a script to a known hash.",
+          "sourceChunkIds": [
+            "source-3#chunk-4"
+          ],
+          "angle": "off"
+        }
+      ],
+      "hooks": [
+        {
+          "situation": "You never set a cache policy, so the default TTL applies: after a deploy the edge keeps handing out the old asset for 24 hours.",
+          "sourceChunkIds": [
+            "source-2#chunk-2"
+          ]
+        },
+        {
+          "situation": "A viewer in India keeps getting an edge in Singapore because their public DNS resolver sits there — the median client-to-resolver distance can be as high as a thousand miles.",
+          "sourceChunkIds": [
+            "source-3#chunk-11"
+          ]
+        },
+        {
+          "situation": "You ship a price correction with Cache-Control: max-age=3600, and the edge keeps serving the wrong price for 3600 seconds.",
+          "sourceChunkIds": [
+            "source-2#chunk-4"
+          ]
+        },
+        {
+          "situation": "Your origin goes down and stale-if-error=86400 keeps the site up for viewers — by serving copies that can be 24 hours old.",
+          "sourceChunkIds": [
+            "source-2#chunk-7"
+          ]
+        }
+      ],
+      "openQuestions": [
+        {
+          "question": "What share of requests is served by the POP, by the regional edge cache, and by the origin? The sources describe the path but give no hit ratios.",
+          "reason": "not_covered",
+          "sourceChunkIds": [],
+          "angle": "serves"
+        },
+        {
+          "question": "How much time, in milliseconds, does a nearby edge actually save compared with one far origin server? The sources give no measured latency figures.",
+          "reason": "not_covered",
+          "sourceChunkIds": [],
+          "angle": "serves"
+        },
+        {
+          "question": "How big are POP and regional edge caches, in bytes or object counts, and what exactly decides which object is evicted?",
+          "reason": "not_covered",
+          "sourceChunkIds": [],
+          "angle": "background"
+        },
+        {
+          "question": "What does an invalidation cost in time and request volume? The sources say it removes the object from POP and regional caches before expiry, but not how long propagation takes.",
+          "reason": "not_covered",
+          "sourceChunkIds": [
+            "source-1#chunk-4"
+          ],
+          "angle": "serves"
+        },
+        {
+          "question": "How is video split into pieces and cached per piece? The sources cover object caching and mention video content, but not segmenting or partial-content requests.",
+          "reason": "not_covered",
+          "sourceChunkIds": [],
+          "angle": "serves"
+        },
+        {
+          "question": "How should cache duration be split between the distribution's cache policy and origin headers? The sources recommend a cache policy yet also describe header-based control, and do not say how to divide the responsibility.",
+          "reason": "not_covered",
+          "sourceChunkIds": [
+            "source-2#chunk-2",
+            "source-2#chunk-9"
+          ],
+          "angle": "background"
+        },
+        {
+          "question": "How much does a CDN contract cost a content provider, and how much of that is passed to ISPs for hosting servers? The sources describe the payment chain but give no prices.",
+          "reason": "not_covered",
+          "sourceChunkIds": [],
+          "angle": "background"
+        }
+      ]
+    },
+    "sources": [
+      {
+        "sourceId": 1,
+        "title": "How CloudFront delivers content",
+        "origin": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/HowCloudFrontWorks.html"
+      },
+      {
+        "sourceId": 2,
+        "title": "Manage how long content stays in the cache (expiration)",
+        "origin": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Expiration.html"
+      },
+      {
+        "sourceId": 3,
+        "title": "Content delivery network - Wikipedia",
+        "origin": "https://en.wikipedia.org/wiki/Content_delivery_network"
+      }
+    ],
+    "video": {
+      "lengthMinSec": 45,
+      "lengthMaxSec": 150,
+      "lengthReasonAboveSec": 90,
+      "allowParts": true,
+      "maxParts": 4,
+      "wordsPerSec": 2.56,
+      "explanationLevel": "beginner"
+    },
+    "channelHandle": null,
+    "references": [
+      {
+        "slug": "database-failover-split-brain",
+        "names": [
+          {
+            "text": "seconds of glitch, a day of degradation",
+            "kind": "phrase"
+          },
+          {
+            "text": "DevMonk",
+            "kind": "brand"
+          }
+        ]
+      },
+      {
+        "slug": "food-delivery-eta",
+        "names": [
+          {
+            "text": "Zomato",
+            "kind": "brand"
+          },
+          {
+            "text": "DevMonk",
+            "kind": "brand"
+          }
+        ]
+      },
+      {
+        "slug": "live-score-fanout",
+        "names": [
+          {
+            "text": "Cricbuzz",
+            "kind": "brand"
+          },
+          {
+            "text": "DevMonk",
+            "kind": "brand"
+          }
+        ]
+      },
+      {
+        "slug": "quick-commerce-dark-store",
+        "names": [
+          {
+            "text": "Flipkart Minutes",
+            "kind": "brand"
+          },
+          {
+            "text": "DevMonk",
+            "kind": "brand"
+          }
+        ]
+      },
+      {
+        "slug": "ride-hailing-demand-heatmap",
+        "names": [
+          {
+            "text": "Uber",
+            "kind": "brand"
+          },
+          {
+            "text": "DevMonk",
+            "kind": "brand"
+          }
+        ]
+      },
+      {
+        "slug": "seat-booking-contention",
+        "names": [
+          {
+            "text": "BookMyShow",
+            "kind": "brand"
+          },
+          {
+            "text": "DevMonk",
+            "kind": "brand"
+          }
+        ]
+      }
+    ]
+  },
+  "answers": [
+    {
+      "callId": 3,
+      "recorded": "Invalid output: 2 issue(s) [number_not_in_notes]",
+      "content": "{\n  \"meta\": {\n    \"title\": \"Why nearby copies beat one far server\",\n    \"topicClass\": \"concept\",\n    \"format\": \"full\",\n    \"targetLengthSec\": 60\n  },\n  \"story\": {\n    \"devices\": [\n      \"seen_this_bug\",\n      \"failure_before_fix\",\n      \"planted_question\",\n      \"semantic_zoom\",\n      \"counterfactual\",\n      \"spec_card_ending\"\n    ],\n    \"hook\": {\n      \"kind\": \"problem\"\n    },\n    \"runningExample\": \"One viewer taps a short video on a phone, and we follow that one request from the tap to the first frame.\",\n    \"chapters\": [\n      {\n        \"id\": \"ch_problem\",\n        \"title\": \"The problem\"\n      },\n      {\n        \"id\": \"ch_near\",\n        \"title\": \"Nearby copies\"\n      },\n      {\n        \"id\": \"ch_fresh\",\n        \"title\": \"What goes stale\"\n      }\n    ],\n    \"beats\": [\n      {\n        \"id\": \"b1_hook\",\n        \"chapterId\": \"ch_problem\",\n        \"intent\": \"A seller deploys a new price, but the edge still shows the old one because its cached object has Cache-Control max-age=3600.\",\n        \"device\": \"seen_this_bug\",\n        \"targetSec\": 7,\n        \"factIds\": [\"fact-18\"],\n        \"hookNumberIds\": [\"num-4\"],\n        \"continuesPrevious\": false,\n        \"layoutMode\": \"centered_focus\",\n        \"newTerms\": []\n      },\n      {\n        \"id\": \"b2_far\",\n        \"chapterId\": \"ch_problem\",\n        \"intent\": \"The chosen alternative is one central origin: every viewer's request travels a long path to one far server, which is slow and brittle, so that design is rejected.\",\n        \"device\": \"failure_before_fix\",\n        \"targetSec\": 7,\n        \"factIds\": [\"fact-1\"],\n        \"continuesPrevious\": false,\n        \"layoutMode\": \"near_far\",\n        \"newTerms\": []\n      },\n      {\n        \"id\": \"b3_edge_hit\",\n        \"chapterId\": \"ch_near\",\n        \"intent\": \"DNS sends the viewer's request to the nearest edge location, a POP, and because the object is cached there it is returned immediately.\",\n        \"device\": \"planted_question\",\n        \"targetSec\": 7,\n        \"factIds\": [\"fact-4\", \"fact-5\"],\n        \"continuesPrevious\": false,\n        \"layoutMode\": \"pipeline\",\n        \"newTerms\": [\"POP (point of presence, edge location)\"]\n      },\n      {\n        \"id\": \"b4_miss\",\n        \"chapterId\": \"ch_near\",\n        \"intent\": \"On a miss, the POP goes to a larger middle cache and, if that also misses, to the Origin server that holds the authoritative copy.\",\n        \"device\": \"semantic_zoom\",\n        \"targetSec\": 8,\n        \"factIds\": [\"fact-9\", \"fact-10\"],\n        \"continuesPrevious\": true,\n        \"newTerms\": [\"Origin server\"]\n      },\n      {\n        \"id\": \"b5_first_byte\",\n        \"chapterId\": \"ch_near\",\n        \"intent\": \"The origin sends the first byte, which the edge starts streaming to the viewer while saving copies at the edge and middle cache, so the next nearby viewer is served locally.\",\n        \"device\": \"planted_question\",\n        \"targetSec\": 8,\n        \"factIds\": [\"fact-6\", \"fact-10\"],\n        \"continuesPrevious\": true,\n        \"newTerms\": []\n      },\n      {\n        \"id\": \"b6_ttl\",\n        \"chapterId\": \"ch_fresh\",\n        \"intent\": \"When the cached copy's TTL expires, the next request revalidates at the origin: a 304 keeps the old copy, a 200 fetches a new version.\",\n        \"targetSec\": 8,\n        \"factIds\": [\"fact-15\", \"fact-18\"],\n        \"continuesPrevious\": false,\n        \"layoutMode\": \"centered_focus\",\n        \"newTerms\": [\"TTL (time to live)\"]\n      },\n      {\n        \"id\": \"b7_stale_error\",\n        \"chapterId\": \"ch_fresh\",\n        \"intent\": \"If the origin is down, stale-if-error can keep serving the expired copy up to a maximum TTL, so viewers stay up but may see older data.\",\n        \"device\": \"counterfactual\",\n        \"targetSec\": 8,\n        \"factIds\": [\"fact-22\", \"fact-23\"],\n        \"continuesPrevious\": true,\n        \"newTerms\": []\n      },\n      {\n        \"id\": \"b8_end\",\n        \"chapterId\": \"ch_fresh\",\n        \"intent\": \"A spec card states the design: nearby edge is fast, a miss goes deeper, and long TTL trades freshness for speed.\",\n        \"device\": \"spec_card_ending\",\n        \"targetSec\": 7,\n        \"factIds\": [],\n        \"continuesPrevious\": true,\n        \"newTerms\": []\n      }\n    ],\n    \"plantedQuestion\": {\n      \"text\": \"How does the edge get an object it has never seen before?\",\n      \"beatId\": \"b3_edge_hit\",\n      \"payoffBeatId\": \"b5_first_byte\"\n    },\n    \"rejectedAlternative\": {\n      \"beatId\": \"b2_far\",\n      \"summary\": \"Serving everything from one central origin server: every viewer crosses a long path to one far server, so it is rejected.\",\n      \"chosenBeatId\": \"b3_edge_hit\"\n    },\n    \"ending\": {\n      \"kind\": \"spec_card_ending\",\n      \"cta\": \"Save this for the next time you set a TTL.\",\n      \"specCard\": {\n        \"lines\": [\n          \"Near edge = fastest hit\",\n          \"Miss goes middle to origin\",\n          \"Long TTL = stale, short = fresh\"\n        ]\n      }\n    }\n  }\n}"
+    }
+  ]
+}

@@ -54,6 +54,69 @@ function mentionsForm(text: string, form: string): boolean {
   return new RegExp(`(?<![\\p{L}\\d])${words}(?![\\p{L}\\d])`, 'iu').test(text);
 }
 
+/** An abbreviation written in capitals, plural or not: "CDN", "CDNs", "WAL". */
+const ACRONYM = /^(\p{Lu}{2,6})s?$/u;
+/** Words of a text with what separates each from the one before. */
+const TEXT_WORD = /[\p{L}\d]+/gu;
+
+/** The capitals of an abbreviation ("CDNs" → "CDN"), or undefined when the form is not one. */
+function acronymOf(form: string): string | undefined {
+  return ACRONYM.exec(form.trim())?.[1];
+}
+
+/** A phrase's initials in capitals ("content delivery network" → "CDN", "write-ahead log" → "WAL"). */
+function initialsOf(form: string): string {
+  return Array.from(form.matchAll(TEXT_WORD), (m) => m[0][0]!.toUpperCase()).join('');
+}
+
+/**
+ * Whether a text spells out an abbreviation: as many words in a row (spaces or hyphens between)
+ * as it has letters, each starting with its letter ("CDN" in "a content delivery network").
+ */
+function spellsOut(text: string, acronym: string): boolean {
+  const words = Array.from(text.matchAll(TEXT_WORD));
+  const size = acronym.length;
+  return words.some((_, start) => {
+    const run = words.slice(start, start + size);
+    if (run.length < size) return false;
+    const together = run.every(
+      (w, k) =>
+        k === 0 || /^[\s-]+$/.test(text.slice(run[k - 1]!.index + run[k - 1]![0].length, w.index)),
+    );
+    return together && run.map((w) => w[0][0]!.toUpperCase()).join('') === acronym;
+  });
+}
+
+/** Whether a text writes a phrase's abbreviation in capitals ("CDN" or "CDNs" for "content delivery network"). */
+function abbreviates(text: string, form: string): boolean {
+  if (foldTerm(form).split(' ').length < 2) return false;
+  const initials = initialsOf(form);
+  return new RegExp(`(?<![\\p{L}\\d])${initials}s?(?![\\p{L}\\d])`, 'u').test(text);
+}
+
+/** The head noun of a phrase of two words or more ("message queues" → "queues"), else undefined. */
+function headNoun(form: string): string | undefined {
+  const words = foldTerm(form).split(' ');
+  return words.length >= 2 ? words.at(-1) : undefined;
+}
+
+/**
+ * Whether a text names a topic's main term, more loosely than `mentionsTerm`: also by its
+ * abbreviation or what the abbreviation stands for ("content delivery network" for "CDN", "CDN"
+ * for "content delivery network"), and, for a term of two words or more, by its head noun,
+ * singular or plural ("a queue" for "message queues", "read replica" for "database replicas").
+ * The check only asks that the opening beats say what the video is about, in the viewer's words.
+ */
+export function namesMainTerm(text: string, term: string): boolean {
+  if (mentionsTerm(text, term)) return true;
+  return termForms(term).some((form) => {
+    const acronym = acronymOf(form);
+    if (acronym !== undefined) return spellsOut(text, acronym);
+    const head = headNoun(form);
+    return abbreviates(text, form) || (head !== undefined && mentionsForm(text, head));
+  });
+}
+
 const wordCount = (term: string) => foldTerm(term).split(' ').length;
 
 /** The longest of some terms (by words), the first on a tie; undefined for none. */

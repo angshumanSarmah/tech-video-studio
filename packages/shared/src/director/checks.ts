@@ -1,4 +1,4 @@
-import { ENDING_DEVICES, type EndingDevice } from '../catalogues/devices.ts';
+import { ENDING_DEVICES, WHOLE_VIDEO_DEVICES, type EndingDevice } from '../catalogues/devices.ts';
 import type { ExplanationLevel, VideoSettings } from '../config/video.ts';
 import type { ResearchNotes } from '../research/notes.ts';
 import type { PartRef } from '../spec/meta.ts';
@@ -985,9 +985,17 @@ function payoffGapProblems(plan: DirectorPlan): DirectorProblem[] {
   ];
 }
 
-/** Every device the story lists is used on at least one beat (where it shows). */
+/**
+ * Every device the story lists is used on at least one beat (where it shows), except the devices
+ * that belong to the whole video: the ending (`story.ending.kind`, drawn by code after the last
+ * beat) and `WHOLE_VIDEO_DEVICES` (question chapters, a roadmap, the hero metric).
+ */
 function unusedDeviceProblems(plan: DirectorPlan): DirectorProblem[] {
-  const onBeats = new Set(plan.story.beats.flatMap((b) => (b.device ? [b.device] : [])));
+  const onBeats = new Set<string>([
+    ...plan.story.beats.flatMap((b) => (b.device ? [b.device] : [])),
+    ...WHOLE_VIDEO_DEVICES,
+    plan.story.ending.kind,
+  ]);
   return plan.story.devices.flatMap((device, i) =>
     onBeats.has(device)
       ? []

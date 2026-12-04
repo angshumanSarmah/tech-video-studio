@@ -1,12 +1,14 @@
-import { isIdentifierAt, normalizeNumber } from '../research/numbers.ts';
+import { isIdentifierAt, isStructuralCount, normalizeNumber } from '../research/numbers.ts';
 
 /**
  * Numbers a text states, as values: digits ("10,000", "2.1", "10k", "2 million") and numbers
  * spoken in words ("ten thousand", "two point one", "twenty-four", "a hundred", years and status
- * codes read in pairs: "twenty twenty-five", "four twenty-nine"). The Scriptwriter's narration
+ * codes read in pairs: "twenty twenty-five", "four twenty-nine"; a decimal with a scale: "one
+ * point six million", and "1.6 × 10^6" written so). A scale word alone ("million") is not a number. The Scriptwriter's narration
  * says numbers as words for text-to-speech, so its numbers are compared with research values by
  * value, not as written. Identifiers are skipped as in the Researcher's checks (`p99` and
- * "p ninety-nine", `HTTP 429` and "HTTP four twenty-nine"). Ordinals ("fourteenth") are not read.
+ * "p ninety-nine", `HTTP 429` and "HTTP four twenty-nine"), and so are counts of the video's own
+ * structure ("a 3-line spec card", `isStructuralCount`). Ordinals ("fourteenth") are not read.
  */
 
 export interface NumberMention {
@@ -88,9 +90,12 @@ function wordValue(word: string): number {
   return UNITS[word] ?? TEENS[word] ?? TENS[word] ?? 0;
 }
 
-/** Which word may follow which in a cardinal ("two hundred and five thousand"). */
+/**
+ * Which word may follow which in a cardinal ("two hundred and five thousand"). A scale never
+ * starts one: "million" alone is not a number ("a million" is, through the article).
+ */
 const NEXT: Readonly<Record<Kind | 'start', readonly Kind[]>> = {
-  start: ['unit', 'teen', 'tens', 'hundred', 'scale'],
+  start: ['unit', 'teen', 'tens', 'hundred'],
   unit: ['hundred', 'scale'],
   teen: ['hundred', 'scale'],
   tens: ['unit', 'scale'],
@@ -138,13 +143,20 @@ function cardinal(words: readonly string[], i: number): Parsed | undefined {
   return { value: total + current, next: j, simple };
 }
 
-/** "point four" after a whole number, or alone (".4"). */
+/**
+ * "point four" after a whole number, or alone (".4"), and a scale after it: "one point six
+ * million" is 1,600,000, one number.
+ */
 function decimal(words: readonly string[], i: number, whole: number): Parsed | undefined {
   if (words[i] !== 'point' || !isDigitWord(words[i + 1])) return undefined;
   let digits = '';
   let j = i + 1;
   while (isDigitWord(words[j])) digits += String(digitOf(words[j++]!));
-  return { value: Number(`${whole}.${digits}`), next: j, simple: false };
+  const value = Number(`${whole}.${digits}`);
+  const scale = SCALES[words[j] ?? ''];
+  return scale
+    ? { value: value * scale, next: j + 1, simple: false }
+    : { value, next: j, simple: false };
 }
 
 /** The second half of a pair: "twenty-five", "ninety", "oh three". */
@@ -197,7 +209,30 @@ function joined(text: string, a: Token | undefined, b: Token | undefined): boole
   return a !== undefined && b !== undefined && /^[\s-]*$/.test(text.slice(a.end, b.index));
 }
 
+/** Scientific notation after a number: "1.6 × 10^6", "2x10^9", "3 * 10^4". */
+const POWER_OF_TEN = /^\s*[×xX*]\s*10\^(\d{1,2})/u;
+
+/** "1.6 × 10^6" as one number (1,600,000), so it matches "one point six million". */
+function scientificMention(text: string, tokens: readonly Token[], i: number) {
+  const token = tokens[i]!;
+  const power = POWER_OF_TEN.exec(text.slice(token.end));
+  if (!power) return undefined;
+  const end = token.end + power[0].length;
+  let next = i + 1;
+  while (next < tokens.length && tokens[next]!.index < end) next += 1;
+  const mention: NumberMention = {
+    text: text.slice(token.index, end),
+    value: Number(normalizeNumber(token.text)) * 10 ** Number(power[1]),
+    index: token.index,
+    everyday: false,
+    measured: measures(text, tokens[next - 1]!, tokens[next]),
+  };
+  return { mention, next };
+}
+
 function digitMention(text: string, tokens: readonly Token[], i: number) {
+  const scientific = scientificMention(text, tokens, i);
+  if (scientific) return scientific;
   const token = tokens[i]!;
   const next = tokens[i + 1];
   const glued = next !== undefined && !next.digits && next.index === token.end;
@@ -276,7 +311,11 @@ function spokenMentions(text: string, tokens: readonly Token[], from: number, to
     }
     const first = tokens[from + k]!;
     const last = tokens[from + parsed.next - 1]!;
-    if (!spokenIdentifier(text, tokens[from + k - 1], first, parsed.value)) {
+    const structural =
+      parsed.next - k === 1 &&
+      parsed.value <= 9 &&
+      isStructuralCount(text, first.index, first.text);
+    if (!structural && !spokenIdentifier(text, tokens[from + k - 1], first, parsed.value)) {
       mentions.push({
         text: text.slice(first.index, last.end),
         value: parsed.value,
@@ -297,7 +336,10 @@ export function numberMentions(text: string): NumberMention[] {
   for (let i = 0; i < tokens.length;) {
     const token = tokens[i]!;
     if (token.digits) {
-      if (isIdentifierAt(text, token.index, token.text)) {
+      if (
+        isIdentifierAt(text, token.index, token.text) ||
+        isStructuralCount(text, token.index, token.text)
+      ) {
         i += 1;
         continue;
       }

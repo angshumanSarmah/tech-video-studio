@@ -29,25 +29,88 @@ const STATUS_CODE = /^[1-5]\d\d$/;
 /** The word right before a status code: "HTTP 429", "status 503", "error 500". */
 const STATUS_LEAD = /(?:^|[^\p{L}])(?:http|status|error)\s+$/iu;
 
+/**
+ * Registered HTTP status codes a text names with an article ("a 304 keeps the old copy", "a 429
+ * tells it to slow down"). Only these: "a 300 ms timeout" is a quantity whatever its unit.
+ */
+export const HTTP_STATUS_CODES: ReadonlySet<string> = new Set(
+  (
+    '100 101 200 201 202 204 206 301 302 303 304 307 308 400 401 403 404 405 406 408 409 410 ' +
+    '411 412 413 414 415 416 418 421 422 425 426 428 429 431 451 500 501 502 503 504 505 507 511'
+  ).split(' '),
+);
+/** "a" right before a number: "a 304", not "a 3" (one number after "a" reads as a name). */
+const ARTICLE_LEAD = /(?:^|[^\p{L}])a\s+$/iu;
+/**
+ * What may follow a status code named with an article: a space and a word, or the end, never a
+ * unit or another number ("a 200 ms delay", "a 200-page spec", "a 500%"). Units are listed
+ * apart from scales: "a 200 thousand" is a quantity too.
+ */
+const CODE_TAIL = /^(?:\s+(\p{L}+)|\s*[,.;:!?)]|\s*$)/u;
+const QUANTITY_WORDS = new Set(
+  (
+    'ms s sec secs second seconds min mins minute minutes h hr hrs hour hours day days kb mb gb ' +
+    'tb byte bytes percent times x k thousand million billion trillion'
+  ).split(' '),
+);
+
 /** A status code after "HTTP", "status" or "error" names a response, it does not measure one. */
 function isStatusCode(text: string, index: number, token: string): boolean {
   return STATUS_CODE.test(token) && STATUS_LEAD.test(text.slice(Math.max(0, index - 16), index));
 }
 
-/** Whether the digits `token` at `index` name something (`p99`, `HTTP 429`) rather than measure it. */
+/** A registered status code after "a", with no unit after it, names a response: "a 304". */
+function isArticleStatusCode(text: string, index: number, token: string): boolean {
+  if (!HTTP_STATUS_CODES.has(token)) return false;
+  if (!ARTICLE_LEAD.test(text.slice(Math.max(0, index - 4), index))) return false;
+  const tail = CODE_TAIL.exec(text.slice(index + token.length));
+  return tail !== null && !QUANTITY_WORDS.has((tail[1] ?? '').toLowerCase());
+}
+
+/**
+ * Nouns for the video's own structure: "a 3-line spec card", "a 2-column board". A count glued
+ * to one of them describes how the video is drawn, not the topic, so it is not a research
+ * number. Words that also count the topic ("step", "layer", "node") are left out.
+ */
+const STRUCTURE_NOUNS = new Set(
+  'line lines row rows column columns card cards panel panels beat beats slide slides bullet bullets box boxes cell cells tab tabs'.split(
+    ' ',
+  ),
+);
+/** A digit or a one-word count glued with a hyphen to a structure noun: "3-line", "three-line". */
+const STRUCTURE_TAIL = /^-(\p{L}+)/u;
+
+/** Whether the count at `index` (one digit, or a number word) counts the video's own structure. */
+export function isStructuralCount(text: string, index: number, token: string): boolean {
+  if (/^\d+$/.test(token) && token.length > 1) return false;
+  const noun = STRUCTURE_TAIL.exec(text.slice(index + token.length))?.[1];
+  return noun !== undefined && STRUCTURE_NOUNS.has(noun.toLowerCase());
+}
+
+/**
+ * Whether the digits `token` at `index` name something (`p99`, `HTTP 429`, "a 304") rather than
+ * measure it.
+ */
 export function isIdentifierAt(text: string, index: number, token: string): boolean {
-  return isGluedIdentifier(text, index) || isStatusCode(text, index, token);
+  return (
+    isGluedIdentifier(text, index) ||
+    isStatusCode(text, index, token) ||
+    isArticleStatusCode(text, index, token)
+  );
 }
 
 export function normalizeNumber(token: string): string {
   return token.replaceAll(',', '');
 }
 
-/** Quantities in a text (identifiers skipped), as written. */
+/** Quantities in a text (identifiers and counts of the video's own structure skipped), as written. */
 export function quantityTokens(text: string): string[] {
   const tokens: string[] = [];
   for (const match of text.matchAll(NUMBER)) {
-    if (!isIdentifierAt(text, match.index, match[0])) tokens.push(match[0]);
+    const [token] = match;
+    if (isIdentifierAt(text, match.index, token)) continue;
+    if (isStructuralCount(text, match.index, token)) continue;
+    tokens.push(token);
   }
   return tokens;
 }

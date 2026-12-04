@@ -198,9 +198,21 @@ function twoParts(p: DirectorPlan): void {
 
 describe('directorPlanProblems', () => {
   it('needs every device in story.devices on at least one beat', () => {
-    expect(problemsAfter((p) => p.story.devices.push('roadmap', 'contention_hook'))).toEqual([
+    expect(problemsAfter((p) => p.story.devices.push('what_breaks', 'contention_hook'))).toEqual([
       ['$.story.devices[1]', 'devices_unused'],
     ]);
+  });
+
+  // Reliability-1 runs 5 and 7: spec_card_ending and question_chapters were listed, on no beat.
+  it('needs no beat for a whole-video device or the ending kind', () => {
+    expect(
+      problemsAfter((p) => {
+        p.story.devices.push('roadmap', 'spec_card_ending');
+        p.story.beats.forEach((b) => {
+          if (b.device === 'spec_card_ending') delete b.device;
+        });
+      }),
+    ).toEqual([]);
   });
 
   it('passes a valid plan, which is also a valid spec', () => {

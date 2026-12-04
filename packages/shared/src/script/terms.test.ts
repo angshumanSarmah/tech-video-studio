@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mainTerm, mentionsTerm, termForms, topicSubject } from './terms.ts';
+import { mainTerm, mentionsTerm, namesMainTerm, termForms, topicSubject } from './terms.ts';
 
 describe('mentionsTerm', () => {
   it('finds terms in any case, plural, singular or inflected, across hyphens', () => {
@@ -70,5 +70,33 @@ describe('run 3: terms written with alternatives', () => {
     expect(
       mentionsTerm(EVENT_LOOP, mainTerm('Redis: Fast on One Thread', 'How Redis works', glossary)),
     ).toBe(true);
+  });
+});
+
+// Reliability-1 runs 1, 2 and 6: each opening named its topic, in other words.
+describe('namesMainTerm', () => {
+  it('reads an abbreviation spelled out, and the other way round', () => {
+    const run1 =
+      'A single origin makes every viewer cross a long path. A content delivery network keeps copies near them.';
+    expect(mentionsTerm(run1, 'CDN')).toBe(false);
+    expect(namesMainTerm(run1, 'CDN')).toBe(true);
+    expect(namesMainTerm('Every CDN keeps copies near you.', 'content delivery network')).toBe(
+      true,
+    );
+    expect(namesMainTerm('Postgres writes a write-ahead log first.', 'WAL')).toBe(true);
+    expect(namesMainTerm('Copies sit near the viewer.', 'CDN')).toBe(false);
+    expect(namesMainTerm('A cdn keeps copies.', 'content delivery network')).toBe(false);
+  });
+
+  it('reads the head noun of a longer term, singular or plural', () => {
+    const run2 =
+      'Without it, a burst hits the service directly. A queue holds them, so the service sets the pace.';
+    expect(mentionsTerm(run2, 'message queues')).toBe(false);
+    expect(namesMainTerm(run2, 'message queues')).toBe(true);
+    const run6 =
+      "You post a comment and reload. The read replica, a read-only copy, doesn't show it yet.";
+    expect(namesMainTerm(run6, 'database replicas')).toBe(true);
+    expect(namesMainTerm('Messages wait their turn.', 'message queues')).toBe(false);
+    expect(namesMainTerm('It works on one machine.', 'Redis')).toBe(false);
   });
 });

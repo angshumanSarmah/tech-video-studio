@@ -72,3 +72,28 @@ describe('numberWordTokens', () => {
     ).toEqual(['Four', 'twenty-two', 'three-hundred', 'thousand']);
   });
 });
+
+// Reliability-1 runs 1 and 2: the Director's intents named status codes and its own spec card.
+describe('quantityTokens: codes and the video structure (reliability-1)', () => {
+  it.each([
+    ['a 304 keeps the old copy, a 200 fetches a new version.', []],
+    ['the origin answers with a 429.', []],
+    ['A 3-line spec card summarises the design', []],
+    ['a three-column board and a 2-row grid', []],
+  ])('skips %j', (text, expected) => {
+    expect(quantityTokens(text)).toEqual(expected);
+  });
+
+  it.each([
+    ['receives only 0.67 of the weight, not 100%', ['0.67', '100']],
+    ['a 200 ms timeout', ['200']],
+    ['a 200-page spec', ['200']],
+    ['a 200 thousand requests', ['200']],
+    ['a 300 reply', ['300']],
+    ['a 12-line card', ['12']],
+    ['a 4-step handshake', ['4']],
+    ['the 304 responses', ['304']],
+  ])('keeps the quantities in %j', (text, expected) => {
+    expect(quantityTokens(text)).toEqual(expected);
+  });
+});

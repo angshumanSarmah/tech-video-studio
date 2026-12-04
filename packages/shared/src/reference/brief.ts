@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { DeviceIdSchema } from '../catalogues/devices.ts';
 import { TopicClassSchema, VideoFormatSchema } from '../spec/meta.ts';
-import { WHOLE_VIDEO_DEVICES, type ReferenceRecord } from './record.ts';
+import { WHOLE_VIDEO_DEVICES } from '../catalogues/devices.ts';
+import type { ReferenceRecord } from './record.ts';
 import { ExpectedClassSchema, ReferencePickSchema, type ReferencePick } from './retrieve.ts';
 
 /**

@@ -48,6 +48,17 @@ export const ENDING_DEVICES = [
 ] as const satisfies readonly DeviceId[];
 export type EndingDevice = (typeof ENDING_DEVICES)[number];
 
+/**
+ * Devices that span the whole video (a pinned metric, a roadmap, chapter headers), never one beat:
+ * a reference lists them in `videoDevices`, and a plan's `story.devices` may name them with no beat
+ * carrying them (`devices_unused`).
+ */
+export const WHOLE_VIDEO_DEVICES = [
+  'hero_metric',
+  'roadmap',
+  'question_chapters',
+] as const satisfies readonly DeviceId[];
+
 export const DeviceEntrySchema = DescribedFieldsSchema.extend({ id: DeviceIdSchema });
 export type DeviceEntry = z.infer<typeof DeviceEntrySchema>;
 

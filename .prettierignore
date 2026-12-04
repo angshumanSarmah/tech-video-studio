@@ -16,6 +16,9 @@ apps/studio/src/worker/agents/researcher/fixtures/**/*.md
 apps/studio/src/worker/agents/researcher/fixtures/**/*.json
 # A real run's saved Researcher input and answers (reliability-1 run 3), as the model sent them
 apps/studio/src/core/agents/researcher/fixtures/**/*.json
+# Real runs' saved Director and Scriptwriter steps (reliability-1): input, check context, answers
+apps/studio/src/core/agents/director/fixtures/reliability-1/*.json
+apps/studio/src/core/agents/scriptwriter/fixtures/reliability-1/*.json
 # Real runs' Generator beat contexts and answers (reliability-1 runs 1, 5, 6), as saved
 apps/studio/src/worker/agents/generator/fixtures/reliability-1/*.json
 

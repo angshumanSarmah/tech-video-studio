@@ -37,16 +37,6 @@ export const REFERENCE_BEAT_ROLES = [
 export const ReferenceBeatRoleSchema = z.enum(REFERENCE_BEAT_ROLES);
 export type ReferenceBeatRole = z.infer<typeof ReferenceBeatRoleSchema>;
 
-/**
- * Devices that span the whole video (a pinned metric, a roadmap, chapter headers): listed in
- * `videoDevices`, never on one beat.
- */
-export const WHOLE_VIDEO_DEVICES = [
-  'hero_metric',
-  'roadmap',
-  'question_chapters',
-] as const satisfies readonly DeviceId[];
-
 export const MAX_REFERENCE_BEATS = 12;
 export const MAX_NAMES_TO_AVOID = 15;
 

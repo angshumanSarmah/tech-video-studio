@@ -81,3 +81,31 @@ describe('numberMentions', () => {
     expect(numberKey(0.1 + 0.2)).toBe(numberKey(0.3));
   });
 });
+
+// Reliability-1 run 8: "one point six million" was read as two numbers, "million" as 1,000,000.
+describe('numberMentions: scales and notation (reliability-1)', () => {
+  it('reads a decimal with a scale as one number', () => {
+    const sentence =
+      'But one attention layer still keeps about one point six million numbers in memory.';
+    expect(numberMentions(sentence).filter((m) => !m.everyday)).toMatchObject([
+      { text: 'one point six million', value: 1_600_000 },
+    ]);
+  });
+
+  it('never reads a scale word alone as a number', () => {
+    expect(values('millions of rows, a billion users, thousand-strong')).toEqual([1e9]);
+    expect(values('a million keys')).toEqual([1e6]);
+  });
+
+  it('reads scientific notation as one number, so it matches the spoken value', () => {
+    expect(values('1.6 × 10^6')).toEqual([1_600_000]);
+    expect(values('2x10^9 tokens')).toEqual([2e9]);
+    expect(numberKey(values('1.6 × 10^6')[0]!)).toBe(
+      numberKey(values('one point six million')[0]!),
+    );
+  });
+
+  it('skips counts of the video structure, in digits or words', () => {
+    expect(texts('A 3-line spec card, then a four-line card and a 12-line list.')).toEqual(['12']);
+  });
+});

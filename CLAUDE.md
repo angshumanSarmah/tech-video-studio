@@ -927,8 +927,11 @@ stepId?, aliases?, check?, signal?, log? })`** is the only way to call a model (
   spoken number, `numberMentions`; "thousands" or "many" belong in facts). Numbers are digit runs with `.`/`,` groups, grouping commas ignored,
   whole tokens only (`numbers.ts`). **Digits glued to letters are identifiers and skipped**
   (`IPv4`, `L7`, `p99`, `SHA-256`, `HTTP/2`, `UTF-8`, `O(1)`), and so is a status code (100-599)
-  after "HTTP", "status" or "error" (`HTTP 429`); digits followed by letters stay quantities
-  (`50ms`, `10k`, `5xx`). Glossary entries are checked like any cited item.
+  after "HTTP", "status" or "error" (`HTTP 429`) or a registered one (`HTTP_STATUS_CODES`) after
+  "a" with no unit after it ("a 304 keeps the old copy"; "a 200 ms" stays a quantity); a
+  one-digit count glued to a noun for the video's own structure is skipped too ("a 3-line spec
+  card", `isStructuralCount`: line, row, column, card, panel, beat, slide, bullet, box, cell, tab;
+  not "4-step"); digits followed by letters stay quantities (`50ms`, `10k`, `5xx`). Glossary entries are checked like any cited item.
 - **Unverifiable numbers on the last attempt** (a fallback): the contract's check marks
   `number_not_in_source` soft on the last attempt and checks the rest on the notes without those
   numbers (`dropUnverifiedNumbers`, shared `research/drop-numbers.ts`), and its `settle`
@@ -1032,7 +1035,9 @@ seriesNumber })` makes the spec; with parts its `targetLengthSec` is the parts' 
   derived numbers, identifiers such as p99 or HTTP 429 skipped); the planted question's payoff is at least
   `MIN_PAYOFF_GAP_BEATS` (2) beats later; a device sits on at most `MAX_BEATS_PER_DEVICE` (2)
   beats (`recap_opening` and `cliffhanger_ending` aside, one per part) and every device in
-  `story.devices` is on at least one beat (`devices_unused`); the `cta` has no digits
+  `story.devices` is on at least one beat (`devices_unused`), except the whole video's: the
+  ending kind and `WHOLE_VIDEO_DEVICES` (hero_metric, roadmap, question_chapters; device
+  catalogue); the `cta` has no digits
   and not the series name or label as whole words (code adds them; "AI" is not found in
   "explain"); the single video or last part closes with an ending device other than
   `cliffhanger_ending` and its `ENDING_REQUIREMENTS` (spec card: `specCard` and `cta`; callback
@@ -1108,7 +1113,10 @@ researchStepId)`, not the newest research), the run's level and pace (`resolvedS
   "multiplexing / event loop" or "round trip (RTT)" is named by either side (a slash inside a word,
   "I/O", is not a split); whole words, any case, each word
   singular or with `s|es|ed|ing`), `topic_not_defined` (beginner: the first
-  `TOPIC_DEFINED_BY_BEAT` (2) beats of each video name `mainTerm`, the longest of the topic's
+  `TOPIC_DEFINED_BY_BEAT` (2) beats of each video name `mainTerm` (`namesMainTerm`: also by its
+  abbreviation or what the abbreviation stands for, "content delivery network" for "CDN", or a
+  term of two words or more by its head noun, "a queue" for "message queues", "read replica" for
+  "database replicas"), the longest of the topic's
   subject and glossary terms that `meta.title` names, else the subject; the plan has no
   main-term field, and the subject (`topicSubjectOf`) is the longest glossary term the topic
   title names (plural or singular: "indexes" names "index"), else its noun phrase: the title
@@ -1144,7 +1152,9 @@ researchStepId)`, not the newest research), the run's level and pace (`resolvedS
   one repair covers both (the primitive checks then wait).
 - **Numbers by value** (`numberMentions`, `script/number-mentions.ts`): digits (grouping commas,
   `10k`, `2M`, `2 million`) and spoken numbers ("ten thousand", "two point one", "twenty-four",
-  "a hundred", pairs as years or codes: "twenty twenty-five", "four twenty-nine"), compared with
+  "a hundred", pairs as years or codes: "twenty twenty-five", "four twenty-nine"; a decimal with
+  a scale, "one point six million", and scientific notation, "1.6 × 10^6", as one number; a scale
+  word alone, "million", is none), compared with
   the notes' values, `asOf` dates and incident dates by `numberKey`. A lone "one", "two" or
   "three" is everyday (never counted); identifiers are skipped as in `quantityTokens` (`p99`,
   "p ninety-nine", "HTTP four twenty-nine"). Ordinals are not read.
