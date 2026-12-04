@@ -1,4 +1,9 @@
 {
   "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // Node's type stripping loads shared as written (Vite's config, scripts): no enums,
+    // namespaces or parameter properties.
+    "erasableSyntaxOnly": true
+  },
   "include": ["src"]
 }

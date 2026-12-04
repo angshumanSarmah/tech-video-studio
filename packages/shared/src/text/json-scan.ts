@@ -30,9 +30,13 @@ export function endsTooSoon(text: string): boolean {
   return rest === '' || LITERALS.some((word) => word.length > rest.length && word.startsWith(rest));
 }
 
+// No parameter properties here: shared is loaded by Node's type stripping too (Vite's config).
 class SyntaxErrorAt extends Error {
-  constructor(readonly offset: number) {
+  readonly offset: number;
+
+  constructor(offset: number) {
     super(`JSON syntax error at ${offset}`);
+    this.offset = offset;
   }
 }
 
@@ -43,8 +47,11 @@ const HEX4 = /^[0-9a-fA-F]{4}/;
 
 class JsonScanner {
   private i = 0;
+  private readonly text: string;
 
-  constructor(private readonly text: string) {}
+  constructor(text: string) {
+    this.text = text;
+  }
 
   firstError(): number | null {
     try {
