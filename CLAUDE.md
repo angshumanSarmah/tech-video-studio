@@ -397,6 +397,13 @@ version }`: a step's `version` is its place among the run's finished attempts at
     target, beat, fields; an edit's is written before the run moves on, `editAtGate`'s
     `onSaved`); an edit or regenerate leaves it `pending`. `edit` takes `notes`; any decision
     takes `proposeRule` (see "Memory"). The response carries `eventId` and `proposalJobId`.
+  - **External from a gate** (P1C.14 E9): `approve` takes `externalNext` (the next external
+    stage, shared `NEXT_EXTERNAL_STAGE`: the Director after G1, the Scriptwriter after G2, waits
+    for an external answer once: `withExternalStep` sets `step_requests[<step>].external`; on a
+    plan with parts `split` moves the parent's `script` request to every part) and `regenerate`
+    takes `external` (the rerun's stage, `EXTERNAL_REGENERATE_STAGES`: researcher, source,
+    director). Elsewhere either is `ExternalNotAllowedError` (400, nothing changes). The
+    decision record carries `external: true`. Acceptance: `acceptance/external-decisions.test.ts`.
   - **Regenerate** (`regenerateAtGate`, `gate-regenerate.ts`; step 5): the run goes back to
     `regenerateRoute(...).from`, reopening the deciding gate and every later one (`reopenGate`);
     an earlier approved gate the rerun passes is marked `carried_from` the deciding gate
@@ -1965,7 +1972,8 @@ pbpaste | pnpm studio run "Consistent hashing" --series system-design --text "Te
 - **`run`** `"<topic>" --series ai|system-design` with any mix of `--source` and `--text`, and
   `--angle` (the topic notes), `--level`, `--length <sec>`, `--format full|card`, `--cap <usd>`,
   `--words-per-sec`, `--disagreements numbers|all|none` (`research.disagreementBlocks`), `--auto` (gates 1-3 approve themselves when nothing blocks), `--auto-final`
-  (gate 4 too), `--dry-run <dir>`. Every source is read and checked before anything is created.
+  (gate 4 too), `--external research,direct,script` (`settings.external.stages`), `--dry-run
+  <dir>`. Every source is read and checked before anything is created.
 - **Follows the run** by reading `events` (`follow.ts`, `progress.ts`): one line per step
   entered, per job that ends (time, the run's cost by then), per gate event, warnings; progress
   on one live line in a terminal. A multi-part video's parts are followed with it.
@@ -1980,9 +1988,13 @@ pbpaste | pnpm studio run "Consistent hashing" --series system-design --text "Te
   asks "Propose a style rule from this note? [y/N]". Proposals queued with a decision are
   settled when the run stops next (`proposals.ts`: the job awaited, the rule or its reason
   printed, then `[a]ccept / [e]dit "<text>" / [x] reject / [l]ater`). Without a terminal it
-  prints the exact commands and exits 0.
+  prints the exact commands and exits 0. A run waiting for an external answer
+  (`awaiting_input`) prints its `external <run> export` / `import` commands (`inputCommands`)
+  and exits 0, with or without a terminal.
 - **`gate <run> approve|reject|edit <file>|regenerate (--beat <id> [--fields] | --target <role>
-[--source-id]) [--feedback]`** (`--notes`, `--propose-rule`; `--fields` defaults to
+[--source-id]) [--feedback]`** (`--notes`, `--propose-rule`; `approve --external-next` and
+  `regenerate --external` (Researcher, source, Director) send that stage to an external chat
+  model once, see "External from a gate"; `--fields` defaults to
   `fieldsForFeedback(feedback)`: board, narration, or both), **`resume <run> [--from|--only <step>] [--cap <usd>]`** (a
   failed run resumes; `--cap` raises the cap and resumes a paused run; see "Rerun"),
   **`status [<run>]`** (recent runs, or one with its gates, parts and the worker lock),

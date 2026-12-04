@@ -7,10 +7,14 @@ import {
   ExternalStepRequestSchema,
   ExternalSettingsSchema,
   externalModel,
+  externalRegenerateStage,
   isExternalModel,
+  NEXT_EXTERNAL_STAGE,
   stepMode,
+  withExternalStep,
 } from './external.ts';
-import { PIPELINE_STEP_IDS } from './pipeline.ts';
+import { PIPELINE_STEP_IDS, REGENERATE_TARGETS } from './pipeline.ts';
+import { GATE_IDS } from './run.ts';
 
 const answer = { stepId: 7, label: 'chatgpt', answerPath: 'runs/1/direct/answer-7.json' };
 
@@ -67,5 +71,37 @@ describe('externalModel', () => {
     expect(externalModel('chatgpt')).toBe('external:chatgpt');
     expect(isExternalModel(externalModel('claude-web'))).toBe(true);
     expect(isExternalModel('deepseek-chat')).toBe(false);
+  });
+});
+
+describe('the next external stage after a gate', () => {
+  it('is the first external stage step after the gate in pipeline order, if any', () => {
+    for (const gate of GATE_IDS) {
+      const after = PIPELINE_STEP_IDS.slice(PIPELINE_STEP_IDS.indexOf(`gate_${gate}`) + 1);
+      const next = after.map(externalStageAt).find((stage) => stage !== null) ?? null;
+      expect(NEXT_EXTERNAL_STAGE[gate], gate).toBe(next);
+    }
+  });
+
+  it('redoes only the Researcher (a source too) and the Director externally', () => {
+    expect(REGENERATE_TARGETS.map((t) => [t, externalRegenerateStage(t)])).toEqual([
+      ['researcher', 'research'],
+      ['source', 'research'],
+      ['director', 'direct'],
+      ['beat', null],
+      ['scriptwriter', null],
+      ['generator', null],
+    ]);
+  });
+});
+
+describe('withExternalStep', () => {
+  it("sets the stage's step to external once, keeping the rest of its request", () => {
+    const requests = { research: { feedback: 'more numbers' }, ingest: { refetchSourceIds: [2] } };
+    expect(withExternalStep(requests, 'research')).toEqual({
+      research: { feedback: 'more numbers', external: true },
+      ingest: { refetchSourceIds: [2] },
+    });
+    expect(withExternalStep({}, 'script')).toEqual({ script: { external: true } });
   });
 });

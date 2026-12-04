@@ -1,5 +1,7 @@
 import {
+  externalRegenerateStage,
   FIELD_OWNERS,
+  withExternalStep,
   regenerateAgents,
   GATE_IDS,
   type FixField,
@@ -13,6 +15,7 @@ import { appendEvent } from '../db/repositories/events.ts';
 import { markCarried, reopenGate } from '../db/repositories/gates.ts';
 import { setStepRequests, type Run } from '../db/repositories/runs.ts';
 import { getSource } from '../db/repositories/sources.ts';
+import { ExternalNotAllowedError } from '../errors.ts';
 import { advanceRun, moveTo } from '../orchestrator/advance.ts';
 import { regenerateRoute, RegenerateNotAllowedError } from '../orchestrator/decide.ts';
 import { GATE_STEPS, isAfter } from '../orchestrator/pipeline.ts';
@@ -38,7 +41,9 @@ export function regenerateAtGate(
   decisionEventId: number,
 ): void {
   const route = regenerateRoute(gate, decision.target);
-  const requests = stepRequests(tx, dataDir, run, gate, decision, decisionEventId);
+  const external = externalRerun(decision);
+  const asked = stepRequests(tx, dataDir, run, gate, decision, decisionEventId);
+  const requests = external ? withExternalStep(asked, external) : asked;
   for (const reopened of route.reopen) reopenGate(tx, run.id, reopened);
   for (const passed of passedGates(gate, route.from)) markCarried(tx, run.id, passed, gate);
   setStepRequests(tx, run.id, requests);
@@ -49,6 +54,22 @@ export function regenerateAtGate(
   });
   moveTo(tx, run, route.from);
   advanceRun(tx, dataDir, run.id);
+}
+
+/**
+ * The stage a regenerate redone externally (`external`) waits at for its answer, else null
+ * (P1C.14): the Researcher's or the Director's; a 400 for a target that runs only in the app.
+ */
+function externalRerun(decision: RegenerateDecision): ReturnType<typeof externalRegenerateStage> {
+  if (!decision.external) return null;
+  const stage = externalRegenerateStage(decision.target);
+  if (stage === null) {
+    throw new ExternalNotAllowedError(
+      `Only the Researcher (or a source fetched again) and the Director can be redone ` +
+        `externally, not ${decision.target}.`,
+    );
+  }
+  return stage;
 }
 
 /** Gates before `gate` whose steps a rerun from `from` passes through again. */
@@ -168,5 +189,6 @@ function describe(gate: GateId, d: RegenerateDecision, from: string): string {
         ? `source ${d.sourceId}`
         : d.target;
   const note = d.feedback ? ` with feedback: "${d.feedback}"` : '';
-  return `Regenerate ${what} at the ${gate} gate${note}: the run goes back to ${from}.`;
+  const how = d.external ? ' (answered by an external chat model)' : '';
+  return `Regenerate ${what}${how} at the ${gate} gate${note}: the run goes back to ${from}.`;
 }

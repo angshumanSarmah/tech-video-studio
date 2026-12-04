@@ -35,6 +35,8 @@ describe('parseCommand', () => {
       '--disagreements',
       'all',
       '--auto',
+      '--external',
+      'direct, script',
       '--dry-run',
       'rec',
     ]);
@@ -53,6 +55,7 @@ describe('parseCommand', () => {
       disagreements: 'all',
       auto: true,
       autoFinal: false,
+      external: ['direct', 'script'],
       dryRun: 'rec',
     });
     expect(runSettings(cmd as Extract<typeof cmd, { kind: 'run' }>)).toEqual({
@@ -62,6 +65,7 @@ describe('parseCommand', () => {
       budget: { maxRunUsd: 0.5 },
       research: { disagreementBlocks: 'all' },
       video: { explanationLevel: 'expert', wordsPerSec: 2.7 },
+      external: { stages: ['direct', 'script'] },
     });
   });
 
@@ -83,6 +87,19 @@ describe('parseCommand', () => {
       /positive number/,
     );
     fails(['run', 'X', '--series', 'ai', '--source', 'a.md', '--frobnicate'], UsageError);
+    fails(
+      ['run', 'X', '--series', 'ai', '--source', 'a.md', '--external', 'direct,generate'],
+      /--external takes one of: research, direct, script/,
+    );
+    fails(
+      ['run', 'X', '--series', 'ai', '--source', 'a.md', '--external', 'direct,direct'],
+      /list each stage once/,
+    );
+    fails(
+      ['gate', '3', 'reject', '--external-next'],
+      /--external-next goes with gate <run> approve/,
+    );
+    fails(['gate', '3', 'approve', '--external'], /--external goes with gate <run> regenerate/);
     fails(['gate', '3', 'maybe'], /approve\|reject\|edit\|regenerate/);
     fails(['gate', 'x', 'approve'], /Not a run id/);
     fails(['resume', '3', '--from', 'tts'], /--from takes one of: ingest, research/);
@@ -435,5 +452,30 @@ describe('parseCommand: eval', () => {
     expect(() => parseCommand(['eval', 'report', 'b', '--runs', '1'])).toThrow(UsageError);
     expect(() => parseCommand(['eval', 'start', 'b.json'])).toThrow(UsageError);
     expect(() => parseCommand(['eval', 'run'])).toThrow(UsageError);
+  });
+});
+
+describe('parseCommand: external stages at a gate (P1C.14)', () => {
+  it('reads approve --external-next and regenerate --external', () => {
+    expect(parseCommand(['gate', '7', 'approve', '--external-next'])).toEqual({
+      kind: 'gate',
+      runId: 7,
+      decision: { action: 'approve', externalNext: true },
+    });
+    const args = [
+      'gate',
+      '7',
+      'regenerate',
+      '--target',
+      'director',
+      '--feedback',
+      'f',
+      '--external',
+    ];
+    expect(parseCommand(args)).toEqual({
+      kind: 'gate',
+      runId: 7,
+      decision: { action: 'regenerate', target: 'director', feedback: 'f', external: true },
+    });
   });
 });

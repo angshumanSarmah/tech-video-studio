@@ -75,3 +75,12 @@ export class OrchestratorStateError extends Error {
 export class InvalidProposalError extends Error {
   override readonly name = 'InvalidProposalError';
 }
+
+/**
+ * A gate decision asks for an external stage where none can follow (P1C.14): an approval at a
+ * gate no external stage comes after, or a regenerate of a target that runs only in the app.
+ * The server maps it to 400.
+ */
+export class ExternalNotAllowedError extends Error {
+  override readonly name = 'ExternalNotAllowedError';
+}

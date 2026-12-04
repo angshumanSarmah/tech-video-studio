@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -14,7 +14,7 @@ import {
   fixtureTopic,
   type FixtureTopicId,
 } from '#worker/agents/fixture-topics.ts';
-import { dryRunTransport } from '#worker/llm/dry-run.ts';
+import { dryRunTransport, type DryRunResponse } from '#worker/llm/dry-run.ts';
 import { startWorker } from '#worker/runtime.ts';
 import { runCli } from './cli.ts';
 import { cliContext, fakeIo, testConfig, type FakeIo } from './testing.ts';
@@ -23,7 +23,9 @@ import { cliContext, fakeIo, testConfig, type FakeIo } from './testing.ts';
  * P1C.9b's acceptance, through `runCli` as the terminal calls it: a dry-run topic from its
  * invented sources to its draft (gate 1 waits on the recorded disagreement, approved by the next
  * command: it is about a choice, so the runs block on every disagreement, `--disagreements all`), `resume --only generate` running only the Generator (and the review gate 3 needs),
- * the gate prompt in a terminal, and a CLI that attaches to the `pnpm dev` worker.
+ * the gate prompt in a terminal, and a CLI that attaches to the `pnpm dev` worker. P1C.14 E9:
+ * `run --external direct` with its pack exported to a file and the answer imported from stdin,
+ * then `regenerate --external` and `approve --external-next`.
  */
 
 const TOPIC: FixtureTopicId = 'tokenizer';
@@ -79,7 +81,7 @@ describe('studio CLI, dry run', PIPELINE_TIMEOUT, () => {
     expect(first.lines.some((l) => l.startsWith('  ✗ sources_disagree at $.openQuestions'))).toBe(
       true,
     );
-    expect(first.lines).toContain('  pnpm studio gate 1 approve');
+    expect(first.lines).toContain('  pnpm studio gate 1 approve [--external-next]');
     expect(getRun(t.db, 1)).toMatchObject({
       status: 'awaiting_review',
       pipelineStep: 'gate_research',
@@ -146,6 +148,82 @@ describe('studio CLI, dry run', PIPELINE_TIMEOUT, () => {
       pipelineStep: 'gate_draft',
     });
     expect(io.lines.at(-1)).toBe('  pnpm studio gate 1 reject [--notes "<why>"]');
+  });
+});
+
+describe('studio CLI, external stages (P1C.14)', PIPELINE_TIMEOUT, () => {
+  /** The topic's recorded final answer for a role, as a chat model gives it: fenced, with prose. */
+  const pasted = (role: 'researcher' | 'director') => {
+    const recorded = topicDryRunFixtures(TOPIC)[role] as readonly DryRunResponse[];
+    return `Here is the JSON:\n\`\`\`json\n${recorded.at(-1)!.content}\n\`\`\`\n`;
+  };
+  const modelsOf = (role: string) =>
+    listRunLlmCalls(t.db, 1)
+      .filter((c) => c.role === role)
+      .map((c) => c.model);
+  const waiting = (step: string, agent: string) => [
+    `run 1 waits at ${step} for the ${agent}'s answer from an external chat model. Continue with:`,
+    '  pnpm studio external 1 export --out <file>          (the prompt pack to give the chat model)',
+    '  pnpm studio external 1 import <file|-> [--label <chat>]   (its answer, checked; then the run goes on)',
+  ];
+
+  it('`run --external direct`: the Director waits; exported to a file, imported from stdin, the run follows to gate 2', async () => {
+    expect(await cli(fakeIo(), runArgs('--external', 'direct'))).toBe(0);
+    expect(getRun(t.db, 1)!.resolvedSettings.external.stages).toEqual(['direct']);
+
+    const approve = fakeIo();
+    expect(await cli(approve, ['gate', '1', 'approve', '--dry-run', dryRun])).toBe(0);
+    expect(approve.lines.slice(-3)).toEqual(waiting('direct', 'Director'));
+    expect(getRun(t.db, 1)).toMatchObject({ status: 'awaiting_input', pipelineStep: 'direct' });
+
+    const packFile = join(mkdtempSync(join(tmpdir(), 'studio-pack-')), 'director-pack.txt');
+    const exported = fakeIo();
+    expect(await cli(exported, ['external', '1', 'export', '--out', packFile])).toBe(0);
+    expect(exported.lines.at(-1)).toBe(`Pack: ${packFile}`);
+    const pack = readFileSync(packFile, 'utf8');
+    expect(pack).toContain('===== SYSTEM =====');
+    expect(pack.trimEnd().endsWith('Return only JSON matching the schema.')).toBe(true);
+
+    const imported = fakeIo(undefined, pasted('director'));
+    const args = ['external', '1', 'import', '--label', 'chatgpt', '--dry-run', dryRun];
+    expect(await cli(imported, args)).toBe(0);
+    expect(imported.lines[0]).toMatch(
+      /^direct answer from chatgpt \(step \d+\) passes every check\.$/,
+    );
+    expect(imported.lines).toContain('── Gate 2: beat sheet · run 1 ──');
+    expect(getRun(t.db, 1)).toMatchObject({
+      status: 'awaiting_review',
+      pipelineStep: 'gate_beat_sheet',
+    });
+    // The pasted answer is the Director's one call: no model was asked.
+    expect(modelsOf('director')).toEqual(['external:chatgpt']);
+  });
+
+  it('`regenerate --external` redoes the Researcher in a chat model; `approve --external-next` sends the Director there', async () => {
+    expect(await cli(fakeIo(), runArgs())).toBe(0);
+    const feedback = 'Count the merges the tokenizer makes.';
+    const redo = fakeIo();
+    const regenerate = ['gate', '1', 'regenerate', '--target', 'researcher', '--external'];
+    expect(await cli(redo, [...regenerate, '--feedback', feedback, '--dry-run', dryRun])).toBe(0);
+    expect(redo.lines.slice(-3)).toEqual(waiting('research', 'Researcher'));
+
+    // Printed whole on stdout (the summary on stderr), the reviewer's feedback in it.
+    const exported = fakeIo();
+    expect(await cli(exported, ['external', '1', 'export', '--out', '-'])).toBe(0);
+    expect(exported.lines.join('\n')).toContain(feedback);
+    expect(exported.errors[0]).toMatch(/^Run 1 · research · researcher@v\d+ · step \d+/);
+
+    const imported = fakeIo(undefined, pasted('researcher'));
+    expect(await cli(imported, ['external', '1', 'import', '--dry-run', dryRun])).toBe(0);
+    expect(imported.lines).toContain('── Gate 1: research notes · run 1 ──');
+    expect(modelsOf('researcher').slice(1)).toEqual(['external:external']);
+
+    const approve = fakeIo();
+    const args = ['gate', '1', 'approve', '--external-next', '--dry-run', dryRun];
+    expect(await cli(approve, args)).toBe(0);
+    expect(approve.lines.slice(-3)).toEqual(waiting('direct', 'Director'));
+    expect(getRun(t.db, 1)).toMatchObject({ status: 'awaiting_input', pipelineStep: 'direct' });
+    expect(modelsOf('director')).toEqual([]);
   });
 });
 

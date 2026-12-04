@@ -5,7 +5,12 @@ import { resolveDataPath, runDir, writeDataJson } from '#core/data-files.ts';
 import { listRunExports } from '#core/db/repositories/exports.ts';
 import { runCostByRole } from '#core/db/repositories/llm-calls.ts';
 import { getRunSummary, listPartRuns } from '#core/db/repositories/runs.ts';
-import { ConflictError, InvalidEditError, InvalidProposalError } from '#core/errors.ts';
+import {
+  ConflictError,
+  ExternalNotAllowedError,
+  InvalidEditError,
+  InvalidProposalError,
+} from '#core/errors.ts';
 import { RegenerateNotAllowedError } from '#core/orchestrator/decide.ts';
 import { videoCostUsd } from '#core/services/budget.ts';
 import { decideAtGate, type GateDecision } from '#core/services/gate-decisions.ts';
@@ -16,7 +21,7 @@ import { followRun, runLabel, type FollowCursors, type FollowEnd } from './follo
 import { FIELDS_PROMPT, GATE_PROMPT, parseFieldsAnswer, parseGateReply } from './gate-reply.ts';
 import { settleProposals, type PendingProposal } from './proposals.ts';
 import { runMissingAssets } from '#core/services/missing-assets.ts';
-import { gateCommands, gateSummary } from './summaries.ts';
+import { gateCommands, gateSummary, inputCommands } from './summaries.ts';
 
 /**
  * Drives a run from the terminal (P1C.9b): follows it, and at each gate prints the summary.
@@ -169,6 +174,7 @@ function decisionOf(ctx: CliContext, view: GateView, action: GateAction): GateDe
         action: 'approve',
         subjectId,
         ...(action.notes ? { notes: action.notes } : {}),
+        ...(action.externalNext ? { externalNext: true } : {}),
         ...propose,
       };
     case 'reject':
@@ -183,7 +189,7 @@ function decisionOf(ctx: CliContext, view: GateView, action: GateAction): GateDe
         ...propose,
       };
     case 'regenerate': {
-      const { target, beatId, fields, sourceId, feedback } = action;
+      const { target, beatId, fields, sourceId, feedback, external } = action;
       return {
         action: 'regenerate',
         target,
@@ -191,6 +197,7 @@ function decisionOf(ctx: CliContext, view: GateView, action: GateAction): GateDe
         ...(fields ? { fields: [...fields] } : {}),
         ...(sourceId !== undefined ? { sourceId } : {}),
         ...(feedback !== undefined ? { feedback } : {}),
+        ...(external ? { external: true } : {}),
         ...propose,
       };
     }
@@ -225,6 +232,7 @@ export function isDecisionError(error: unknown): error is Error {
     error instanceof ConflictError ||
     error instanceof InvalidEditError ||
     error instanceof InvalidProposalError ||
+    error instanceof ExternalNotAllowedError ||
     error instanceof RegenerateNotAllowedError ||
     error instanceof CliError
   );
@@ -243,7 +251,7 @@ function finish(ctx: CliContext, end: Exclude<FollowEnd, { kind: 'gate' }>): num
     return EXIT.interrupted;
   }
   if (end.kind === 'input') {
-    ctx.io.out(`${runLabel(run)} waits at ${end.step} for an answer from an external chat model.`);
+    for (const line of inputCommands(run.id, runLabel(run), end.step)) ctx.io.out(line);
     return EXIT.ok;
   }
   if (end.kind === 'paused') {

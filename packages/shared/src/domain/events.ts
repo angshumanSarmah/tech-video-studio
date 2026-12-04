@@ -36,6 +36,8 @@ export const GateDecisionRecordSchema = z.strictObject({
   beatId: z.string().optional(),
   fields: z.array(FixFieldSchema).optional(),
   sourceId: z.number().int().positive().optional(),
+  /** An approve's next stage, or a regenerate's rerun, was sent to an external chat model. */
+  external: z.literal(true).optional(),
 });
 export type GateDecisionRecord = z.infer<typeof GateDecisionRecordSchema>;
 

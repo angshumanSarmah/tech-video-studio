@@ -1,17 +1,19 @@
-import type {
-  GateDecisionRecord,
-  GateDecisionRequest,
-  GateId,
-  GateIssue,
-  GateSubjectDto,
-  PipelineStepId,
-  RunStatus,
+import {
+  NEXT_EXTERNAL_STAGE,
+  withExternalStep,
+  type GateDecisionRecord,
+  type GateDecisionRequest,
+  type GateId,
+  type GateIssue,
+  type GateSubjectDto,
+  type PipelineStepId,
+  type RunStatus,
 } from '@explainer-studio/shared';
 import type { Db, Executor } from '../db/client.ts';
 import { decideGate, getGate } from '../db/repositories/gates.ts';
-import { setHoldGate, type Run } from '../db/repositories/runs.ts';
+import { setHoldGate, setStepRequests, type Run } from '../db/repositories/runs.ts';
 import { getLatestSpecVersion } from '../db/repositories/spec-versions.ts';
-import { ConflictError, InvalidProposalError } from '../errors.ts';
+import { ConflictError, ExternalNotAllowedError, InvalidProposalError } from '../errors.ts';
 import { advanceRun, gateEvent } from '../orchestrator/advance.ts';
 import { requireRun } from '../orchestrator/snapshot.ts';
 import { editAtGate } from './gate-edits.ts';
@@ -95,6 +97,7 @@ function apply(
     case 'approve': {
       requireCurrentSubject(tx, dataDir, run, gate, decision.subjectId);
       releaseHold(tx, run, gate);
+      if (decision.externalNext) requestNextExternal(tx, run, gate);
       const eventId = decide(tx, run, gate, 'approved', record);
       advanceRun(tx, dataDir, run.id);
       return { saved: null, issues: [], eventId };
@@ -126,6 +129,22 @@ function apply(
   }
 }
 
+/**
+ * "Approve, and do the next stage externally" (P1C.14): the external stage after this gate
+ * (`NEXT_EXTERNAL_STAGE`) waits for an external answer when the run reaches it, once. A 400 at a
+ * gate no external stage follows.
+ */
+function requestNextExternal(tx: Executor, run: Run, gate: GateId): void {
+  const stage = NEXT_EXTERNAL_STAGE[gate];
+  if (stage === null) {
+    throw new ExternalNotAllowedError(
+      `No external stage comes after the ${gate} gate: only the Director (after research) ` +
+        'and the Scriptwriter (after the beat sheet) can be next.',
+    );
+  }
+  setStepRequests(tx, run.id, withExternalStep(run.stepRequests, stage));
+}
+
 /** The person's text on a decision: notes, or a regenerate's feedback. */
 function noteOf(decision: GateDecision): string | undefined {
   const text = decision.action === 'regenerate' ? decision.feedback : decision.notes;
@@ -135,7 +154,14 @@ function noteOf(decision: GateDecision): string | undefined {
 /** What the decision event records (`GateDecisionRecord`). */
 function recordOf(decision: GateDecision): GateDecisionRecord {
   const note = noteOf(decision);
-  const base = { action: decision.action, ...(note ? { note } : {}) };
+  const external =
+    (decision.action === 'approve' && decision.externalNext) ||
+    (decision.action === 'regenerate' && decision.external);
+  const base = {
+    action: decision.action,
+    ...(note ? { note } : {}),
+    ...(external ? { external: true as const } : {}),
+  };
   switch (decision.action) {
     case 'approve':
     case 'edit':

@@ -1,7 +1,11 @@
 import { join } from 'node:path';
 import {
+  externalStageAt,
+  NEXT_EXTERNAL_STAGE,
   outcomeLine,
+  type ExternalStage,
   type GateId,
+  type PipelineStepId,
   type MissingAssetDto,
   type VideoSpec,
 } from '@explainer-studio/shared';
@@ -181,21 +185,44 @@ export function clip(text: string, max: number): string {
 export function gateCommands(runId: number, gate: GateId, editFile: string): string[] {
   const studio = `pnpm studio gate ${runId}`;
   const change = '--feedback "<what to change>"';
+  // Gates 1 and 2: the next stage, or the rerun, can be answered in an external chat model.
+  const next = NEXT_EXTERNAL_STAGE[gate] === null ? '' : ' [--external-next]';
   const regenerate =
     gate === 'research'
-      ? [`${studio} regenerate --target researcher ${change}`]
+      ? [`${studio} regenerate --target researcher ${change} [--external]`]
       : gate === 'beat_sheet'
-        ? [`${studio} regenerate --target director ${change}`]
+        ? [`${studio} regenerate --target director ${change} [--external]`]
         : [
             `${studio} regenerate --beat <beat id> [--fields narration,board] ${change}`,
             `${studio} regenerate --target scriptwriter|generator [${change}]`,
           ];
   return [
     `Waiting at gate ${gateNumber(gate)} (${GATE_TITLES[gate]}). Continue with one of:`,
-    `  ${studio} approve`,
+    `  ${studio} approve${next}`,
     ...regenerate.map((c) => `  ${c}`),
     `  ${studio} edit ${editFile}`,
     `  ${studio} reject [--notes "<why>"]`,
+  ];
+}
+
+const STAGE_AGENTS: Readonly<Record<ExternalStage, string>> = {
+  research: 'Researcher',
+  direct: 'Director',
+  script: 'Scriptwriter',
+};
+
+/**
+ * A run waiting for an external answer (P1C.14): the commands that export the stage's prompt
+ * pack for the chat model and import its answer. `label` names the run as the follow lines do.
+ */
+export function inputCommands(runId: number, label: string, step: PipelineStepId): string[] {
+  const stage = externalStageAt(step);
+  const external = `pnpm studio external ${runId}`;
+  return [
+    `${label} waits at ${step} for ${stage ? `the ${STAGE_AGENTS[stage]}'s` : 'its'} answer ` +
+      'from an external chat model. Continue with:',
+    `  ${external} export --out <file>          (the prompt pack to give the chat model)`,
+    `  ${external} import <file|-> [--label <chat>]   (its answer, checked; then the run goes on)`,
   ];
 }
 

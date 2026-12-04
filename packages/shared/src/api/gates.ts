@@ -157,6 +157,8 @@ export const GateDecisionRequestSchema = z.discriminatedUnion('action', [
     subjectId: z.number().int().positive(),
     notes: NotesSchema.optional(),
     proposeRule: ProposeRuleFlagSchema,
+    /** The next external stage (`NEXT_EXTERNAL_STAGE`) waits for an external answer, once. */
+    externalNext: z.boolean().optional(),
   }),
   z.strictObject({
     action: z.literal('reject'),
@@ -188,6 +190,8 @@ export const GateDecisionRequestSchema = z.discriminatedUnion('action', [
     fields: z.array(FixFieldSchema).min(1).optional(),
     sourceId: z.number().int().positive().optional(),
     proposeRule: ProposeRuleFlagSchema,
+    /** The rerun stage (`EXTERNAL_REGENERATE_STAGES`) waits for an external answer, once. */
+    external: z.boolean().optional(),
   }),
 ]);
 export type GateDecisionRequest = z.input<typeof GateDecisionRequestSchema>;

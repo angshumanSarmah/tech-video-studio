@@ -3,6 +3,7 @@ import {
   partPlan,
   validateVideoSpec,
   type PipelineStepId,
+  type StepRequests,
   type VideoSpec,
 } from '@explainer-studio/shared';
 import { eq } from 'drizzle-orm';
@@ -19,7 +20,7 @@ import {
   startRunStep,
   type RunStep,
 } from '../db/repositories/run-steps.ts';
-import { createRun, type Run } from '../db/repositories/runs.ts';
+import { createRun, setStepRequests, type Run } from '../db/repositories/runs.ts';
 import { getSeries } from '../db/repositories/series.ts';
 import { getLatestSpecVersion } from '../db/repositories/spec-versions.ts';
 import { queueRequestedDrafts } from '../services/asset-drafts.ts';
@@ -66,11 +67,23 @@ function split(ctx: EffectContext, then: PipelineStepId): PipelineStepId {
   const { plan } = direction;
   recordMissingPrimitives(ctx.tx, ctx.run.id, plan.story.missingPrimitiveRequests ?? []);
   if (!plan.parts) return then;
+  const scriptRequest = takeScriptRequest(ctx);
   for (const part of plan.parts) {
     const child = createPart(ctx, direction, part.part, plan.parts.length);
+    if (scriptRequest) setStepRequests(ctx.tx, child.id, { script: scriptRequest });
     ctx.advancePart(child.id);
   }
   return 'children';
+}
+
+/**
+ * The parent's request for its script step (an approval's "next stage externally", P1C.14),
+ * taken off the parent: the parts write the scripts, so each part's script step gets it.
+ */
+function takeScriptRequest(ctx: EffectContext): StepRequests['script'] {
+  const { script, ...rest } = ctx.run.stepRequests;
+  if (script) setStepRequests(ctx.tx, ctx.run.id, rest);
+  return script;
 }
 
 /**

@@ -79,6 +79,7 @@ export function runSettings(cmd: RunCommand): RunSettingsInput {
     ...(cmd.capUsd ? { budget: { maxRunUsd: cmd.capUsd } } : {}),
     ...(cmd.disagreements ? { research: { disagreementBlocks: cmd.disagreements } } : {}),
     ...(Object.keys(video).length > 0 ? { video } : {}),
+    ...(cmd.external ? { external: { stages: [...cmd.external] } } : {}),
   };
 }
 

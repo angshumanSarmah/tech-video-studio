@@ -10,6 +10,7 @@ import type { z } from 'zod';
 import { RunHasExportsError } from '#core/db/repositories/runs.ts';
 import {
   ConflictError,
+  ExternalNotAllowedError,
   InvalidEditError,
   InvalidProposalError,
   InvalidSourceError,
@@ -49,6 +50,7 @@ export function handleError(err: Error, c: Context): Response {
   }
   if (err instanceof InvalidSourceError) return apiError(c, 400, 'bad_request', err.message);
   if (err instanceof InvalidProposalError) return apiError(c, 400, 'bad_request', err.message);
+  if (err instanceof ExternalNotAllowedError) return apiError(c, 400, 'bad_request', err.message);
   if (err instanceof RegenerateNotAllowedError) {
     return apiError(c, 400, 'bad_request', err.message);
   }

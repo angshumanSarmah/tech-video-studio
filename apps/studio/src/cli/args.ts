@@ -64,23 +64,29 @@ export interface RunCommand {
   readonly auto: boolean;
   /** Gate 4 too. */
   readonly autoFinal: boolean;
+  /** Stages answered in an external chat model whenever the run reaches them (P1C.14). */
+  readonly external?: readonly ExternalStage[];
   readonly dryRun?: string;
 }
 
 /** `proposeRule`: the Analyst proposes a style rule from the decision's text (P1C.10). */
-export type GateAction = (
-  | { readonly action: 'approve'; readonly notes?: string }
-  | { readonly action: 'reject'; readonly notes?: string }
-  | { readonly action: 'edit'; readonly file: string; readonly notes?: string }
-  | {
-      readonly action: 'regenerate';
-      readonly target: RegenerateTarget;
-      readonly beatId?: string;
-      readonly fields?: readonly FixField[];
-      readonly sourceId?: number;
-      readonly feedback?: string;
-    }
-) & { readonly proposeRule?: boolean };
+export type GateAction =
+  /** `externalNext`: the next external stage waits for an external answer (P1C.14). */
+  (
+    | { readonly action: 'approve'; readonly notes?: string; readonly externalNext?: boolean }
+    | { readonly action: 'reject'; readonly notes?: string }
+    | { readonly action: 'edit'; readonly file: string; readonly notes?: string }
+    | {
+        readonly action: 'regenerate';
+        readonly target: RegenerateTarget;
+        readonly beatId?: string;
+        readonly fields?: readonly FixField[];
+        readonly sourceId?: number;
+        readonly feedback?: string;
+        /** The rerun (the Researcher or the Director) is answered externally (P1C.14). */
+        readonly external?: boolean;
+      }
+  ) & { readonly proposeRule?: boolean };
 
 /** `studio rules …` (P1C.10): style rules before the UI exists. */
 export type RulesCommand = { readonly kind: 'rules' } & (
@@ -277,17 +283,20 @@ export const USAGE = `Usage: pnpm studio <command> [options]
   run "<topic>" --series ai|system-design [--source <url|file>]... [--text "<title>=<file|->"]...
       [--angle <text>] [--level beginner|intermediate|expert] [--length <sec>] [--format full|card]
       [--cap <usd>] [--words-per-sec <n>] [--disagreements numbers|all|none] [--auto]
-      [--auto-final] [--dry-run <dir>]
+      [--auto-final] [--external ${EXTERNAL_STAGES.join(',')}] [--dry-run <dir>]
         Start a run and follow it. --auto approves gates 1-3 when nothing blocks; gate 4 needs
         --auto-final. --disagreements: which source disagreements stop gate 1 (default: those
-        involving a number). Files: .md .markdown .txt .pdf .docx .csv .json.
-  gate <run> approve [--notes <text>] [--propose-rule]
+        involving a number). --external: stages you answer in a chat model (the run waits for
+        your answer: see external). Files: .md .markdown .txt .pdf .docx .csv .json.
+  gate <run> approve [--notes <text>] [--propose-rule] [--external-next]
   gate <run> reject [--notes <text>] [--propose-rule]
   gate <run> edit <file.json> [--notes <text>] [--propose-rule]
-  gate <run> regenerate (--beat <id> [--fields a,b] | --target <role> [--source-id <n>]) [--feedback <text>] [--propose-rule]
+  gate <run> regenerate (--beat <id> [--fields a,b] | --target <role> [--source-id <n>]) [--feedback <text>] [--propose-rule] [--external]
         Decide at the gate the run waits at, then follow it. --fields defaults to what the
         feedback is about (board, narration, or both). --propose-rule: the Analyst proposes a
-        style rule from the notes (or feedback); you accept it or not.
+        style rule from the notes (or feedback); you accept it or not. --external-next: the
+        next stage (the Director after gate 1, the Scriptwriter after gate 2) is answered in a
+        chat model; --external: the Researcher or the Director is redone in one.
   resume <run> [--from <step> | --only <step>] [--cap <usd>] [--dry-run <dir>]
         Follow a run again: a failed run goes on from its failed step, a paused one after --cap.
         --from reruns a step and everything after it; --only reruns one step and stops at the
@@ -422,6 +431,7 @@ function parseRun(args: readonly string[]): RunCommand {
     disagreements: { type: 'string' },
     auto: { type: 'boolean' },
     'auto-final': { type: 'boolean' },
+    external: { type: 'string' },
     'dry-run': { type: 'string' },
   });
   const [topic, ...extra] = found;
@@ -451,8 +461,20 @@ function parseRun(args: readonly string[]): RunCommand {
     ),
     auto: values.auto === true,
     autoFinal: values['auto-final'] === true,
+    ...optional('external', externalStages(values.external)),
     ...optional('dryRun', text(values['dry-run'])),
   };
+}
+
+/** `--external research,direct`: each stage once, from `EXTERNAL_STAGES`. */
+function externalStages(value: unknown): ExternalStage[] | undefined {
+  if (value === undefined) return undefined;
+  const stages = (typeof value === 'string' ? value : '')
+    .split(',')
+    .map((stage) => oneOf('--external', stage.trim(), EXTERNAL_STAGES, true));
+  if (new Set(stages).size !== stages.length)
+    throw new UsageError('--external: list each stage once.');
+  return stages;
 }
 
 /** `"<title>=<file or ->"`: the title is everything before the last `=`. */
@@ -475,6 +497,8 @@ function parseGate(args: readonly string[]): Command {
     'source-id': { type: 'string' },
     feedback: { type: 'string' },
     'propose-rule': { type: 'boolean' },
+    'external-next': { type: 'boolean' },
+    external: { type: 'boolean' },
     'dry-run': { type: 'string' },
   });
   const [run, action, file, ...extra] = found;
@@ -482,13 +506,24 @@ function parseGate(args: readonly string[]): Command {
   const dryRun = optional('dryRun', text(values['dry-run']));
   const notes = optional('notes', text(values.notes));
   const propose = values['propose-rule'] === true ? { proposeRule: true } : {};
+  refuseMisplaced('--external-next', values['external-next'], action, 'approve');
+  refuseMisplaced('--external', values.external, action, 'regenerate');
   const only = (allowed: number) => {
     if (extra.length > 0 || (allowed === 0 && file !== undefined)) {
       throw new UsageError(`Too many arguments for gate ${action ?? ''}.`);
     }
   };
   switch (action) {
-    case 'approve':
+    case 'approve': {
+      only(0);
+      const next = values['external-next'] === true ? { externalNext: true } : {};
+      return {
+        kind: 'gate',
+        runId,
+        decision: { action, ...notes, ...propose, ...next },
+        ...dryRun,
+      };
+    }
     case 'reject':
       only(0);
       return { kind: 'gate', runId, decision: { action, ...notes, ...propose }, ...dryRun };
@@ -496,12 +531,20 @@ function parseGate(args: readonly string[]): Command {
       only(1);
       if (!file) throw new UsageError('Expected: gate <run> edit <file.json>');
       return { kind: 'gate', runId, decision: { action, file, ...notes, ...propose }, ...dryRun };
-    case 'regenerate':
+    case 'regenerate': {
       only(0);
-      return { kind: 'gate', runId, decision: { ...regenerate(values), ...propose }, ...dryRun };
+      const external = values.external === true ? { external: true } : {};
+      const decision = { ...regenerate(values), ...propose, ...external };
+      return { kind: 'gate', runId, decision, ...dryRun };
+    }
     default:
       throw new UsageError('Expected: gate <run> approve|reject|edit|regenerate');
   }
+}
+
+/** A gate flag given to a decision it does not apply to. */
+function refuseMisplaced(flag: string, value: unknown, action: string | undefined, on: string) {
+  if (value === true && action !== on) throw new UsageError(`${flag} goes with gate <run> ${on}.`);
 }
 
 function regenerate(values: Record<string, unknown>): GateAction {

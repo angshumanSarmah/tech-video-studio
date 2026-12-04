@@ -136,6 +136,7 @@ const RECAP_BOARD = answer({
 /** The parent at gate 2 with the two-part plan saved as the user's edit, then approved. */
 async function splitIntoParts(
   autoApprove: typeof AUTO = AUTO,
+  approve: { externalNext?: boolean } = {},
 ): Promise<{ parent: number; parts: [Run, Run] }> {
   const parent = h.start({ autoApprove, video: VIDEO });
   await h.drain();
@@ -148,7 +149,11 @@ async function splitIntoParts(
     }),
   );
   await decided(
-    await h.post(parent, 'beat_sheet', { action: 'approve', subjectId: edit.saved!.id }),
+    await h.post(parent, 'beat_sheet', {
+      action: 'approve',
+      subjectId: edit.saved!.id,
+      ...approve,
+    }),
   );
   expect(getRun(h.t.db, parent)).toMatchObject({ status: 'running', pipelineStep: 'children' });
   h.drop('scriptwriter');
@@ -250,6 +255,20 @@ describe('parts end to end', () => {
     const recap = second.script.find((b) => b.beatId === 'recap')!.narration;
     expect(recap.toLowerCase()).toContain(RECAP_QUOTE);
     expect(partOneNarration.toLowerCase()).toContain(RECAP_QUOTE);
+  });
+});
+
+describe('approving the beat sheet with the next stage external (P1C.14)', () => {
+  it('sends every part’s script to an external chat model: part 1 waits for its answer', async () => {
+    const { parent, parts } = await splitIntoParts(AUTO, { externalNext: true });
+    const [one, two] = parts.map((p) => getRun(h.t.db, p.id)!);
+    // The parent writes no script: its request went to the parts.
+    expect(getRun(h.t.db, parent)!.stepRequests).toEqual({});
+    expect(one).toMatchObject({ status: 'awaiting_input', pipelineStep: 'script' });
+    expect(two!.stepRequests).toEqual({ script: { external: true } });
+    expect(two!.status).not.toBe('awaiting_input'); // it waits for part 1 first
+    const scriptJobs = [one!, two!].flatMap((r) => listRunJobs(h.t.db, r.id));
+    expect(scriptJobs.filter((j) => j.type === 'script')).toEqual([]);
   });
 });
 

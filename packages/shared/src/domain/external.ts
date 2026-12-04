@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import type { PipelineStepId } from './pipeline.ts';
-import type { Stage } from './run.ts';
+import type { PipelineStepId, RegenerateTarget, StepRequests } from './pipeline.ts';
+import type { GateId, Stage } from './run.ts';
 
 /**
  * External stages (P1C.14): a stage a person answers in an external chat model (ChatGPT, Gemini,
@@ -23,6 +23,44 @@ export const EXTERNAL_STAGE_STEPS = {
 /** The external stage whose job runs at `step`, or null when the step cannot be external. */
 export function externalStageAt(step: PipelineStepId): ExternalStage | null {
   return EXTERNAL_STAGES.find((stage) => EXTERNAL_STAGE_STEPS[stage] === step) ?? null;
+}
+
+/**
+ * The external stage a gate's approval leads to next ("approve, and do the next stage
+ * externally"): the Director after the research gate, the Scriptwriter after the beat sheet.
+ * Nothing after the scenes and draft gates: every external stage comes before them.
+ */
+export const NEXT_EXTERNAL_STAGE = {
+  research: 'direct',
+  beat_sheet: 'script',
+  scenes: null,
+  draft: null,
+} as const satisfies Record<GateId, ExternalStage | null>;
+
+/**
+ * The external stage a gate's regenerate reruns when it is redone externally: the Researcher
+ * (also after a source is fetched again) and the Director. Other targets run in the app.
+ */
+export const EXTERNAL_REGENERATE_STAGES = {
+  researcher: 'research',
+  source: 'research',
+  director: 'direct',
+} as const satisfies Partial<Record<RegenerateTarget, ExternalStage>>;
+
+/** The stage a regenerate of `target` reruns externally, or null when it cannot. */
+export function externalRegenerateStage(target: RegenerateTarget): ExternalStage | null {
+  return (
+    (EXTERNAL_REGENERATE_STAGES as Partial<Record<RegenerateTarget, ExternalStage>>)[target] ?? null
+  );
+}
+
+/**
+ * Pure: `requests` with `stage`'s step set to wait for an external answer once (its mode switch,
+ * `external: true`), keeping what else the step's request holds (a regenerate's feedback).
+ */
+export function withExternalStep(requests: StepRequests, stage: ExternalStage): StepRequests {
+  const step = EXTERNAL_STAGE_STEPS[stage];
+  return { ...requests, [step]: { ...requests[step], external: true } };
 }
 
 /** Which chat model answered: a short lower-case slug (`chatgpt`, `gemini`, `claude-web`). */
