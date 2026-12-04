@@ -2,7 +2,7 @@ import { parseCommand, USAGE, UsageError } from './args.ts';
 import { assetsCommand } from './commands/assets.ts';
 import { evalCommand } from './commands/eval.ts';
 import { exportsMetadataCommand } from './commands/exports.ts';
-import { externalExportCommand } from './commands/external.ts';
+import { externalExportCommand, externalImportCommand } from './commands/external.ts';
 import { gateCommand } from './commands/gate.ts';
 import { renderCommand } from './commands/render.ts';
 import { resumeCommand } from './commands/resume.ts';
@@ -43,6 +43,8 @@ export async function runCli(argv: readonly string[], ctx: CliContext): Promise<
         return exportsMetadataCommand(ctx, cmd.exportId);
       case 'external-export':
         return externalExportCommand(ctx, cmd);
+      case 'external-import':
+        return await externalImportCommand(ctx, cmd);
       case 'rules':
         return await rulesCommand(ctx, cmd);
       case 'references':

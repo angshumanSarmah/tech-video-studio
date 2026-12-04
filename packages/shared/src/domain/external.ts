@@ -35,6 +35,18 @@ export const ExternalLabelSchema = z
   );
 export type ExternalLabel = z.infer<typeof ExternalLabelSchema>;
 
+/** `llm_calls.model` of an imported answer's attempt: `external:<label>`, at no cost. */
+export const EXTERNAL_MODEL_PREFIX = 'external:';
+
+export function externalModel(label: ExternalLabel): string {
+  return `${EXTERNAL_MODEL_PREFIX}${label}`;
+}
+
+/** Whether an `llm_calls.model` is an imported answer's (no request was sent, no job made it). */
+export function isExternalModel(model: string): boolean {
+  return model.startsWith(EXTERNAL_MODEL_PREFIX);
+}
+
 export const ExternalStagesSchema = z
   .array(ExternalStageSchema)
   .refine((stages) => new Set(stages).size === stages.length, 'List each stage once.');

@@ -26,9 +26,60 @@ describe('extractJson', () => {
   });
 
   it('fails without a JSON object, and on broken JSON', () => {
-    expect(extractJson('I cannot help with that.')).toMatchObject({ ok: false });
-    expect(extractJson('{"a": 1,}')).toMatchObject({ ok: false });
-    expect(extractJson('{"a": ')).toMatchObject({ ok: false });
+    expect(extractJson('I cannot help with that.')).toMatchObject({ ok: false, code: 'no_json' });
+    expect(extractJson('{"a": 1,}')).toMatchObject({ ok: false, code: 'json_syntax' });
+    expect(extractJson('{"a": ')).toMatchObject({ ok: false, code: 'answer_cut_off' });
+  });
+
+  it('takes the first fence that parses, after an example that does not', () => {
+    const text = 'Shape:\n```json\n{ "a": <number> }\n```\nAnswer:\n```json\n{"a": 2}\n```\n';
+    const result = extractJson(text);
+    expect(result).toMatchObject({ ok: true, value: { a: 2 } });
+    expect(result.fixes).toEqual([
+      {
+        kind: 'strip_fences',
+        message:
+          'Removed a Markdown code fence around the JSON (fence 2: the ones before it do not parse)',
+      },
+      { kind: 'strip_prose', message: 'Removed text before or after the JSON' },
+    ]);
+  });
+
+  it('reads a fence whose closing line is missing, when its JSON is whole', () => {
+    expect(extractJson('```json\n{"a": 1}\n')).toMatchObject({ ok: true, value: { a: 1 } });
+  });
+
+  it('names the line and column where the JSON breaks, counted in the text as pasted', () => {
+    const text = 'Here you go:\n```json\n{\n  "a": 1,\n  "b": [1, 2,]\n}\n```';
+    expect(extractJson(text)).toMatchObject({
+      ok: false,
+      code: 'json_syntax',
+      error: expect.stringContaining('line 5, column 14, at "]"') as unknown,
+    });
+    const bare = extractJson('{"a": 1 "b": 2}');
+    expect(bare).toMatchObject({
+      code: 'json_syntax',
+      error: expect.stringContaining('line 1, column 9') as unknown,
+    });
+  });
+
+  it('reports an answer that stops inside its JSON as cut off, where it stops', () => {
+    for (const text of [
+      '```json\n{\n  "facts": [\n    {"id": "fact-1", "text": "Tokens are',
+      'Sure:\n{\n  "facts": [\n    {"id": "fact-1"},\n    {"id": "fact-2", "ok": tr',
+      '{"a": [1, 2',
+    ]) {
+      const result = extractJson(text);
+      const lines = text.trimEnd().split('\n');
+      expect(result).toMatchObject({
+        ok: false,
+        code: 'answer_cut_off',
+        error: expect.stringContaining(
+          `line ${lines.length}, column ${lines.at(-1)!.length + 1}`,
+        ) as unknown,
+      });
+      if (!result.ok) expect(result.error).toContain('cut off');
+    }
   });
 });
 

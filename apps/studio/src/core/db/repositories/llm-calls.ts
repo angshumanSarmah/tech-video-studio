@@ -102,3 +102,13 @@ export function llmCallModel(db: Executor, id: number): string | undefined {
   return db.select({ model: llmCalls.model }).from(llmCalls).where(eq(llmCalls.id, id)).get()
     ?.model;
 }
+
+/** How many calls a step has recorded (its next attempt's number). */
+export function countStepLlmCalls(db: Executor, stepId: number): number {
+  const row = db
+    .select({ n: sql<number>`count(*)` })
+    .from(llmCalls)
+    .where(eq(llmCalls.stepId, stepId))
+    .get();
+  return Number(row?.n ?? 0);
+}

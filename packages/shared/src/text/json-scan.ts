@@ -2,10 +2,32 @@
  * Where a JSON text first breaks the grammar (RFC 8259), as a character offset; null when it
  * parses. JSON.parse says *that* a text is broken, but engines disagree on saying *where* (V8
  * gives no position for a trailing comma, Safari never does), so the JSON edit box places the
- * error with this scan. Pure.
+ * error with this scan, and the LLM answer normalizer names the line and column of a pasted answer
+ * that does not parse. Pure.
  */
 export function syntaxErrorOffset(text: string): number | null {
   return new JsonScanner(text).firstError();
+}
+
+/** 1-based line and column of a character offset. */
+export function lineColumnAt(text: string, offset: number): { line: number; column: number } {
+  const before = text.slice(0, Math.max(0, Math.min(offset, text.length)));
+  const lines = before.split('\n');
+  return { line: lines.length, column: lines.at(-1)!.length + 1 };
+}
+
+const LITERALS = ['true', 'false', 'null'];
+
+/**
+ * Whether a JSON text breaks only because it stops too soon: its first error is at its end (an
+ * unclosed object, array or string, a number with nothing after it), or what follows the error is
+ * the start of a literal (`tr`). What a cut-off answer looks like. Pure.
+ */
+export function endsTooSoon(text: string): boolean {
+  const offset = syntaxErrorOffset(text);
+  if (offset === null) return false;
+  const rest = text.slice(offset).trimEnd();
+  return rest === '' || LITERALS.some((word) => word.length > rest.length && word.startsWith(rest));
 }
 
 class SyntaxErrorAt extends Error {

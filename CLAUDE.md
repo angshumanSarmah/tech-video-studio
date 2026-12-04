@@ -495,6 +495,23 @@ version }`: a step's `version` is its place among the run's finished attempts at
 prompt-pack-size.<topic>.json` (no sha there: the research prompt holds fetch dates). The
   rate limiter's Director pack is just past the attach limit. Acceptance:
   `acceptance/prompt-pack.test.ts`.
+- **Imports** (P1C.14 E5; `checkStageAnswer`, `#core/agents/stage-answer.ts`;
+  `importStageAnswer`, `#core/services/stage-import.ts`): `POST /api/runs/:id/stages/:stage/import`
+  (`ImportStageAnswerRequestSchema`: `text`, `label?`, `stepId?`, `checkOnly`) judges a pasted
+  answer against the stage's frozen step (`latestAwaitingStep`; none exported, or a `stepId`
+  other than it after a rebuild, is a 409, as is a run not waiting for that stage) with
+  `evaluateAnswer` over `answerContract(contract, readFrozen(...))`: the same normalizer, schema,
+  aliases and check as the in-app agent's first attempt. The answer is a 200 either way
+  (`StageAnswerCheckDtoSchema`: `ok`, `issues`, `fixes`, `fixMessage`, `callId`); `fixMessage`
+  (`answer.ts`) is `repairMessage` over the issues, past `MAX_FIX_ISSUES` (40) the blocking ones
+  first and "… and N more". `checkOnly` writes nothing. Any other import is an `llm_calls` row on
+  the step (`recordAttempt`: model `externalModel(label)` = `external:<label>`, $0, no tokens,
+  `attempt` = the step's calls so far, `promptPath` the pack's `.txt`, which the LLM viewer reads
+  back with `packMessages`, the pasted text as the response file's `content`, `error` from
+  `invalidOutputError`), sets the step's `source_label` and logs the outcome; `callJobIds` places
+  such a call in no job (`isExternalModel`). The label defaults to the step's (the run's
+  `settings.external.label`, else `external`). A passing import leaves the run waiting: handing
+  it to the stage's job is E6. Acceptance: `acceptance/external-import.test.ts`.
 - **Dry run:** `LLM_DRY_RUN_DIR` (env, or the CLI's `--dry-run`) makes the worker replay
   `<role>.json` recordings from that directory (`workerTransport`) instead of calling the API.
   `dry-run:dir [--topic]` writes a fixture topic's recordings, Curator round included
@@ -848,10 +865,16 @@ stepId?, aliases?, check?, signal?, log? })`** is the only way to call a model (
 - **Reasoning content** (`reasoning_content`) is stored in the response file and billed as
   output; it is never parsed as the answer, even when the answer is empty.
 - **Normalizer** (`normalize.ts`; also for pasted external JSON): a fixed list of fixes, each
-  recorded as a `NormalizerFix` and sent to `log`: strip code fences and surrounding prose;
+  recorded as a `NormalizerFix` and sent to `log`: strip code fences and surrounding prose (the
+  first fence whose body parses, P1C.14: a chat answer may show an example fence first; a last
+  fence with no closing line is read too);
   rename declared aliases (`{ at: '$.script[*]', from: 'title', to: 'headline' }`, only when
   the target key is absent); turn a plain decimal string into a number where the schema reports
-  "expected number" (never inside unions). Nothing else is changed or guessed.
+  "expected number" (never inside unions). Nothing else is changed or guessed. Text it cannot
+  read fails with a `code` on the issue (`ExtractErrorCode`): `no_json`, `json_syntax` (with
+  the line, column and text where it breaks, counted in the answer as written, from shared
+  `syntaxErrorOffset`) or `answer_cut_off` (`endsTooSoon`: the JSON stops before it ends, an
+  unclosed fence, object or string: "cut off, probably by the output limit").
 - **Prompts:** `core/agents/prompts/<name>.v<n>.md` are verbatim copies of the design doc's "Agent
   system prompts" section (`verbatim.test.ts` compares them; Prettier ignores them). Change the
   doc first, add the next file, bump `PROMPT_VERSIONS` and delete the file it replaces: only
@@ -1969,6 +1992,10 @@ pbpaste | pnpm studio run "Consistent hashing" --series system-design --text "Te
   (`commands/external.ts`: `exportPromptPack` / `rebuildPromptPack` for the stage the run waits
   at; prints the pack's summary and its data-dir path, copies it with `--out <file>`, prints it
   with `--out -` (the summary to stderr); a run waiting for no external answer is exit 1),
+  **`external <run> import [<file>|-] [--stage] [--label <chat>] [--step <id>] [--check-only]
+[--fix-out <file>]`** (`importStageAnswer`; stdin by default; `answerLines`: the outcome, the
+  fixes, each issue by path, the call it was recorded as, then the fix message to paste back;
+  exit 1 when the answer fails, `--fix-out` also writes the fix message to a file),
   **`render <spec.json> [--draft|--final]`** (`startRenderRun`: a scratch run, the spec as its
   `external` version 1, its scenes gate approved; the draft, and with `--final` gate 4 approves
   itself when nothing blocks and the final exports; no LLM calls).
@@ -2130,7 +2157,7 @@ src/web/
   `notes` or a regenerate's `feedback`, `noteFields`; "Also propose a style rule"; Approve,
   Edit (JSON), Regenerate (`regenerateOptions`), Reject asked once more; `JsonEditBox`: the
   whole subject, `editableSubject`, parsed as typed with the broken line and column from
-  `syntaxErrorOffset`, `lib/json-scan.ts`, since engines disagree on where JSON.parse failed,
+  `syntaxErrorOffset`, shared `text/json-scan.ts`, since engines disagree on where JSON.parse failed,
   and a 400's `issues` listed by path beside the text), `ConflictNotice` on a 409,
   `ProposalCard` (follows the `propose_rule` job, then the rule whose `sourceEventId` is the
   decision's event, with Accept, Edit and Reject, or the Analyst's "No rule" log line;

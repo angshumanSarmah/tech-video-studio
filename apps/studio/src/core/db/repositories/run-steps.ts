@@ -44,6 +44,11 @@ export function setRunStepInput(db: Executor, id: number, inputPath: string): vo
   db.update(runSteps).set({ inputPath }).where(eq(runSteps.id, id)).run();
 }
 
+/** Which chat model answered an external step (P1C.14: the label its import names). */
+export function setRunStepSourceLabel(db: Executor, id: number, sourceLabel: string): void {
+  db.update(runSteps).set({ sourceLabel }).where(eq(runSteps.id, id)).run();
+}
+
 export function finishRunStep(db: Executor, id: number, outputPath: string): RunStep {
   return db
     .update(runSteps)

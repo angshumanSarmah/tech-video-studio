@@ -178,9 +178,41 @@ describe('parseCommand: external', () => {
     ).toEqual({ kind: 'external-export', runId: 12, stage: 'script', out: '-', rebuild: true });
   });
 
+  it('reads an import, from stdin by default', () => {
+    expect(parseCommand(['external', '12', 'import'])).toEqual({
+      kind: 'external-import',
+      runId: 12,
+      file: '-',
+      checkOnly: false,
+    });
+    const args = ['external', '12', 'import', 'answer.md', '--stage', 'direct', '--label'];
+    expect(
+      parseCommand([...args, 'chatgpt', '--step', '7', '--check-only', '--fix-out', 'fix.txt']),
+    ).toEqual({
+      kind: 'external-import',
+      runId: 12,
+      file: 'answer.md',
+      stage: 'direct',
+      label: 'chatgpt',
+      stepId: 7,
+      checkOnly: true,
+      fixOut: 'fix.txt',
+    });
+  });
+
+  it('refuses an import it cannot read', () => {
+    expect(() => parseCommand(['external', '12', 'import', 'a', 'b'])).toThrow(/external <run>/);
+    expect(() => parseCommand(['external', '12', 'import', '--label', 'Chat GPT'])).toThrow(
+      /--label: A label is 1-32 lower-case/,
+    );
+    expect(() => parseCommand(['external', '12', 'import', '--step', 'x'])).toThrow(
+      /Not a step id/,
+    );
+  });
+
   it('refuses what it cannot export', () => {
     expect(() => parseCommand(['external', '12'])).toThrow(/external <run> export/);
-    expect(() => parseCommand(['external', '12', 'import'])).toThrow(/external <run> export/);
+    expect(() => parseCommand(['external', '12', 'send'])).toThrow(/external <run> import/);
     expect(() => parseCommand(['external', 'x', 'export'])).toThrow(/Not a run id/);
     expect(() => parseCommand(['external', '12', 'export', '--stage', 'generate'])).toThrow(
       /--stage takes one of: research, direct, script/,

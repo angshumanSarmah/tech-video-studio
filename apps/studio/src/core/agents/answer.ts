@@ -72,6 +72,24 @@ export function repairMessage(issues: readonly OutputIssue[]): string {
 }
 
 /**
+ * The most issues an external answer's fix message lists (P1C.14): one wrong top-level shape can
+ * give hundreds of schema issues, more than a chat model can act on at once.
+ */
+export const MAX_FIX_ISSUES = 40;
+
+/**
+ * What to paste back into an external chat when its answer failed: the in-app repair message
+ * (`repairMessage`) over the same issues, cut to `max` with how many more there are. A cut keeps
+ * the issues that refuse the answer before advisory ones.
+ */
+export function fixMessage(issues: readonly OutputIssue[], max = MAX_FIX_ISSUES): string {
+  if (issues.length <= max) return repairMessage(issues);
+  const ordered = [...blockingIssues(issues), ...issues.filter((issue) => issue.soft)];
+  const more = issues.length - max;
+  return `${repairMessage(ordered.slice(0, max))}\n- … and ${more} more issue${more === 1 ? '' : 's'} like these: fix them all.`;
+}
+
+/**
  * Normalize, then the schema and the extra check together, so one repair covers both. Reasoning
  * content is never read here.
  */
@@ -95,7 +113,7 @@ export function evaluateAnswer<S extends z.ZodType>(
   if (!normalized.ok) {
     return {
       ok: false,
-      issues: [{ path: '$', message: normalized.error }],
+      issues: [{ path: '$', code: normalized.code, message: normalized.error }],
       fixes: normalized.fixes,
     };
   }

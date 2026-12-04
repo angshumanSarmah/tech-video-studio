@@ -8,7 +8,7 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
       rebuilds the beat-sheet checks' context live (channel handle, references' names, the run's
       video settings) instead of reading the Director step's `direct/context-<step>.json`. A user
       edit's step reuses the replaced step's input but writes no context, so it would read the
-      context of the step its input came from (or copy it on edit). Left for E5/E6, where gate
+      context of the step its input came from (or copy it on edit). Left for E6, where gate
       checks and imports meet.
 - [ ] **P1C.14 — External Generator and Curator stages.** Phase 1 of external stages covers
       research, direct and script only (design doc "P1C.14 decisions", rev 243). Still to do: the

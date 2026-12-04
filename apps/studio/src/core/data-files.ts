@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, posix, relative, resolve } from 'node:path';
 
@@ -230,6 +230,12 @@ export function llmCallPaths(
     prompt: posix.join(dir, `${callKey}.prompt.json`),
     response: posix.join(dir, `${callKey}.response.json`),
   };
+}
+
+/** Unique per call, sortable by time: `20261120T091500123Z-director-a0-3fa2c1`. */
+export function llmCallKey(at: Date, role: string, attempt: number): string {
+  const stamp = at.toISOString().replace(/[-:.]/g, '');
+  return `${stamp}-${role}-a${attempt}-${randomBytes(3).toString('hex')}`;
 }
 
 /** Extracted source text is content-addressed so re-fetching never overwrites an older version. */

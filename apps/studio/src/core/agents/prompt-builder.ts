@@ -74,13 +74,18 @@ function section(text: string | undefined): string[] {
  */
 const ROLES_WITHOUT_PREAMBLE: ReadonlySet<PromptRole> = new Set(['asset']);
 
+/** The shared preamble a role's prompt starts with, or null for a role without one. */
+export function preambleOf(templates: PromptTemplates, role: PromptRole): PromptTemplate | null {
+  return ROLES_WITHOUT_PREAMBLE.has(role) ? null : templates.preamble;
+}
+
 /**
  * Assembles a prompt in the design doc's order, static content first so the provider's prefix
  * cache hits: preamble, role prompt, output JSON Schema, catalogue, style rules (one
  * system message), then the run's input (the user message).
  */
 export function buildPrompt(templates: PromptTemplates, parts: PromptParts): BuiltPrompt {
-  const preamble = ROLES_WITHOUT_PREAMBLE.has(parts.role) ? null : templates.preamble;
+  const preamble = preambleOf(templates, parts.role);
   const rolePrompt = templates[parts.role];
   const system = [
     ...(preamble ? [fillTemplate(preamble, parts.variables).trim()] : []),

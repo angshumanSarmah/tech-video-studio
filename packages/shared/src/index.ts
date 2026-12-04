@@ -44,6 +44,7 @@ export * from './generator/index.ts';
 export * from './research/index.ts';
 export * from './script/index.ts';
 export * from './spec/index.ts';
+export * from './text/json-scan.ts';
 export * from './text/phrase.ts';
 export * from './text/readability.ts';
 export * from './text/terms.ts';

@@ -1,10 +1,16 @@
-import { toJsonPath, type NormalizerFix } from '@explainer-studio/shared';
+import {
+  endsTooSoon,
+  lineColumnAt,
+  syntaxErrorOffset,
+  toJsonPath,
+  type NormalizerFix,
+} from '@explainer-studio/shared';
 import type { z } from 'zod';
 
 /**
  * The deterministic normalizer. It runs on every LLM output and on pasted external JSON, before
  * validation, and applies only this fixed list of fixes, each logged:
- * 1. strip code fences (```json … ```) and prose around the JSON;
+ * 1. strip code fences (```json … ```) and prose around the JSON (the first fence that parses);
  * 2. rename declared field aliases (only when the canonical field is absent);
  * 3. turn a numeric string into a number where the schema expects a number.
  * It never guesses or invents a value: anything else is left for validation to report.
@@ -28,7 +34,12 @@ export interface NormalizeOptions {
 
 export type NormalizeResult =
   | { readonly ok: true; readonly value: unknown; readonly fixes: NormalizerFix[] }
-  | { readonly ok: false; readonly error: string; readonly fixes: NormalizerFix[] };
+  | {
+      readonly ok: false;
+      readonly error: string;
+      readonly code: ExtractErrorCode;
+      readonly fixes: NormalizerFix[];
+    };
 
 /** Text in, parsed and fixed JSON out (or why no JSON could be read). */
 export function normalizeJsonText(text: string, options: NormalizeOptions = {}): NormalizeResult {
@@ -49,11 +60,25 @@ export function normalizeValue(value: unknown, options: NormalizeOptions = {}): 
 // ---------------------------------------------------------------------------------------------
 // 1. Fences and prose
 
+/** Why no JSON could be read: none in the text, JSON that breaks, or JSON that stops too soon. */
+export type ExtractErrorCode = 'no_json' | 'json_syntax' | 'answer_cut_off';
+
 type Extracted =
   | { ok: true; value: unknown; fixes: NormalizerFix[] }
-  | { ok: false; error: string; fixes: NormalizerFix[] };
+  | { ok: false; error: string; code: ExtractErrorCode; fixes: NormalizerFix[] };
 
-const FENCE = /```[\w-]*[ \t]*\r?\n([\s\S]*?)\r?\n?[ \t]*```/;
+const FENCE = /```[\w-]*[ \t]*\r?\n([\s\S]*?)\r?\n?[ \t]*```/g;
+const FENCE_OPEN = /```[\w-]*[ \t]*\r?\n/;
+
+/** A Markdown code fence: its body and where that starts in the text. */
+interface Fence {
+  readonly start: number;
+  readonly end: number;
+  readonly bodyStart: number;
+  readonly body: string;
+  /** False for a last fence with no closing line (an answer cut off inside it). */
+  readonly closed: boolean;
+}
 
 function tryParse(text: string): { ok: true; value: unknown } | { ok: false } {
   try {
@@ -63,33 +88,118 @@ function tryParse(text: string): { ok: true; value: unknown } | { ok: false } {
   }
 }
 
+/**
+ * The JSON in a model's (or a pasted chat's) answer: the whole text, else the first code fence
+ * whose body parses (a chat answer sometimes shows an example fence first), else the first
+ * balanced object in the text. When none parses, the error says where: the line and column the
+ * JSON breaks at, or that it stops before it ends (cut off by an output limit).
+ */
 export function extractJson(text: string): Extracted {
   const whole = tryParse(text.trim());
   if (whole.ok) return { ok: true, value: whole.value, fixes: [] };
 
-  const fixes: NormalizerFix[] = [];
-  let body = text;
-  const fence = FENCE.exec(text);
-  if (fence) {
-    fixes.push({ kind: 'strip_fences', message: 'Removed a Markdown code fence around the JSON' });
-    const outside = text.slice(0, fence.index) + text.slice(fence.index + fence[0].length);
-    if (outside.trim() !== '') fixes.push(proseFix());
-    body = fence[1] ?? '';
-    const inner = tryParse(body.trim());
-    if (inner.ok) return { ok: true, value: inner.value, fixes };
+  const all = fences(text);
+  for (const [index, fence] of all.entries()) {
+    const read = readBody(fence.body);
+    if (read) return { ok: true, value: read.value, fixes: fenceFixes(text, all, index) };
   }
+  const read = readBody(text);
+  if (read) return { ok: true, value: read.value, fixes: read.prose ? [proseFix()] : [] };
+  return diagnose(text, all);
+}
 
+/** Every closed fence in order, then a last one left open. */
+function fences(text: string): Fence[] {
+  const found: Fence[] = [];
+  let last = 0;
+  for (const match of text.matchAll(FENCE)) {
+    const opener = FENCE_OPEN.exec(match[0])?.[0].length ?? 0;
+    const end = match.index + match[0].length;
+    const bodyStart = match.index + opener;
+    found.push({ start: match.index, end, bodyStart, body: match[1] ?? '', closed: true });
+    last = end;
+  }
+  const open = FENCE_OPEN.exec(text.slice(last));
+  if (open) {
+    const start = last + open.index;
+    const bodyStart = start + open[0].length;
+    found.push({ start, end: text.length, bodyStart, body: text.slice(bodyStart), closed: false });
+  }
+  return found;
+}
+
+/** A body's JSON: all of it, or its first balanced object with text around it (`prose`). */
+function readBody(body: string): { value: unknown; prose: boolean } | null {
+  const whole = tryParse(body.trim());
+  if (whole.ok) return { value: whole.value, prose: false };
   const span = balancedSpan(body);
-  if (!span) return { ok: false, error: 'No JSON object found in the response', fixes };
+  if (!span) return null;
   const parsed = tryParse(body.slice(span.start, span.end));
-  if (!parsed.ok) return { ok: false, error: 'The JSON in the response does not parse', fixes };
+  if (!parsed.ok) return null;
   const around = body.slice(0, span.start) + body.slice(span.end);
-  if (around.trim() !== '' && !fixes.some((f) => f.kind === 'strip_prose')) fixes.push(proseFix());
-  return { ok: true, value: parsed.value, fixes };
+  return { value: parsed.value, prose: around.trim() !== '' };
+}
+
+function fenceFixes(text: string, all: readonly Fence[], index: number): NormalizerFix[] {
+  const fence = all[index]!;
+  const which = index === 0 ? '' : ` (fence ${index + 1}: the ones before it do not parse)`;
+  const fixes: NormalizerFix[] = [
+    { kind: 'strip_fences', message: `Removed a Markdown code fence around the JSON${which}` },
+  ];
+  const outside = text.slice(0, fence.start) + text.slice(fence.end);
+  const inside = readBody(fence.body)?.prose ?? false;
+  if (outside.trim() !== '' || inside) fixes.push(proseFix());
+  return fixes;
 }
 
 function proseFix(): NormalizerFix {
   return { kind: 'strip_prose', message: 'Removed text before or after the JSON' };
+}
+
+/**
+ * Why nothing parsed, read from the likeliest JSON: a fence left open (cut off inside it), else
+ * the first fence holding a bracket, else the whole text. Line and column count in the text as
+ * given, so they point into the answer as the chat wrote it.
+ */
+function diagnose(text: string, all: readonly Fence[]): Extracted {
+  const fence = all.find((f) => !f.closed) ?? all.find((f) => /[{[]/.test(f.body));
+  const fixes: NormalizerFix[] = fence ? fenceFixes(text, all, all.indexOf(fence)) : [];
+  const body = fence?.body ?? text;
+  const start = body.search(/[{[]/);
+  if (start < 0) {
+    return { ok: false, code: 'no_json', error: 'No JSON object found in the response', fixes };
+  }
+  const span = balancedSpan(body);
+  const json = body.slice(start, span ? span.end : body.length);
+  const at = (offset: number) => lineColumnAt(text, (fence?.bodyStart ?? 0) + start + offset);
+  if (endsTooSoon(json)) {
+    const { line, column } = at(json.trimEnd().length);
+    return { ok: false, code: 'answer_cut_off', error: cutOffMessage(line, column), fixes };
+  }
+  const offset = syntaxErrorOffset(json) ?? 0;
+  const { line, column } = at(offset);
+  const found = JSON.stringify(snippetAt(json, offset));
+  return {
+    ok: false,
+    code: 'json_syntax',
+    error:
+      `The JSON in the response does not parse: line ${line}, column ${column}, at ${found}. ` +
+      'Fix the syntax there and return the whole JSON.',
+    fixes,
+  };
+}
+
+/** What the JSON holds where it breaks: up to 20 characters, never past the line's end. */
+function snippetAt(json: string, offset: number): string {
+  const line = json.slice(offset).split('\n')[0]!.slice(0, 20).trimEnd();
+  return line === '' ? json.slice(offset, offset + 1) : line;
+}
+
+function cutOffMessage(line: number, column: number): string {
+  return (
+    `The answer stops before its JSON ends (line ${line}, column ${column}): it was cut off, ` +
+    'probably by the output limit. Return the complete JSON again, with nothing else.'
+  );
 }
 
 /** The first top-level `{…}` or `[…]`, matching brackets outside strings. */

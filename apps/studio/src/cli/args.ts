@@ -4,6 +4,7 @@ import {
   DEFAULT_USAGE_VIDEOS,
   DISAGREEMENT_BLOCKS,
   EXTERNAL_STAGES,
+  ExternalLabelSchema,
   type ExternalStage,
   GATE_IDS,
   MEMORY_RULE_SCOPES,
@@ -216,6 +217,24 @@ export interface ExternalExportCommand {
   readonly rebuild: boolean;
 }
 
+/** `external <run> import`: a chat model's answer to the frozen pack, checked (P1C.14). */
+export interface ExternalImportCommand {
+  readonly kind: 'external-import';
+  readonly runId: number;
+  /** Default: the stage the run waits at. */
+  readonly stage?: ExternalStage;
+  /** The answer's file, or `-` for stdin (the default). */
+  readonly file: string;
+  /** Which chat answered; default the step's label. */
+  readonly label?: string;
+  /** The step the pack names: refused when the pack was rebuilt since. */
+  readonly stepId?: number;
+  /** Check it and record nothing. */
+  readonly checkOnly: boolean;
+  /** Also write the fix message to this file when the answer fails. */
+  readonly fixOut?: string;
+}
+
 export type Command =
   | { readonly kind: 'help' }
   | EvalCommand
@@ -239,6 +258,7 @@ export type Command =
   | { readonly kind: 'usage'; readonly videos: number }
   | { readonly kind: 'exports-metadata'; readonly exportId: number }
   | ExternalExportCommand
+  | ExternalImportCommand
   | RulesCommand
   | ReferencesCommand
   | AssetsCommand
@@ -311,6 +331,11 @@ export const USAGE = `Usage: pnpm studio <command> [options]
   external <run> export [--stage ${EXTERNAL_STAGES.join('|')}] [--out <file|->] [--rebuild]
         The prompt pack of the external stage the run waits at, to paste into a chat model:
         frozen on first export, the same after; --rebuild freezes a new one. --out - prints it.
+  external <run> import [<file>|-] [--stage <stage>] [--label <chat>] [--step <id>]
+                        [--check-only] [--fix-out <file>]
+        Check a chat model's answer to that pack (stdin by default), exactly as the app checks
+        its own agent's; --check-only records nothing. Exit 1 with the issues and the fix
+        message to paste back into the chat.
   render <spec.json> [--draft|--final] [--series ai|system-design] [--dry-run <dir>]
         Render a saved spec (no LLM calls): the draft, or the final as well.
   eval preflight <batch.json>     Check an eval batch can run unattended: API key, a data dir
@@ -906,15 +931,28 @@ function parseExports(args: readonly string[]): Command {
   return { kind: 'exports-metadata', exportId: idOf('export', id) };
 }
 
-function parseExternal(args: readonly string[]): ExternalExportCommand {
-  const form = 'external <run> export [--stage <stage>] [--out <file|->] [--rebuild]';
+const EXTERNAL_FORMS =
+  'external <run> export [--stage <stage>] [--out <file|->] [--rebuild], or ' +
+  'external <run> import [<file>|-] [--stage <stage>] [--label <chat>] [--step <id>] ' +
+  '[--check-only] [--fix-out <file>]';
+
+function parseExternal(args: readonly string[]): ExternalExportCommand | ExternalImportCommand {
+  const [run, sub, ...rest] = args;
+  if (sub === 'export') return parseExternalExport(run, rest);
+  if (sub === 'import') return parseExternalImport(run, rest);
+  throw new UsageError(`Expected: ${EXTERNAL_FORMS}`);
+}
+
+function parseExternalExport(
+  run: string | undefined,
+  args: readonly string[],
+): ExternalExportCommand {
   const { values, positionals: found } = parse(args, {
     stage: { type: 'string' },
     out: { type: 'string' },
     rebuild: { type: 'boolean' },
   });
-  const [run, sub, ...extra] = found;
-  if (sub !== 'export' || extra.length > 0) throw new UsageError(`Expected: ${form}`);
+  if (found.length > 0) throw new UsageError(`Expected: ${EXTERNAL_FORMS}`);
   return {
     kind: 'external-export',
     runId: runIdOf(run),
@@ -922,6 +960,37 @@ function parseExternal(args: readonly string[]): ExternalExportCommand {
     ...optional('out', text(values.out)),
     rebuild: values.rebuild === true,
   };
+}
+
+function parseExternalImport(
+  run: string | undefined,
+  args: readonly string[],
+): ExternalImportCommand {
+  const { values, positionals: found } = parse(args, {
+    stage: { type: 'string' },
+    label: { type: 'string' },
+    step: { type: 'string' },
+    'check-only': { type: 'boolean' },
+    'fix-out': { type: 'string' },
+  });
+  if (found.length > 1) throw new UsageError(`Expected: ${EXTERNAL_FORMS}`);
+  return {
+    kind: 'external-import',
+    runId: runIdOf(run),
+    file: found[0] ?? '-',
+    ...optional('stage', oneOf('--stage', values.stage, EXTERNAL_STAGES)),
+    ...optional('label', externalLabel(text(values.label))),
+    ...optional('stepId', values.step === undefined ? undefined : idOf('step', text(values.step))),
+    checkOnly: values['check-only'] === true,
+    ...optional('fixOut', text(values['fix-out'])),
+  };
+}
+
+function externalLabel(value: string | undefined): string | undefined {
+  if (value === undefined) return undefined;
+  const parsed = ExternalLabelSchema.safeParse(value);
+  if (!parsed.success) throw new UsageError(`--label: ${parsed.error.issues[0]?.message ?? ''}`);
+  return parsed.data;
 }
 
 function parseRender(args: readonly string[]): Command {

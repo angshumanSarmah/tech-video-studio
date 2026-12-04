@@ -1,4 +1,5 @@
 import {
+  isExternalModel,
   LlmCallMessageSchema,
   type LlmCallDetailDto,
   type LlmCallSummaryDto,
@@ -9,7 +10,8 @@ import type { Executor } from '../db/client.ts';
 import { listRunEventsOfTypes } from '../db/repositories/events.ts';
 import { listRunLlmCalls, type LlmCallRow } from '../db/repositories/llm-calls.ts';
 import { llmCalls } from '../db/schema.ts';
-import { readDataJson } from '../data-files.ts';
+import { packMessages } from '../agents/prompt-pack.ts';
+import { readDataJson, readDataText } from '../data-files.ts';
 import { NotFoundError } from '../errors.ts';
 
 /**
@@ -24,14 +26,18 @@ export interface JobStart {
   readonly at: Date;
 }
 
-/** Pure: the job each call was made in (null: before any job of the run started). */
+/**
+ * Pure: the job each call was made in (null: before any job of the run started, or an imported
+ * external answer's attempt, which the server records while the run waits with no job).
+ */
 export function callJobIds(
   starts: readonly JobStart[],
-  calls: readonly Pick<LlmCallRow, 'id' | 'createdAt'>[],
+  calls: readonly (Pick<LlmCallRow, 'id' | 'createdAt'> & { readonly model?: string })[],
 ): Map<number, number | null> {
   const ordered = [...starts].sort((a, b) => a.at.getTime() - b.at.getTime());
   return new Map(
     calls.map((call) => {
+      if (call.model !== undefined && isExternalModel(call.model)) return [call.id, null];
       const start = ordered.findLast((s) => s.at.getTime() <= call.createdAt.getTime());
       return [call.id, start?.jobId ?? null];
     }),
@@ -95,13 +101,26 @@ function readFile<S extends z.ZodType>(dataDir: string, path: string, schema: S)
   }
 }
 
+/**
+ * A call's messages: its prompt file, or for an imported external answer the prompt pack it
+ * answered (`.txt`, P1C.14), read back into the messages it carries.
+ */
+function readPrompt(dataDir: string, path: string): z.infer<typeof PromptFileSchema> | undefined {
+  if (!path.endsWith('.txt')) return readFile(dataDir, path, PromptFileSchema);
+  try {
+    return { messages: packMessages(readDataText(dataDir, path)) };
+  } catch {
+    return undefined;
+  }
+}
+
 /** One call with the messages it sent and what came back. */
 export function llmCallDetail(tx: Executor, dataDir: string, id: number): LlmCallDetailDto {
   const row = tx.select().from(llmCalls).where(eq(llmCalls.id, id)).get();
   if (!row) throw new NotFoundError('LLM call', id);
   const jobId =
     row.runId === null ? null : (callJobIds(jobStarts(tx, row.runId), [row]).get(row.id) ?? null);
-  const prompt = readFile(dataDir, row.promptPath, PromptFileSchema);
+  const prompt = readPrompt(dataDir, row.promptPath);
   const response =
     row.responsePath === null ? null : readFile(dataDir, row.responsePath, ResponseFileSchema);
   const unreadable = [

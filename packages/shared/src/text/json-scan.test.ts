@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { syntaxErrorOffset } from './json-scan.ts';
+import { endsTooSoon, lineColumnAt, syntaxErrorOffset } from './json-scan.ts';
 
 describe('syntaxErrorOffset', () => {
   it('finds nothing wrong in valid JSON', () => {
@@ -29,6 +29,28 @@ describe('syntaxErrorOffset', () => {
     for (const [text, offset] of cases) {
       expect(() => JSON.parse(text) as unknown).toThrow();
       expect([text, syntaxErrorOffset(text)]).toEqual([text, offset]);
+    }
+  });
+});
+
+describe('lineColumnAt', () => {
+  it('counts lines and columns from 1', () => {
+    expect(lineColumnAt('ab\ncd', 0)).toEqual({ line: 1, column: 1 });
+    expect(lineColumnAt('ab\ncd', 4)).toEqual({ line: 2, column: 2 });
+    expect(lineColumnAt('ab', 99)).toEqual({ line: 1, column: 3 });
+  });
+});
+
+describe('endsTooSoon', () => {
+  it('is true for a text cut off inside a value', () => {
+    for (const text of ['{"a": 1', '{"a": [1, 2', '{"a": "abc', '{"a": tr', '[{"b": {}},\n  ']) {
+      expect([text, endsTooSoon(text)]).toEqual([text, true]);
+    }
+  });
+
+  it('is false for valid JSON and for a break before the end', () => {
+    for (const text of ['{"a": 1}', '{"a": 1,}', '{"a" 1}', '{"a": tru }']) {
+      expect([text, endsTooSoon(text)]).toEqual([text, false]);
     }
   });
 });

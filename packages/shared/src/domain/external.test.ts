@@ -6,6 +6,8 @@ import {
   externalStageAt,
   ExternalStepRequestSchema,
   ExternalSettingsSchema,
+  externalModel,
+  isExternalModel,
   stepMode,
 } from './external.ts';
 import { PIPELINE_STEP_IDS } from './pipeline.ts';
@@ -57,5 +59,13 @@ describe('external stages', () => {
     expect(ExternalStepRequestSchema.safeParse(answer).success).toBe(true);
     expect(ExternalStepRequestSchema.safeParse('yes').success).toBe(false);
     expect(ExternalStepRequestSchema.safeParse({ ...answer, extra: 1 }).success).toBe(false);
+  });
+});
+
+describe('externalModel', () => {
+  it('names an imported answer by its chat, and tells it from a real model', () => {
+    expect(externalModel('chatgpt')).toBe('external:chatgpt');
+    expect(isExternalModel(externalModel('claude-web'))).toBe(true);
+    expect(isExternalModel('deepseek-chat')).toBe(false);
   });
 });

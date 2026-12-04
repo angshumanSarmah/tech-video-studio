@@ -70,7 +70,8 @@ export function rebuildPromptPack(
   });
 }
 
-function requireWaitingAt(tx: Executor, runId: number, stage: ExternalStage): Run {
+/** The run, waiting for an external answer at `stage`'s step; else a `ConflictError`. */
+export function requireWaitingAt(tx: Executor, runId: number, stage: ExternalStage): Run {
   const run = requireRun(tx, runId);
   const step = EXTERNAL_STAGE_STEPS[stage];
   if (run.status !== 'awaiting_input' || run.pipelineStep !== step) {
@@ -113,7 +114,7 @@ function feedbackOf(run: Run, stage: ExternalStage): string | undefined {
   return typeof request?.feedback === 'string' ? request.feedback : undefined;
 }
 
-const packPathOf = (step: RunStep): string => stagePackPath(step.runId, step.stage, step.id);
+export const packPathOf = (step: RunStep): string => stagePackPath(step.runId, step.stage, step.id);
 
 function packDto(step: RunStep, text: string): PromptPackDto {
   const header = readPackHeader(text);

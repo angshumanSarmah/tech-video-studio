@@ -1,4 +1,3 @@
-import { randomBytes } from 'node:crypto';
 import {
   modelRoleOf,
   type LlmCallRole,
@@ -16,7 +15,7 @@ import {
   type AnswerOutcome,
 } from '#core/agents/answer.ts';
 import type { BuiltPrompt, ChatMessage, OutputIssue } from '#core/agents/types.ts';
-import { llmCallPaths, writeDataJson } from '#core/data-files.ts';
+import { llmCallKey, llmCallPaths, writeDataJson } from '#core/data-files.ts';
 import type { Db } from '#core/db/client.ts';
 import { insertLlmCall, type LlmCallRow } from '#core/db/repositories/llm-calls.ts';
 import { getRun } from '#core/db/repositories/runs.ts';
@@ -98,12 +97,6 @@ function describeFix(role: LlmCallRole, fix: NormalizerFix): string {
   return `${role}: normalizer ${fix.kind}${where}: ${fix.message}`;
 }
 
-/** Unique per call, sortable by time: `20261120T091500123Z-director-a0-3fa2c1`. */
-function callKey(at: Date, role: LlmCallRole, attempt: number): string {
-  const stamp = at.toISOString().replace(/[-:.]/g, '');
-  return `${stamp}-${role}-a${attempt}-${randomBytes(3).toString('hex')}`;
-}
-
 function repairsOf(request: Pick<CallJsonRequest<z.ZodType>, 'maxRepairs'>): number {
   return request.maxRepairs ?? MAX_REPAIR_ATTEMPTS;
 }
@@ -149,7 +142,7 @@ export function createLlmClient(deps: LlmClientDeps): LlmClient {
     if (!price) throw new LlmConfigError(`Model "${model}" has no entry in llm.prices`);
     const startedAt = now();
     const runId = request.runId ?? null;
-    const paths = llmCallPaths(runId, callKey(startedAt, role, attemptNo));
+    const paths = llmCallPaths(runId, llmCallKey(startedAt, role, attemptNo));
     const versions = request.prompt.versions;
     const { replayKey } = request;
     writeDataJson(deps.dataDir, paths.prompt, {
