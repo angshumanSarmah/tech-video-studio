@@ -14,6 +14,20 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
       exported and imported with `passCheck`, run as one review round with no repair loop (a
       new `CURATE_STOPS` value). Move `generator/input.ts`, `check.ts` and `curator/input.ts`,
       `review.ts`'s `passCheck` to `#core/agents` first, as E1 did for the other three.
+- [ ] **P1C.14 — External stages: smaller follow-ups.** (1) `studio external <run> export`
+      does not print the line the run page shows (`SOURCE_TEXT_NOTE`): the pack carries the
+      sources' text to a third-party chat. (2) The interactive gate prompt has no external
+      option (only `--external-next` / `--external` flags). (3) G1's per-source Re-fetch has no
+      "Redo externally" button, though the API's `regenerate … external` takes `target: source`.
+      (4) The Scriptwriter cannot be redone externally from G3/G4 (`EXTERNAL_REGENERATE_STAGES`
+      stops at the Director). (5) G2's fallback for a Director step frozen before E4
+      (`directCheckContext` rebuilt from the run) can go once no such run is kept. (6) An
+      external call's real cost is unknown ($0 rows): the eval and the cost estimate count it
+      as free, so a batch with external stages reads cheaper than it was.
+- [ ] **Dev entrypoints — the worker.** `src/server/dev-entrypoints.test.ts` loads Vite's config
+      and starts the server entry as `pnpm dev` does; the worker entry (`tsx src/worker/index.ts`)
+      is not covered: it needs a migrated data dir and takes the worker lock. Start it on a
+      scratch migrated dir, wait for its lock line, stop it.
 - [ ] **Eval batch — Vertical fill of boards.** Boards seem to fill only the top ~60% of the
       frame, the lower part empty except the caption (seen on b1 and b6 of the tokenizer
       fixture). Measure the vertical fill per still across the eval runs before changing layout.

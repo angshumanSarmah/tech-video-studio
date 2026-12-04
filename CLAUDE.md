@@ -466,77 +466,8 @@ version }`: a step's `version` is its place among the run's finished attempts at
   new cap is above what the video has spent (`resumeUnderCap`: a `run_status` event and a log
   line on each, either way). A part's own `budget` patch is a 400 (set it on the parent). Gate
   payloads show the cost per role.
-- **External stages** (P1C.14 E3; shared `domain/external.ts`): `research`, `direct` and
-  `script` (`EXTERNAL_STAGES`) can be answered in an external chat model. `settings.external`
-  (`{ stages, label }`: run override and snapshot, default none, patchable between jobs) says
-  which; `step_requests[<step>].external` overrides it for that step once (`true` / `false`, the
-  mode switch) or holds an imported answer (`ExternalAnswerSchema`: `stepId`, `label`,
-  `answerPath`; written by E5's import). At such a step the snapshot's `external` (`stepModeOf`)
-  makes `decide` return `await_input` (after a part's wait for the part before it, and after the
-  run's other jobs): the run is `awaiting_input` with no job queued and a log line saying so;
-  an imported answer queues the stage's job as usual (a mode flag never reaches the payload,
-  `withoutModeSwitch`). `POST /api/runs/:id/stages/:stage/mode` (`setStageMode`,
-  `#core/services/stage-mode.ts`; `StageModeRequestSchema`: `external`, `label?`, which sets
-  `settings.external.label`) switches the step the run is at, only that one (else 409): to
-  external cancels its queued job (a cap-paused run's too: it then waits instead of the cap), a
-  running job is a 409; to in-app queues it. Cancel, rerun (back to the wait) and settings
-  updates work on a waiting run; `moveTo` makes it running; the CLI stops following with exit 0;
-  the Runs page lists it under "needs you". Acceptance: `acceptance/external-stages.test.ts`.
-- **Prompt packs** (P1C.14 E4; `#core/agents/prompt-pack.ts`, pure; `#core/services/prompt-pack.ts`):
-  `renderPromptPack(prompt, { runId, stage, stepId })` writes the stage's `BuiltPrompt` as one
-  text: a header (run, stage, role prompt version, step; the body's `sha` (sha256, 12 hex),
-  characters and about `PACK_CHARS_PER_TOKEN` (3.5) a token; how to send it, attached past
-  `PACK_ATTACH_ABOVE_CHARS` (100k)), then `===== SYSTEM =====` and `===== USER =====` with the
-  messages exactly, ending with `PACK_END_LINE` ("Return only JSON matching the schema.");
-  `packMessages` reads them back, `describePack` recomputes sha and size, `readPackHeader` the
-  identity. `exportPromptPack` (`GET /api/runs/:id/stages/:stage/prompt-pack`,
-  `PromptPackDtoSchema`; only while the run is `awaiting_input` at that stage's step, else 409)
-  freezes the step on first export: a `run_steps` row `awaiting_input`, `created_by = external`,
-  `source_label` the run's `settings.external.label` or `external` (an import names its own),
-  input and context written as the in-app job writes them (`writeFrozen`; a gate's feedback
-  waiting in `step_requests` included), the pack at `runs/<id>/<stage>/pack-<step>.txt`; later
-  exports return that file (same step and sha). `rebuildPromptPack` (`POST …/prompt-pack/rebuild`)
-  skips it and freezes a new one. A frozen step is `skipped` (`skipAwaitingSteps`) when the run
-  leaves the wait: its step's job is queued (switched to in-app, or settings; an imported answer's
-  own step is kept), `moveTo` (rerun, a gate sending it back) or a cancel. The server's prompt
-  templates are `AppDeps.prompts`, else the workspace's (`workspacePromptTemplates`, read once).
-  Per topic and stage, `stage-job.test.ts` checks each pack's messages against the prompt and
-  its sha on a second freeze, and records sizes in `worker/jobs/__snapshots__/
-prompt-pack-size.<topic>.json` (no sha there: the research prompt holds fetch dates). The
-  rate limiter's Director pack is just past the attach limit. Acceptance:
-  `acceptance/prompt-pack.test.ts`.
-- **Imports** (P1C.14 E5; `checkStageAnswer`, `#core/agents/stage-answer.ts`;
-  `importStageAnswer`, `#core/services/stage-import.ts`): `POST /api/runs/:id/stages/:stage/import`
-  (`ImportStageAnswerRequestSchema`: `text`, `label?`, `stepId?`, `checkOnly`) judges a pasted
-  answer against the stage's frozen step (`latestAwaitingStep`; none exported, or a `stepId`
-  other than it after a rebuild, is a 409, as is a run not waiting for that stage) with
-  `evaluateAnswer` over `answerContract(contract, readFrozen(...))`: the same normalizer, schema,
-  aliases and check as the in-app agent's first attempt. The answer is a 200 either way
-  (`StageAnswerCheckDtoSchema`: `ok`, `issues`, `fixes`, `fixMessage`, `callId`); `fixMessage`
-  (`answer.ts`) is `repairMessage` over the issues, past `MAX_FIX_ISSUES` (40) the blocking ones
-  first and "… and N more". `checkOnly` writes nothing. Any other import is an `llm_calls` row on
-  the step (`recordAttempt`: model `externalModel(label)` = `external:<label>`, $0, no tokens,
-  `attempt` = the step's calls so far, `promptPath` the pack's `.txt`, which the LLM viewer reads
-  back with `packMessages`, the pasted text as the response file's `content`, `error` from
-  `invalidOutputError`), sets the step's `source_label` and logs the outcome; `callJobIds` places
-  such a call in no job (`isExternalModel`). The label defaults to the step's (the run's
-  `settings.external.label`, else `external`). Acceptance: `acceptance/external-import.test.ts`.
-- **Hand-off** (P1C.14 E6; `handOff` in `stage-import.ts`): a passing import that is not a check
-  only saves the pasted text as `runs/<id>/<stage>/answer-<step>.txt` (`stageAnswerPath`), sets
-  `step_requests[<step>].external` to the `ExternalAnswer` (`stepId`, `label`, `answerPath`) and
-  advances the run in the same transaction, so the orchestrator queues the stage's job with it
-  in the payload (`StagePayloadSchema`, `worker/jobs/stage-job.ts`: `feedback?`, `external?`;
-  one schema for the three jobs) and keeps the frozen step (`skipAwaitingSteps`' `keep`); the
-  DTO's `jobId` names that job. The job (`runStageJob`'s `finishImported`) calls no model: it
-  reads the step's saved input and context (`readFrozen`), checks the saved text again with
-  `evaluateAnswer` (one that no longer passes fails the step and the run: export again), and
-  finishes the frozen step (`created_by = external`, its label) with the parsed answer as its
-  output, so everything after it (gates, the `spec` transition) is the in-app path. The CLI's
-  import then follows the run (`withWorker` + `driveRun`, `--dry-run` for the stages after).
-  Acceptance: `acceptance/external-handoff.test.ts` (each stage round-tripped with the
-  tokenizer's recorded answer pasted fenced, the role's replay queue emptied, so the import is
-  its one call; an imported plan through G2's approve to the in-app Scriptwriter and G3; research
-  and script external with the Director in-app; a saved answer changed on disk fails the job).
+- **External stages** (P1C.14): a step that waits for an answer from an external chat model
+  (`await_input`, run `awaiting_input`); see "External stages" below.
 - **Dry run:** `LLM_DRY_RUN_DIR` (env, or the CLI's `--dry-run`) makes the worker replay
   `<role>.json` recordings from that directory (`workerTransport`) instead of calling the API.
   `dry-run:dir [--topic]` writes a fixture topic's recordings, Curator round included
@@ -1952,6 +1883,110 @@ run, `failsRun: false`, `jobs/test-voice.ts`) reads `TEST_VOICE_SENTENCE` throug
 dictionary into `testVoicePath(voice, speed)` (`tts/voice-samples/`, served). Acceptance:
 `acceptance/settings.test.ts`.
 
+## External stages (P1C.14, P1D.11)
+
+A run's research, direct and script stages can each be answered in an external chat model
+(ChatGPT, Gemini, Claude on the web) instead of the in-app agent: the person exports the stage's
+prompt pack, pastes it into a chat, pastes the chat's JSON answer back, and the run goes on. The
+spec is the design doc's "P1C.14 decisions"; the build plan, its steps and commits are
+`docs/p1c14-plan.md`. Generator and Curator stay in-app (docs/TODO.md).
+
+- **One contract, two ways to answer.** Each stage's prompt, schema, aliases and check are its
+  `StageContract` (`#core/agents`, see "Stage contracts" under "LLM client"), pure, so the server
+  builds packs and judges answers while the worker keeps every model call (rule 5). An external
+  answer is held to exactly the in-app answer's bar: the same normalizer, schema and check over
+  the step's frozen input and saved check context, never a rebuilt one.
+- **The flow:** the run waits at the step (`awaiting_input`, no job) → the first export freezes
+  a `run_steps` row (`awaiting_input`, `created_by = external`) with its input, check context and
+  pack → each import is checked against that step and recorded as an `llm_calls` row
+  (`external:<label>`, $0) → a passing one is saved and handed to the stage's own job, which
+  checks it again and finishes the step without calling a model → gates, `spec` and everything
+  after are the in-app path. Nothing skips curate or a gate.
+- **Choosing:** per run `settings.external` (`{ stages, label }`; New run's options, `studio run
+--external`, the run settings panel between jobs), once for one step `step_requests[<step>].
+external` (the mode switch, `POST …/stages/:stage/mode`, `studio external <run> mode`; a gate's
+  `externalNext` or `regenerate … external`, see "External from a gate"). Parts inherit it.
+- **The person's side:** the run page's `ExternalStagePanel` and the CLI's `external <run>
+export|import|mode` (see "Web app" and "Studio CLI"); the panel says the pack carries the
+  sources' text to a third-party chat (`SOURCE_TEXT_NOTE`, `lib/external-stage.ts`;
+  the CLI does not yet, docs/TODO.md). The API key never goes in a pack.
+- **Waiting** (E3; shared `domain/external.ts`): `research`, `direct` and
+  `script` (`EXTERNAL_STAGES`) can be answered in an external chat model. `settings.external`
+  (`{ stages, label }`: run override and snapshot, default none, patchable between jobs) says
+  which; `step_requests[<step>].external` overrides it for that step once (`true` / `false`, the
+  mode switch) or holds an imported answer (`ExternalAnswerSchema`: `stepId`, `label`,
+  `answerPath`; written by the import). At such a step the snapshot's `external` (`stepModeOf`)
+  makes `decide` return `await_input` (after a part's wait for the part before it, and after the
+  run's other jobs): the run is `awaiting_input` with no job queued and a log line saying so;
+  an imported answer queues the stage's job as usual (a mode flag never reaches the payload,
+  `withoutModeSwitch`). `POST /api/runs/:id/stages/:stage/mode` (`setStageMode`,
+  `#core/services/stage-mode.ts`; `StageModeRequestSchema`: `external`, `label?`, which sets
+  `settings.external.label`) switches the step the run is at, only that one (else 409): to
+  external cancels its queued job (a cap-paused run's too: it then waits instead of the cap), a
+  running job is a 409; to in-app queues it. Cancel, rerun (back to the wait) and settings
+  updates work on a waiting run; `moveTo` makes it running; the CLI stops following with exit 0;
+  the Runs page lists it under "needs you". Acceptance: `acceptance/external-stages.test.ts`.
+- **Prompt packs** (E4; `#core/agents/prompt-pack.ts`, pure; `#core/services/prompt-pack.ts`):
+  `renderPromptPack(prompt, { runId, stage, stepId })` writes the stage's `BuiltPrompt` as one
+  text: a header (run, stage, role prompt version, step; the body's `sha` (sha256, 12 hex),
+  characters and about `PACK_CHARS_PER_TOKEN` (3.5) a token; how to send it, attached past
+  `PACK_ATTACH_ABOVE_CHARS` (100k)), then `===== SYSTEM =====` and `===== USER =====` with the
+  messages exactly, ending with `PACK_END_LINE` ("Return only JSON matching the schema.");
+  `packMessages` reads them back, `describePack` recomputes sha and size, `readPackHeader` the
+  identity. `exportPromptPack` (`GET /api/runs/:id/stages/:stage/prompt-pack`,
+  `PromptPackDtoSchema`; only while the run is `awaiting_input` at that stage's step, else 409)
+  freezes the step on first export: a `run_steps` row `awaiting_input`, `created_by = external`,
+  `source_label` the run's `settings.external.label` or `external` (an import names its own),
+  input and context written as the in-app job writes them (`writeFrozen`; a gate's feedback
+  waiting in `step_requests` included), the pack at `runs/<id>/<stage>/pack-<step>.txt`; later
+  exports return that file (same step and sha). `rebuildPromptPack` (`POST …/prompt-pack/rebuild`)
+  skips it and freezes a new one. A frozen step is `skipped` (`skipAwaitingSteps`) when the run
+  leaves the wait: its step's job is queued (switched to in-app, or settings; an imported answer's
+  own step is kept), `moveTo` (rerun, a gate sending it back) or a cancel. The server's prompt
+  templates are `AppDeps.prompts`, else the workspace's (`workspacePromptTemplates`, read once).
+  Per topic and stage, `stage-job.test.ts` checks each pack's messages against the prompt and
+  its sha on a second freeze, and records sizes in `worker/jobs/__snapshots__/
+prompt-pack-size.<topic>.json` (no sha there: the research prompt holds fetch dates). The
+  rate limiter's Director pack is just past the attach limit. Acceptance:
+  `acceptance/prompt-pack.test.ts`.
+- **Imports** (E5; `checkStageAnswer`, `#core/agents/stage-answer.ts`;
+  `importStageAnswer`, `#core/services/stage-import.ts`): `POST /api/runs/:id/stages/:stage/import`
+  (`ImportStageAnswerRequestSchema`: `text`, `label?`, `stepId?`, `checkOnly`) judges a pasted
+  answer against the stage's frozen step (`latestAwaitingStep`; none exported, or a `stepId`
+  other than it after a rebuild, is a 409, as is a run not waiting for that stage) with
+  `evaluateAnswer` over `answerContract(contract, readFrozen(...))`: the same normalizer, schema,
+  aliases and check as the in-app agent's first attempt. The answer is a 200 either way
+  (`StageAnswerCheckDtoSchema`: `ok`, `issues`, `fixes`, `fixMessage`, `callId`); `fixMessage`
+  (`answer.ts`) is `repairMessage` over the issues, past `MAX_FIX_ISSUES` (40) the blocking ones
+  first and "… and N more". `checkOnly` writes nothing. Any other import is an `llm_calls` row on
+  the step (`recordAttempt`: model `externalModel(label)` = `external:<label>`, $0, no tokens,
+  `attempt` = the step's calls so far, `promptPath` the pack's `.txt`, which the LLM viewer reads
+  back with `packMessages`, the pasted text as the response file's `content`, `error` from
+  `invalidOutputError`), sets the step's `source_label` and logs the outcome; `callJobIds` places
+  such a call in no job (`isExternalModel`). The label defaults to the step's (the run's
+  `settings.external.label`, else `external`). Acceptance: `acceptance/external-import.test.ts`.
+- **Hand-off** (E6; `handOff` in `stage-import.ts`): a passing import that is not a check
+  only saves the pasted text as `runs/<id>/<stage>/answer-<step>.txt` (`stageAnswerPath`), sets
+  `step_requests[<step>].external` to the `ExternalAnswer` (`stepId`, `label`, `answerPath`) and
+  advances the run in the same transaction, so the orchestrator queues the stage's job with it
+  in the payload (`StagePayloadSchema`, `worker/jobs/stage-job.ts`: `feedback?`, `external?`;
+  one schema for the three jobs) and keeps the frozen step (`skipAwaitingSteps`' `keep`); the
+  DTO's `jobId` names that job. The job (`runStageJob`'s `finishImported`) calls no model: it
+  reads the step's saved input and context (`readFrozen`), checks the saved text again with
+  `evaluateAnswer` (one that no longer passes fails the step and the run: export again), and
+  finishes the frozen step (`created_by = external`, its label) with the parsed answer as its
+  output, so everything after it (gates, the `spec` transition) is the in-app path. The CLI's
+  import then follows the run (`withWorker` + `driveRun`, `--dry-run` for the stages after).
+  Acceptance: `acceptance/external-handoff.test.ts` (each stage round-tripped with the
+  tokenizer's recorded answer pasted fenced, the role's replay queue emptied, so the import is
+  its one call; an imported plan through G2's approve to the in-app Scriptwriter and G3; research
+  and script external with the Director in-app; a saved answer changed on disk fails the job).
+- **Tests:** `decide.test.ts` (waits, imported answers, parts, paused, cancelled), the
+  acceptance files named above plus `external-decisions.test.ts`, `stage-job.test.ts` (pack ==
+  prompt per topic and stage), `cli.test.ts` (`--external direct --dry-run` to G2), the web's
+  `lib/external-stage.test.ts` and `ExternalStagePanel.test.ts`, and `ui:screens`'
+  `externalStageCheck`.
+
 ## Studio CLI (`src/cli`, P1C.9b)
 
 `pnpm studio <command>` (root script → the studio package's `studio`, which runs `db:migrate`
@@ -3198,6 +3233,11 @@ events)` (`route_moves_exceed_stops`: a jumpy `route_path` with more `move`s tha
   (`@explainer-studio/shared`). Do not add tsconfig `paths`.
 - Workspace packages export TS source (`exports` → `src/index.ts`); there is no build step for them.
   `packages/shared` must stay free of `node:` imports because the browser bundle imports it.
+  It must also stay erasable-only TypeScript (no enums, namespaces or parameter properties;
+  `erasableSyntaxOnly` in its tsconfig): Node's type stripping loads it as written, for Vite's
+  config. `src/server/dev-entrypoints.test.ts` loads Vite's config with plain Node and starts the
+  server entry under tsx, as `pnpm dev` does, so a module that only loads under Vitest fails
+  `pnpm test`.
 - Tests are co-located (`*.test.ts`) and use Vitest. Studio has three Vitest projects: `node`
   (core, server, worker, CLI; Vitest's 5 s test timeout), `pipeline` (`src/acceptance/`,
   `worker/orchestrator.test.ts`, `cli/cli.test.ts` and `worker/jobs/generate.test.ts`: the tests
