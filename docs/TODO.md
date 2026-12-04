@@ -34,6 +34,16 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
       checks that read it (`scene_too_long`, `layout_mode_repeated` on `planOfSpec`) still see
       the old chain at G3 (advisory there). (4) The design doc has no wording for fixes 3 and 4
       yet (P1C.7's Generator section): propose it with the next export.
+- [ ] **Label room — follow-ups** (reliability-1 fixes 5 and 10). (1) A pipeline cycle (two
+      units joined both ways, run 2's queue and worker) ranks both into one tier side by side,
+      and its two connectors are drawn on one line, so one label sits on the other's line: rank
+      a cycle's back edge out and offset parallel connectors. (2) On a vertical line the label is
+      drawn above its middle, across the line, so stacked units need twice its rise (about 90 px
+      logical); a label beside a vertical line would need less height (a `Connector.tsx` change,
+      golden images too). (3) Opening a gap can push a board just under the readable scale: run
+      2's board lands at exactly 0.75. (4) Design doc wording for fixes 5 (`zoom_continues_board`;
+      the Director's prompt does not say a zoom beat starts a board) and 10: propose it with the
+      next export.
 - [ ] **Dev entrypoints — the worker.** `src/server/dev-entrypoints.test.ts` loads Vite's config
       and starts the server entry as `pnpm dev` does; the worker entry (`tsx src/worker/index.ts`)
       is not covered: it needs a migrated data dir and takes the worker lock. Start it on a

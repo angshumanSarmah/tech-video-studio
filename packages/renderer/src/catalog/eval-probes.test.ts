@@ -54,11 +54,9 @@ describe('presentAt', () => {
 });
 
 describe('labelOverlaps', () => {
-  it("finds run 4's connector label drawn over a leaf card", () => {
-    const found = labelOverlaps(labelOverCardSpec(), theme);
-    const walk = found.find((f) => f.label === 'walk_link');
-    expect(walk).toMatchObject({ beatId: 'payoff', text: 'next entry' });
-    expect(walk?.over.map((o) => o.key)).toContain('leaf_1');
+  it("no longer finds U8 run 4's connector label over a leaf card: the layout leaves it room", () => {
+    // U8 found "next entry" across leaf_1 (fix 10: linked units get the label's room).
+    expect(labelOverlaps(labelOverCardSpec(), theme)).toEqual([]);
   });
 
   it('finds nothing on the golden fixtures', () => {

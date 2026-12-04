@@ -1053,8 +1053,10 @@ seriesNumber })` makes the spec; with parts its `targetLengthSec` is the parts' 
   lays out at most `MAX_SCENES_PER_LAYOUT_MODE` (2) scenes (`layout_mode_overused`), two scenes
   in a row never share a mode (`layout_mode_repeated`), a pattern is suggested on at most
   `MAX_BEATS_PER_PATTERN` (2) beats (`pattern_overused`), and a video's first beat never
-  continues (`continues_without_previous`); a scene spans at most `MAX_BEATS_PER_SCENE` (3) beats
-  (`scene_too_long`), so chains cannot carry the whole video. The spec's
+  continues (`continues_without_previous`); a `semantic_zoom` beat starts a new board, never
+  continues the previous one (`zoom_continues_board`, reliability-1 fix 5: the Generator may set
+  `zoomFrom` only on a beat that starts a board; repaired, blocking at G2); a scene spans at most
+  `MAX_BEATS_PER_SCENE` (3) beats (`scene_too_long`), so chains cannot carry the whole video. The spec's
   `target_length_mismatch` is dropped (the plan checks length per video or part).
 - **Fixture:** `agents/director/fixtures/rate-limiter/responses/director.json`, the dry-run plan
   `jobs/direct.test.ts` replays after ingesting the Researcher's sources and replaying its recorded
@@ -2222,8 +2224,8 @@ DATA_DIR=data/eval/reliability-1 pnpm studio eval replay-generator reliability-1
   (`specProbes`: the U8 probes or why not, `RunFacts.probeGap`).
 - **U8 checks** (renderer `catalog/eval-probes.ts`, pure, report only: nothing in the pipeline
   reads them), on the run's latest spec at each beat's key frame: `labelOverlaps` (a connector's
-  label, placed as `Connector.tsx` draws it, or a pinned element over a present solid other than
-  its host, past `LABEL_OVERLAP_MIN_SHARE`), `boardTexts` (Generator texts that name a slot,
+  label, placed as `Connector.tsx` draws it (`connectorLabelRect`, the rect `text_covered` checks),
+  or a pinned element over a present solid other than its host, past `LABEL_OVERLAP_MIN_SHARE`), `boardTexts` (Generator texts that name a slot,
   `standIn` from `STAND_IN_MIN_TEXTS`, and whether any names the running example),
   `thinContinuingBeats` (continuing beats that only add pinned elements) and `boardFill`
   (content height under the camera over the board frame and the canvas). Tests: U8 run 4's v5
@@ -2876,7 +2878,16 @@ channelHandle })` measures the same strings (`subjectText`, `chapterHeaderText`,
 theme)` lays out a whole spec, memoised per spec object and theme (never per frame) and
   deterministic. Pipeline: `analyse` (units = elements with their pins as one cluster; links =
   connectors) → the mode's `place` (from `LAYOUT_MODE_DEFINITIONS`, composed from `blocks.ts`) →
-  `separate` → followers (`relations.ts`) → `fit` (one board scale ≤ 1, centred).
+  `separate` → label room (`link-room.ts`) → followers (`relations.ts`) → `fit` (one board scale
+  ≤ 1, centred).
+  - **Label room** (`widenLabelledGaps`, reliability-1 fix 10): a link whose primitive declares
+    `linkLabel` (a connector with a label: its width and `rise`, how far its top reaches above
+    the line's middle) gets room between the units it joins, whatever the mode arranged: side by
+    side (rows overlapping), the label's width plus `space.sm` on each side; one above the other,
+    twice its rise less `TEXT_COVER_GRAZE_PX`. A short gap is opened by inserting space at the
+    second unit's near edge (every unit from there on moves, routes and guides with them), so
+    nothing comes closer to anything. Not for links a mode routes itself (swimlane messages:
+    their labels have rows) nor on a board with a background (a map's positions are places).
   - **One placement per `continuesPrevious` chain** (over all its elements), so continuing beats
     keep every position; mode and focus come from the chain (a continuing scene's own mode is
     ignored with `layout_mode_ignored`). **Each chain gets a camera track** (`camera.ts`,
@@ -2897,7 +2908,8 @@ theme)` lays out a whole spec, memoised per spec object and theme (never per fra
     `path` connector, packet_stream; `frame` grid_overlay; `ring` radius_ring; `span` bracket) and
     `contentInset` (containers size from their children and lay them out in their own box:
     `PlacedItem.children`), and `textRects` (text drawn outside the body, e.g. a ring's rim
-    label; the layout warns `text_covered` when an element covers it), and `clippedLines` (lines
+    label or a connector's label, which gets its placed `path`; the layout warns `text_covered`
+    when an element reaches more than `TEXT_COVER_GRAZE_PX` into it), `linkLabel` (above), and `clippedLines` (lines
     drawn on one line and cut off, by ellipsis or clip, past a room computed from the box:
     `node_card` subtitle, `data_block` fields, `segmented_time_bar` labels; the component cuts
     at the same room function). A `radius_ring` grows to

@@ -41,6 +41,9 @@ export type SizeHints = {
 
 export type Size = { width: number; height: number };
 
+/** The text a relational primitive draws between its ends (`linkLabel`), logical px. */
+export type LinkLabel = { width: number; rise: number };
+
 /** A line a component draws on one line and cuts off when it does not fit (`clippedLines`). */
 export type ClippedLine = {
   /** Where the text comes from in the props, e.g. `['subtitle']` or `['fields', 2]`. */
@@ -163,10 +166,23 @@ export interface PrimitiveDefinition<Id extends string = string, S extends z.Zod
    */
   focusDim?: 'never';
   /**
-   * Text it draws outside its own body (a label on a ring's rim), in box px. The layout reports
+   * Text it draws outside its own body (a label on a ring's rim, a connector's label beside its
+   * line), in box px; `path` is a relational item's placed path in box px. The layout reports
    * `text_covered` when an element is placed over one. Omit when all its text is inside it.
    */
-  textRects?(props: z.output<S>, box: Size, theme: Theme): Rect[];
+  textRects?(
+    props: z.output<S>,
+    box: Size,
+    theme: Theme,
+    path?: readonly { x: number; y: number }[],
+  ): Rect[];
+  /**
+   * For a relational primitive: the text it draws in the gap between its two ends (a connector's
+   * label above its line's middle), in logical px: its `width`, and its `rise`, how far above the
+   * middle its top reaches. The layout leaves room for it between ends placed side by side or one
+   * above the other (`widenLabelledGaps`). Omit (or return undefined) when it draws no such text.
+   */
+  linkLabel?(props: z.output<S>, theme: Theme): LinkLabel | undefined;
   /**
    * Lines it draws without wrapping and cuts off when they are too wide (an ellipsis or a clip),
    * with the room each gets at `box`. The component must cut at exactly this room (share the

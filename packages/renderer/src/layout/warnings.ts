@@ -135,8 +135,15 @@ export function crossingWarnings(
 }
 
 /**
- * Text an item draws outside its own body (a ring's rim label, `textRects`) with an element or
- * pin drawn over it: the label would show only in fragments (a stray "0" between two cards).
+ * Text counts as covered only when an element reaches more than this far into its rect (canvas
+ * px, both ways): a label's em box grazing a card's edge leaves its glyphs clear of it.
+ */
+export const TEXT_COVER_GRAZE_PX = 4;
+
+/**
+ * Text an item draws outside its own body (a ring's rim label, a connector's label: `textRects`)
+ * with an element or pin drawn over it: the label would show only in fragments (a stray "0"
+ * between two cards, a connector's "delete" half under a card).
  */
 export function coveredTextWarnings(
   analysis: Analysis,
@@ -148,14 +155,18 @@ export function coveredTextWarnings(
   return items.flatMap((placed) => {
     const world = byKey.get(placed.key);
     if (world?.kind !== 'primitive' || !world.definition.textRects) return [];
-    const texts = world.definition.textRects(world.props, boxOf(placed), theme).map((r) => ({
+    const rects = world.definition.textRects(world.props, boxOf(placed), theme, placed.path);
+    const texts = rects.map((r) => ({
       x: placed.rect.x + r.x * placed.scale,
       y: placed.rect.y + r.y * placed.scale,
       width: r.width * placed.scale,
       height: r.height * placed.scale,
     }));
     const covering = solids.filter(
-      (s) => s.key !== placed.key && s.z > placed.z && texts.some((t) => overlaps(t, s.rect)),
+      (s) =>
+        s.key !== placed.key &&
+        s.z > placed.z &&
+        texts.some((t) => overlaps(t, s.rect, TEXT_COVER_GRAZE_PX)),
     );
     return covering.map((s) => ({
       code: 'text_covered' as const,

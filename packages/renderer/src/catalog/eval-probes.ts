@@ -5,13 +5,11 @@ import {
 } from '@explainer-studio/shared';
 import { applyRect, type Transform } from '../layout/fit.ts';
 import { cameraAt } from '../layout/camera-track.ts';
-import { union } from '../layout/rect.ts';
+import { coverShare, union } from '../layout/rect.ts';
 import { specLayout, type BeatLayout } from '../layout/spec-layout.ts';
-import type { PlacedItem } from '../layout/types.ts';
+import { boxOf, type PlacedItem } from '../layout/types.ts';
 import type { ElementEvent } from '../primitives/element-state.ts';
-import { pointAlong, type Point } from '../primitives/geometry.ts';
-import { lineHeightPx } from '../primitives/measure.ts';
-import { textWidth } from '../fonts/measure-text.ts';
+import { connectorLabelRect } from '../primitives/connector/label.ts';
 import { renderedWorld } from '../scene/rendered-world.ts';
 import type { WorldItem } from '../scene/beat-world.ts';
 import type { Rect, Theme } from '../theme/index.ts';
@@ -191,17 +189,9 @@ function labelOf(item: WorldItem & { kind: 'primitive' }, placed: PlacedItem, th
   return typeof text === 'string' && text.trim() ? connectorLabel(text, placed, theme) : undefined;
 }
 
-/** `Connector.tsx`'s `Label`: full box width, text centred, line box bottom `space.sm` above the middle. */
+/** The connector's label as `Connector.tsx` draws it (`connectorLabelRect`), in canvas px. */
 function connectorLabel(text: string, placed: PlacedItem, theme: Theme): Label {
-  const middle: Point = pointAlong([...(placed.path ?? [])], 0.5).point;
-  const boxWidth = placed.rect.width / placed.scale;
-  const width = textWidth(theme, 'label', text);
-  // The glyphs' em box, centred in the line box (half the leading above and below), so a label
-  // that only sits close under a card's edge is not counted as drawn over it.
-  const line = lineHeightPx(theme, 'label');
-  const height = theme.text.label.size;
-  const bottom = middle.y - theme.space.sm - (line - height) / 2;
-  const box = { x: (boxWidth - width) / 2, y: bottom - height, width, height };
+  const box = connectorLabelRect(text, boxOf(placed), placed.path ?? [], theme);
   return {
     text,
     rect: {
@@ -226,13 +216,6 @@ function hostKey(key: string, id: string): string {
 
 function firstText(item: WorldItem & { kind: 'primitive' }): string {
   return propLeaves(item.definition, item.props).find((l) => l.kind === 'text')?.value as string;
-}
-
-function coverShare(label: Rect, solid: Rect): number {
-  const w = Math.min(label.x + label.width, solid.x + solid.width) - Math.max(label.x, solid.x);
-  const h = Math.min(label.y + label.height, solid.y + solid.height) - Math.max(label.y, solid.y);
-  const area = label.width * label.height;
-  return w > 0 && h > 0 && area > 0 ? (w * h) / area : 0;
 }
 
 function round2(n: number): number {

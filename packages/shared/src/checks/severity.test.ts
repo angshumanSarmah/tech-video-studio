@@ -70,6 +70,11 @@ describe('CHECK_RATINGS', () => {
     }
   });
 
+  it('repairs zoom_continues_board and blocks it at G2 (a plan rule: advisory later)', () => {
+    expect(CHECK_RATINGS.zoom_continues_board).toEqual({ repair: true, gate: 'blocking' });
+    expect(laterGateSeverity('zoom_continues_board', 'beginner', 'director')).toBe('advisory');
+  });
+
   it('blocks every plan rule at G2 but the judgement calls and off_angle, which is repaired', () => {
     const advisory = DIRECTOR_PROBLEM_CODES.filter(
       (code) => gateSeverity(code, 'beginner') === 'advisory',

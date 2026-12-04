@@ -37,7 +37,20 @@ describe('director check on reliability-1 answers that failed falsely', () => {
   it('run 1: status codes named with an article ("a 304", "a 200") are not research numbers', () => {
     const plan = JSON.parse(cdn.answers[0]!.content) as { story: { beats: { intent: string }[] } };
     expect(plan.story.beats[5]!.intent).toContain('a 304 keeps the old copy, a 200 fetches');
-    expect(issuesOf(cdn)).toEqual([]);
+    // Only fix 5's true positive is left (next test).
+    expect(issuesOf(cdn)).toEqual(['zoom_continues_board at $.story.beats[3].continuesPrevious']);
+  });
+
+  it('run 1: a semantic_zoom beat that continues its board is flagged (fix 5)', () => {
+    const plan = JSON.parse(cdn.answers[0]!.content) as {
+      story: { beats: { id: string; device?: string; continuesPrevious?: boolean }[] };
+    };
+    expect(plan.story.beats[3]).toMatchObject({
+      id: 'b4_miss',
+      device: 'semantic_zoom',
+      continuesPrevious: true,
+    });
+    expect(issuesOf(cdn)).toContain('zoom_continues_board at $.story.beats[3].continuesPrevious');
   });
 
   it('run 2: a count of the video\'s own structure ("A 3-line spec card") is not one', () => {

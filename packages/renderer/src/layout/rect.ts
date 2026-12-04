@@ -50,6 +50,14 @@ export function overlaps(a: Rect, b: Rect, epsilon = 0.5): boolean {
   );
 }
 
+/** The share of `text`'s area that `over` covers (0 to 1; 0 for an empty `text`). */
+export function coverShare(text: Rect, over: Rect): number {
+  const w = Math.min(right(text), right(over)) - Math.max(text.x, over.x);
+  const h = Math.min(bottom(text), bottom(over)) - Math.max(text.y, over.y);
+  const area = text.width * text.height;
+  return w > 0 && h > 0 && area > 0 ? (w * h) / area : 0;
+}
+
 /** `inner` lies inside `outer`, with `epsilon` px of tolerance for rounding. */
 export function inside(outer: Rect, inner: Rect, epsilon = 0.5): boolean {
   return (

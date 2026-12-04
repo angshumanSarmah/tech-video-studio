@@ -985,6 +985,27 @@ describe('directorPlanProblems', () => {
       ).toEqual([['$.story.beats[2].continuesPrevious', 'continues_without_previous']]);
     });
 
+    it('starts a semantic_zoom beat on a new board', () => {
+      const zoom = (continues: boolean) => (p: DirectorPlan) => {
+        p.story.devices = [...p.story.devices, 'semantic_zoom'];
+        p.story.beats[2]!.device = 'semantic_zoom';
+        p.story.beats[2]!.continuesPrevious = continues;
+      };
+      expect(problemsAfter(zoom(false))).toEqual([]);
+      const found = directorPlanProblems(
+        (() => {
+          const p = plan();
+          zoom(true)(p);
+          return p;
+        })(),
+        ctx(),
+      );
+      expect(found.map((x) => [x.path, x.code])).toEqual([
+        ['$.story.beats[2].continuesPrevious', 'zoom_continues_board'],
+      ]);
+      expect(found[0]?.message).toMatch(/Set its continuesPrevious to false/);
+    });
+
     it('counts per video: each part has its own budget', () => {
       expect(
         problemsAfter((p) => {

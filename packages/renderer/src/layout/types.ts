@@ -1,5 +1,5 @@
 import type { Point } from '../primitives/geometry.ts';
-import type { Size } from '../primitives/types.ts';
+import type { LinkLabel, Size } from '../primitives/types.ts';
 import type { Rect, Zone } from '../theme/index.ts';
 import type { Block, Guide } from './blocks.ts';
 
@@ -104,6 +104,8 @@ export type Link = {
   to: string;
   zone: string | undefined;
   order: number;
+  /** The text it draws between its ends (a connector's label), if any. */
+  label?: LinkLabel;
 };
 
 export type ModeContext = {

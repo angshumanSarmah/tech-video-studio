@@ -3,6 +3,7 @@ import type { Theme } from '../../theme/index.ts';
 import { elementRefProp, lineText, semanticProp } from '../common-props.ts';
 import { approxTextWidth, lineHeightPx } from '../measure.ts';
 import { definePrimitive, type SizeHints } from '../types.ts';
+import { connectorLabelRect, connectorLinkLabel } from './label.ts';
 
 export const CONNECTOR_HEADS = ['end', 'both', 'none'] as const;
 
@@ -49,6 +50,11 @@ export const connectorPrimitive = definePrimitive({
   actions: ['enter', 'exit', 'move', 'highlight', 'dim', 'pulse', 'reject'],
   layoutRole: 'path',
   sizeHints: connectorSizeHints,
+  textRects: (props, box, theme, path) =>
+    props.label?.trim() && path && path.length > 1
+      ? [connectorLabelRect(props.label, box, path, theme)]
+      : [],
+  linkLabel: (props, theme) => connectorLinkLabel(props.label, theme),
   elementRefs: (props) => [
     { path: ['from'], id: props.from },
     { path: ['to'], id: props.to },

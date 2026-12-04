@@ -2,6 +2,7 @@ import type { Point } from '../primitives/geometry.ts';
 import type { Rect, Theme } from '../theme/index.ts';
 import type { Analysis } from './analyse.ts';
 import type { Guide } from './blocks.ts';
+import { shiftGuide, shiftPoint, widenLabelledGaps, type Insertion } from './link-room.ts';
 import type { LayoutModeDefinition } from './modes.ts';
 import { placeFollowers } from './relations.ts';
 import { separate } from './separate.ts';
@@ -9,8 +10,9 @@ import type { ModeContext, Unit } from './types.ts';
 
 /**
  * A board arranged in logical px (scale 1, any origin): the mode places the units (clusters),
- * overlapping units are pushed apart, each cluster is unpacked into its members, then everything
- * that follows another item gets its rect and path. Pure.
+ * overlapping units are pushed apart, linked units side by side get room for their link's label,
+ * each cluster is unpacked into its members, then everything that follows another item gets its
+ * rect and path. Pure.
  */
 
 export type Arranged = {
@@ -42,9 +44,12 @@ export function arrange(
     .filter((u) => rects.has(u.key) && !isBackground(analysis, u.key))
     .map((u) => u.key);
   separate(rects, movable, ctx.gap);
+  const room = labelRoom(analysis, rects, block.routes, theme.space.sm);
   unpackClusters(analysis, rects);
   frameOnBase(analysis, mode, rects);
-  const paths = new Map(block.routes);
+  const paths = new Map(
+    [...block.routes].map(([key, pts]) => [key, pts.map((p) => shiftPoint(p, room))] as const),
+  );
   placeFollowers(analysis.items, rects, paths, {
     pinGap: theme.space.xs,
     portGap: theme.space.xs,
@@ -53,7 +58,22 @@ export function arrange(
     labelBand: ctx.labelBand,
     ringPad: theme.space.md,
   });
-  return { rects, paths, guides: block.guides };
+  return { rects, paths, guides: block.guides.map((g) => shiftGuide(g, room)) };
+}
+
+/**
+ * Space for labels between linked units side by side (`widenLabelledGaps`), on the units before
+ * they are unpacked. Not on a board with a background (a map: positions there mean a place), nor
+ * for links the mode routes itself (their labels have rows of their own).
+ */
+function labelRoom(
+  analysis: Analysis,
+  rects: Map<string, Rect>,
+  routes: ReadonlyMap<string, readonly Point[]>,
+  pad: number,
+): Insertion[] {
+  if (analysis.items.some((i) => i.role === 'background')) return [];
+  return widenLabelledGaps(rects, analysis.links, new Set(routes.keys()), pad);
 }
 
 function isBackground(analysis: Analysis, key: string): boolean {

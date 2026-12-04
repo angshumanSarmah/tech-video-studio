@@ -1,5 +1,5 @@
 import { INSTANCE_PIN_MESSAGE } from '../catalog/pin-hosts.ts';
-import type { ElementRef, PinSide, Size } from '../primitives/types.ts';
+import type { ElementRef, LinkLabel, PinSide, Size } from '../primitives/types.ts';
 import type { WorldItem } from '../scene/beat-world.ts';
 import { MARKER_SIZE } from '../scene/marker.ts';
 import type { Theme } from '../theme/index.ts';
@@ -77,7 +77,7 @@ export function analyse(
         order: i.order,
       };
     });
-  return { items, units, links: linksOf(items), clusters, warnings };
+  return { items, units, links: linksOf(items, theme), clusters, warnings };
 }
 
 function baseItem(
@@ -227,13 +227,19 @@ function pinCycle(item: SceneItem, byKey: ReadonlyMap<string, SceneItem>): boole
 }
 
 /** Connectors whose two ends are on the board, between the units holding them, in spec order. */
-function linksOf(items: readonly SceneItem[]): Link[] {
+function linksOf(items: readonly SceneItem[], theme: Theme): Link[] {
   const unitOf = unitResolver(items);
   return items.flatMap((i) => {
     const [from, to] = i.refs.map((r) => unitOf(r.id));
     if (i.role !== 'relational' || from === undefined || to === undefined) return [];
-    return [{ key: i.key, from, to, zone: i.zone, order: i.order }];
+    const label = linkLabel(i, theme);
+    return [{ key: i.key, from, to, zone: i.zone, order: i.order, ...(label ? { label } : {}) }];
   });
+}
+
+function linkLabel(item: SceneItem, theme: Theme): LinkLabel | undefined {
+  const world = item.item;
+  return world.kind === 'primitive' ? world.definition.linkLabel?.(world.props, theme) : undefined;
 }
 
 /** The unit an item belongs to: itself, or the unit at the root of its pin chain. */

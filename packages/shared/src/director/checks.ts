@@ -91,6 +91,7 @@ export const DIRECTOR_PROBLEM_CODES = [
   'structure_repeated',
   'hook_repeated',
   'continues_without_previous',
+  'zoom_continues_board',
   'scene_too_long',
   'layout_mode_overused',
   'layout_mode_repeated',
@@ -1308,6 +1309,7 @@ function sceneVarietyProblems(plan: DirectorPlan, video: PlannedVideo): Director
   const scenes = scenesOf(plan, video);
   return [
     ...firstBeatContinuesProblems(plan, video),
+    ...zoomContinuesProblems(plan, video),
     ...sceneLengthProblems(plan, scenes),
     ...layoutOveruseProblems(plan, video, scenes),
     ...layoutRepeatProblems(plan, scenes),
@@ -1326,6 +1328,30 @@ function firstBeatContinuesProblems(plan: DirectorPlan, video: PlannedVideo): Di
       `Beat "${beat.id}" opens ${video.label.toLowerCase()}: it starts a board, so continuesPrevious is false.`,
     ),
   ];
+}
+
+/**
+ * A `semantic_zoom` beat opens a new board: the previous board pushes into one of its components
+ * and the zoom beat shows that component's insides. Continuing the previous board leaves nothing
+ * to zoom into (the Generator may set `zoomFrom` only on a beat that starts a board). A video's
+ * first beat is `continues_without_previous`'s.
+ */
+function zoomContinuesProblems(plan: DirectorPlan, video: PlannedVideo): DirectorProblem[] {
+  return video.beats.slice(1).flatMap((i) => {
+    const beat = plan.story.beats[i];
+    if (beat?.device !== 'semantic_zoom' || !beat.continuesPrevious) return [];
+    return [
+      problem(
+        ['story', 'beats', i, 'continuesPrevious'],
+        'zoom_continues_board',
+        `Beat "${beat.id}" is a semantic_zoom: it pushes into one component of the previous ` +
+          'board and shows its insides on a new board, so it cannot continue the previous one. ' +
+          'Set its continuesPrevious to false and give it its own layout mode (not the ' +
+          "previous board's). Keep semantic_zoom only if the previous beat's board has the " +
+          'component it zooms into; otherwise drop the device from this beat.',
+      ),
+    ];
+  });
 }
 
 /** A scene spans at most `MAX_BEATS_PER_SCENE` beats: one board cannot carry a whole video. */
