@@ -9,7 +9,7 @@ import {
 } from '@explainer-studio/renderer/catalog';
 import { getTheme } from '@explainer-studio/renderer/theme';
 import {
-  isScriptAdvisory,
+  isAdvisoryCode,
   scriptProblems,
   ScriptLayerSchema,
   ScriptwriterOutputSchema,
@@ -41,7 +41,8 @@ export interface ScriptwriterCheckDeps extends ScriptCheckContext {
  * from it in the default theme (headlines in the HUD, subtitle words, source footnotes) and each
  * on-screen item against the props schema of the primitive that shows it (`tag`, `stat_card`,
  * `formula_card`, `command_bubble`). Only issues in the script count: the plan passed gate 2.
- * Spec warnings count, like for every agent. Paths point into the answer (`$.script[i]...`).
+ * Advisory codes (the one severity table, `checkSeverity`) are soft. Paths point into the
+ * answer (`$.script[i]...`).
  */
 export function scriptwriterCheck(deps: ScriptwriterCheckDeps): (value: unknown) => OutputIssue[] {
   return (value) => {
@@ -55,7 +56,7 @@ export function scriptwriterCheck(deps: ScriptwriterCheckDeps): (value: unknown)
       ...[...result.errors, ...result.warnings].filter(inScript),
       ...(result.ok ? renderedTextIssues(result.spec, deps.hud) : []),
       ...(strict.success ? output.script.flatMap(onScreenIssues) : []),
-    ].map(toOutputIssue);
+    ].map((issue) => toOutputIssue(issue, deps.level));
   };
 }
 
@@ -73,9 +74,12 @@ function lenientScript(value: unknown): ScriptToCheck | undefined {
 
 const inScript = (issue: { path: string }) => issue.path.startsWith('$.script');
 
-/** Advisory script codes (`SCRIPT_ADVISORY_CODES`) are soft: never the reason for a repair. */
-function toOutputIssue(issue: { path: string; code: string; message: string }): OutputIssue {
-  const soft = isScriptAdvisory(issue.code) ? { soft: true } : {};
+/** Advisory codes are soft: listed in a repair turn, never the reason for one. */
+function toOutputIssue(
+  issue: { path: string; code: string; message: string },
+  level: ScriptCheckContext['level'],
+): OutputIssue {
+  const soft = isAdvisoryCode(issue.code, level) ? { soft: true } : {};
   return { path: issue.path, code: issue.code, message: issue.message, ...soft };
 }
 

@@ -162,33 +162,6 @@ export const MAX_NUMBERS_PER_BEAT: Readonly<Record<ExplanationLevel, number>> = 
   expert: Number.POSITIVE_INFINITY,
 };
 
-/**
- * Plan problems that never block (P1C.10): the beat sheet shows them as warnings, and the
- * Director's repair turn lists them without asking for one because of them.
- */
-export const DIRECTOR_ADVISORY_CODES: readonly DirectorProblemCode[] = ['hook_repeated'];
-
-const ADVISORY: ReadonlySet<string> = new Set(DIRECTOR_ADVISORY_CODES);
-
-/** Whether a plan issue's code is advisory (`DIRECTOR_ADVISORY_CODES`). */
-export function isAdvisoryPlanCode(code: string): boolean {
-  return ADVISORY.has(code);
-}
-
-/**
- * Plan problems the Director must fix (a repair turn asks for it) but a person may keep: at the
- * beat sheet and the scenes gate they are warnings, never blocking (`off_angle`: a context beat
- * a reviewer chose to keep).
- */
-export const GATE_WARNING_PLAN_CODES: readonly DirectorProblemCode[] = ['off_angle'];
-
-const GATE_WARNING: ReadonlySet<string> = new Set(GATE_WARNING_PLAN_CODES);
-
-/** Whether a plan issue only warns at the gates (advisory, or a gate-warning code). */
-export function isGateWarningPlanCode(code: string): boolean {
-  return ADVISORY.has(code) || GATE_WARNING.has(code);
-}
-
 /** Beats per plan that may reuse a recent device/layout combo before it is a problem. */
 export const MAX_RECENT_COMBO_REUSE = 1;
 

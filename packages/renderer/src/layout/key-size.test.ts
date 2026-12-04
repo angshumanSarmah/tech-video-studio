@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_REGISTRIES } from '../catalog/registries.ts';
+import { iconSize } from '../primitives/icon/definition.ts';
 import type { WorldItem } from '../scene/beat-world.ts';
-import { KEY_ELEMENT_MIN_SHARE, keyElementWarnings } from './key-size.ts';
+import { getTheme } from '../theme/index.ts';
+import { keyElementMinPx, keyElementWarnings } from './key-size.ts';
+import { minReadableScale } from './readable.ts';
 import type { PlacedItem } from './types.ts';
 
-/** Run 1's b2 in shape: two icons 73 px wide on a 936 px frame, a wide stat card, two tags. */
-const frame = { x: 72, y: 540, width: 936, height: 895 };
+/** Run 1's b2 in shape: two icons 73 px wide, a wide stat card, a pinned tag. */
+const theme = getTheme();
 const prim = (key: string, primitive: string) =>
   ({
     kind: 'primitive',
@@ -29,28 +32,40 @@ const world = [
   prim('icon-disk', 'icon'),
   prim('stat-gap', 'stat_card'),
   prim('tag-ram', 'tag'),
+  prim('state_icon', 'icon'),
 ];
+
+describe('keyElementMinPx', () => {
+  it("is the theme's icon at the readable board scale (about 69 px by default)", () => {
+    expect(keyElementMinPx(theme)).toBe(iconSize(theme) * minReadableScale(theme));
+    expect(Math.round(keyElementMinPx(theme))).toBe(69);
+  });
+});
 
 describe('keyElementWarnings', () => {
   it("flags run 1's b2 icons, not the stat card or the pinned tag", () => {
     const items = [
-      placed('icon-ram', 'solid', 72.8, 72.8),
-      placed('icon-disk', 'solid', 72.8, 72.8),
+      placed('icon-ram', 'solid', 62, 62),
+      placed('icon-disk', 'solid', 62, 62),
       placed('stat-gap', 'solid', 540, 182),
       placed('tag-ram', 'pin', 248, 53),
     ];
-    const [warning, ...rest] = keyElementWarnings(world, { items, frame });
+    const [warning, ...rest] = keyElementWarnings(world, { items }, theme);
     expect(rest).toEqual([]);
     expect(warning).toMatchObject({
       code: 'key_element_too_small',
       keys: ['icon-ram', 'icon-disk'],
     });
-    expect(warning!.message).toContain('icon-ram 73 x 73 px, icon-disk 73 x 73 px, under 94 px');
+    expect(warning!.message).toContain('icon-ram 62 x 62 px, icon-disk 62 x 62 px, under 69 px');
   });
 
-  it('passes components at a tenth of the frame or more, and never counts labels', () => {
-    const min = frame.width * KEY_ELEMENT_MIN_SHARE;
-    const items = [placed('icon-ram', 'solid', min, min), placed('tag-ram', 'solid', 40, 20)];
-    expect(keyElementWarnings(world, { items, frame })).toEqual([]);
+  it("passes components at the floor or above (run 8's 88 px icon), and never counts labels", () => {
+    const min = keyElementMinPx(theme);
+    const items = [
+      placed('icon-ram', 'solid', min, min),
+      placed('state_icon', 'solid', 88, 88),
+      placed('tag-ram', 'solid', 40, 20),
+    ];
+    expect(keyElementWarnings(world, { items }, theme)).toEqual([]);
   });
 });

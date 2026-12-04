@@ -600,3 +600,11 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
       transaction now begins `IMMEDIATE` (`openDatabase`); the edit check reports the page's
       error at once. `ui:seed` stamps its dir (`seed.json`) and `ui:screens` refuses a seed with
       no stamp, built from other code (`seedSourceHash`) or already used.
+- [ ] **Severity table: what is still outside it.** Export metadata and reference record checks
+      keep their own rule (hard in their call, warnings on a person's edit); G1 builds its split
+      itself (a test keeps it equal to the table). Fold them in if they ever disagree.
+- [ ] **Severity table: the Generator's post-pass retry is dormant.** Every code only the
+      post-pass raises (`static_beats`, `pattern_repeated_on_focus`, `draw_cut_short`) is
+      advisory, so the retry fires only on a blocking issue that appears with every board in
+      place. Measure board variety on the next eval batch; rate `static_beats` blocking
+      everywhere (G3 too) if beats of only a stat card come back.

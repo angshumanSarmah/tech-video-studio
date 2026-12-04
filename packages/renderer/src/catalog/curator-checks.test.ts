@@ -1,4 +1,6 @@
 import {
+  CHECK_SEVERITY,
+  checkSeverity,
   DEFAULT_VIDEO_SETTINGS,
   DIRECTOR_PROBLEM_CODES,
   ResearchNotesSchema,
@@ -10,15 +12,14 @@ import {
 import { describe, expect, it } from 'vitest';
 import { allFixtureSpecs, goldenRateLimiterSpec, withFormat } from '../../fixtures/index.ts';
 import { LAYOUT_WARNING_CODES } from '../layout/types.ts';
+import { TEXT_TOO_SMALL_ON_SCREEN } from '../layout/on-screen-text.ts';
+import { TEXT_TRUNCATED } from '../layout/text-fit.ts';
+import { SUBTITLE_WORD_TOO_WIDE } from '../subtitles/subtitle-checks.ts';
+import { ASSET_REQUEST_CODES } from './asset-requests.ts';
+import { TERM_SHOWN_LATE } from './term-checks.ts';
 import { specLayoutWarnings } from '../layout/spec-layout.ts';
 import { getTheme } from '../theme/index.ts';
-import {
-  BLOCKING_WARNING_CODES,
-  CURATOR_CODE_POLICY,
-  curatorCodeChecks,
-  ownerOfPath,
-  type CuratorCheckContext,
-} from './curator-checks.ts';
+import { curatorCodeChecks, ownerOfPath, type CuratorCheckContext } from './curator-checks.ts';
 import { MAX_RECENT_PATTERN_REUSE, patternVarietyWarnings } from './variety-checks.ts';
 
 const C = ['source-1#chunk-1'];
@@ -78,42 +79,38 @@ function context(recentPatterns: readonly string[] = []): CuratorCheckContext {
   };
 }
 
-describe('CURATOR_CODE_POLICY', () => {
-  it('rates every code the plan, script, layout and spec checks can raise', () => {
-    const planOnly = new Set([
-      'target_length_missing',
-      'target_length_override',
-      'target_length_out_of_range',
-      'target_length_mismatch',
-      'length_reason_missing',
-      'parts_not_allowed',
-      'too_many_parts',
-      'part_order',
-      'unknown_beat',
-      'parts_cover_beats',
-      'chapter_spans_parts',
-      'payoff_in_other_part',
-      'chosen_in_other_part',
-    ]);
+describe('the one severity table (CHECK_SEVERITY)', () => {
+  it('rates every code the plan, script, layout, spec, asset and Curator checks can raise', () => {
     const known = [
       ...SPEC_WARNING_CODES,
       ...LAYOUT_WARNING_CODES,
       ...SCRIPT_PROBLEM_CODES,
-      ...DIRECTOR_PROBLEM_CODES.filter((c) => !planOnly.has(c)),
+      ...DIRECTOR_PROBLEM_CODES,
+      ...ASSET_REQUEST_CODES,
+      TEXT_TOO_SMALL_ON_SCREEN,
+      TEXT_TRUNCATED,
+      SUBTITLE_WORD_TOO_WIDE,
+      TERM_SHOWN_LATE,
     ];
-    expect(known.filter((code) => !(code in CURATOR_CODE_POLICY))).toEqual([]);
-    for (const code of BLOCKING_WARNING_CODES) expect(CURATOR_CODE_POLICY[code]).toBe('blocking');
+    expect(known.filter((code) => !(code in CHECK_SEVERITY))).toEqual([]);
   });
 
-  it('rates every warning raised on any fixture spec, in both formats', () => {
+  it('rates every warning raised on any fixture spec, and the Curator rates it so', () => {
     const specs = allFixtureSpecs.flatMap((spec) => [spec, withFormat(spec, 'card')]);
-    const unrated = specs.flatMap((spec) =>
-      curatorCodeChecks(spec, context(['versus_split']))
-        // Unrated warnings fall back to advisory; errors are blocking and need no rating.
-        .filter((issue) => issue.severity === 'advisory' && !(issue.code in CURATOR_CODE_POLICY))
-        .map((issue) => `${spec.meta.id} ${issue.code}`),
+    const issues = specs.flatMap((spec) =>
+      curatorCodeChecks(spec, context(['versus_split'])).map((issue) => ({ spec, issue })),
     );
+    expect(issues.length).toBeGreaterThan(0);
+    const unrated = issues
+      .filter(({ issue }) => !(issue.code in CHECK_SEVERITY))
+      .map(({ spec, issue }) => `${spec.meta.id} ${issue.code}`);
     expect(unrated).toEqual([]);
+    const level = DEFAULT_VIDEO_SETTINGS.explanationLevel;
+    for (const { issue } of issues) expect(issue.severity).toBe(checkSeverity(issue.code, level));
+  });
+
+  it('keeps key_element_too_small advisory', () => {
+    expect(CHECK_SEVERITY['key_element_too_small']).toBe('advisory');
   });
 });
 

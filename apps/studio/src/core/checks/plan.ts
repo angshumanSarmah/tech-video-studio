@@ -6,8 +6,8 @@ import {
 import { getTheme } from '@explainer-studio/renderer/theme';
 import {
   bareSourceNames,
+  checkSeverity,
   directorPlanProblems,
-  isGateWarningPlanCode,
   previewSpec,
   specFromPlan,
   validateVideoSpec,
@@ -15,6 +15,7 @@ import {
   type DirectorCheckContext,
   type DirectorInput,
   type DirectorPlan,
+  type ExplanationLevel,
   type PlanSpecContext,
   type ResearchNotes,
   type ReferenceNames,
@@ -117,15 +118,16 @@ function hudIssues(spec: VideoSpec | undefined, hud: HudContext): SpecError[] {
 }
 
 /**
- * A plan's issues by weight (P1C.10): advisory ones (`DIRECTOR_ADVISORY_CODES`) and gate-warning
- * ones (`GATE_WARNING_PLAN_CODES`: the Director must fix them, a person may keep them) never
- * block the beat sheet; the rest block.
+ * A plan's issues by weight, from the one severity table (`checkSeverity`): the advisory ones
+ * (`hook_repeated`) never block the beat sheet; the rest block, as they do for the Director.
  */
 export function splitPlanIssues<T extends { readonly code: string }>(
   issues: readonly T[],
+  level: ExplanationLevel,
 ): { blocking: T[]; warnings: T[] } {
+  const blocks = (i: T) => checkSeverity(i.code, level) === 'blocking';
   return {
-    blocking: issues.filter((i) => !isGateWarningPlanCode(i.code)),
-    warnings: issues.filter((i) => isGateWarningPlanCode(i.code)),
+    blocking: issues.filter(blocks),
+    warnings: issues.filter((i) => !blocks(i)),
   };
 }

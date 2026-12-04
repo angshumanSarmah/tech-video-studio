@@ -37,7 +37,8 @@ import { evalCommand } from './eval.ts';
 
 /**
  * `eval replay-generator` on a small fixture: the rate limiter's Generator job in a dry run, one
- * beat answered first with a board that fails its checks (no motion), then with a clean one.
+ * beat answered first with a board that fails its checks (a script tag left off), then with a
+ * clean one.
  * The replay must find what each call recorded, and the command must report it per run.
  */
 const prompts = loadPromptTemplates(join(findWorkspaceRoot(import.meta.dirname), PROMPTS_DIR));
@@ -52,13 +53,27 @@ beforeEach(() => {
 
 afterEach(() => t.cleanup());
 
+/** The board without one of its elements and the events naming only it (a script tag gone). */
+function withoutTag<B extends { elements: { id: string }[]; events: { targets: string[] }[] }>(
+  board: B,
+  id: string,
+): B {
+  return {
+    ...board,
+    elements: board.elements.filter((e) => e.id !== id),
+    events: board.events
+      .map((e) => ({ ...e, targets: e.targets.filter((target) => target !== id) }))
+      .filter((e) => e.targets.length > 0),
+  };
+}
+
 function generatorAnswers(): Record<string, DryRunResponse[]> {
   const boards = rateLimiterBoards();
   return Object.fromEntries(
     Object.entries(boards).map(([beatId, board]) => {
       const clean = { content: JSON.stringify(board) };
-      const still = { content: JSON.stringify({ ...board, events: [], patterns: [] }) };
-      return [beatId, beatId === FAILING_BEAT ? [still, clean] : [clean]];
+      const untagged = { content: JSON.stringify(withoutTag(board, 'spend')) };
+      return [beatId, beatId === FAILING_BEAT ? [untagged, clean] : [clean]];
     }),
   );
 }
@@ -138,8 +153,8 @@ describe('eval replay-generator (rate limiter, dry run)', () => {
     expect(entries.every((e) => e.replayMatches)).toBe(true);
     const failing = entries.filter((e) => e.replay.length > 0);
     expect(failing.map((e) => [e.beat, e.attempt])).toEqual([[FAILING_BEAT, 0]]);
-    expect(failing[0]!.recorded).toContain('beat_without_motion');
-    expect(failing[0]!.messages.some((m) => m.includes('beat_without_motion'))).toBe(true);
+    expect(failing[0]!.recorded).toContain('script_text_missing');
+    expect(failing[0]!.messages.some((m) => m.includes('script_text_missing'))).toBe(true);
 
     // Theme what-ifs only when asked; `fresh` only on a beat that continues a board.
     expect(Object.keys(entries[0]!.variants)).toEqual(['base', 'allBands']);
@@ -200,7 +215,7 @@ describe('eval replay-generator (rate limiter, dry run)', () => {
     expect(io.lines.filter((l) => l.startsWith('✗'))).toEqual([
       expect.stringMatching(
         new RegExp(
-          `^✗ run ${runId} · call \\d+ · ${FAILING_BEAT} · attempt 0: .*beat_without_motion`,
+          `^✗ run ${runId} · call \\d+ · ${FAILING_BEAT} · attempt 0: .*script_text_missing`,
         ),
       ),
     ]);

@@ -203,6 +203,24 @@ describe('generatorCheck: on-screen text (with the recorded research notes)', ()
   });
 });
 
+describe('generatorCheck: severity from the one table (checkSeverity)', () => {
+  it('marks advisory codes soft and keeps blocking ones and errors hard', () => {
+    const board = { ...hookBoard(), focus: [] };
+    board.elements[0] = { ...board.elements[0]!, primitive: 'node_cardz' };
+    const found = issues(0, board);
+    expect(found.find((i) => i.code === 'unknown_reference')?.soft).toBeUndefined();
+    const unfocused = issues(0, { ...hookBoard(), focus: [] });
+    expect(unfocused.find((i) => i.code === 'focus_missing')).toMatchObject({ soft: true });
+  });
+
+  it('keeps an issue caused in an earlier beat as hard as the table says', () => {
+    const scenes = [undefined, undefined, sceneFor(2, storeBoard())];
+    const [found] = issues(3, crowdedCountBoard(), scenes);
+    expect(found).toMatchObject({ code: 'text_too_small' });
+    expect(found?.soft).toBeUndefined();
+  });
+});
+
 describe('generatorCheck: assets', () => {
   it('reports an unknown asset id as soft', () => {
     const board = hookBoard();

@@ -2,6 +2,7 @@ export * from './api/assets.ts';
 export * from './api/backlog.ts';
 export * from './api/common.ts';
 export * from './catalogues/index.ts';
+export * from './checks/severity.ts';
 export * from './api/errors.ts';
 export * from './api/events.ts';
 export * from './api/exports.ts';

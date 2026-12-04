@@ -139,7 +139,7 @@ function chainLayout(spec: RenderableVideoSpec, chain: Chain, ctx: Ctx): Board {
     beatIds,
     board: {
       ...board,
-      warnings: [...board.warnings, ...ignored, ...keyElementWarnings(items, board)],
+      warnings: [...board.warnings, ...ignored, ...keyElementWarnings(items, board, theme)],
     },
     footnote,
     stamp,

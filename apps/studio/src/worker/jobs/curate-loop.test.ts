@@ -186,7 +186,11 @@ describe('curate: the repair loop', () => {
       [beatWith('beat7', fixed)],
     );
     expect(report.rounds).toHaveLength(1);
-    expect(report.rounds[0]?.blockingBefore).toEqual(['beat7:hook_number_repeated']);
+    // Untimed, so the word budget is checked too: blocking for the Scriptwriter, so here as well.
+    expect(report.rounds[0]?.blockingBefore).toEqual([
+      'beat7:hook_number_repeated',
+      'beat7:narration_over_budget',
+    ]);
     expect(report.rounds[0]?.blockingAfter).toEqual([]);
     expect(report.rounds[0]?.repair.beats).toEqual([
       expect.objectContaining({ beatId: 'beat7', script: 'revised', board: 'remapped' }),

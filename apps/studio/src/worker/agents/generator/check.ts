@@ -15,8 +15,10 @@ import { getTheme, type Theme } from '@explainer-studio/renderer/theme';
 import {
   GeneratorOutputSchema,
   generatorScene,
+  isAdvisoryCode,
   validateRenderableVideoSpec,
   type BeatScene,
+  type ExplanationLevel,
   type GeneratorOutput,
   type ResearchNotes,
   type SpecError,
@@ -34,9 +36,11 @@ import { boardStart, placeholderScene, spliceBoards, type GeneratorBoards } from
  * (`beatCheckWarnings`) and the on-screen text checks (`screenTextWarnings`: script items placed
  * as written, research numbers only, no early terms, "e.g." on example labels). Only this beat's issues count, plus issues this beat causes in the
  * earlier beats of its board (compared with the same spec without it). Near-identical asset ids
- * are swapped first (`generatorAssetSwaps`, logged by the step); other unknown asset ids are soft
- * (`unknown_asset`: drawn as placeholders and recorded), but each needs a request
- * (`assetRequestIssues`, P1C.12).
+ * are swapped first (`generatorAssetSwaps`, logged by the step); other unknown asset ids are
+ * advisory (`unknown_asset`: drawn as placeholders and recorded), but each needs a request
+ * (`assetRequestIssues`, P1C.12). Each warning is rated by the one severity table
+ * (`checkSeverity`, shared with the Curator and the gates): advisory ones are soft, listed in a
+ * repair turn but never the reason for one. Validation errors are always hard.
  */
 
 export interface GeneratorCheckDeps extends GeneratorBoards {
@@ -47,6 +51,8 @@ export interface GeneratorCheckDeps extends GeneratorBoards {
   /** The approved library's registries (`approvedRegistries`): never the seed set alone. */
   readonly registries: Registries;
   readonly theme?: Theme;
+  /** The run's explanation level, for the severity table; default beginner (the strictest). */
+  readonly level?: ExplanationLevel;
   /**
    * Also the checks across boards (`layerWarnings`: a pattern repeated on the focus, static
    * beats), for the post-pass, where every board exists.
@@ -105,6 +111,7 @@ function beatIssues(deps: GeneratorCheckDeps, scene: BeatScene): OutputIssue[] {
   const i = deps.beatIndex;
   const own = scenePrefix(i);
   const earlier = boardStart(deps.spec, i);
+  const level = deps.level ?? 'beginner';
   const baseline = new Set(specIssues(deps, placeholderScene(storyBeat(deps))).map(issueKey));
   return specIssues(deps, scene)
     .filter((issue) => {
@@ -112,27 +119,36 @@ function beatIssues(deps: GeneratorCheckDeps, scene: BeatScene): OutputIssue[] {
       const k = sceneIndexOf(issue.path);
       return k !== undefined && k >= earlier && k < i && !baseline.has(issueKey(issue));
     })
-    .map((issue) => toOutputIssue(issue, own));
+    .map((issue) => toOutputIssue(issue, own, !issue.error && isAdvisoryCode(issue.code, level)));
 }
 
-/** Every issue of the run's spec with `scene` at this beat and placeholders where none exist. */
-function specIssues(deps: GeneratorCheckDeps, scene: BeatScene): SpecError[] {
+type FoundIssue = SpecError & { readonly error: boolean };
+
+/**
+ * Every issue of the run's spec with `scene` at this beat and placeholders where none exist,
+ * marked when it is a validation error (always hard, whatever its code).
+ */
+function specIssues(deps: GeneratorCheckDeps, scene: BeatScene): FoundIssue[] {
   const registries = deps.registries;
   const theme = deps.theme ?? getTheme();
   const spec = spliceBoards(deps, deps.beatIndex, scene);
   const result = withRegistryChecks(validateRenderableVideoSpec(spec), spec, registries);
-  const issues = [...result.errors, ...result.warnings];
-  if (!result.ok) return issues;
+  const errors = result.errors.map((e) => ({ ...e, error: true }));
+  const warnings = (list: readonly SpecError[]) => list.map((w) => ({ ...w, error: false }));
+  if (!result.ok) return [...errors, ...warnings(result.warnings)];
   return [
-    ...issues,
-    ...specLayoutWarnings(result.spec, theme, registries),
-    ...beatCheckWarnings(result.spec, { registries, theme }),
-    ...screenTextWarnings(result.spec, {
-      registries,
-      ...(deps.notes ? { notes: deps.notes } : {}),
-    }),
-    ...assetRequestIssues(result.spec, registries),
-    ...(deps.crossBoard ? layerWarnings(result.spec) : []),
+    ...errors,
+    ...warnings([
+      ...result.warnings,
+      ...specLayoutWarnings(result.spec, theme, registries),
+      ...beatCheckWarnings(result.spec, { registries, theme }),
+      ...screenTextWarnings(result.spec, {
+        registries,
+        ...(deps.notes ? { notes: deps.notes } : {}),
+      }),
+      ...assetRequestIssues(result.spec, registries),
+      ...(deps.crossBoard ? layerWarnings(result.spec) : []),
+    ]),
   ];
 }
 
@@ -187,15 +203,15 @@ const issueKey = (issue: SpecError) => `${issue.path} ${issue.code}`;
 
 /**
  * Paths into this beat's board become paths into the answer (`$.scenes[3].events[0]` →
- * `$.events[0]`); an issue in an earlier beat of the board keeps its path and says so.
- * `unknown_asset` is soft.
+ * `$.events[0]`); an issue in an earlier beat of the board keeps its path and says so. An
+ * advisory issue is soft.
  */
-function toOutputIssue(issue: SpecError, own: string): OutputIssue {
+function toOutputIssue(issue: SpecError, own: string, advisory: boolean): OutputIssue {
   const mine = inScene(issue.path, own);
   return {
     path: mine ? `$${issue.path.slice(own.length)}` : issue.path,
     code: issue.code,
     message: mine ? issue.message : earlierBeatMessage(issue),
-    ...(issue.code === 'unknown_asset' ? { soft: true } : {}),
+    ...(advisory ? { soft: true } : {}),
   };
 }

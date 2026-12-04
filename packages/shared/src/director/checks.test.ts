@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { isAdvisoryCode } from '../checks/severity.ts';
 import { VideoSettingsSchema, type VideoSettings } from '../config/video.ts';
 import { ResearchNotesSchema, type ResearchNotes } from '../research/notes.ts';
 import {
@@ -11,8 +12,6 @@ import {
 import { validateVideoSpec } from '../spec/validate.ts';
 import {
   directorPlanProblems,
-  isGateWarningPlanCode,
-  isAdvisoryPlanCode,
   MAX_BEATS_PER_DEVICE,
   MAX_RECENT_COMBO_REUSE,
   MIN_PAYOFF_GAP_BEATS,
@@ -1014,7 +1013,7 @@ describe('directorPlanProblems', () => {
       ];
       const found = problemsAfter(withPatterns, ctx({ recentStructures }));
       expect(found).toEqual([['$.story.beats[0]', 'structure_repeated']]);
-      expect(isAdvisoryPlanCode('structure_repeated')).toBe(false);
+      expect(isAdvisoryCode('structure_repeated', 'beginner')).toBe(false);
       // Another sequence (or none) is not the same structure.
       expect(problemsAfter(() => {}, ctx({ recentStructures }))).toEqual([]);
     });
@@ -1024,7 +1023,7 @@ describe('directorPlanProblems', () => {
       expect(problemsAfter(() => {}, ctx({ recentStructures }))).toEqual([
         ['$.story.beats[0]', 'hook_repeated'],
       ]);
-      expect(isAdvisoryPlanCode('hook_repeated')).toBe(true);
+      expect(isAdvisoryCode('hook_repeated', 'beginner')).toBe(true);
       // Only the previous video's hook counts; a puzzle hook is another hook.
       const older = [recent('Newest', ['puzzle/x']), recent('Older', ['problem/contention_hook'])];
       expect(problemsAfter(() => {}, ctx({ recentStructures: older }))).toEqual([]);
@@ -1098,10 +1097,8 @@ describe('off_angle (researcher@v4 tags)', () => {
     expect(problemsAfter(() => undefined).filter(([, code]) => code === 'off_angle')).toEqual([]);
   });
 
-  it('is a warning at the gates, never soft for the Director', () => {
-    expect(isAdvisoryPlanCode('off_angle')).toBe(false);
-    expect(isGateWarningPlanCode('off_angle')).toBe(true);
-    expect(isGateWarningPlanCode('hook_repeated')).toBe(true);
-    expect(isGateWarningPlanCode('unknown_fact')).toBe(false);
+  it('blocks, for the Director and at the gates alike (one severity table)', () => {
+    expect(isAdvisoryCode('off_angle', 'beginner')).toBe(false);
+    expect(isAdvisoryCode('hook_repeated', 'beginner')).toBe(true);
   });
 });

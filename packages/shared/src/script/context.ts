@@ -44,20 +44,6 @@ export const SCRIPT_PROBLEM_CODES = [
 ] as const;
 export type ScriptProblemCode = (typeof SCRIPT_PROBLEM_CODES)[number];
 
-/**
- * Codes that never fail the Scriptwriter's answer: listed as advisory in a repair turn (`soft`),
- * never the reason for one. The Curator rates them advisory too.
- */
-export const SCRIPT_ADVISORY_CODES: readonly ScriptProblemCode[] = [
-  'narration_describes_visuals',
-  'topic_term_unclear',
-];
-
-const ADVISORY: ReadonlySet<string> = new Set(SCRIPT_ADVISORY_CODES);
-
-/** Whether a script issue's code is advisory (`SCRIPT_ADVISORY_CODES`). */
-export const isScriptAdvisory = (code: string): boolean => ADVISORY.has(code);
-
 export interface ScriptProblem {
   /** JSON path into the output, e.g. `$.script[2].narration`. */
   readonly path: string;

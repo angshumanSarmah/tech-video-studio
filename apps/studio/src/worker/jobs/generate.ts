@@ -489,6 +489,7 @@ function boardCheck(
       beatIndex: index,
       notes: c.notes,
       registries: c.registries,
+      level: c.variables.explanationLevel,
       crossBoard,
     },
     scene,

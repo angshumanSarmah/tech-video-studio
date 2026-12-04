@@ -153,8 +153,9 @@ export function beatSheetReview(
   const direction = latestDirection(db, dataDir, run.id);
   if (!direction) return undefined;
   const context = beatSheetContext(db, dataDir, run, direction);
-  const issues = planIssues(direction.plan, planDeps(context, direction.input));
-  const { blocking, warnings } = splitPlanIssues(issues);
+  const deps = planDeps(context, direction.input);
+  const issues = planIssues(direction.plan, deps);
+  const { blocking, warnings } = splitPlanIssues(issues, deps.video.explanationLevel);
   return {
     direction,
     issues,

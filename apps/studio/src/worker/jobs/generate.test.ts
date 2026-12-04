@@ -11,10 +11,27 @@ import {
   SettingsSchema,
   validateRenderableVideoSpec,
   validateVideoSpec,
+  type ExplanationLevel,
   type VideoSpec,
 } from '@explainer-studio/shared';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type * as SharedModule from '@explainer-studio/shared';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readMissingAssets } from '#core/assets/render-assets.ts';
+
+/**
+ * The post-pass retries a beat that fails, with every board in place, on a blocking code. Today
+ * every check only the post-pass runs (across boards, or needing the next board) is advisory in
+ * the severity table, so the retry and the chain redraw that follows it are exercised here with
+ * `static_beats` rated blocking. The real rating is pinned in `generator/check.test.ts`.
+ */
+vi.mock('@explainer-studio/shared', async (importOriginal) => {
+  const shared = await importOriginal<typeof SharedModule>();
+  return {
+    ...shared,
+    isAdvisoryCode: (code: string, level: ExplanationLevel) =>
+      code !== 'static_beats' && shared.isAdvisoryCode(code, level),
+  };
+});
 import { readDataJson } from '#core/data-files.ts';
 import { listEventsSince } from '#core/db/repositories/events.ts';
 import { enqueueJob, getJob } from '#core/db/repositories/jobs.ts';

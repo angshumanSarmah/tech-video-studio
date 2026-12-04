@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DirectorPlanSchema } from '../director/plan.ts';
 import { ResearchNotesSchema } from '../research/notes.ts';
 import { scriptProblems } from './checks.ts';
-import { isScriptAdvisory } from './context.ts';
+import { isAdvisoryCode } from '../checks/severity.ts';
 import { ScriptwriterOutputSchema } from './output.ts';
 import answer from './fixtures/u8-run4/answer.json';
 import context from './fixtures/u8-run4/context.json';
@@ -89,7 +89,7 @@ describe('U8 run #4: the main term is no longer a title clause', () => {
     };
     const problems = scriptProblems(ScriptwriterOutputSchema.parse(answer), unclear);
     const topic = problems.filter((p) => p.code.startsWith('topic_'));
-    expect(topic.map((p) => [p.path, p.code, isScriptAdvisory(p.code)])).toEqual([
+    expect(topic.map((p) => [p.path, p.code, isAdvisoryCode(p.code, 'beginner')])).toEqual([
       ['$.script[0].narration', 'topic_term_unclear', true],
     ]);
     expect(topic[0]!.message).toContain('in your own words');

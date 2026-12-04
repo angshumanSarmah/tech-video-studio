@@ -122,7 +122,24 @@ come from `EnvSchema`.
   (any stage) or `validateRenderableVideoSpec` (before rendering). Both return
   `{ ok, spec, errors, warnings }`; each issue is `{ path, code, message }` with a JSON path.
 - `errors` make a spec invalid. `warnings` never do (e.g. `target_length_mismatch`).
-- **Agent output:** warnings count as failures and trigger the repair loop, like errors.
+- **Agent output:** errors and blocking warnings count as failures and trigger the repair loop;
+  advisory warnings are `soft` (listed in a repair turn, never the reason for one). Which is which
+  is the one severity table (below).
+- **One severity table** (`CHECK_SEVERITY`, shared `checks/severity.ts`, reliability-1 fix 1):
+  every check code is `blocking` or `advisory` (`term_shown_late` by level, `LEVEL_CHECK_CODES`;
+  `sources_disagree` by the run's disagreement rule, `SETTING_RATED_CHECK_CODES`), and every
+  place reads it through `checkSeverity(code, level)` / `isAdvisoryCode`: the Researcher's,
+  Director's, Scriptwriter's and Generator's checks (advisory is soft), G2's split
+  (`splitPlanIssues`), and the Curator (G3, G4). No code is hard in one place and advisory in
+  another. Advisory (`ADVISORY_CHECK_CODES`): board craft the renderer draws acceptably anyway
+  (busy or crowded boards, a line crossing a card, `key_element_too_small`, a draw cut short,
+  timeline oddities, focus and motion nudges, cross-board variety), repeats of recent videos'
+  hooks and patterns, `subtitle_word_too_wide`, and judgement calls (`hook_repeated`,
+  `narration_describes_visuals`, `topic_term_unclear`, research-gate notices). Blocking: every
+  other plan and script rule, research problems, unreadable or hidden text, numbers and script
+  items not as written, missing attribution, originality, length over target. A code not in the
+  table is blocking; tests keep it complete (`checks/severity.test.ts`, renderer
+  `curator-checks.test.ts`: every code a fixture raises, and the Curator rates it so).
 - **User edits at gates:** a save succeeds when `ok` is true; the UI shows the warnings.
 - A narration "word" is whatever `narrationWords()` returns. Word anchors and timed word lists
   both count words this way.
@@ -994,11 +1011,10 @@ seriesNumber })` makes the spec; with parts its `targetLengthSec` is the parts' 
   on a `recap_opening` beat; more than `MAX_RECENT_COMBO_REUSE` (1) beats reusing a recent
   `<device>/<layout>` combo (usage kind `device_layout`) flags each; a video (or part) with a
   recent video's hook and main pattern sequence is `structure_repeated`, with only the previous
-  video's hook `hook_repeated` (advisory, `DIRECTOR_ADVISORY_CODES`: soft in the Director's
-  repair turn, a G2 warning; see "Memory"); a beat whose cited `fact-*` / `num-*` ids are all
-  marked `off` the angle is `off_angle` (`GATE_WARNING_PLAN_CODES`: hard in the Director's own
-  check, so it replans, but a warning at G2 and G3, `splitPlanIssues` / `isGateWarningPlanCode`;
-  untagged notes skip it). Per video (or part), with a
+  video's hook `hook_repeated` (advisory in the severity table: soft in the Director's repair
+  turn, a G2 warning; see "Memory"); a beat whose cited `fact-*` / `num-*` ids are all marked
+  `off` the angle is `off_angle` (blocking, for the Director and at G2 and G3 alike; untagged
+  notes skip it). Per video (or part), with a
   `continuesPrevious` chain counted as one scene (its mode is its first beat's): a layout mode
   lays out at most `MAX_SCENES_PER_LAYOUT_MODE` (2) scenes (`layout_mode_overused`), two scenes
   in a row never share a mode (`layout_mode_repeated`), a pattern is suggested on at most
@@ -1070,14 +1086,14 @@ researchStepId)`, not the newest research), the run's level and pace (`resolvedS
   without its question and framing words, cut before its main verb ("How database indexes make
   queries fast" → "database indexes", "How Redis works" → "Redis"); a phrase still over
   `MAX_SUBJECT_WORDS` (3) is cut to 3 words and is a guess, so the finding is the advisory
-  `topic_term_unclear` instead (`SCRIPT_ADVISORY_CODES`), which never asks for a phrase word for
+  `topic_term_unclear` instead (advisory in the severity table), which never asks for a phrase word for
   word; skipped when a later beat's `newTerms` introduce it; regression:
   `script/topic-subject.test.ts` on U8 run #4's saved plan, notes and answer) `source_missing` (a planned `source`, or stat cards) `source_changed` (a planned
   `source` is kept word for word, unless it is bare), `source_label_bare` and
   `narration_describes_visuals` (narration naming colours, shapes or on-screen actions, "bar",
   "red", "shown": `visualWords`, `script/visual-words.ts`, whole words, technical terms such as
-  "red-black" left out; advisory: `SCRIPT_ADVISORY_CODES` are `soft` in the Scriptwriter's
-  check, never the reason for a repair, and advisory at the Curator) and
+  "red-black" left out; advisory in the severity table: `soft` in the Scriptwriter's check,
+  never the reason for a repair, and advisory at the Curator) and
   `claim_drops_condition` on stat cards (a card shows its number verbatim: when its `sourceRef`
   number holds only under a condition, `numberConditions`, the value or label names it by stem;
   blocking, the Scriptwriter's `stat_cards`; the same code the Curator's claim audit raises on
@@ -1146,9 +1162,11 @@ beginner|intermediate|expert] [--record]` runs the Scriptwriter live (the others
   issues (paths rewritten into the answer: `$.scenes[3].events[0]` → `$.events[0]`) and issues
   the answer causes in earlier beats of its board (diffed against the spec without it; the
   message says so). Near-identical asset ids (`nearIdenticalAsset`: case, `_`/`-`, plural `s`/
-  `es`, an alias) are swapped first (`generatorAssetSwaps`, for the step to log); other
-  `unknown_asset` issues are **soft** (`OutputIssue.soft`: listed as advisory in a repair turn,
-  never the reason for one, never a failure).
+  `es`, an alias) are swapped first (`generatorAssetSwaps`, for the step to log). Warnings are
+  rated by the severity table (`deps.level`, the run's level): advisory ones (`unknown_asset`,
+  `key_element_too_small`, `too_many_elements`, every cross-board code…) are **soft**
+  (`OutputIssue.soft`: listed as advisory in a repair turn, never the reason for one, never a
+  failure); validation errors are always hard.
 - **Asset requests** (P1C.12; generator@v3): a board that uses a new asset id (drawn as a
   placeholder until a drawing is approved) carries `missingAssetRequests` (`MissingAssetRequestSchema`:
   `assetId`, one-line `description`, `family`, `closest`: the approved id it would use instead),
@@ -1260,8 +1278,10 @@ beginner|intermediate|expert] [--record]` runs the Scriptwriter live (the others
     `latestGeneration` (`#core/services/generation.ts`) is gate 3's read.
   - **Post-pass:** with every board in place, each beat drawn in this job is checked again
     (`generatorSceneCheck` with `crossBoard`: also `layerWarnings`, and what needs the next
-    board); one that fails gets one retry with its issues as FEEDBACK (the user message's last
-    section), in beat order, and then the later beats of its chain are re-checked against the new
+    board); one that fails (on a blocking code: every check only the post-pass runs is advisory
+    today, so it retries on what changed with the other boards in place; `generate.test.ts`
+    rates `static_beats` blocking to exercise it) gets one retry with its issues as FEEDBACK (the
+    user message's last section), in beat order, and then the later beats of its chain are re-checked against the new
     board and redrawn only when they fail (`redrawBrokenDependents`, the regenerate's path); a
     retry that still fails keeps its board. Then **icon drift** (P1C.12, `unifyIcons`; renderer
     `catalog/icon-drift.ts`, `iconDrift` / `withIconSwaps`, pure): one thing (the same
@@ -1327,11 +1347,10 @@ beginner|intermediate|expert] [--record]` runs the Scriptwriter live (the others
   length, parts: `PLAN_ONLY_CODES`); `scriptProblems`, less the word budgets once the spec is
   timed; then `timedLengthProblems`, `hookNumberRepeats` and `readabilityProblems` (shared
   `curator/`). De-duplicated by path and code.
-- **Severity and owner:** `CURATOR_CODE_POLICY` rates every warning code (blocking:
-  `BLOCKING_WARNING_CODES`: unreadable or hidden text, script items or numbers not as written,
-  numbers and facts not in the notes, missing attribution, `beat_over_target`,
-  `video_out_of_range`, `hook_number_repeated`); a test fails when a code any fixture raises,
-  or any plan, script, layout or spec warning code, has no rating. The owner follows the path
+- **Severity and owner:** each finding's severity is the one table's (`checkSeverity`, see
+  "VideoSpec"), the rating the agents' checks and G2 read too: so a plan or script rule the
+  Director or Scriptwriter must meet also blocks G3 (a Director-owned one goes to the gate,
+  `nothing_repairable`); board craft the Generator is not held to is advisory here as well. The owner follows the path
   (`ownerOfPath`: `$.scenes` Generator, `$.script` and `$.timing` Scriptwriter, the rest Director).
 - **New checks:**
   - **Length after TTS** (`timedLengthProblems`, timed specs only): a beat's scene span (narration,
@@ -1359,7 +1378,7 @@ beginner|intermediate|expert] [--record]` runs the Scriptwriter live (the others
     pinned one comes with its host), or with nothing on the board naming it (Scriptwriter, at
     `tags`). A concept headline "X = plain meaning" naming the term before its "=" shows it from
     its anchor (by default just after the beat starts). Blocking at beginner, advisory otherwise
-    (`LEVEL_CODE_POLICY`, `codeSeverity`).
+    (`LEVEL_CHECK_CODES`, `checkSeverity`).
   - **Text size after the camera** (`layout/on-screen-text.ts`, option B): on a chain the layout
     finds `text_too_small`, each beat is measured at board scale × the smallest zoom it holds
     (start framing and `focus` reframings; semantic-zoom pushes left out). The camera only
@@ -1516,8 +1535,8 @@ beginner|intermediate|expert] [--record]` runs the Scriptwriter live (the others
   means the board is drawn again); (4) boards on an interim spec (remapped boards, placeholders
   where anchors were lost, timed without their holds): a lost anchor or a Generator request (its
   issues are the feedback) is redrawn through the regenerate path; a remapped board (or one whose
-  script changed around it) that gains an issue it did not have before, advisory included, is
-  redrawn once with those issues as feedback, and kept as it was if the Generator cannot clear
+  script changed around it) that gains a blocking issue it did not have before (an advisory one
+  only goes to the gate) is redrawn once with those issues as feedback, and kept as it was if the Generator cannot clear
   them (the Curator's code checks then badge them for gate 3); both through the regenerate path (`redrawBeat`, exported from `jobs/generate.ts` with `redrawDependents`,
   `beatBoardIssues`, `generatorStepContext`, `assetRegistries`), then the later beats of its
   board (and a following semantic zoom) that no longer pass; (5) re-timed with the final boards
@@ -1561,7 +1580,7 @@ beginner|intermediate|expert] [--record]` runs the Scriptwriter live (the others
 - **Repeats:** combo reuse past `MAX_RECENT_COMBO_REUSE` blocks; `structure_repeated` (same
   hook and sequence as any recent video) blocks; `hook_repeated` (the previous video's hook,
   either series) is advisory; endings are recorded, never compared (the house ending repeats).
-  At G3 all of them are advisory (Curator policy; owner director). `splitPlanIssues`
+  At G3 they keep that severity (the one table; owner director). `splitPlanIssues`
   (`#core/checks/plan.ts`) gives the beat sheet's `blocking` and `warnings`.
 - **Topic history** (`#core/services/topic-history.ts`, shared `memory/topic-similarity.ts`):
   `topicSimilarity` on titles only (stemmed content words: the highest of Jaccard,
@@ -1793,7 +1812,7 @@ jobId }`), `GET /:id` (record, breakdown, attachments, backlog rows), `PUT /:id`
   `TITLE_REUSE_SIMILARITY` (0.75) alike: `titleWordSimilarity`, word Jaccard, not topic
   similarity, since titles on one topic share its words). A name the run's notes use is the
   topic's own (`notesTextOf`). Blocking everywhere: Director and Scriptwriter repairs, gate 2,
-  and the Curator (`BLOCKING_WARNING_CODES`; owner by path).
+  and the Curator (the severity table; owner by path).
 
 API conventions: routes under `/api`, inputs validated with the `validate()` helper against schemas
 from `packages/shared/src/api`, list responses wrapped as `{ items }`, and every error is
@@ -2839,10 +2858,10 @@ theme)` lays out a whole spec, memoised per spec object and theme (never per fra
   - **Warnings** (`LayoutWarning`; `specLayoutWarnings(spec, theme)` gives `{ path, code,
 message }` for the Curator): `too_many_elements` (mode `maxUnits`), `text_too_small`,
     `overlap`, `connector_crosses`, `text_covered`, `unknown_zone`, `unknown_layout_mode`, `layout_mode_ignored`,
-    `pin_unresolved`, `avoid_zone`, `key_element_too_small` (`key-size.ts`: a placed solid
-    component, a `zoomable` primitive such as a card or an icon, whose longer side is under
-    `KEY_ELEMENT_MIN_SHARE` (10%) of the frame width: a lower bound beside `text_too_small`;
-    run 1's b2 icons were 7.8%, every golden and recorded board's smallest is above 16%), and
+    `pin_unresolved`, `avoid_zone`, `key_element_too_small` (`key-size.ts`, advisory: a placed
+    solid component, a `zoomable` primitive such as a card or an icon, whose longer side is under
+    `keyElementMinPx(theme)`: the theme's icon side at `minReadableScale`, 69 px by default, a
+    lower bound beside `text_too_small`; run 1's b2 icons were 73 px), and
     `text_truncated` (`text-fit.ts`: a `clippedLines` line
     wider than its room at the placed box, container children included, or a beat source wider
     than its chain's footnote line; measured with `textWidth`; the path points at the text
@@ -3214,7 +3233,7 @@ flash,pro]` drafts six test requests live per model in scratch data dirs
   primitive, a pin to a pattern instance (it names the board's own pin hosts), an overlay put
   in a container, or an element already in another container) and
   `unknown_part` (a ref's parts). It also adds **warnings** (the spec stays valid, Studio shows
-  them, agent output repairs them since warnings count as failures there): `unknown_asset` for
+  them, agent output repairs the blocking ones, see the severity table): `unknown_asset` for
   asset ids (from `assetRefs`) that are neither in the asset registry nor a declared logo slot
   (a placeholder is drawn), and
   timeline warnings (`catalog/timeline-checks.ts`, from real or estimated timing):
