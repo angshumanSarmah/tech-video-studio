@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_USAGE_VIDEOS, regenerateRunsLine } from '@explainer-studio/shared';
+import { WHAT_IF_NAMES } from '#worker/eval/generator-replay/names.ts';
 import { parseCommand, textSource, UsageError } from './args.ts';
 import { runSettings } from './commands/run.ts';
 import { FIELDS_PROMPT, parseFieldsAnswer, parseGateReply } from './gate-reply.ts';
@@ -473,6 +474,41 @@ describe('parseCommand: eval', () => {
     expect(() => parseCommand(['eval', 'report', 'b', '--runs', '1'])).toThrow(UsageError);
     expect(() => parseCommand(['eval', 'start', 'b.json'])).toThrow(UsageError);
     expect(() => parseCommand(['eval', 'run'])).toThrow(UsageError);
+  });
+
+  it('reads replay-generator with its what-ifs, and refuses unknown ones', () => {
+    expect(parseCommand(['eval', 'replay-generator', 'reliability-1'])).toEqual({
+      kind: 'eval',
+      action: 'replay-generator',
+      batchId: 'reliability-1',
+      whatIfs: [],
+    });
+    expect(
+      parseCommand([
+        'eval',
+        'replay-generator',
+        'b',
+        '--what-if',
+        'fresh',
+        '--what-if',
+        'hudTight',
+        '--out',
+        'o.json',
+      ]),
+    ).toEqual({
+      kind: 'eval',
+      action: 'replay-generator',
+      batchId: 'b',
+      whatIfs: ['hudTight', 'fresh'],
+      out: 'o.json',
+    });
+    expect(parseCommand(['eval', 'replay-generator', 'b', '--what-if', 'all'])).toMatchObject({
+      whatIfs: [...WHAT_IF_NAMES],
+    });
+    expect(() => parseCommand(['eval', 'replay-generator', 'b', '--what-if', 'wide'])).toThrow(
+      UsageError,
+    );
+    expect(() => parseCommand(['eval', 'replay-generator'])).toThrow(UsageError);
   });
 });
 

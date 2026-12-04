@@ -1,5 +1,10 @@
 import { parseArgs, type ParseArgsOptionsConfig } from 'node:util';
 import {
+  ALL_WHAT_IFS,
+  WHAT_IF_NAMES,
+  type WhatIfName,
+} from '#worker/eval/generator-replay/names.ts';
+import {
   ASSET_FAMILIES,
   DEFAULT_USAGE_VIDEOS,
   DISAGREEMENT_BLOCKS,
@@ -209,6 +214,13 @@ export type EvalCommand = { readonly kind: 'eval' } & (
       readonly out?: string;
       readonly compare?: string;
     }
+  | {
+      readonly action: 'replay-generator';
+      readonly batchId: string;
+      /** The what-ifs to run besides the plain replay (`--what-if all`: every one). */
+      readonly whatIfs: readonly WhatIfName[];
+      readonly out?: string;
+    }
 );
 
 /** `external <run> export`: an external stage's prompt pack (P1C.14). */
@@ -374,6 +386,11 @@ export const USAGE = `Usage: pnpm studio <command> [options]
                                   auto; run it again to resume. Use its own DATA_DIR.
   eval report (<batch-id> | --runs <id,id…>) [--out <file.md>] [--compare <earlier.json>]
         The reliability report (default docs/eval/<date>.md, with its JSON beside it).
+  eval replay-generator <batch-id> [--what-if <name>]… [--out <file.json>]
+        Check every saved Generator answer of the batch again with today's checks (no model
+        call): pass/fail per answer and per run, written as JSON (default
+        <DATA_DIR>/eval/<batch-id>/generator-replay.json). What-ifs: hudTight, hudHead,
+        allBands, allBandsGutter48, extraH, gutter, head2, fresh, or all.
 
 With a terminal, gates show a summary and ask what to do; without one, the CLI stops at a gate
 and prints the exact commands.`;
@@ -1110,8 +1127,11 @@ function parseEval(args: readonly string[]): EvalCommand {
     const [file] = positionals(rest, 1, `eval ${action} <batch.json>`);
     return { kind: 'eval', action, file: file! };
   }
+  if (action === 'replay-generator') return parseReplayGenerator(rest);
   if (action !== 'report') {
-    throw new UsageError('Expected: eval preflight|run <batch.json>, or eval report <batch-id>.');
+    throw new UsageError(
+      'Expected: eval preflight|run <batch.json>, eval report <batch-id>, or eval replay-generator <batch-id>.',
+    );
   }
   const { values, positionals: found } = parse(rest, {
     runs: { type: 'string' },
@@ -1132,6 +1152,37 @@ function parseEval(args: readonly string[]): EvalCommand {
     ...optional('out', text(values.out)),
     ...optional('compare', text(values.compare)),
   };
+}
+
+function parseReplayGenerator(args: readonly string[]): EvalCommand {
+  const { values, positionals: found } = parse(args, {
+    'what-if': { type: 'string', multiple: true },
+    out: { type: 'string' },
+  });
+  if (found.length !== 1) {
+    throw new UsageError(
+      'Expected: eval replay-generator <batch-id> [--what-if <name>]… [--out <file>]',
+    );
+  }
+  return {
+    kind: 'eval',
+    action: 'replay-generator',
+    batchId: found[0]!,
+    whatIfs: whatIfsOf(strings(values['what-if'])),
+    ...optional('out', text(values.out)),
+  };
+}
+
+function strings(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
+}
+
+function whatIfsOf(values: readonly string[]): WhatIfName[] {
+  const allowed = [...WHAT_IF_NAMES, ALL_WHAT_IFS];
+  for (const value of values) oneOf('--what-if', value, allowed, true);
+  return values.includes(ALL_WHAT_IFS)
+    ? [...WHAT_IF_NAMES]
+    : WHAT_IF_NAMES.filter((n) => values.includes(n));
 }
 
 function runIdOf(value: string | undefined): number {

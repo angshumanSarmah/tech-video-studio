@@ -13,6 +13,7 @@ const PIPELINE_TESTS = [
   'src/worker/orchestrator.test.ts',
   'src/worker/jobs/generate.test.ts',
   'src/cli/cli.test.ts',
+  'src/cli/commands/replay-generator.test.ts',
 ];
 const PIPELINE_TEST_TIMEOUT_MS = 30_000;
 

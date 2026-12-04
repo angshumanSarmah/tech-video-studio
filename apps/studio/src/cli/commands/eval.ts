@@ -20,6 +20,9 @@ import { buildEvalReport, reportPath, shownPath } from '#core/eval/build.ts';
 import { gitState } from '#core/eval/git.ts';
 import { EvalReportFileSchema, renderReport, type EvalReportFile } from '#core/eval/report.ts';
 import { PROMPT_VERSIONS } from '#core/agents/prompts/templates.ts';
+import { approvedRegistries } from '#core/assets/library.ts';
+import { replayGenerator } from '#worker/eval/generator-replay/replay.ts';
+import { answerLine, runLine, summarizeRuns } from '#worker/eval/generator-replay/summary.ts';
 import { preflight, type PreflightResult } from '#worker/eval/preflight.ts';
 import type { EvalCommand, RunCommand } from '../args.ts';
 import { CliError, EXIT, type CliContext, type CliIo } from '../context.ts';
@@ -44,6 +47,8 @@ export async function evalCommand(ctx: CliContext, cmd: EvalCommand): Promise<nu
       return runBatch(ctx, cmd.file);
     case 'report':
       return reportCommand(ctx, cmd);
+    case 'replay-generator':
+      return replayGeneratorCommand(ctx, cmd);
   }
 }
 
@@ -346,6 +351,42 @@ function reportCommand(ctx: CliContext, cmd: Extract<EvalCommand, { action: 'rep
   ctx.io.out(
     `Watch the videos: DATA_DIR=${report.dataDir} pnpm dev  (then http://localhost:4310/exports)`,
   );
+  return EXIT.ok;
+}
+
+// ── Generator replay ─────────────────────────────────────────────────────────────────────────
+
+/**
+ * Every saved Generator answer of the batch's runs (parts included) checked again with today's
+ * `generatorCheck`, no model call; the entries go to a JSON file, one line per answer and per
+ * run to the terminal. Failing or unreadable answers are findings, not errors (exit 0).
+ */
+function replayGeneratorCommand(
+  ctx: CliContext,
+  cmd: Extract<EvalCommand, { action: 'replay-generator' }>,
+): number {
+  const manifest = requireManifest(ctx, cmd.batchId);
+  const runIds = manifest.entries.flatMap((e) => [
+    e.runId,
+    ...listPartRuns(ctx.db, e.runId).map((p) => p.id),
+  ]);
+  const entries = replayGenerator(runIds, {
+    db: ctx.db,
+    dataDir: ctx.config.dataDir,
+    registries: approvedRegistries(ctx.db, ctx.config.dataDir),
+    whatIfs: cmd.whatIfs,
+  });
+  for (const entry of entries) ctx.io.out(answerLine(entry));
+  const summaries = summarizeRuns(entries);
+  for (const summary of summaries) ctx.io.out(runLine(summary));
+  const out = cmd.out
+    ? isAbsolute(cmd.out)
+      ? cmd.out
+      : resolve(ctx.io.cwd, cmd.out)
+    : join(ctx.config.dataDir, 'eval', manifest.batchId, 'generator-replay.json');
+  mkdirSync(dirname(out), { recursive: true });
+  writeFileSync(out, `${JSON.stringify(entries, null, 1)}\n`);
+  ctx.io.out(`${entries.length} answers from ${summaries.length} runs: ${out}`);
   return EXIT.ok;
 }
 

@@ -2096,6 +2096,7 @@ recur. Measuring only: no prompt or pipeline change during a batch.
 DATA_DIR=data/eval/reliability-1 pnpm studio eval preflight apps/studio/eval/reliability-1.json
 caffeinate -i env DATA_DIR=data/eval/reliability-1 pnpm studio eval run apps/studio/eval/reliability-1.json
 DATA_DIR=data/eval/reliability-1 pnpm studio eval report reliability-1 [--compare docs/eval/<earlier>.json]
+DATA_DIR=data/eval/reliability-1 pnpm studio eval replay-generator reliability-1 [--what-if <name>|all]…
 ```
 
 - **Batch file** (`apps/studio/eval/<id>.json`, `EvalBatchSchema` in `#core/eval/batch.ts`):
@@ -2143,9 +2144,25 @@ DATA_DIR=data/eval/reliability-1 pnpm studio eval report reliability-1 [--compar
   (content height under the camera over the board frame and the canvas). Tests: U8 run 4's v5
   boards (`fixtures/eval/label-over-card.json`, boards only) and the golden fixtures (no
   overlap).
-- **Tests:** `core/eval/*.test.ts`, `worker/eval/preflight.test.ts`, `cli/args.test.ts`, and
-  `acceptance/eval-report.test.ts` (the tokenizer to its export and a run stopped at gate 1,
-  reported from the DB).
+- **`eval replay-generator <batch-id> [--what-if <name>]… [--out <file>]`**
+  (`#worker/eval/generator-replay/`, read only, no model call): every saved Generator answer of
+  the batch's runs and parts (`llm_calls` role `generator`) checked again by the real
+  `generatorCheck` in the context its beat step had (`context.ts`, `RunContextReader`: the job
+  step's pinned spec, the plan's notes, the boards the same job drew before it; a repair's is
+  approximate, `approx`), so a check change can be measured on a batch's answers before a new
+  batch. Prints pass/fail per answer (with the codes the call recorded when they differ) and per
+  run (`summary.ts`: answers, beats passing on their last answer, what-ifs), and writes one entry
+  per answer (`ReplayEntry`: codes, messages, `metrics` from the layout, what-ifs) to
+  `<DATA_DIR>/eval/<batch>/generator-replay.json`. What-ifs (`names.ts`; `what-ifs.ts`): theme
+  variants with tighter safe-area bands (`hudTight`, `hudHead`, `allBands`,
+  `allBandsGutter48`), probes for the board room that clears the layout codes (`extraH`,
+  `gutter`, `head2`) and `fresh` (a continuing beat redrawn on a new board,
+  `fresh-board.ts`); none by default, `all` for every one.
+- **Tests:** `core/eval/*.test.ts`, `worker/eval/preflight.test.ts`, `cli/args.test.ts`,
+  `worker/eval/generator-replay/summary.test.ts`, `cli/commands/replay-generator.test.ts` (the
+  rate limiter's Generator job in a dry run, one beat failing once, replayed with its recorded
+  codes) and `acceptance/eval-report.test.ts` (the tokenizer to its export and a run stopped at
+  gate 1, reported from the DB).
 
 ## Web app
 
@@ -3244,7 +3261,8 @@ events)` (`route_moves_exceed_stops`: a jumpy `route_path` with more `move`s tha
   `pnpm test`.
 - Tests are co-located (`*.test.ts`) and use Vitest. Studio has three Vitest projects: `node`
   (core, server, worker, CLI; Vitest's 5 s test timeout), `pipeline` (`src/acceptance/`,
-  `worker/orchestrator.test.ts`, `cli/cli.test.ts` and `worker/jobs/generate.test.ts`: the tests
+  `worker/orchestrator.test.ts`, `cli/cli.test.ts`, `cli/commands/replay-generator.test.ts` and
+  `worker/jobs/generate.test.ts`: the tests
   that drive a whole dry-run pipeline or the whole Generator job, with a 30 s timeout) and `web`
   (jsdom). Why: a pipeline test takes 1-3 s alone (a generate job test 0.3-0.5 s) but
   several times that when the machine is busy (other suites, or the OS's own background work),
