@@ -1,0 +1,1019 @@
+{
+  "batchId": "reliability-1",
+  "generatedAt": "2026-12-04T08:10:23.631Z",
+  "gitHead": "e865d71aeb87954442b66160353493e7fa30f8e3",
+  "promptVersions": {
+    "preamble": 1,
+    "researcher": 4,
+    "director": 5,
+    "scriptwriter": 8,
+    "generator": 3,
+    "curator": 4,
+    "analyst": 2,
+    "reference": 1,
+    "asset": 1,
+    "metadata": 1
+  },
+  "dataDir": "data/eval/reliability-1",
+  "startedAt": "2026-12-04T05:19:32.833Z",
+  "finishedAt": "2026-12-04T07:00:53.184Z",
+  "stoppedEarly": null,
+  "costLimitUsd": 5,
+  "videos": [
+    {
+      "index": 1,
+      "title": "How a CDN gets videos to you faster",
+      "series": "System Design",
+      "runIds": [1],
+      "parts": 0,
+      "outcome": {
+        "finished": false,
+        "status": "failed",
+        "step": "generate",
+        "reason": "generator output is still invalid after 2 repair attempts:\n- $.scenes[2]: Your additions shrink this board below readable: The board only fits at 72% (labels 17.2px; readable needs 75%). Widest at full size: pop 774 x 241 px with tag_hit (right), tag_miss (bottom) pinned to it; origin 635 x 241 px with tag_saved (bottom) pinned to it; regional_cache 569 x 213 px with tag_regional (top) pinned to it. Pins on the left or right of an element add to its width, on the top or bottom to its height.  (dns, viewer, pop, regional_cache, origin) Add the script items and only what the narration shows happening, pin each script tag to the top or bottom of an element already on screen instead of placing it on its own, and keep text you write short. Everything already ON SCREEN keeps its place and size, and exiting an element frees no room, so change only what this beat adds. Never drop or reword a script item.",
+        "alone": false
+      },
+      "human": [
+        {
+          "kind": "failure",
+          "runId": 1,
+          "step": "generate",
+          "reasons": [
+            "generator output is still invalid after 2 repair attempts:\n- $.scenes[2]: Your additions shrink this board below readable: The board only fits at 72% (labels 17.2px; readable needs 75%). Widest at full size: pop 774 x 241 px with tag_hit (right), tag_miss (bottom) pinned to it; origin 635 x 241 px with tag_saved (bottom) pinned to it; regional_cache 569 x 213 px with tag_regional (top) pinned to it. Pins on the left or right of an element add to its width, on the top or bottom to its height.  (dns, viewer, pop, regional_cache, origin) Add the script items and only what the narration shows happening, pin each script tag to the top or bottom of an element already on screen instead of placing it on its own, and keep text you write short. Everything already ON SCREEN keeps its place and size, and exiting an element frees no room, so change only what this beat adds. Never drop or reword a script item."
+          ]
+        }
+      ],
+      "gaps": {
+        "probes": "stopped at generate",
+        "generate": "stopped at generate",
+        "curate": "stopped at generate",
+        "length": "stopped at generate"
+      },
+      "gatesAutoApproved": 2,
+      "repairs": {
+        "llmRetries": {
+          "researcher": 1,
+          "director": 1,
+          "scriptwriter": 1,
+          "generator": 5
+        },
+        "llmRetryCodes": {
+          "researcher": {
+            "too_big": 1,
+            "unrecognized_keys": 1,
+            "unsourced_number": 1
+          },
+          "director": {
+            "number_not_in_notes": 1
+          },
+          "scriptwriter": {
+            "sentence_too_long": 1,
+            "topic_not_defined": 1
+          },
+          "generator": {
+            "key_element_too_small": 1,
+            "text_too_small": 4
+          }
+        },
+        "llmGaveUp": {
+          "generator": 1
+        },
+        "generatorRetried": 0,
+        "iconSwaps": 0,
+        "curateRounds": 0,
+        "curateStops": [],
+        "repairRequests": {},
+        "scriptsRevised": 0,
+        "boardsRemapped": 0,
+        "boardsRedrawn": 0,
+        "beatsRestored": 0,
+        "regenerates": 0
+      },
+      "findings": {
+        "code": {},
+        "review": {},
+        "droppedUnverified": 0
+      },
+      "u8": {
+        "visualContradicts": {
+          "blocking": 0,
+          "advisory": 0,
+          "quotingNumber": 0
+        },
+        "labelOverlaps": [],
+        "standInBoards": [],
+        "boards": 0,
+        "boardsNamingExample": 0,
+        "thinBeats": [],
+        "fill": null
+      },
+      "variety": {},
+      "costByRole": {
+        "researcher": 0.020939586,
+        "director": 0.046578576,
+        "scriptwriter": 0.00915522,
+        "generator": 0.06483621
+      },
+      "costUsd": 0.14150959200000005,
+      "stageSec": {
+        "ingest": 0.832,
+        "research": 104.9,
+        "direct": 205.109,
+        "script": 50.928,
+        "tts": 9.217,
+        "generate": 215.004
+      },
+      "wallSec": 587.066,
+      "length": {
+        "exportSec": null,
+        "targetSec": 60,
+        "minSec": 45,
+        "maxSec": 150,
+        "overTarget": null,
+        "inRange": null
+      }
+    },
+    {
+      "index": 2,
+      "title": "How message queues keep services from falling over",
+      "series": "System Design",
+      "runIds": [2],
+      "parts": 0,
+      "outcome": {
+        "finished": true,
+        "status": "done",
+        "step": "done",
+        "reason": null,
+        "alone": true
+      },
+      "human": [],
+      "gaps": {
+        "probes": null,
+        "generate": null,
+        "curate": null,
+        "length": null
+      },
+      "gatesAutoApproved": 4,
+      "repairs": {
+        "llmRetries": {
+          "researcher": 1,
+          "director": 1,
+          "scriptwriter": 1,
+          "generator": 1,
+          "curator": 1
+        },
+        "llmRetryCodes": {
+          "researcher": {
+            "too_big": 1
+          },
+          "director": {
+            "number_not_in_notes": 1
+          },
+          "scriptwriter": {
+            "topic_not_defined": 1
+          },
+          "generator": {
+            "key_element_too_small": 1
+          },
+          "curator": {
+            "evidence_missing": 1
+          }
+        },
+        "llmGaveUp": {},
+        "generatorRetried": 0,
+        "iconSwaps": 0,
+        "curateRounds": 1,
+        "curateStops": ["clean"],
+        "repairRequests": {
+          "generator": 1
+        },
+        "scriptsRevised": 0,
+        "boardsRemapped": 0,
+        "boardsRedrawn": 1,
+        "beatsRestored": 0,
+        "regenerates": 0
+      },
+      "findings": {
+        "code": {
+          "focus_colour_off_focus": {
+            "blocking": 0,
+            "advisory": 2
+          }
+        },
+        "review": {},
+        "droppedUnverified": 0
+      },
+      "u8": {
+        "visualContradicts": {
+          "blocking": 0,
+          "advisory": 0,
+          "quotingNumber": 0
+        },
+        "labelOverlaps": ["b4: \"delete\" over queue_card, worker_card"],
+        "standInBoards": [],
+        "boards": 7,
+        "boardsNamingExample": 3,
+        "thinBeats": [],
+        "fill": {
+          "beats": 7,
+          "meanOfFrame": 0.3576327880227966,
+          "minOfFrame": 0.2570833333333334,
+          "maxOfFrame": 0.42857323232323224,
+          "meanOfBoard": 0.7304839925572015,
+          "boardOfFrame": 0.48958333333333337
+        }
+      },
+      "variety": {},
+      "costByRole": {
+        "researcher": 0.016804962,
+        "director": 0.038655275999999995,
+        "scriptwriter": 0.008650482000000001,
+        "generator": 0.054737046000000004,
+        "curator": 0.010347168,
+        "metadata": 0.0004452719999999999
+      },
+      "costUsd": 0.12964020599999998,
+      "stageSec": {
+        "ingest": 1.835,
+        "research": 82.528,
+        "direct": 209.413,
+        "script": 48.485,
+        "tts": 9.623,
+        "generate": 267.577,
+        "curate": 117.588,
+        "render_stills": 5.235,
+        "render_draft": 23.764,
+        "render_final": 36.17
+      },
+      "wallSec": 803.297,
+      "length": {
+        "exportSec": 69.1,
+        "targetSec": 70,
+        "minSec": 45,
+        "maxSec": 150,
+        "overTarget": -0.0128571428571429,
+        "inRange": true
+      }
+    },
+    {
+      "index": 3,
+      "title": "Why databases write to a log before the data",
+      "series": "System Design",
+      "runIds": [3],
+      "parts": 0,
+      "outcome": {
+        "finished": false,
+        "status": "failed",
+        "step": "research",
+        "reason": "researcher output is still invalid after 2 repair attempts:\n- $.numbers[5].value: \"4\" is not in source-9#chunk-13. Write the value exactly as that chunk does, or cite the chunk that states it.",
+        "alone": false
+      },
+      "human": [
+        {
+          "kind": "failure",
+          "runId": 3,
+          "step": "research",
+          "reasons": [
+            "researcher output is still invalid after 2 repair attempts:\n- $.numbers[5].value: \"4\" is not in source-9#chunk-13. Write the value exactly as that chunk does, or cite the chunk that states it."
+          ]
+        }
+      ],
+      "gaps": {
+        "probes": "stopped at research",
+        "generate": "stopped at research",
+        "curate": "stopped at research",
+        "length": "stopped at research"
+      },
+      "gatesAutoApproved": 0,
+      "repairs": {
+        "llmRetries": {
+          "researcher": 2
+        },
+        "llmRetryCodes": {
+          "researcher": {
+            "unsourced_number": 1,
+            "number_not_in_source": 2,
+            "number_value_not_numeric": 1
+          }
+        },
+        "llmGaveUp": {
+          "researcher": 1
+        },
+        "generatorRetried": 0,
+        "iconSwaps": 0,
+        "curateRounds": 0,
+        "curateStops": [],
+        "repairRequests": {},
+        "scriptsRevised": 0,
+        "boardsRemapped": 0,
+        "boardsRedrawn": 0,
+        "beatsRestored": 0,
+        "regenerates": 0
+      },
+      "findings": {
+        "code": {},
+        "review": {},
+        "droppedUnverified": 0
+      },
+      "u8": {
+        "visualContradicts": {
+          "blocking": 0,
+          "advisory": 0,
+          "quotingNumber": 0
+        },
+        "labelOverlaps": [],
+        "standInBoards": [],
+        "boards": 0,
+        "boardsNamingExample": 0,
+        "thinBeats": [],
+        "fill": null
+      },
+      "variety": {},
+      "costByRole": {
+        "researcher": 0.030476904000000003
+      },
+      "costUsd": 0.030476904000000003,
+      "stageSec": {
+        "ingest": 4.282,
+        "research": 168.757
+      },
+      "wallSec": 174.046,
+      "length": {
+        "exportSec": null,
+        "targetSec": null,
+        "minSec": 45,
+        "maxSec": 150,
+        "overTarget": null,
+        "inRange": null
+      }
+    },
+    {
+      "index": 4,
+      "title": "How retries with backoff prevent outages",
+      "series": "System Design",
+      "runIds": [4],
+      "parts": 0,
+      "outcome": {
+        "finished": true,
+        "status": "done",
+        "step": "done",
+        "reason": null,
+        "alone": true
+      },
+      "human": [],
+      "gaps": {
+        "probes": null,
+        "generate": null,
+        "curate": null,
+        "length": null
+      },
+      "gatesAutoApproved": 4,
+      "repairs": {
+        "llmRetries": {
+          "researcher": 1,
+          "director": 1,
+          "scriptwriter": 1,
+          "generator": 4,
+          "curator": 1
+        },
+        "llmRetryCodes": {
+          "researcher": {
+            "too_big": 1,
+            "number_value_not_numeric": 1
+          },
+          "director": {
+            "term_before_intro": 1,
+            "devices_unused": 1
+          },
+          "scriptwriter": {
+            "headline_not_concept": 1,
+            "subtitle_word_too_wide": 1
+          },
+          "generator": {
+            "text_too_small": 4,
+            "key_element_too_small": 2
+          },
+          "curator": {
+            "too_big": 1
+          }
+        },
+        "llmGaveUp": {},
+        "generatorRetried": 0,
+        "iconSwaps": 0,
+        "curateRounds": 0,
+        "curateStops": ["clean"],
+        "repairRequests": {},
+        "scriptsRevised": 0,
+        "boardsRemapped": 0,
+        "boardsRedrawn": 0,
+        "beatsRestored": 0,
+        "regenerates": 0
+      },
+      "findings": {
+        "code": {
+          "focus_colour_off_focus": {
+            "blocking": 0,
+            "advisory": 1
+          },
+          "readability_low": {
+            "blocking": 0,
+            "advisory": 1
+          }
+        },
+        "review": {
+          "missing_trade_off": {
+            "blocking": 0,
+            "advisory": 1
+          },
+          "wrong_simplification": {
+            "blocking": 0,
+            "advisory": 1
+          }
+        },
+        "droppedUnverified": 0
+      },
+      "u8": {
+        "visualContradicts": {
+          "blocking": 0,
+          "advisory": 0,
+          "quotingNumber": 0
+        },
+        "labelOverlaps": [
+          "hook: \"retries\" over db_card",
+          "naive-immediate: \"retries\" over db_card"
+        ],
+        "standInBoards": [],
+        "boards": 8,
+        "boardsNamingExample": 5,
+        "thinBeats": ["naive-immediate: tag: Load stays high"],
+        "fill": {
+          "beats": 8,
+          "meanOfFrame": 0.3448152134814935,
+          "minOfFrame": 0.1674723108691571,
+          "maxOfFrame": 0.4587434383202099,
+          "meanOfBoard": 0.7212541313221145,
+          "boardOfFrame": 0.47786458333333337
+        }
+      },
+      "variety": {},
+      "costByRole": {
+        "researcher": 0.020188926,
+        "director": 0.044778624,
+        "scriptwriter": 0.011893019999999999,
+        "generator": 0.068179572,
+        "curator": 0.011303285999999997,
+        "metadata": 0.0006638219999999999
+      },
+      "costUsd": 0.15700725000000001,
+      "stageSec": {
+        "ingest": 3.845,
+        "research": 106.062,
+        "direct": 249.521,
+        "script": 74.223,
+        "tts": 10.671999999999999,
+        "generate": 270.335,
+        "curate": 63.709,
+        "render_stills": 4.228,
+        "render_draft": 26.503,
+        "render_final": 41.499
+      },
+      "wallSec": 851.681,
+      "length": {
+        "exportSec": 77,
+        "targetSec": 75,
+        "minSec": 45,
+        "maxSec": 150,
+        "overTarget": 0.026666666666666616,
+        "inRange": true
+      }
+    },
+    {
+      "index": 5,
+      "title": "How cache expiry decides what is fresh",
+      "series": "System Design",
+      "runIds": [5],
+      "parts": 0,
+      "outcome": {
+        "finished": false,
+        "status": "failed",
+        "step": "generate",
+        "reason": "generator output is still invalid after 2 repair attempts:\n- $: The board only fits at 43% (labels 10.3px; readable needs 75%). Widest at full size: not_modified_stat 439 x 245 px; reader 110 x 110 px; stacks 92 x 92 px. Pins on the left or right of an element add to its width, on the top or bottom to its height. Use fewer or smaller elements. (reader, stacks, not_modified_stat)\n- $: Key elements are drawn too small to read on a phone: reader 47 x 47 px, stacks 39 x 39 px, under 90 px (10% of the 901 px frame). Make them what the board is about: a card with its label instead of a bare icon, or fewer elements beside them so the whole board can scale up. (reader, stacks)",
+        "alone": false
+      },
+      "human": [
+        {
+          "kind": "failure",
+          "runId": 5,
+          "step": "generate",
+          "reasons": [
+            "generator output is still invalid after 2 repair attempts:\n- $: The board only fits at 43% (labels 10.3px; readable needs 75%). Widest at full size: not_modified_stat 439 x 245 px; reader 110 x 110 px; stacks 92 x 92 px. Pins on the left or right of an element add to its width, on the top or bottom to its height. Use fewer or smaller elements. (reader, stacks, not_modified_stat)\n- $: Key elements are drawn too small to read on a phone: reader 47 x 47 px, stacks 39 x 39 px, under 90 px (10% of the 901 px frame). Make them what the board is about: a card with its label instead of a bare icon, or fewer elements beside them so the whole board can scale up. (reader, stacks)"
+          ]
+        }
+      ],
+      "gaps": {
+        "probes": "stopped at generate",
+        "generate": "stopped at generate",
+        "curate": "stopped at generate",
+        "length": "stopped at generate"
+      },
+      "gatesAutoApproved": 2,
+      "repairs": {
+        "llmRetries": {
+          "researcher": 1,
+          "director": 1,
+          "generator": 6
+        },
+        "llmRetryCodes": {
+          "researcher": {
+            "unrecognized_keys": 1
+          },
+          "director": {
+            "devices_unused": 1,
+            "hook_not_question": 1
+          },
+          "generator": {
+            "text_too_small": 5,
+            "key_element_too_small": 2,
+            "pin_unresolved": 1
+          }
+        },
+        "llmGaveUp": {
+          "generator": 1
+        },
+        "generatorRetried": 0,
+        "iconSwaps": 0,
+        "curateRounds": 0,
+        "curateStops": [],
+        "repairRequests": {},
+        "scriptsRevised": 0,
+        "boardsRemapped": 0,
+        "boardsRedrawn": 0,
+        "beatsRestored": 0,
+        "regenerates": 0
+      },
+      "findings": {
+        "code": {},
+        "review": {},
+        "droppedUnverified": 0
+      },
+      "u8": {
+        "visualContradicts": {
+          "blocking": 0,
+          "advisory": 0,
+          "quotingNumber": 0
+        },
+        "labelOverlaps": [],
+        "standInBoards": [],
+        "boards": 0,
+        "boardsNamingExample": 0,
+        "thinBeats": [],
+        "fill": null
+      },
+      "variety": {},
+      "costByRole": {
+        "researcher": 0.032591148,
+        "director": 0.08986234399999998,
+        "scriptwriter": 0.009094259999999998,
+        "generator": 0.087343932
+      },
+      "costUsd": 0.21889168399999998,
+      "stageSec": {
+        "ingest": 1.995,
+        "research": 145.867,
+        "direct": 278.761,
+        "script": 23.364,
+        "tts": 9.455,
+        "generate": 224.92
+      },
+      "wallSec": 685.429,
+      "length": {
+        "exportSec": null,
+        "targetSec": 65,
+        "minSec": 45,
+        "maxSec": 150,
+        "overTarget": null,
+        "inRange": null
+      }
+    },
+    {
+      "index": 6,
+      "title": "How database replicas stay in sync",
+      "series": "System Design",
+      "runIds": [6],
+      "parts": 0,
+      "outcome": {
+        "finished": false,
+        "status": "failed",
+        "step": "generate",
+        "reason": "generator output is still invalid after 2 repair attempts:\n- $.scenes[0]: Your additions shrink this board below readable: The board only fits at 72% (labels 17.2px; readable needs 75%). Widest at full size: replica 659 x 241 px with stale_read (top) pinned to it; primary 589 x 166 px; wal 471 x 213 px with log_entry_tag (top) pinned to it. Pins on the left or right of an element add to its width, on the top or bottom to its height.  (you, primary, replica, wal, wal_file_size) Add the script items and only what the narration shows happening, pin each script tag to the top or bottom of an element already on screen instead of placing it on its own, and keep text you write short. Everything already ON SCREEN keeps its place and size, and exiting an element frees no room, so change only what this beat adds. Never drop or reword a script item.",
+        "alone": false
+      },
+      "human": [
+        {
+          "kind": "failure",
+          "runId": 6,
+          "step": "generate",
+          "reasons": [
+            "generator output is still invalid after 2 repair attempts:\n- $.scenes[0]: Your additions shrink this board below readable: The board only fits at 72% (labels 17.2px; readable needs 75%). Widest at full size: replica 659 x 241 px with stale_read (top) pinned to it; primary 589 x 166 px; wal 471 x 213 px with log_entry_tag (top) pinned to it. Pins on the left or right of an element add to its width, on the top or bottom to its height.  (you, primary, replica, wal, wal_file_size) Add the script items and only what the narration shows happening, pin each script tag to the top or bottom of an element already on screen instead of placing it on its own, and keep text you write short. Everything already ON SCREEN keeps its place and size, and exiting an element frees no room, so change only what this beat adds. Never drop or reword a script item."
+          ]
+        }
+      ],
+      "gaps": {
+        "probes": "stopped at generate",
+        "generate": "stopped at generate",
+        "curate": "stopped at generate",
+        "length": "stopped at generate"
+      },
+      "gatesAutoApproved": 2,
+      "repairs": {
+        "llmRetries": {
+          "director": 2,
+          "scriptwriter": 2,
+          "generator": 5
+        },
+        "llmRetryCodes": {
+          "director": {
+            "too_big": 1,
+            "term_before_intro": 1,
+            "no_failure_or_alternative": 1,
+            "cta_has_series_label": 1
+          },
+          "scriptwriter": {
+            "too_many_tags_continuing": 1,
+            "topic_not_defined": 2
+          },
+          "generator": {
+            "text_too_small": 4,
+            "key_element_too_small": 1
+          }
+        },
+        "llmGaveUp": {
+          "generator": 1
+        },
+        "generatorRetried": 0,
+        "iconSwaps": 0,
+        "curateRounds": 0,
+        "curateStops": [],
+        "repairRequests": {},
+        "scriptsRevised": 0,
+        "boardsRemapped": 0,
+        "boardsRedrawn": 0,
+        "beatsRestored": 0,
+        "regenerates": 0
+      },
+      "findings": {
+        "code": {},
+        "review": {},
+        "droppedUnverified": 0
+      },
+      "u8": {
+        "visualContradicts": {
+          "blocking": 0,
+          "advisory": 0,
+          "quotingNumber": 0
+        },
+        "labelOverlaps": [],
+        "standInBoards": [],
+        "boards": 0,
+        "boardsNamingExample": 0,
+        "thinBeats": [],
+        "fill": null
+      },
+      "variety": {},
+      "costByRole": {
+        "researcher": 0.04468828799999999,
+        "director": 0.083903952,
+        "scriptwriter": 0.02289468,
+        "generator": 0.11104856399999999
+      },
+      "costUsd": 0.262535484,
+      "stageSec": {
+        "ingest": 1.831,
+        "research": 143.541,
+        "direct": 247.108,
+        "script": 73.794,
+        "tts": 9.301,
+        "generate": 289.411
+      },
+      "wallSec": 766.053,
+      "length": {
+        "exportSec": null,
+        "targetSec": 63,
+        "minSec": 45,
+        "maxSec": 150,
+        "overTarget": null,
+        "inRange": null
+      }
+    },
+    {
+      "index": 7,
+      "title": "How embeddings let AI search by meaning",
+      "series": "AI",
+      "runIds": [7],
+      "parts": 0,
+      "outcome": {
+        "finished": true,
+        "status": "done",
+        "step": "done",
+        "reason": null,
+        "alone": true
+      },
+      "human": [],
+      "gaps": {
+        "probes": null,
+        "generate": null,
+        "curate": null,
+        "length": null
+      },
+      "gatesAutoApproved": 4,
+      "repairs": {
+        "llmRetries": {
+          "director": 1,
+          "scriptwriter": 1,
+          "generator": 3,
+          "curator": 1
+        },
+        "llmRetryCodes": {
+          "director": {
+            "devices_unused": 1
+          },
+          "scriptwriter": {
+            "sentence_too_long": 1
+          },
+          "generator": {
+            "text_too_small": 3
+          },
+          "curator": {
+            "owner_not_allowed": 1
+          }
+        },
+        "llmGaveUp": {},
+        "generatorRetried": 0,
+        "iconSwaps": 0,
+        "curateRounds": 1,
+        "curateStops": ["clean"],
+        "repairRequests": {
+          "scriptwriter": 2,
+          "generator": 1
+        },
+        "scriptsRevised": 2,
+        "boardsRemapped": 1,
+        "boardsRedrawn": 2,
+        "beatsRestored": 0,
+        "regenerates": 0
+      },
+      "findings": {
+        "code": {},
+        "review": {
+          "visual_distracts": {
+            "blocking": 0,
+            "advisory": 1
+          },
+          "above_level": {
+            "blocking": 0,
+            "advisory": 1
+          }
+        },
+        "droppedUnverified": 0
+      },
+      "u8": {
+        "visualContradicts": {
+          "blocking": 0,
+          "advisory": 0,
+          "quotingNumber": 0
+        },
+        "labelOverlaps": [],
+        "standInBoards": [],
+        "boards": 7,
+        "boardsNamingExample": 4,
+        "thinBeats": ["beat-6: tag: Recall vs speed"],
+        "fill": {
+          "beats": 7,
+          "meanOfFrame": 0.39244469284001265,
+          "minOfFrame": 0.31425747228223594,
+          "maxOfFrame": 0.4661458333333334,
+          "meanOfBoard": 0.8364979335526963,
+          "boardOfFrame": 0.4694940476190476
+        }
+      },
+      "variety": {},
+      "costByRole": {
+        "researcher": 0.035912988,
+        "director": 0.091598584,
+        "scriptwriter": 0.018975983999999998,
+        "generator": 0.11469579599999999,
+        "curator": 0.07555408799999999,
+        "metadata": 0.000992244
+      },
+      "costUsd": 0.33772968399999986,
+      "stageSec": {
+        "ingest": 3.074,
+        "research": 119.363,
+        "direct": 317.254,
+        "script": 27.426,
+        "tts": 11.040999999999999,
+        "generate": 180.545,
+        "curate": 397.566,
+        "render_stills": 3.769,
+        "render_draft": 27.615,
+        "render_final": 43.402
+      },
+      "wallSec": 1132.139,
+      "length": {
+        "exportSec": 83.1,
+        "targetSec": 84,
+        "minSec": 45,
+        "maxSec": 150,
+        "overTarget": -0.010714285714285787,
+        "inRange": true
+      }
+    },
+    {
+      "index": 8,
+      "title": "How attention helps an LLM read a long prompt",
+      "series": "AI",
+      "runIds": [8],
+      "parts": 0,
+      "outcome": {
+        "finished": false,
+        "status": "failed",
+        "step": "generate",
+        "reason": "generator output is still invalid after 2 repair attempts:\n- $.scenes[0]: Caused in an earlier beat of this board by this answer: Key elements are drawn too small to read on a phone: state_icon 88 x 88 px, under 94 px (10% of the 936 px frame). Make them what the board is about: a card with its label instead of a bare icon, or fewer elements beside them so the whole board can scale up. (state_icon)",
+        "alone": false
+      },
+      "human": [
+        {
+          "kind": "failure",
+          "runId": 8,
+          "step": "generate",
+          "reasons": [
+            "generator output is still invalid after 2 repair attempts:\n- $.scenes[0]: Caused in an earlier beat of this board by this answer: Key elements are drawn too small to read on a phone: state_icon 88 x 88 px, under 94 px (10% of the 936 px frame). Make them what the board is about: a card with its label instead of a bare icon, or fewer elements beside them so the whole board can scale up. (state_icon)"
+          ]
+        }
+      ],
+      "gaps": {
+        "probes": "stopped at generate",
+        "generate": "stopped at generate",
+        "curate": "stopped at generate",
+        "length": "stopped at generate"
+      },
+      "gatesAutoApproved": 2,
+      "repairs": {
+        "llmRetries": {
+          "researcher": 1,
+          "director": 1,
+          "scriptwriter": 1,
+          "generator": 4
+        },
+        "llmRetryCodes": {
+          "researcher": {
+            "unsourced_number": 1,
+            "number_not_in_source": 1
+          },
+          "director": {
+            "term_before_intro": 1,
+            "number_not_in_notes": 1,
+            "layout_mode_not_allowed": 1
+          },
+          "scriptwriter": {
+            "narration_over_budget": 1,
+            "numbers_per_sentence": 1,
+            "number_not_in_notes": 1
+          },
+          "generator": {
+            "key_element_too_small": 3,
+            "text_too_small": 1
+          }
+        },
+        "llmGaveUp": {
+          "generator": 1
+        },
+        "generatorRetried": 0,
+        "iconSwaps": 0,
+        "curateRounds": 0,
+        "curateStops": [],
+        "repairRequests": {},
+        "scriptsRevised": 0,
+        "boardsRemapped": 0,
+        "boardsRedrawn": 0,
+        "beatsRestored": 0,
+        "regenerates": 0
+      },
+      "findings": {
+        "code": {},
+        "review": {},
+        "droppedUnverified": 0
+      },
+      "u8": {
+        "visualContradicts": {
+          "blocking": 0,
+          "advisory": 0,
+          "quotingNumber": 0
+        },
+        "labelOverlaps": [],
+        "standInBoards": [],
+        "boards": 0,
+        "boardsNamingExample": 0,
+        "thinBeats": [],
+        "fill": null
+      },
+      "variety": {},
+      "costByRole": {
+        "researcher": 0.043222332,
+        "director": 0.11073964,
+        "scriptwriter": 0.030060071999999997,
+        "generator": 0.10028935199999998
+      },
+      "costUsd": 0.28431139600000005,
+      "stageSec": {
+        "ingest": 3.084,
+        "research": 168.388,
+        "direct": 530.316,
+        "script": 96.342,
+        "tts": 9.453,
+        "generate": 268.373
+      },
+      "wallSec": 1077.023,
+      "length": {
+        "exportSec": null,
+        "targetSec": 65,
+        "minSec": 45,
+        "maxSec": 150,
+        "overTarget": null,
+        "inRange": null
+      }
+    }
+  ],
+  "totals": {
+    "videos": 8,
+    "finished": 3,
+    "finishedAlone": 3,
+    "humanStops": 5,
+    "stopsByKind": {
+      "failure": 5
+    },
+    "costUsd": 1.5621022000000002,
+    "costByRole": {
+      "researcher": 0.244825134,
+      "director": 0.5061169959999999,
+      "scriptwriter": 0.11072371799999998,
+      "generator": 0.601130472,
+      "curator": 0.09720454199999999,
+      "metadata": 0.0021013379999999995
+    },
+    "llmRetries": {
+      "researcher": 7,
+      "director": 8,
+      "scriptwriter": 7,
+      "generator": 28,
+      "curator": 3
+    },
+    "llmGaveUp": {
+      "generator": 4,
+      "researcher": 1
+    },
+    "curateRounds": 2,
+    "findingsBlocking": {
+      "focus_colour_off_focus": 0,
+      "readability_low": 0,
+      "missing_trade_off": 0,
+      "wrong_simplification": 0,
+      "visual_distracts": 0,
+      "above_level": 0
+    },
+    "findingsAdvisory": {
+      "focus_colour_off_focus": 3,
+      "readability_low": 1,
+      "missing_trade_off": 1,
+      "wrong_simplification": 1,
+      "visual_distracts": 1,
+      "above_level": 1
+    },
+    "u8": {
+      "visualContradicts": 0,
+      "visualContradictsBlocking": 0,
+      "labelOverlaps": 3,
+      "standInBoards": 0,
+      "thinBeats": 2,
+      "boards": 22,
+      "boardsNamingExample": 12,
+      "meanFillOfFrame": 0.3649642314481009
+    },
+    "varietyVideos": {},
+    "meanStageSec": {
+      "ingest": 2.5972500000000003,
+      "research": 129.92575,
+      "direct": 291.06885714285715,
+      "script": 56.36599999999999,
+      "tts": 9.823142857142857,
+      "generate": 245.16642857142855,
+      "curate": 192.95433333333332,
+      "render_stills": 4.410666666666667,
+      "render_draft": 25.960666666666665,
+      "render_final": 40.357000000000006
+    },
+    "meanWallSec": 759.59175,
+    "meanOverTarget": 0.0010317460317459763,
+    "inRange": 3
+  }
+}

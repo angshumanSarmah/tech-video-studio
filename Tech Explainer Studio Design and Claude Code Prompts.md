@@ -1802,13 +1802,21 @@ approved element.
 
 Phase 1 is done when all of these hold; phase 2 starts only after.
 
-- [ ] Asset seeding pass done for the first topic batch (P1C.13) and its drafts reviewed.
-- [ ] Three real videos made end to end from the UI: one System Design, one AI, one internals topic.
-- [ ] Each passed the gate reviews with only small edits, no hand-rewritten scenes.
-- [ ] Watched back to back: no two share the same hook device, main pattern sequence or ending, and the Memory page confirms it.
-- [ ] Cost per video recorded (target under about $0.30) and final render time on the M5 noted.
-- [ ] Every fact and number in each video traces to a cited source in the research notes.
-- [ ] Backlog reviewed and the top missing primitives chosen for the next build round.
+**Reliability eval 1 (2026-12-04): 3 of 8 videos finished unattended, $0.20 per video.** Four failures were the Generator unable to fit a readable board, one was a Researcher citation. Decisions from the diagnosis:
+
+- One severity table for every check code, read by the Generator, Curator and gates alike; `key_element_too_small` is advisory, with its floor set to an icon at readable scale.
+- No single beat or number fails a whole run. A continuing beat whose last answer fails only on layout is split onto a fresh board in code (no new LLM call); if that still fails, the best attempt is kept with a blocking badge, so an auto run waits at G3 instead of failing. A Researcher number that can't be verified on the last attempt is dropped with a G1 warning. Every fallback is recorded and counted in the eval report.
+- Over-strict checks are loosened where the diagnosis showed false failures (abbreviations of the main term, spelled-out numbers, whole-video devices, status codes).
+- A `semantic_zoom` beat starts a new board.
+- Deferred until measured: trimming the HUD, headline and subtitle bands, and width-bound layouts stacking in tall frames.
+
+* [ ] Asset seeding pass done for the first topic batch (P1C.13) and its drafts reviewed.
+* [ ] Three real videos made end to end from the UI: one System Design, one AI, one internals topic.
+* [ ] Each passed the gate reviews with only small edits, no hand-rewritten scenes.
+* [ ] Watched back to back: no two share the same hook device, main pattern sequence or ending, and the Memory page confirms it.
+* [ ] Cost per video recorded (target under about $0.30) and final render time on the M5 noted.
+* [ ] Every fact and number in each video traces to a cited source in the research notes.
+* [ ] Backlog reviewed and the top missing primitives chosen for the next build round.
 
 ## Phase 2 and 3
 
