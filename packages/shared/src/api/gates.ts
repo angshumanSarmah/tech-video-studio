@@ -4,6 +4,7 @@ import { GateBadgeSchema } from '../curator/report.ts';
 import { RegenerateOutcomeSchema } from '../curator/repair-outcome.ts';
 import { FixFieldSchema } from '../curator/review.ts';
 import { DirectorPlanSchema } from '../director/plan.ts';
+import { ExternalLabelSchema } from '../domain/external.ts';
 import { PipelineStepIdSchema, RegenerateTargetSchema } from '../domain/pipeline.ts';
 import { DecidedBySchema, GateIdSchema, GateStatusSchema, RunStatusSchema } from '../domain/run.ts';
 import { CitedChunkSchema } from '../research/cited.ts';
@@ -19,17 +20,25 @@ export const GateParamsSchema = z.object({ id: IdParamSchema, gate: GateIdSchema
  * What a gate reviews: a finished step's output (research notes, the beat sheet) or a spec
  * version (scenes, draft). Its `id` is the `subjectId` an approve or an edit names.
  */
+/**
+ * Which external chat model made the subject (`created_by = external`, its `source_label`;
+ * P1C.14), absent when an agent or the person did.
+ */
+const SubjectExternalLabelSchema = ExternalLabelSchema.optional();
+
 export const GateSubjectDtoSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('step'),
     id: z.number().int().positive(),
     /** Its version among the run's finished attempts at that stage, from 1. */
     version: z.number().int().positive(),
+    externalLabel: SubjectExternalLabelSchema,
   }),
   z.object({
     kind: z.literal('spec_version'),
     id: z.number().int().positive(),
     version: z.number().int().positive(),
+    externalLabel: SubjectExternalLabelSchema,
   }),
 ]);
 export type GateSubjectDto = z.infer<typeof GateSubjectDtoSchema>;

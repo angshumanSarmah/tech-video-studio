@@ -15,6 +15,8 @@ import {
   LlmCallDetailDtoSchema,
   LlmCallListResponseSchema,
   MemoryRuleListResponseSchema,
+  PromptPackDtoSchema,
+  StageAnswerCheckDtoSchema,
   UsageSummarySchema,
   narrationWords,
   regenerateRunsLine,
@@ -146,11 +148,15 @@ function check(ok: boolean, what: string): void {
 
 /**
  * Researcher calls this script causes: one per run it starts (the live check, New run, the run
- * page's live run, its cap run, the run errors' run, G1's and G2's runs), the run page's rerun of
- * research, and G1's re-fetch, regenerate and the regenerate sent elsewhere for the stale approve.
+ * page's live run, its cap run, the run errors' run, G1's, G2's and the external stage's runs),
+ * the run page's rerun of research, and G1's re-fetch, regenerate and the regenerate sent
+ * elsewhere for the stale approve.
  */
-const RESEARCH_REPLAYS = 11;
-/** Director calls: the run page's live run after gate 1, its cap run once raised, G1's and G2's runs. */
+const RESEARCH_REPLAYS = 12;
+/**
+ * Director calls: the run page's live run after gate 1, its cap run once raised, G1's and G2's
+ * runs (the external stage's Director answer is pasted: no call).
+ */
 const DIRECTOR_REPLAYS = 4;
 
 /**
@@ -1093,6 +1099,129 @@ async function beatSheetGateCheck(page: Page, runs: readonly RunDto[]): Promise<
     scriptFrom !== null && scriptFrom === saved?.subject?.id,
     `approved, the run carried on: the Scriptwriter wrote from step #${scriptFrom ?? '?'}`,
   );
+  await api(`/runs/${run.id}/cancel`, (b) => b, { method: 'POST' });
+  check(await neverReloaded(page), 'the run and gate pages never reloaded');
+}
+
+/** The chat model the external stage check's answers come from. */
+const EXTERNAL_LABEL = 'chatgpt';
+
+/** The tokenizer's recorded beat sheet (the check pastes it fenced, with prose, as a chat would). */
+function directorAnswer(): string {
+  const recorded = recordedInOrder(fixtureResponsesDir('director', TOPIC), 'director');
+  const content = recorded.at(-1)?.content;
+  if (!content) throw new Error('No recorded Director answer');
+  return content;
+}
+
+/** The plan with its first beat's intent left out: a schema issue the panel names in words. */
+function brokenPlan(plan: string): string {
+  const value = JSON.parse(plan) as { story: { beats: Record<string, unknown>[] } };
+  delete value.story.beats[0]!['intent'];
+  return JSON.stringify(value, null, 2);
+}
+
+const clipboardText = (page: Page) => page.evaluate(() => navigator.clipboard.readText());
+
+/** The page shot in light mode too (the sidebar switch), then back to the OS preference (dark). */
+async function shotBothModes(page: Page, name: string): Promise<void> {
+  await shot(page, name, false);
+  await page.getByTestId('color-mode-light').click();
+  await page.waitForFunction(() => document.documentElement.className === 'light');
+  await shot(page, `${name}-light`, false);
+  await page.getByTestId('color-mode-system').click();
+  await page.waitForFunction(() => document.documentElement.className === 'dark');
+}
+
+/**
+ * The external stage panel (P1D.11, P1C.14 E10), with the page open and never reloaded: a run
+ * with the Director external waits at `direct` and the banner says so; Copy pack puts exactly
+ * the API's frozen pack on the clipboard; a broken paste lists its issues by name (no JSON path)
+ * and Copy fix message puts the API's fix message on the clipboard; the recorded plan pasted
+ * fenced and imported moves the run on to G2 live, the timeline and G2's header marked
+ * "external · chatgpt", and no Director call made. Shot in dark and light.
+ */
+async function externalStageCheck(page: Page, runs: readonly RunDto[]): Promise<void> {
+  console.log('External stage (live, no reload):');
+  const run = await startRunViaApi(runs, {
+    autoApprove: { research: true, beat_sheet: false, scenes: false, draft: false },
+    external: { stages: ['direct'], label: EXTERNAL_LABEL },
+  });
+  await openLive(page, run.id);
+  const seen: string[] = [];
+  const waiting = await watchText(page, '[data-testid="run-activity"]', seen, (t) =>
+    t.includes('external answer'),
+  );
+  await page.getByTestId('pack-size').waitFor({ timeout: LIVE_TIMEOUT_MS });
+  const banner = await page.getByTestId('run-banner').getAttribute('data-kind');
+  check(
+    waiting && banner === 'input',
+    `run ${run.id} waits at the Director for an external answer, the banner asks for it: ${seen.join(' → ')}`,
+  );
+
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE });
+  await page.getByTestId('copy-pack').click();
+  const copied = await clipboardText(page);
+  const pack = await api(`/runs/${run.id}/stages/direct/prompt-pack`, (b) =>
+    PromptPackDtoSchema.parse(b),
+  );
+  const size = (await textOf(page, '[data-testid="pack-size"]')) ?? '';
+  check(
+    copied === pack.text && size.includes(pack.chars.toLocaleString('en-US')),
+    `Copy pack puts the API's frozen pack on the clipboard: ${size}`,
+  );
+  const waitingBadge = await textOf(page, '[data-step="direct"] [data-testid="step-external"]');
+  check(
+    waitingBadge === `external · ${EXTERNAL_LABEL}`,
+    `the timeline marks the waiting step "${waitingBadge}"`,
+  );
+
+  const plan = directorAnswer();
+  const broken = brokenPlan(plan);
+  await page.getByTestId('answer-box').fill(broken);
+  await page.getByTestId('check-answer').click();
+  await page.getByTestId('answer-issue').first().waitFor();
+  const issues = await page.getByTestId('answer-issue').allTextContents();
+  await page.getByTestId('copy-fix').click();
+  const fix = await clipboardText(page);
+  const expected = await api(
+    `/runs/${run.id}/stages/direct/import`,
+    (b) => StageAnswerCheckDtoSchema.parse(b),
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ text: broken, checkOnly: true, stepId: pack.stepId }),
+    },
+  );
+  check(
+    issues.length > 0 && fix === expected.fixMessage && !(await showsJsonPath(page)),
+    `a broken paste lists ${issues.length} issue(s) by name ("${issues[0]?.trim()}"), no JSON ` +
+      'path, and Copy fix message gives the API’s fix message',
+  );
+  await page.getByTestId('external-stage-panel').scrollIntoViewIfNeeded();
+  await shotBothModes(page, 'external-stage');
+
+  await page
+    .getByTestId('answer-box')
+    .fill(`Here is the beat sheet:\n\`\`\`json\n${plan}\n\`\`\`\n`);
+  await page.getByTestId('import-answer').click();
+  const moved: string[] = [];
+  const atG2 = await watchText(page, '[data-testid="run-activity"]', moved, (t) =>
+    t.includes('waiting at G2'),
+  );
+  const doneBadge = await textOf(page, '[data-step="direct"] [data-testid="step-external"]');
+  const calls = await api(`/runs/${run.id}/llm-calls`, (b) => LlmCallListResponseSchema.parse(b));
+  const director = calls.items.filter((c) => c.role === 'director').map((c) => c.model);
+  check(
+    atG2 && doneBadge === `external · ${EXTERNAL_LABEL}` && director.join() === 'external:chatgpt',
+    `Import and continue: the run moves on live to G2 (${moved.join(' → ')}), the Director's ` +
+      `step marked "${doneBadge}", its one call ${director.join(', ')}`,
+  );
+  await page.getByTestId('open-gate').click();
+  await page.getByTestId('beat-sheet-gate').waitFor();
+  const header = await textOf(page, '[data-testid="gate-external"]');
+  check(header === `external · ${EXTERNAL_LABEL}`, `G2's header marks the plan "${header}"`);
+  await shotBothModes(page, 'g2-external');
   await api(`/runs/${run.id}/cancel`, (b) => b, { method: 'POST' });
   check(await neverReloaded(page), 'the run and gate pages never reloaded');
 }
@@ -2608,6 +2737,7 @@ async function main(): Promise<number> {
     await runErrorCheck(page, runs);
     await researchGateCheck(page, runs);
     await beatSheetGateCheck(page, runs);
+    await externalStageCheck(page, runs);
     await scenesGateCheck(page, runs);
     await missingAssetsCheck(page, runs);
     await draftGateCheck(page, runs);

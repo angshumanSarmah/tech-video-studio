@@ -2,12 +2,15 @@
 import {
   DISAGREEMENT_BLOCKS,
   EXPLANATION_LEVELS,
+  EXTERNAL_STAGES,
   GATE_IDS,
   MODEL_ROLES,
   VIDEO_LENGTH_LIMITS_SEC,
+  type ExternalStage,
   type GateId,
 } from '@explainer-studio/shared';
 import { computed } from 'vue';
+import { STAGE_AGENTS, STAGE_OUTPUTS, toggledStages } from '#web/lib/external-stage.ts';
 import type { RunOptionsForm } from '#web/lib/new-run-options.ts';
 import { gateLabel } from '#web/lib/run-list.ts';
 
@@ -33,6 +36,8 @@ const allAuto = computed({
   },
 });
 const toggleGate = (gate: GateId, on: boolean) => (form.value.autoApprove[gate] = on);
+const toggleExternal = (stage: ExternalStage, on: boolean) =>
+  (form.value.externalStages = toggledStages(form.value.externalStages, stage, on));
 </script>
 
 <template>
@@ -207,6 +212,23 @@ const toggleGate = (gate: GateId, on: boolean) => (form.value.autoApprove[gate] 
           {{ gateLabel(gate) }}
         </label>
       </div>
+    </fieldset>
+
+    <fieldset class="space-y-1.5 text-sm" data-testid="external-options">
+      <legend class="label-mono mb-2 text-ink-muted">External chat model</legend>
+      <p class="text-ink-muted">
+        Stages you answer in a chat model: the run waits at each for its pasted answer.
+      </p>
+      <label v-for="stage in EXTERNAL_STAGES" :key="stage" class="flex items-center gap-2">
+        <input
+          type="checkbox"
+          :checked="form.externalStages.includes(stage)"
+          :data-testid="`external-${stage}`"
+          @change="toggleExternal(stage, ($event.target as HTMLInputElement).checked)"
+        />
+        {{ STAGE_OUTPUTS[stage] }}
+        <span class="label-mono text-ink-faint">{{ STAGE_AGENTS[stage] }}</span>
+      </label>
     </fieldset>
 
     <fieldset class="space-y-3">

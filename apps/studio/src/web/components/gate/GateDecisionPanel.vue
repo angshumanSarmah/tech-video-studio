@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { RegenerateTarget } from '@explainer-studio/shared';
 import { ref } from 'vue';
+import { canRedoExternally } from '#web/lib/external-stage.ts';
 import { findingLabel, type BeatIndex, type RegenerateOption } from '#web/lib/gate-view.ts';
 import JsonEditBox from './JsonEditBox.vue';
 
@@ -8,7 +9,8 @@ import JsonEditBox from './JsonEditBox.vue';
  * A gate's decision area: the note box (sent as the decision's notes, or a regenerate's
  * feedback) with "Also propose a style rule from this note", the action bar (Approve, Edit as
  * JSON, Regenerate, Reject, asked once more) and, while editing, the JSON edit box. Only while
- * the run waits at the gate (`canAct`).
+ * the run waits at the gate (`canAct`). Where the API allows it (P1C.14): approve and do the
+ * next stage in an external chat model (G1, G2), and redo the Researcher or Director there.
  */
 const notes = defineModel<string>('notes', { required: true });
 const proposeRule = defineModel<boolean>('proposeRule', { required: true });
@@ -22,11 +24,13 @@ defineProps<{
   beats?: BeatIndex;
   /** What Approve says ("Approve final" at G4). */
   approveLabel?: string;
+  /** "Approve and do the next stage externally", where an external stage follows the gate. */
+  approveExternal?: { readonly label: string; readonly title: string } | null;
 }>();
 const emit = defineEmits<{
-  approve: [];
+  approve: [externalNext: boolean];
   reject: [];
-  regenerate: [target: RegenerateTarget];
+  regenerate: [target: RegenerateTarget, external: boolean];
   openEdit: [];
   saveEdit: [value: unknown];
 }>();
@@ -71,9 +75,20 @@ function reject() {
         class="label-mono rounded-sm border border-ok/80 px-3 py-1 text-ok hover:bg-ok/10 disabled:opacity-40"
         :disabled="!canAct || busy"
         data-testid="approve"
-        @click="emit('approve')"
+        @click="emit('approve', false)"
       >
         {{ approveLabel ?? 'Approve' }}
+      </button>
+      <button
+        v-if="approveExternal"
+        type="button"
+        class="label-mono rounded-sm border border-ok/80 px-3 py-1 text-ok hover:bg-ok/10 disabled:opacity-40"
+        :disabled="!canAct || busy"
+        :title="approveExternal.title"
+        data-testid="approve-external"
+        @click="emit('approve', true)"
+      >
+        {{ approveExternal.label }}
       </button>
       <button
         type="button"
@@ -91,10 +106,23 @@ function reject() {
         class="label-mono rounded-sm border border-focus/80 px-3 py-1 text-focus hover:bg-focus/10 disabled:opacity-40"
         :disabled="!canAct || busy"
         :data-testid="`regenerate-${option.target}`"
-        @click="emit('regenerate', option.target)"
+        @click="emit('regenerate', option.target, false)"
       >
         {{ option.label }}
       </button>
+      <template v-for="option in regenerate" :key="`${option.target}-external`">
+        <button
+          v-if="canRedoExternally(option.target)"
+          type="button"
+          class="label-mono rounded-sm border border-focus/80 px-3 py-1 text-focus hover:bg-focus/10 disabled:opacity-40"
+          :disabled="!canAct || busy"
+          title="The rerun waits for a chat model's answer to its prompt pack, the note as feedback."
+          :data-testid="`regenerate-${option.target}-external`"
+          @click="emit('regenerate', option.target, true)"
+        >
+          Redo externally
+        </button>
+      </template>
       <template v-if="confirmingReject">
         <span class="text-sm text-problem">Reject cancels the run.</span>
         <button

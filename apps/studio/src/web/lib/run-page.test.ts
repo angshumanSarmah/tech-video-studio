@@ -73,6 +73,11 @@ describe('runBanner', () => {
     expect(runBanner(run)).toEqual({ kind: 'gate', gate: 'beat_sheet' });
   });
 
+  it('asks for the external answer a run waits for', () => {
+    const run = makeRunDetail({ status: 'awaiting_input', pipelineStep: 'direct' });
+    expect(runBanner(run)).toEqual({ kind: 'input', stage: 'direct' });
+  });
+
   it('sends a paused part to the cap its parent holds', () => {
     const run = makeRunDetail({ id: 8, status: 'paused', parentRunId: 5 });
     const paused = {

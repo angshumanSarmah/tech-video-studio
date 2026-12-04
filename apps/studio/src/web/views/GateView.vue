@@ -46,6 +46,7 @@ import {
   subjectBeatIds,
   subjectLabel,
 } from '#web/lib/gate-view.ts';
+import { approveExternally } from '#web/lib/external-stage.ts';
 import { formatJsonDraft } from '#web/lib/json-draft.ts';
 import { gateLabel } from '#web/lib/run-list.ts';
 import { runBanner } from '#web/lib/run-page.ts';
@@ -193,13 +194,14 @@ async function decide(body: GateDecisionRequest) {
   }
 }
 
-function approve() {
+function approve(externalNext: boolean) {
   const subject = gate.value?.subject;
   if (subject) {
     void decide({
       action: 'approve',
       subjectId: subject.id,
       ...noteFields('notes', notes.value, proposeRule.value),
+      ...(externalNext ? { externalNext: true } : {}),
     });
   }
 }
@@ -208,11 +210,12 @@ function reject() {
   void decide({ action: 'reject', ...noteFields('notes', notes.value, proposeRule.value) });
 }
 
-function regenerateTarget(target: RegenerateTarget) {
+function regenerateTarget(target: RegenerateTarget, external: boolean) {
   void decide({
     action: 'regenerate',
     target,
     ...noteFields('feedback', notes.value, proposeRule.value),
+    ...(external ? { external: true } : {}),
   });
 }
 
@@ -379,6 +382,7 @@ function saveEdit(content: unknown) {
             :issues="issues"
             :beats="beats"
             :approve-label="approveLabel(gateId)"
+            :approve-external="approveExternally(gateId)"
             @approve="approve"
             @reject="reject"
             @regenerate="regenerateTarget"

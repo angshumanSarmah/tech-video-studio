@@ -29,10 +29,12 @@ describe('runSettingsFrom', () => {
       disagreements: 'all' as const,
       capUsd: 0.5,
       autoApprove: { ...OFF, research: true },
+      externalStages: ['direct' as const],
     };
     form.models.curator = 'deepseek-v4-pro';
     expect(runSettingsFrom(form, APP)).toEqual({
       autoApprove: { ...OFF, research: true },
+      external: { stages: ['direct'] },
       lengthOverrideSec: 60,
       format: 'card',
       tts: { speed: 1.1 },

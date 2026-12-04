@@ -1,6 +1,12 @@
 import type { JobStatus, PipelineStepId, RunStatus } from '@explainer-studio/shared';
 import { describe, expect, it } from 'vitest';
-import { buildTimeline, mainPath, type TimelineEvent, type TimelineRun } from './run-timeline.ts';
+import {
+  buildTimeline,
+  externalStepLabel,
+  mainPath,
+  type TimelineEvent,
+  type TimelineRun,
+} from './run-timeline.ts';
 
 /** Events one second apart, in the order given. */
 function eventsOf(...specs: (readonly [string, ...unknown[]])[]): TimelineEvent[] {
@@ -160,5 +166,35 @@ describe('mainPath', () => {
     const part = mainPath({ isParent: false, isPart: true });
     expect(part[0]).toBe('script');
     expect(part).not.toContain('children');
+  });
+});
+
+describe('externalStepLabel (P1C.14)', () => {
+  const step = (
+    status: 'done' | 'awaiting_input' | 'skipped' | 'failed',
+    createdBy: 'agent' | 'user' | 'external',
+    sourceLabel: string | null = null,
+  ) => ({ status, createdBy, sourceLabel });
+
+  it('names a waiting stage by its frozen pack, else the run’s default label', () => {
+    expect(externalStepLabel([], 'external')).toBe('external');
+    expect(externalStepLabel([step('done', 'agent')], 'gemini')).toBe('gemini');
+    const frozen = step('awaiting_input', 'external', 'chatgpt');
+    expect(externalStepLabel([frozen, step('done', 'agent')], 'gemini')).toBe('chatgpt');
+    // A rebuilt pack's old step does not count.
+    expect(externalStepLabel([step('skipped', 'external', 'old'), frozen], 'gemini')).toBe(
+      'chatgpt',
+    );
+  });
+
+  it('names an imported answer, and nothing for in-app work', () => {
+    expect(externalStepLabel([step('done', 'external', 'chatgpt')], null)).toBe('chatgpt');
+    expect(externalStepLabel([step('done', 'agent'), step('done', 'external', 'x')], null)).toBe(
+      null,
+    );
+    expect(externalStepLabel([step('skipped', 'external', 'x'), step('done', 'user')], null)).toBe(
+      null,
+    );
+    expect(externalStepLabel([], null)).toBe(null);
   });
 });

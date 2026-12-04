@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ExternalLabelSchema } from '../domain/external.ts';
 import { PipelineStepIdSchema, RerunStepSchema } from '../domain/pipeline.ts';
 import { ResolvedRunSettingsSchema } from '../domain/resolved-settings.ts';
 import { RunCostDtoSchema } from './gates.ts';
@@ -58,6 +59,11 @@ export const TimelineStepSchema = z.object({
    * what it shows is from before, and the step runs again when the run gets there.
    */
   stale: z.boolean(),
+  /**
+   * An external stage's step (P1C.14) whose newest attempt is answered by an external chat model,
+   * or waits for one: the label it goes by. Absent for in-app work and every other step.
+   */
+  externalLabel: ExternalLabelSchema.optional(),
 });
 export type TimelineStep = z.infer<typeof TimelineStepSchema>;
 

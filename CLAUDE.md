@@ -2031,6 +2031,8 @@ pbpaste | pnpm studio run "Consistent hashing" --series system-design --text "Te
   to, then the fix message to paste back; exit 1 when the answer fails, `--fix-out` also writes
   the fix message to a file; an answer that passes, not `--check-only`, is finished by the
   stage's job and the run followed to its next stop, as after a gate decision),
+  **`external <run> mode in-app|external [--stage] [--label <chat>] [--dry-run <dir>]`**
+  (`setStageMode` on the external stage the run is at, this step only, then the run followed),
   **`render <spec.json> [--draft|--final]`** (`startRenderRun`: a scratch run, the spec as its
   `external` version 1, its scenes gate approved; the draft, and with `--final` gate 4 approves
   itself when nothing blocks and the final exports; no LLM calls).
@@ -2167,9 +2169,19 @@ src/web/
   run page in history state (`router.push({ state: { warnings } })`).
 - **Run page** (`RunView`, `/runs/:id`, U3): one `useLiveRefresh({ videoId: root, after })`
   stream (set once per run, so reloads never reopen it) reloads the snapshot; progress shows in
-  place. `RunBanner` (`runBanner`, `lib/run-page.ts`): a gate to open, the cap to raise (a cap
-  input, `suggestedCap` / `capProblem`, `PUT` on `capRunId`), a failure to resume, a
-  cancellation. `RunTimeline` (step labels and agents, `visitTime`: a job's work, a gate's wait
+  place. `RunBanner` (`runBanner`, `lib/run-page.ts`): a gate to open, an external answer to
+  paste (`input`), the cap to raise (a cap input, `suggestedCap` / `capProblem`, `PUT` on
+  `capRunId`), a failure to resume, a cancellation. `ExternalStagePanel` (P1D.11,
+  `lib/external-stage.ts`, `http/external.ts`; only while the run is `awaiting_input` at an
+  external stage): the frozen pack's size line, Copy, Download .txt, attach advice past 100k
+  characters, Rebuild pack, the line that the pack carries source text to a third-party chat,
+  the label, the paste box, Check (issues by `findingLabel`, `$` as "The answer", beats named
+  from the pasted JSON: `answerBeats`; never a path), Copy fix message, Import and continue,
+  Switch to in-app. Timeline steps and the gate header mark external work "external · <label>"
+  (`TimelineStep.externalLabel`, `externalStepLabel`; `GateSubjectDto.externalLabel`); the
+  settings panel toggles `settings.external.stages` between jobs, as New run's options do; G1
+  and G2 offer "Approve and do the next stage externally" (`externalNext`) and "Redo
+  externally" (Researcher, Director). `RunTimeline` (step labels and agents, `visitTime`: a job's work, a gate's wait
   for a review, nothing for transitions; "ran N×"; stale visits dimmed; the upcoming path): a job
   step expands to `JobDetail` (its log, a `useJobEvents` replay, and its LLM calls) and a call to
   `LlmCallViewer` (stats, fixes, messages with the system prompt folded, reasoning folded,
@@ -2369,7 +2381,13 @@ src/web/
   answer), drives G2 (`beatSheetGateCheck`: card edits to an intent and a beat's seconds saved
   as the user's step, which the gate then reviews; approved with its cap set just above its
   spend, `capAfterScript`, the Scriptwriter writes from it and the run pauses before the
-  Generator, whose answers G3's check needs; then cancelled), drives G3 on the seeded run waiting there (`scenesGateCheck`: the banner
+  Generator, whose answers G3's check needs; then cancelled), drives an external stage
+  (`externalStageCheck`, P1D.11: a run with the Director external waits at `direct`; Copy pack
+  read back from the clipboard equals the API's pack; a broken paste lists its issues by name
+  and Copy fix message equals the API's fix message; the recorded plan pasted fenced and
+  imported moves the run to G2 live, the timeline and G2's header marked `external · chatgpt`,
+  no Director call; shots `external-stage` and `g2-external`, each with a `-light` twin), drives
+  G3 on the seeded run waiting there (`scenesGateCheck`: the banner
   opens it; a board note on b6 preselects "board" and its runs line; the regenerate lands with
   `↻ b6 board: changed` on the page and only b6's still is served with a new ETag; a narration
   edit on b3 is saved, timed again, and the gate comes back on the re-timed version with the

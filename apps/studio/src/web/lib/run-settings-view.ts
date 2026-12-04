@@ -5,6 +5,7 @@ import {
   type ResolvedRunSettings,
   type RunSettings,
 } from '@explainer-studio/shared';
+import { stagesText } from './external-stage.ts';
 import { gateLabel } from './run-list.ts';
 
 /**
@@ -119,6 +120,10 @@ export function settingGroups(s: ResolvedRunSettings, overrides: RunSettings): S
       ['timing.beatGapSec', 'Gap between beats', sec(s.timing.beatGapSec)],
       ['timing.landingSec', 'Landing hold', sec(s.timing.landingSec)],
       ['timing.endTailSec', 'End tail', sec(s.timing.endTailSec)],
+    ]),
+    group('External chat model', overrides, [
+      ['external.stages', 'Stages answered there', stagesText(s.external.stages)],
+      ['external.label', 'Label imports default to', s.external.label ?? 'external'],
     ]),
     group('Research', overrides, [
       ['research.disagreementBlocks', 'Stop at G1 when sources disagree on', disagreement(s)],

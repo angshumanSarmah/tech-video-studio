@@ -5,11 +5,13 @@ import { errorMessage } from '#web/http/client.ts';
 import { resumeRun, updateRunSettings } from '#web/http/runs.ts';
 import { conflictMessage } from '#web/lib/api-errors.ts';
 import { formatUsd, gateLabel } from '#web/lib/run-list.ts';
+import { STAGE_AGENTS } from '#web/lib/external-stage.ts';
 import { capProblem, runBanner, suggestedCap } from '#web/lib/run-page.ts';
 import ConflictNotice from './ConflictNotice.vue';
 
 /**
- * What the run needs from you, at the top of its page: a gate to review (opens it), the cost cap
+ * What the run needs from you, at the top of its page: a gate to review (opens it), an external
+ * chat model's answer to paste (the run page's external stage panel takes it), the cost cap
  * to raise (sent to the run that holds the cap: a part's parent), a failure to resume, or a
  * cancellation. Nothing for a run that is moving or done.
  */
@@ -72,6 +74,24 @@ const plainError = computed(() =>
         data-testid="open-gate"
       >
         Open {{ gateLabel(banner.gate) }}
+      </RouterLink>
+    </div>
+
+    <div
+      v-else-if="banner.kind === 'input'"
+      class="flex flex-wrap items-center gap-3 rounded border border-focus/50 bg-focus/10 px-4 py-3"
+    >
+      <p class="flex-1 text-sm text-ink">
+        Waiting for the
+        <span class="text-focus">{{ STAGE_AGENTS[banner.stage] }}'s</span> answer from an external
+        chat model: give it the prompt pack, then paste its answer back.
+      </p>
+      <RouterLink
+        :to="{ name: 'run', params: { id: run.id }, hash: '#external-stage' }"
+        class="label-mono rounded-sm border border-focus/80 px-3 py-1 text-focus hover:bg-focus/10"
+        data-testid="open-external"
+      >
+        Open the prompt pack
       </RouterLink>
     </div>
 

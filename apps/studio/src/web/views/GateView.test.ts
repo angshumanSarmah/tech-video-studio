@@ -202,6 +202,33 @@ describe('GateView at G1', () => {
     );
   });
 
+  it('approves and sends the Director to a chat model; redoes the Researcher there (P1C.14)', async () => {
+    const fetchMock = api([makeResearchGate()], { [`POST ${GATE_URL}`]: () => decided() });
+    const wrapper = await mountResearch();
+
+    await wrapper.get('[data-testid="gate-notes"]').setValue('Count the merges');
+    await wrapper.get('[data-testid="regenerate-researcher-external"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-testid="regenerate-source-external"]').exists()).toBe(false);
+    await wrapper.get('[data-testid="approve-external"]').trigger('click');
+    await flushPromises();
+
+    expect(sent(fetchMock, `POST ${GATE_URL}`)).toEqual([
+      { action: 'regenerate', target: 'researcher', feedback: 'Count the merges', external: true },
+      { action: 'approve', subjectId: 3, externalNext: true },
+    ]);
+    expect(wrapper.get('[data-testid="approve-external"]').attributes('title')).toMatch(
+      /Director's beat sheet waits for a chat model's answer/,
+    );
+  });
+
+  it('marks a subject an external chat model made', async () => {
+    const gate = makeResearchGate();
+    api([{ ...gate, subject: { ...gate.subject!, externalLabel: 'chatgpt' } }]);
+    const wrapper = await mountResearch();
+    expect(wrapper.get('[data-testid="gate-external"]').text()).toBe('external · chatgpt');
+  });
+
   it('marks a derived source title and renames it, refusing an address', async () => {
     const base = makeResearchGate();
     const content = base.content as Extract<GateDto['content'], { gate: 'research' }>;

@@ -1,13 +1,48 @@
 <script setup lang="ts">
-import type { RunDetailDto } from '@explainer-studio/shared';
-import { computed } from 'vue';
+import { EXTERNAL_STAGES, type ExternalStage, type RunDetailDto } from '@explainer-studio/shared';
+import { computed, ref } from 'vue';
+import { errorMessage } from '#web/http/client.ts';
+import { updateRunSettings } from '#web/http/runs.ts';
+import { conflictMessage } from '#web/lib/api-errors.ts';
+import {
+  externalSettingsEditable,
+  STAGE_AGENTS,
+  STAGE_OUTPUTS,
+  toggledStages,
+} from '#web/lib/external-stage.ts';
 import { settingGroups } from '#web/lib/run-settings-view.ts';
+import ConflictNotice from './ConflictNotice.vue';
 
 /**
  * The settings every job of this run reads (its snapshot, resolved when it started), each value
- * the run set itself marked "run"; the rest came from the app settings at the time.
+ * the run set itself marked "run"; the rest came from the app settings at the time. The
+ * external stages (P1C.14) are toggled here between jobs: a stage switched on waits for a chat
+ * model's answer when the run reaches it (the stage the run waits at switches from its panel).
  */
 const props = defineProps<{ run: RunDetailDto }>();
+const emit = defineEmits<{ changed: [] }>();
+
+const stages = computed(() => props.run.resolvedSettings.external.stages);
+const editable = computed(() => externalSettingsEditable(props.run));
+const busy = ref(false);
+const error = ref<unknown>(null);
+const plainError = computed(() =>
+  error.value && !conflictMessage(error.value) ? errorMessage(error.value) : null,
+);
+
+async function toggle(stage: ExternalStage, on: boolean) {
+  busy.value = true;
+  error.value = null;
+  try {
+    const next = toggledStages(stages.value, stage, on);
+    await updateRunSettings(props.run.id, { external: { stages: next } });
+    emit('changed');
+  } catch (e) {
+    error.value = e;
+  } finally {
+    busy.value = false;
+  }
+}
 
 const groups = computed(() => settingGroups(props.run.resolvedSettings, props.run.settings));
 const overriddenCount = computed(
@@ -24,6 +59,27 @@ const overriddenCount = computed(
           {{ overriddenCount }} set for this run · the rest from the app settings when it started
         </span>
       </summary>
+      <div class="space-y-1 border-t border-line/50 px-4 py-3" data-testid="external-toggles">
+        <h4 class="label-mono text-ink-faint">Answered in an external chat model</h4>
+        <div class="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+          <label v-for="stage in EXTERNAL_STAGES" :key="stage" class="flex items-center gap-2">
+            <input
+              type="checkbox"
+              :checked="stages.includes(stage)"
+              :disabled="!editable || busy"
+              :data-testid="`external-toggle-${stage}`"
+              @change="toggle(stage, ($event.target as HTMLInputElement).checked)"
+            />
+            <span class="text-ink">{{ STAGE_OUTPUTS[stage] }}</span>
+            <span class="label-mono text-ink-faint">{{ STAGE_AGENTS[stage] }}</span>
+          </label>
+        </div>
+        <p v-if="!editable" class="text-xs text-ink-faint">
+          Changed only while the run waits at a gate or for an answer, or is paused.
+        </p>
+        <ConflictNotice :error="error" :run-id="run.id" @reload="emit('changed')" />
+        <p v-if="plainError" class="font-mono text-xs text-problem">{{ plainError }}</p>
+      </div>
       <div class="grid gap-4 border-t border-line/50 px-4 py-3 md:grid-cols-2">
         <component
           :is="group.folded ? 'details' : 'div'"

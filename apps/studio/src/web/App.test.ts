@@ -79,7 +79,8 @@ describe('App', () => {
     await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/runs/7'));
     await flushPromises();
     expect(wrapper.get('h1').text()).toBe('How a ring buffer works');
-    expect(wrapper.findAll('[data-testid="planned-panel"]')).toHaveLength(2);
+    // P1D.12's custom element review is still planned; the external stage panel is built.
+    expect(wrapper.findAll('[data-testid="planned-panel"]')).toHaveLength(1);
   });
 
   it('redirects unknown paths to the runs list', async () => {

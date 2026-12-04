@@ -331,4 +331,59 @@ describe('RunView', () => {
       '3 set for this run',
     );
   });
+
+  it('waits for an external answer: banner, badge and the panel with its pack (P1D.11)', async () => {
+    const waiting = makeRunDetail({
+      status: 'awaiting_input',
+      pipelineStep: 'direct',
+      timeline: [
+        makeStep('ingest'),
+        makeStep('research'),
+        makeStep('gate_research'),
+        { ...makeStep('direct', { status: 'waiting', current: true }), externalLabel: 'chatgpt' },
+      ],
+      upcoming: ['gate_beat_sheet'],
+    });
+    const pack = {
+      runId: 1,
+      stage: 'direct',
+      stepId: 9,
+      promptVersion: 'director@v5',
+      sha: '1a2b3c4d5e6f',
+      chars: 61_204,
+      estTokens: 17_487,
+      attach: false,
+      frozenAt: '2026-12-04T10:00:00.000Z',
+      text: '# pack',
+    };
+    api([waiting], { 'GET /api/runs/1/stages/direct/prompt-pack': pack });
+    const wrapper = await mountRun();
+    await flushPromises();
+    expect(wrapper.get('[data-testid="run-banner"]').attributes('data-kind')).toBe('input');
+    expect(wrapper.get('[data-testid="run-banner"]').text()).toContain("Director's answer");
+    expect(wrapper.get('[data-testid="external-stage-panel"]').attributes('data-stage')).toBe(
+      'direct',
+    );
+    expect(wrapper.get('[data-testid="pack-size"]').text()).toContain('61,204 characters');
+    expect(wrapper.get('[data-testid="step-external"]').text()).toBe('external · chatgpt');
+    expect(wrapper.findAll('[data-testid="planned-panel"]')).toHaveLength(1);
+  });
+
+  it('toggles the external stages between jobs', async () => {
+    const atGate = makeRunDetail({
+      status: 'awaiting_review',
+      pipelineStep: 'gate_research',
+      waitingGate: 'research',
+    });
+    const { fetchMock } = api([atGate], {
+      'PUT /api/runs/1/settings': () => Response.json({ ...atGate }),
+    });
+    const wrapper = await mountRun();
+    await wrapper.get('[data-testid="external-toggle-script"]').setValue(true);
+    await flushPromises();
+    expect(sentBodies(fetchMock, 'PUT /api/runs/1/settings')).toEqual([
+      { settings: { external: { stages: ['script'] } } },
+    ]);
+    expect(wrapper.get('[data-path="external.stages"]').text()).toContain('none');
+  });
 });

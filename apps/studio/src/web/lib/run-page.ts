@@ -1,10 +1,12 @@
-import type {
-  GateId,
-  PipelineStepId,
-  RunDetailDto,
-  TimelineAttempt,
-  TimelineStatus,
-  TimelineStepKind,
+import {
+  externalStageAt,
+  type ExternalStage,
+  type GateId,
+  type PipelineStepId,
+  type RunDetailDto,
+  type TimelineAttempt,
+  type TimelineStatus,
+  type TimelineStepKind,
 } from '@explainer-studio/shared';
 import { readableError } from './readable-error.ts';
 
@@ -107,6 +109,8 @@ export function visitsLabel(count: number): string | null {
 
 export type RunBanner =
   | { readonly kind: 'gate'; readonly gate: GateId }
+  /** Waiting for a chat model's answer to the stage's prompt pack (P1C.14). */
+  | { readonly kind: 'input'; readonly stage: ExternalStage }
   | {
       readonly kind: 'paused';
       /** The run whose cap it is: this run, or a part's parent. */
@@ -121,6 +125,10 @@ export type RunBanner =
 export function runBanner(run: RunDetailDto): RunBanner | null {
   if (run.waitingGate) return { kind: 'gate', gate: run.waitingGate };
   switch (run.status) {
+    case 'awaiting_input': {
+      const stage = externalStageAt(run.pipelineStep);
+      return stage ? { kind: 'input', stage } : null;
+    }
     case 'paused':
       return {
         kind: 'paused',

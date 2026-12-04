@@ -1,5 +1,6 @@
 import {
   PromptPackDtoSchema,
+  RunDetailDtoSchema,
   StageAnswerCheckDtoSchema,
   type ExternalStage,
   type RunSettingsInput,
@@ -140,7 +141,14 @@ describe.each(['research', 'direct', 'script'] as const)('an imported %s answer'
 
     if (stage !== 'script') {
       const gate = await h.gate(runId, stage === 'research' ? 'research' : 'beat_sheet');
-      expect(gate.subject).toMatchObject({ kind: 'step', id: stepId });
+      // The gate header's and the timeline's "external · <label>".
+      expect(gate.subject).toMatchObject({ kind: 'step', id: stepId, externalLabel: label });
+      const detail = RunDetailDtoSchema.parse(
+        await (await h.app.request(`/api/runs/${runId}`)).json(),
+      );
+      const timeline = Object.fromEntries(detail.timeline.map((s) => [s.step, s.externalLabel]));
+      expect(timeline[stage]).toBe(label);
+      expect(timeline.ingest).toBeUndefined();
       return;
     }
     // The script's spec version says who wrote it; later versions are the app's own.
@@ -183,6 +191,9 @@ describe('an imported Director plan', () => {
     expect(scriptwriter.length).toBeGreaterThan(0);
     expect(scriptwriter.some((m) => m.startsWith('external:'))).toBe(false);
     expect(specRows(runId)[0]).toMatchObject({ createdBy: 'agent', sourceLabel: null });
+    const scenes = await h.gate(runId, 'scenes');
+    expect(scenes.subject).toMatchObject({ kind: 'spec_version' });
+    expect(scenes.subject?.externalLabel).toBeUndefined();
   });
 });
 

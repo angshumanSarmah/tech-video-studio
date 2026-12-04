@@ -5,10 +5,11 @@ import {
   type RunDetailDto,
   type TopicMatch,
 } from '@explainer-studio/shared';
-import { computed, onScopeDispose, reactive, ref, shallowRef, watch } from 'vue';
+import { computed, nextTick, onScopeDispose, reactive, ref, shallowRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { z } from 'zod';
 import CostMeter from '#web/components/CostMeter.vue';
+import ExternalStagePanel from '#web/components/ExternalStagePanel.vue';
 import LogoSlotsPanel from '#web/components/LogoSlotsPanel.vue';
 import PageHeader from '#web/components/PageHeader.vue';
 import PlannedPanel from '#web/components/PlannedPanel.vue';
@@ -24,6 +25,7 @@ import { useLiveRefresh } from '#web/composables/useLiveRefresh.ts';
 import { errorMessage } from '#web/http/client.ts';
 import type { EventStreamFilter } from '#web/http/events.ts';
 import { getRun } from '#web/http/runs.ts';
+import { waitingStage } from '#web/lib/external-stage.ts';
 import { formatUsd, runActivity } from '#web/lib/run-list.ts';
 
 /**
@@ -77,6 +79,19 @@ function onEvent(event: EventDto) {
 }
 const live = useLiveRefresh(filter, load, { onEvent });
 
+/** The external stage the run waits at for a chat model's answer (P1D.11), else null. */
+const external = computed(() => (run.value ? waitingStage(run.value) : null));
+/** The banner's "Open the prompt pack" links here (`#external-stage`). */
+watch(
+  [() => route.hash, external],
+  async ([hash, stage]) => {
+    if (hash !== '#external-stage' || !stage) return;
+    await nextTick();
+    document.getElementById('external-stage')?.scrollIntoView?.({ block: 'start' });
+  },
+  { immediate: true },
+);
+
 /** Ticks once a second while the run moves, so running steps' times move with it. */
 const now = ref(Date.now());
 const ticker = setInterval(() => {
@@ -124,6 +139,13 @@ watch(run, () => (now.value = Date.now()));
       </div>
 
       <RunBanner :run="run" @changed="load" />
+      <ExternalStagePanel
+        v-if="external"
+        :key="`${run.id}:${external}`"
+        :run="run"
+        :stage="external"
+        @changed="load"
+      />
 
       <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div class="space-y-6">
@@ -136,7 +158,7 @@ watch(run, () => (now.value = Date.now()));
             <RunRow v-for="part in run.parts" :key="part.id" :run="part" is-part />
           </section>
           <RunTimeline :run="run" :progress="progress" :now="now" />
-          <RunSettingsPanel :run="run" />
+          <RunSettingsPanel :run="run" @changed="load" />
         </div>
         <aside class="space-y-6">
           <CostMeter :run="run" />
@@ -180,10 +202,6 @@ watch(run, () => (now.value = Date.now()));
     </template>
 
     <div class="grid gap-3 md:grid-cols-2">
-      <PlannedPanel
-        title="Do this stage externally"
-        note="P1D.11: prompt pack, paste back and import. Needs P1C.14 (external stages), not built."
-      />
       <PlannedPanel
         title="Custom element review"
         note="P1D.12: refine, compare and approve a custom element. Needs P1C.15, not built."

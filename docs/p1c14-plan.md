@@ -76,6 +76,7 @@ Return only JSON matching the schema.
 ## API, CLI, UI
 
 **API** (`shared/api/external.ts`)
+
 - `GET /api/runs/:id/stages/:stage/prompt-pack`: freezes the step on first read; the same pack
   (step, sha) after.
 - `POST /api/runs/:id/stages/:stage/prompt-pack/rebuild`.
@@ -86,44 +87,47 @@ Return only JSON matching the schema.
   G2); `regenerate` takes `external` (Researcher, source, Director). Elsewhere a 400.
 
 **CLI**
+
 - `studio run … --external research,direct,script`
 - `studio gate <run> approve --external-next`, `gate <run> regenerate … --external`
 - `studio external <run> export [--stage] [--out <file|->] [--rebuild]`
 - `studio external <run> import [<file>|-] [--stage] [--label] [--step] [--check-only]
-  [--fix-out <file>] [--dry-run <dir>]`: a passing import follows the run.
+[--fix-out <file>] [--dry-run <dir>]`: a passing import follows the run.
 - `studio external <run> mode in-app|external [--stage] [--label] [--dry-run <dir>]`
 - A run waiting for input prints its export and import commands and exits 0.
 
 **UI (P1D.11)**
+
 - `ExternalStagePanel` replaces the run page's planned panel: size line, Copy, Download `.txt`,
   the attach advice above 100k characters, a label picker, the paste box, Check (issues by human
   label, never a JSON path), Copy fix message, Import and continue, Rebuild pack, Switch to
   in-app, and one line saying the pack carries source text to a third-party chat.
-- Gates: "Approve and do the next stage externally" (G1, G2) and "Redo externally" (G1 Researcher
-  and source, G2 Director).
+- Gates: "Approve and do the next stage externally" (G1, G2) and "Redo externally" (G1
+  Researcher, G2 Director).
 - New run options and the run settings panel: a per-stage external toggle.
 - An "external · <label>" badge on the timeline's step and the gate header.
 - `awaiting_input` in Runs' "needs you" section and in the run banner.
 
 ## Build steps
 
-| Step | What | Acceptance | Landed |
-|---|---|---|---|
-| **E1** | Move prompt assembly, the three stages' inputs and checks, `evaluateAnswer` and the normalizer to `#core/agents` (a pure move) | Every prompt and message snapshot byte-identical; typecheck, lint, tests green | `f89b608` |
-| **E2** | `StageContract` per stage (`freezeInput`, `prompt`, `schema`, `aliases`, `check`); research, direct and script become prepare → ask → finish with ask = `callJson` | Job tests unchanged; per topic, contract prompt == in-app prompt | `f67f43e` |
-| **E3** | `awaiting_input` run and step status, migration 0013, `settings.external`, the step request, the snapshot field, `await_input` in `decide` and `apply`, the mode switch | `decide.test` per stage (waits, imported → enqueue, part order, paused, cancelled, back to in-app); a run with `external: ['direct']` waits at `direct` with no job; cancel and rerun from there | `97071c5` |
-| **E4** | Saved check contexts; `exportPromptPack` and `renderPromptPack`, freeze and rebuild, sizes, the GET route, `studio external export` | Pack messages == `BuiltPrompt` for the three stages; ends with the line; same sha on repeat; size snapshot committed; a check from a saved context matches the in-app check | `92a6f4b` |
-| **E5** | `checkStageAnswer`, the fix message, `llm_calls` rows, the normalizer additions, the import route with `checkOnly`, `studio external import --check-only` | Fenced answer with prose passes; invalid JSON gives a fix message with line and column; a truncated answer is flagged cut off; issues match in-app `evaluateAnswer` on the same text; 409 when not waiting | `ffdec55` |
-| **E6** | The imported path in `runStageJob`; a passing import hands off to the stage's job; spec provenance; Gate 2 reads a saved context | Round trip per stage with the tokenizer's recorded answers pasted fenced (zero model calls for that role); imported Director → G2 → approve → in-app script → G3; mixed run: research external, Director in-app, script external | `b3b70e6` |
-| ~~E7~~ | ~~Generator: per-beat import~~ | Dropped from phase 1 (TODO) | — |
-| ~~E8~~ | ~~Curator: pass packs and imports~~ | Dropped from phase 1 (TODO) | — |
-| **E9** | CLI: `run --external`, gate flags, follow output | `cli.test`: tokenizer `--external direct --dry-run`, export to a file, import from stdin, run follows to G2 | `3cdeba9` |
-| **E10** | UI (P1D.11), and `studio external <run> mode` | `lib/external-stage` and view tests; `ui:screens` `externalStageCheck`: clipboard read back == API pack, broken paste → issues and Copy fix message, fixture plan → Import and continue → G2 live with the badge; light and dark | |
-| **E11** | CLAUDE.md section, TODO follow-ups | — | |
+| Step    | What                                                                                                                                                                    | Acceptance                                                                                                                                                                                                                       | Landed    |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| **E1**  | Move prompt assembly, the three stages' inputs and checks, `evaluateAnswer` and the normalizer to `#core/agents` (a pure move)                                          | Every prompt and message snapshot byte-identical; typecheck, lint, tests green                                                                                                                                                   | `f89b608` |
+| **E2**  | `StageContract` per stage (`freezeInput`, `prompt`, `schema`, `aliases`, `check`); research, direct and script become prepare → ask → finish with ask = `callJson`      | Job tests unchanged; per topic, contract prompt == in-app prompt                                                                                                                                                                 | `f67f43e` |
+| **E3**  | `awaiting_input` run and step status, migration 0013, `settings.external`, the step request, the snapshot field, `await_input` in `decide` and `apply`, the mode switch | `decide.test` per stage (waits, imported → enqueue, part order, paused, cancelled, back to in-app); a run with `external: ['direct']` waits at `direct` with no job; cancel and rerun from there                                 | `97071c5` |
+| **E4**  | Saved check contexts; `exportPromptPack` and `renderPromptPack`, freeze and rebuild, sizes, the GET route, `studio external export`                                     | Pack messages == `BuiltPrompt` for the three stages; ends with the line; same sha on repeat; size snapshot committed; a check from a saved context matches the in-app check                                                      | `92a6f4b` |
+| **E5**  | `checkStageAnswer`, the fix message, `llm_calls` rows, the normalizer additions, the import route with `checkOnly`, `studio external import --check-only`               | Fenced answer with prose passes; invalid JSON gives a fix message with line and column; a truncated answer is flagged cut off; issues match in-app `evaluateAnswer` on the same text; 409 when not waiting                       | `ffdec55` |
+| **E6**  | The imported path in `runStageJob`; a passing import hands off to the stage's job; spec provenance; Gate 2 reads a saved context                                        | Round trip per stage with the tokenizer's recorded answers pasted fenced (zero model calls for that role); imported Director → G2 → approve → in-app script → G3; mixed run: research external, Director in-app, script external | `b3b70e6` |
+| ~~E7~~  | ~~Generator: per-beat import~~                                                                                                                                          | Dropped from phase 1 (TODO)                                                                                                                                                                                                      | —         |
+| ~~E8~~  | ~~Curator: pass packs and imports~~                                                                                                                                     | Dropped from phase 1 (TODO)                                                                                                                                                                                                      | —         |
+| **E9**  | CLI: `run --external`, gate flags, follow output                                                                                                                        | `cli.test`: tokenizer `--external direct --dry-run`, export to a file, import from stdin, run follows to G2                                                                                                                      | `3cdeba9` |
+| **E10** | UI (P1D.11), and `studio external <run> mode`                                                                                                                           | `lib/external-stage` and view tests; `ui:screens` `externalStageCheck`: clipboard read back == API pack, broken paste → issues and Copy fix message, fixture plan → Import and continue → G2 live with the badge; light and dark |           |
+| **E11** | CLAUDE.md section, TODO follow-ups                                                                                                                                      | —                                                                                                                                                                                                                                |           |
 
 ## Changes from the plan, as each step reported them
 
 **E2**
+
 - Three stages, not five; generate and curate keep their own jobs.
 - The contract also carries the step's `inputPath` and `outputPath`, so the server's freeze writes
   the same files.
@@ -132,6 +136,7 @@ Return only JSON matching the schema.
 - `ResearchJobDeps`, `DirectJobDeps` and `ScriptJobDeps` became one `StageJobDeps`.
 
 **E3**
+
 - Context persistence moved to E4 (it needs serialisable context schemas, which is freeze work).
 - The mode switch's `label` sets `settings.external.label`, the default for later imports.
 - Small additions: the CLI follow loop stops on a waiting run; Runs and the status colours show
@@ -139,6 +144,7 @@ Return only JSON matching the schema.
   by hand (it selected the new column from the old table).
 
 **E4**
+
 - No sha in the size snapshot (the research prompt holds fetch dates); same-sha is tested by
   freezing twice.
 - The previous part's narration is prompt-only, not in the saved context; its version id is in
@@ -147,6 +153,7 @@ Return only JSON matching the schema.
   sets the real one.
 
 **E5**
+
 - A passing import did not move the run yet (that landed with E6).
 - A check-only import writes nothing, no `llm_calls` row either.
 - The prompt file of an import's call is the pack's own `.txt`; the LLM viewer reads it back.
@@ -157,6 +164,7 @@ Return only JSON matching the schema.
 - `--accept-advisories` left out (only Generator and Curator imports needed it).
 
 **E6**
+
 - The CLI's import follows the run after a passing import, and takes `--dry-run`.
 - A Director step frozen before E4 has no saved context: G2 builds it from the run with the same
   builder the freeze uses.
@@ -164,6 +172,7 @@ Return only JSON matching the schema.
 - The pasted text is saved as `runs/<id>/<stage>/answer-<step>.txt`.
 
 **E9**
+
 - `externalNext` and `external` are gate-decision API fields (not CLI-only); the decision record
   carries `external: true`; a 400 where they do not apply.
 - A plan with parts approved with `externalNext`: every part writes its script externally (the
@@ -171,3 +180,18 @@ Return only JSON matching the schema.
 - `regenerate --external` stops at the Director; the Scriptwriter at G3/G4 is not offered.
 - The interactive gate prompt has no external option (use the flags). A CLI command to switch a
   waiting stage back to the app came with E10 (`external <run> mode`).
+
+**E10**
+
+- The external label is data, not derived in the page: `TimelineStep.externalLabel` (the stage's
+  newest frozen or finished step made externally, or the run's default label while it waits
+  before any export) and `GateSubjectDto.externalLabel` (a step or spec version
+  `created_by = external`). The scenes and draft gates show it only for an external spec
+  version; their curated subject is the app's own, so in practice only G1 and G2 show it.
+- "Redo externally" is on the action bar's Researcher and Director regenerates; a source's
+  re-fetch row has no external button (the API's `external` works on it).
+- The panel shows the outcome and the issues; the fix message itself is only copied, not
+  shown (it names JSON paths, for the chat).
+- The settings panel's toggles are enabled only between jobs (at a gate, waiting for an answer,
+  paused), as `PUT …/settings` allows; the stage the run is waiting at switches from the panel.
+- The run settings snapshot lists the external stages and the default label.

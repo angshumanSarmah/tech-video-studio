@@ -4,6 +4,7 @@ import {
   RunSettingsSchema,
   type DisagreementBlocks,
   type ExplanationLevel,
+  type ExternalStage,
   type GateId,
   type ModelRole,
   type RunSettingsInput,
@@ -40,6 +41,8 @@ export interface RunOptionsForm {
   capUsd: number;
   models: Record<ModelRole, string>;
   autoApprove: Record<GateId, boolean>;
+  /** Stages answered in an external chat model when the run reaches them (P1C.14). */
+  externalStages: ExternalStage[];
 }
 
 export function defaultOptions(s: Settings): RunOptionsForm {
@@ -61,6 +64,7 @@ export function defaultOptions(s: Settings): RunOptionsForm {
     capUsd: s.budget.maxRunUsd,
     models: { ...s.llm.models },
     autoApprove: Object.fromEntries(GATE_IDS.map((g) => [g, false])) as Record<GateId, boolean>,
+    externalStages: [],
   };
 }
 
@@ -122,6 +126,7 @@ export function runSettingsFrom(form: RunOptionsForm, s: Settings): RunSettingsI
     }),
     budget: compact({ maxRunUsd: differs(form.capUsd, s.budget.maxRunUsd) }),
     llm: modelOverrides(form, s),
+    external: form.externalStages.length ? { stages: [...form.externalStages] } : undefined,
   };
   return Object.fromEntries(Object.entries(settings).filter(([, v]) => v !== undefined));
 }

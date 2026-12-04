@@ -1,5 +1,8 @@
 import {
+  EXTERNAL_STAGES,
+  EXTERNAL_STAGE_STEPS,
   PIPELINE_STEP_IDS,
+  type ExternalStage,
   type PipelineStepId,
   type RunStatus,
   type TimelineAttempt,
@@ -8,6 +11,7 @@ import {
 } from '@explainer-studio/shared';
 import type { Executor } from '../db/client.ts';
 import { listRunEventsOfTypes, type StoredEvent } from '../db/repositories/events.ts';
+import { stageSteps, type RunStep } from '../db/repositories/run-steps.ts';
 import { listPartRuns, type RunSummary } from '../db/repositories/runs.ts';
 import { isAfter, PIPELINE } from '../orchestrator/pipeline.ts';
 
@@ -194,14 +198,56 @@ function upcomingSteps(steps: readonly TimelineStep[], run: TimelineRun): Pipeli
   return mainPath(run).filter((s) => isAfter(s, run.pipelineStep) && !entered.has(s));
 }
 
-/** The run's timeline, read from its events. */
+/** The run's timeline, read from its events, its external stages' steps labelled (P1C.14). */
 export function runTimeline(tx: Executor, run: RunSummary): Timeline {
   const events = listRunEventsOfTypes(tx, run.id, ['run_status', 'job_status']) as TimelineEvent[];
-  return buildTimeline(events, {
+  const timeline = buildTimeline(events, {
     status: run.status,
     pipelineStep: run.pipelineStep,
     lastError: run.lastError,
     isParent: listPartRuns(tx, run.id).length > 0,
     isPart: run.parentRunId !== null,
   });
+  const labels = externalLabels(tx, run);
+  const steps = timeline.steps.map((step) => withExternalLabel(step, labels[step.step]));
+  return { ...timeline, steps };
 }
+
+/** Each external stage's step label, where it has one (`externalStepLabel`). */
+function externalLabels(tx: Executor, run: RunSummary): Partial<Record<PipelineStepId, string>> {
+  const labels: Partial<Record<PipelineStepId, string>> = {};
+  for (const stage of EXTERNAL_STAGES) {
+    const step = EXTERNAL_STAGE_STEPS[stage];
+    const label = externalStepLabel(stageSteps(tx, run.id, stage), waitingLabel(run, stage));
+    if (label) labels[step] = label;
+  }
+  return labels;
+}
+
+/** The label a run waiting at `stage` for an external answer goes by, else null. */
+function waitingLabel(run: RunSummary, stage: ExternalStage): string | null {
+  if (run.status !== 'awaiting_input' || run.pipelineStep !== EXTERNAL_STAGE_STEPS[stage]) {
+    return null;
+  }
+  return run.resolvedSettings.external.label ?? 'external';
+}
+
+/**
+ * Pure: the external label of a stage's step on the timeline: its newest frozen step's while the
+ * run waits there for an answer (`waiting`: the run's default label, before any export), else
+ * its newest attempt's when an external chat model made it; null for in-app work. `steps`
+ * newest first, as `stageSteps` gives them; skipped ones (an old frozen pack) do not count.
+ */
+export function externalStepLabel(
+  steps: readonly Pick<RunStep, 'status' | 'createdBy' | 'sourceLabel'>[],
+  waiting: string | null,
+): string | null {
+  const newest = steps.find((step) => step.status !== 'skipped');
+  if (waiting !== null) {
+    return newest?.status === 'awaiting_input' ? (newest.sourceLabel ?? waiting) : waiting;
+  }
+  return newest?.createdBy === 'external' ? newest.sourceLabel : null;
+}
+
+const withExternalLabel = (step: TimelineStep, label: string | undefined): TimelineStep =>
+  label === undefined ? step : { ...step, externalLabel: label };

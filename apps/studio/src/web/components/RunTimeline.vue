@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { RunDetailDto, TimelineStep } from '@explainer-studio/shared';
 import { ref } from 'vue';
+import { externalBadge } from '#web/lib/external-stage.ts';
 import { readableError } from '#web/lib/readable-error.ts';
 import { stepAgent, stepLabel, visitTime, visitsLabel } from '#web/lib/run-page.ts';
 import JobDetail from './JobDetail.vue';
@@ -77,6 +78,13 @@ const openJob = (step: TimelineStep) =>
             <span v-if="stepAgent(step.step)" class="label-mono ml-2 text-ink-faint">
               {{ stepAgent(step.step) }}
             </span>
+            <span
+              v-if="step.externalLabel"
+              class="label-mono ml-2 rounded-sm border border-focus/80 px-1 text-focus"
+              title="Answered by an external chat model, pasted back and checked"
+              data-testid="step-external"
+              >{{ externalBadge(step.externalLabel) }}</span
+            >
             <span v-if="step.stale" class="label-mono ml-2 text-ink-faint" data-testid="step-stale">
               earlier visit
             </span>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { GateDto, RunDetailDto } from '@explainer-studio/shared';
+import { externalBadge } from '#web/lib/external-stage.ts';
 import { formatUsd, gateLabel } from '#web/lib/run-list.ts';
 import { gateStateLine, subjectLabel, subjectTitle } from '#web/lib/gate-view.ts';
 
@@ -24,6 +25,13 @@ defineProps<{ gate: GateDto; run: RunDetailDto | null }>();
     >
       reviews {{ subjectLabel(gate.subject, gate.gate) }}
     </span>
+    <span
+      v-if="gate.subject?.externalLabel"
+      class="label-mono rounded-sm border border-focus/80 px-1.5 py-0.5 text-focus"
+      title="Made by an external chat model, pasted back and checked"
+      data-testid="gate-external"
+      >{{ externalBadge(gate.subject.externalLabel) }}</span
+    >
     <span
       class="label-mono rounded-sm border px-1.5 py-0.5"
       :class="gate.waiting ? 'border-focus/50 text-focus' : 'border-line text-ink-muted'"
