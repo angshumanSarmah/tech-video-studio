@@ -13,7 +13,8 @@ import { getRun } from '#core/db/repositories/runs.ts';
 import { NotFoundError } from '#core/errors.ts';
 import { exportPromptPack, rebuildPromptPack } from '#core/services/prompt-pack.ts';
 import { importStageAnswer } from '#core/services/stage-import.ts';
-import type { ExternalExportCommand, ExternalImportCommand } from '../args.ts';
+import { setStageMode } from '#core/services/stage-mode.ts';
+import type { ExternalExportCommand, ExternalImportCommand, ExternalModeCommand } from '../args.ts';
 import { CliError, EXIT, type CliContext } from '../context.ts';
 import { withWorker } from '../host.ts';
 import { driveRun } from '../session.ts';
@@ -74,6 +75,47 @@ function followImported(ctx: CliContext, cmd: ExternalImportCommand, after: numb
   const run = getRun(ctx.db, cmd.runId);
   if (!run) throw new NotFoundError('Run', cmd.runId);
   return withWorker(ctx, cmd.dryRun, () => driveRun(ctx, run.parentRunId ?? run.id, after));
+}
+
+/**
+ * `studio external <run> mode in-app|external` (P1C.14): the stage the run is at switched, for
+ * this step only, as the API's `POST …/stages/:stage/mode` does; then the run is followed (to
+ * its next stop in the app, or to the wait with the export and import commands).
+ */
+export async function externalModeCommand(
+  ctx: CliContext,
+  cmd: ExternalModeCommand,
+): Promise<number> {
+  const stage = cmd.stage ?? currentStage(ctx, cmd.runId);
+  const after = latestEventId(ctx.db);
+  const run = setStageMode(ctx.db, ctx.config.dataDir, {
+    runId: cmd.runId,
+    stage,
+    external: cmd.external,
+    label: cmd.label,
+  });
+  ctx.io.out(modeLine(run.id, stage, cmd.external));
+  return withWorker(ctx, cmd.dryRun, () => driveRun(ctx, run.parentRunId ?? run.id, after));
+}
+
+/** Pure: what the switch did. */
+export function modeLine(runId: number, stage: ExternalStage, external: boolean): string {
+  const by = external ? 'an external chat model' : 'the in-app agent';
+  return `Run ${runId}'s ${stage} stage is answered by ${by} for this step.`;
+}
+
+/** The external stage the run is at (waiting, queued or paused), when `--stage` is not given. */
+function currentStage(ctx: CliContext, runId: number): ExternalStage {
+  const run = getRun(ctx.db, runId);
+  if (!run) throw new NotFoundError('Run', runId);
+  const stage = externalStageAt(run.pipelineStep);
+  if (!stage) {
+    throw new CliError(
+      `Run ${runId} is at ${run.pipelineStep}, which has no external stage: set --external ` +
+        `on a new run, or approve a gate with --external-next.`,
+    );
+  }
+  return stage;
 }
 
 /** Pure: an import's outcome, then (when it failed) the fix message to paste into the chat. */

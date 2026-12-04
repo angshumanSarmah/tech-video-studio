@@ -243,6 +243,19 @@ export interface ExternalImportCommand {
   readonly dryRun?: string;
 }
 
+/** `external <run> mode in-app|external`: the stage the run is at switched, this step only (P1C.14). */
+export interface ExternalModeCommand {
+  readonly kind: 'external-mode';
+  readonly runId: number;
+  readonly external: boolean;
+  /** Default: the external stage the run is at. */
+  readonly stage?: ExternalStage;
+  /** The label imports default to (`settings.external.label`). */
+  readonly label?: string;
+  /** The worker that follows the run afterwards replays answers from here. */
+  readonly dryRun?: string;
+}
+
 export type Command =
   | { readonly kind: 'help' }
   | EvalCommand
@@ -267,6 +280,7 @@ export type Command =
   | { readonly kind: 'exports-metadata'; readonly exportId: number }
   | ExternalExportCommand
   | ExternalImportCommand
+  | ExternalModeCommand
   | RulesCommand
   | ReferencesCommand
   | AssetsCommand
@@ -348,6 +362,10 @@ export const USAGE = `Usage: pnpm studio <command> [options]
         its own agent's; --check-only records nothing. Exit 1 with the issues and the fix
         message to paste back into the chat. An answer that passes finishes the stage (no
         model call) and the run is followed.
+  external <run> mode in-app|external [--stage <stage>] [--label <chat>] [--dry-run <dir>]
+        Switch the stage the run is at (this step only) to the in-app agent (its job is queued)
+        or to a chat model (the run waits for your answer); --label: the label imports default
+        to. The run is followed.
   render <spec.json> [--draft|--final] [--series ai|system-design] [--dry-run <dir>]
         Render a saved spec (no LLM calls): the draft, or the final as well.
   eval preflight <batch.json>     Check an eval batch can run unattended: API key, a data dir
@@ -980,12 +998,16 @@ function parseExports(args: readonly string[]): Command {
 const EXTERNAL_FORMS =
   'external <run> export [--stage <stage>] [--out <file|->] [--rebuild], or ' +
   'external <run> import [<file>|-] [--stage <stage>] [--label <chat>] [--step <id>] ' +
-  '[--check-only] [--fix-out <file>] [--dry-run <dir>]';
+  '[--check-only] [--fix-out <file>] [--dry-run <dir>], or ' +
+  'external <run> mode in-app|external [--stage <stage>] [--label <chat>] [--dry-run <dir>]';
 
-function parseExternal(args: readonly string[]): ExternalExportCommand | ExternalImportCommand {
+function parseExternal(
+  args: readonly string[],
+): ExternalExportCommand | ExternalImportCommand | ExternalModeCommand {
   const [run, sub, ...rest] = args;
   if (sub === 'export') return parseExternalExport(run, rest);
   if (sub === 'import') return parseExternalImport(run, rest);
+  if (sub === 'mode') return parseExternalMode(run, rest);
   throw new UsageError(`Expected: ${EXTERNAL_FORMS}`);
 }
 
@@ -1030,6 +1052,26 @@ function parseExternalImport(
     ...optional('stepId', values.step === undefined ? undefined : idOf('step', text(values.step))),
     checkOnly: values['check-only'] === true,
     ...optional('fixOut', text(values['fix-out'])),
+    ...optional('dryRun', text(values['dry-run'])),
+  };
+}
+
+const STAGE_MODES = ['in-app', 'external'] as const;
+
+function parseExternalMode(run: string | undefined, args: readonly string[]): ExternalModeCommand {
+  const { values, positionals: found } = parse(args, {
+    stage: { type: 'string' },
+    label: { type: 'string' },
+    'dry-run': { type: 'string' },
+  });
+  if (found.length !== 1) throw new UsageError(`Expected: ${EXTERNAL_FORMS}`);
+  const mode = oneOf('mode', found[0], STAGE_MODES, true);
+  return {
+    kind: 'external-mode',
+    runId: runIdOf(run),
+    external: mode === 'external',
+    ...optional('stage', oneOf('--stage', values.stage, EXTERNAL_STAGES)),
+    ...optional('label', externalLabel(text(values.label))),
     ...optional('dryRun', text(values['dry-run'])),
   };
 }

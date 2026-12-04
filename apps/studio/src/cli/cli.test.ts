@@ -225,6 +225,26 @@ describe('studio CLI, external stages (P1C.14)', PIPELINE_TIMEOUT, () => {
     expect(getRun(t.db, 1)).toMatchObject({ status: 'awaiting_input', pipelineStep: 'direct' });
     expect(modelsOf('director')).toEqual([]);
   });
+
+  it('`external mode` switches the waiting Director to the app and back', async () => {
+    expect(await cli(fakeIo(), runArgs('--external', 'direct'))).toBe(0);
+    expect(await cli(fakeIo(), ['gate', '1', 'approve', '--dry-run', dryRun])).toBe(0);
+    expect(getRun(t.db, 1)).toMatchObject({ status: 'awaiting_input', pipelineStep: 'direct' });
+
+    const inApp = fakeIo();
+    expect(await cli(inApp, ['external', '1', 'mode', 'in-app', '--dry-run', dryRun])).toBe(0);
+    expect(inApp.lines[0]).toBe(
+      "Run 1's direct stage is answered by the in-app agent for this step.",
+    );
+    expect(inApp.lines).toContain('── Gate 2: beat sheet · run 1 ──');
+    expect(modelsOf('director')).not.toContain('external:external');
+
+    const notThere = fakeIo();
+    expect(await cli(notThere, ['external', '1', 'mode', 'external'])).toBe(1);
+    expect(notThere.errors.join('\n')).toMatch(
+      /is at gate_beat_sheet, which has no external stage/,
+    );
+  });
 });
 
 describe('studio CLI, style rules (P1C.10)', PIPELINE_TIMEOUT, () => {

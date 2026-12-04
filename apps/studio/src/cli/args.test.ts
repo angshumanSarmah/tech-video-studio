@@ -228,6 +228,27 @@ describe('parseCommand: external', () => {
     });
   });
 
+  it('reads a mode switch, its stage, label and dry run', () => {
+    expect(parseCommand(['external', '12', 'mode', 'in-app'])).toEqual({
+      kind: 'external-mode',
+      runId: 12,
+      external: false,
+    });
+    const args = ['external', '12', 'mode', 'external', '--stage', 'direct', '--label', 'gemini'];
+    expect(parseCommand([...args, '--dry-run', 'replays'])).toEqual({
+      kind: 'external-mode',
+      runId: 12,
+      external: true,
+      stage: 'direct',
+      label: 'gemini',
+      dryRun: 'replays',
+    });
+    expect(() => parseCommand(['external', '12', 'mode'])).toThrow(/external <run> mode/);
+    expect(() => parseCommand(['external', '12', 'mode', 'chat'])).toThrow(
+      /mode takes one of: in-app, external/,
+    );
+  });
+
   it('refuses an import it cannot read', () => {
     expect(() => parseCommand(['external', '12', 'import', 'a', 'b'])).toThrow(/external <run>/);
     expect(() => parseCommand(['external', '12', 'import', '--label', 'Chat GPT'])).toThrow(
