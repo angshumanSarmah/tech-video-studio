@@ -2889,7 +2889,9 @@ channelHandle })` measures the same strings (`subjectText`, `chapterHeaderText`,
   `$.story.ending.specCard.lines[i]` and `$.story.ending.cta`). `beatKeyFrame` keeps the final
   beat's still before the card.
 - **Subtitles** (`src/subtitles`): word-by-word karaoke captions in the format's
-  `subtitleBand` (`formatAreas`; card has its own). `buildSubtitleCues(spec, theme)` (pure,
+  `subtitleBand` (`formatAreas`; card has its own height, `safeArea.card.subtitleBand`, ending
+  where the full band ends): fixed per format, never following the board or the card window
+  (`Subtitles.test.tsx`). `buildSubtitleCues(spec, theme)` (pure,
   exported through `catalog`) is the single source for the burned-in captions and the SRT.
   Cues are one line of at most `MAX_CUE_WORDS` (4) words, never spanning two beats, split
   (`chunking.ts`) at pauses longer than `PAUSE_BREAK_SEC` (0.25 s, on the speech-trimmed word

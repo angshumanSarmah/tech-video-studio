@@ -7,6 +7,7 @@ import {
   intersect,
   safeAreas,
   type Rect,
+  type SafeAreas,
   type Theme,
   type Zone,
 } from '../theme/index.ts';
@@ -24,7 +25,8 @@ import { bottom } from './rect.ts';
  *          diagram window (16:9, clear of every exclusion zone): a ruled viewport with a label
  *          cell top-left; the board sits inside it, below the label
  *          headline band
- *          subtitle band
+ *          subtitle band: its own height, its bottom on the full format's (captions never move
+ *          up with the window)
  *
  * The card window takes the full width between the gutters when it fits above the highest
  * exclusion zone it would cross (the platform buttons); otherwise it keeps 16:9 and narrows,
@@ -103,16 +105,8 @@ function cardAreas(theme: Theme): FormatAreas {
     zones,
     width,
   );
-  const subtitleBand = clearSymmetric(
-    {
-      ...areas.stage,
-      y: bottom(headlineBand) + theme.space.sm,
-      height: card.subtitleBand,
-    },
-    zones,
-    width,
-  );
-  if (bottom(subtitleBand) > bottom(areas.subtitleBand) || subtitleBand.width <= 0) {
+  const subtitleBand = cardSubtitleBand(theme, areas, zones);
+  if (subtitleBand.y < bottom(headlineBand) + theme.space.sm || subtitleBand.width <= 0) {
     throw new Error(`Theme "${theme.id}": the card format's subtitle band does not fit.`);
   }
   return {
@@ -127,6 +121,20 @@ function cardAreas(theme: Theme): FormatAreas {
     header,
     viewport: window,
   };
+}
+
+/**
+ * The card's subtitle band: its own height (`safeArea.card.subtitleBand`), its bottom on the
+ * full format's subtitle band, so captions sit at the bottom of the screen in every format and
+ * never move up to follow the window above them.
+ */
+function cardSubtitleBand(theme: Theme, areas: SafeAreas, zones: readonly Zone[]): Rect {
+  const height = theme.safeArea.card.subtitleBand;
+  return clearSymmetric(
+    { ...areas.stage, y: bottom(areas.subtitleBand) - height, height },
+    zones,
+    theme.canvas.width,
+  );
 }
 
 /**
