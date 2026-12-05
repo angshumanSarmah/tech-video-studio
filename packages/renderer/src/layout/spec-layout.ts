@@ -9,7 +9,7 @@ import {
   type SpecError,
 } from '@explainer-studio/shared';
 import { DEFAULT_REGISTRIES, type Registries } from '../catalog/registries.ts';
-import { beatHasHeadline } from '../hud/hud-state.ts';
+import { chainHeadlineLines } from '../hud/headline-band.ts';
 import { beatWorld } from '../scene/beat-world.ts';
 import { keyElementWarnings } from './key-size.ts';
 import { chainHasExampleStamp, exampleStampBand } from '../scene/example-stamp.ts';
@@ -20,11 +20,14 @@ import { beatCamera, visibleDuring } from './camera.ts';
 import { zoomCamera, type CameraKey } from './camera-track.ts';
 import type { Transform } from './fit.ts';
 import { union } from './rect.ts';
-import { formatAreas, type FormatAreas } from './format.ts';
+import { sceneChains, type Chain } from './chains.ts';
+import { boardFor, formatAreas, type FormatAreas } from './format.ts';
 import { layout } from './layout.ts';
 import { textTruncationWarnings } from './text-fit.ts';
 import { beatLayoutMode } from './modes.ts';
 import type { BoardLayout, LayoutFrame, LayoutWarning } from './types.ts';
+
+export { sceneChains } from './chains.ts';
 
 /**
  * A whole spec laid out: one board per `continuesPrevious` chain (so continuing beats keep every
@@ -107,19 +110,6 @@ type Board = Omit<ChainLayout, 'cameras'>;
 
 type Ctx = { theme: Theme; timing: EffectiveTiming; areas: FormatAreas; registries: Registries };
 
-type Chain = { sceneIndex: number; scenes: readonly BeatScene[] };
-
-/** Scenes grouped into chains: each starts at a scene that does not continue the previous one. */
-export function sceneChains(scenes: readonly BeatScene[]): Chain[] {
-  const chains: Chain[] = [];
-  scenes.forEach((scene, i) => {
-    const last = chains.at(-1);
-    if (last && scene.continuesPrevious) last.scenes = [...last.scenes, scene];
-    else chains.push({ sceneIndex: i, scenes: [scene] });
-  });
-  return chains;
-}
-
 function chainLayout(spec: RenderableVideoSpec, chain: Chain, ctx: Ctx): Board {
   const { theme, timing, areas, registries } = ctx;
   const [first] = chain.scenes;
@@ -148,8 +138,9 @@ function chainLayout(spec: RenderableVideoSpec, chain: Chain, ctx: Ctx): Board {
 
 /**
  * The chain's board frame: the format's board (smaller when any beat of the chain shows a
- * headline), less the footnote line when any beat has a source, and less the EXAMPLE stamp's
- * band at the top when any beat has example numbers.
+ * headline, by the band for the most lines its headlines take), less the footnote line when any
+ * beat has a source, and less the EXAMPLE stamp's band at the top when any beat has example
+ * numbers.
  */
 function chainFrame(
   spec: RenderableVideoSpec,
@@ -157,8 +148,7 @@ function chainFrame(
   theme: Theme,
   areas: FormatAreas,
 ): { frame: LayoutFrame; footnote: Rect | null; stamp: Rect | null } {
-  const headline = beatIds.some((id) => beatHasHeadline(spec, id));
-  let rect = headline ? areas.boardWithHeadline : areas.board;
+  let rect = boardFor(areas, chainHeadlineLines(spec, theme, beatIds));
   const sourced = spec.script.some((s) => beatIds.includes(s.beatId) && s.source !== undefined);
   const footnote = sourced ? footnoteLine(theme, rect, areas.avoidZones) : null;
   if (footnote) rect = { ...rect, height: rect.height - footnote.height - theme.space.sm };

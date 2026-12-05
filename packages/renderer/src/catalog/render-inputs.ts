@@ -4,7 +4,9 @@ import {
   type EffectiveTiming,
   type RenderableVideoSpec,
 } from '@explainer-studio/shared';
-import { sceneChains } from '../layout/spec-layout.ts';
+import { chainOf } from '../layout/chains.ts';
+
+export { chainOf } from '../layout/chains.ts';
 
 /**
  * Everything in a spec that can change the frames of one beat cut from the timeline
@@ -53,12 +55,6 @@ export function beatRenderInputs(spec: RenderableVideoSpec, beatId: string): Bea
     timing: timingSlice(timing, inChain),
     next: nextTransition(spec.scenes, chain),
   };
-}
-
-/** Beat ids of the `continuesPrevious` chain that holds `beatId`; empty for an unknown beat. */
-export function chainOf(scenes: readonly BeatScene[], beatId: string): string[] {
-  const chain = sceneChains(scenes).find((c) => c.scenes.some((s) => s.beatId === beatId));
-  return chain ? chain.scenes.map((s) => s.beatId) : [];
 }
 
 function timingSlice(timing: EffectiveTiming, inChain: ReadonlySet<string>) {

@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { buildThemeRegistry, listThemes } from './registry.ts';
+import { titleBlockLayout } from '../hud/title-block.ts';
+import { lineHeightPx } from '../hud/hud-layout.ts';
+import { buildThemeRegistry, getTheme, listThemes } from './registry.ts';
 import {
   clearSymmetric,
   clipZones,
   contains,
+  HEADLINE_LINES,
   intersect,
   safeAreas,
   type Rect,
@@ -41,27 +44,34 @@ describe.each(listThemes().map((t) => [t.id, t] as const))('safeAreas(%s)', (_id
     expect(subtitleBand.height).toBe(theme.safeArea.subtitleBand);
   });
 
-  it('reserves the headline band at the top of the stage, leaving stageWithHeadline below', () => {
-    const { headlineBand, stageWithHeadline } = areas;
-    expect(headlineBand.y).toBe(stage.y);
-    expect(headlineBand.height).toBe(theme.safeArea.headlineBand);
-    expect(centreX(headlineBand)).toBe(theme.canvas.width / 2);
-    expect(contains(stage, headlineBand)).toBe(true);
-    for (const zone of areas.exclusionZones) {
-      expect(intersect(headlineBand, zone), `headlineBand vs ${zone.id}`).toBeNull();
-    }
-    expect(stageWithHeadline).toEqual({
-      ...stage,
-      y: bottom(headlineBand),
-      height: bottom(stage) - bottom(headlineBand),
+  it('reserves a headline band per line count at the top of the stage, the stage below it', () => {
+    const { headlineBands, stagesWithHeadline } = areas;
+    expect(headlineBands).toHaveLength(HEADLINE_LINES);
+    expect(areas.headlineBand).toEqual(headlineBands[HEADLINE_LINES - 1]);
+    headlineBands.forEach((band, i) => {
+      expect(centreX(band)).toBe(theme.canvas.width / 2);
+      expect(contains(stage, band)).toBe(true);
+      for (const zone of areas.exclusionZones) {
+        expect(intersect(band, zone), `headlineBands[${i}] vs ${zone.id}`).toBeNull();
+      }
+      expect(stagesWithHeadline[i]).toEqual({
+        ...stage,
+        y: bottom(band),
+        height: bottom(stage) - bottom(band),
+      });
     });
+    for (const [i, band] of headlineBands.slice(1).entries()) {
+      expect(band.height).toBeGreaterThanOrEqual(headlineBands[i]!.height);
+    }
   });
 
-  it('places the bands against the union top bar and bottom info', () => {
+  it('places the bands against the union top bar and bottom info (less the lift)', () => {
     const tops = areas.exclusionZones.filter((z) => z.id.endsWith('.topBar'));
     const bottoms = areas.exclusionZones.filter((z) => z.id.endsWith('.bottomInfo'));
     expect(hudBand.y).toBe(Math.max(...tops.map(bottom)));
-    expect(bottom(subtitleBand)).toBe(Math.min(...bottoms.map((z) => z.y)));
+    expect(bottom(subtitleBand)).toBe(
+      Math.min(...bottoms.map((z) => z.y)) - theme.safeArea.subtitleLift,
+    );
   });
 
   it('reports avoid zones inside the stage, none contained in another', () => {
@@ -81,13 +91,62 @@ describe('blueprint-dark safe areas', () => {
     // Reels sets the HUD band's top (topBar 200); Shorts sets the subtitle band's bottom (1660).
     expect(areas.hudBand).toEqual({ x: 72, y: 200, width: 936, height: 200 });
     expect(areas.stage).toEqual({ x: 72, y: 400, width: 936, height: 1080 });
-    expect(areas.headlineBand).toEqual({ x: 72, y: 400, width: 936, height: 140 });
-    expect(areas.stageWithHeadline).toEqual({ x: 72, y: 540, width: 936, height: 940 });
+    // A fixed headline band: the same for one line or two.
+    for (const band of areas.headlineBands) {
+      expect(band).toEqual({ x: 72, y: 400, width: 936, height: 140 });
+    }
+    for (const board of areas.stagesWithHeadline) {
+      expect(board).toEqual({ x: 72, y: 540, width: 936, height: 940 });
+    }
     // Narrowed on both sides to clear the Shorts action buttons (x >= 900) and stay centred.
     expect(areas.subtitleBand).toEqual({ x: 180, y: 1480, width: 720, height: 180 });
     // Within the stage, reels.actions lies inside shorts.actions, so only the Shorts zone remains.
     expect(areas.avoidZones).toEqual([
       { id: 'shorts.actions', x: 900, y: 1020, width: 108, height: 460 },
+    ]);
+  });
+});
+
+describe('drafting-paper safe areas (the default theme)', () => {
+  const theme = getTheme('drafting-paper');
+  const areas = safeAreas(theme);
+  const { space } = theme;
+
+  it('sizes the HUD band to the strip title block, plus space.xs', () => {
+    const strip = titleBlockLayout(theme, 'strip');
+    expect(theme.safeArea.hudBand).toBe(bottom(strip.chapterRow) - areas.hudBand.y + space.xs);
+  });
+
+  it('sizes the subtitle band to one line plus space.sm above and below', () => {
+    expect(theme.safeArea.subtitleBand).toBe(lineHeightPx(theme, 'subtitle') + 2 * space.sm);
+  });
+
+  it('keeps the subtitle line 40 px above the highest bottom info (Shorts caption area)', () => {
+    const line = lineHeightPx(theme, 'subtitle');
+    const lineBottom = areas.subtitleBand.y + (areas.subtitleBand.height + line) / 2;
+    const floor = Math.min(
+      ...areas.exclusionZones.filter((z) => z.id.endsWith('.bottomInfo')).map((z) => z.y),
+    );
+    expect(floor - lineBottom).toBe(40);
+  });
+
+  it('sizes the headline band to its lines: space.xs under the HUD, space.sm around the text', () => {
+    expect(theme.safeArea.headlineBand).toBe('lines');
+    areas.headlineBands.forEach((band, i) => {
+      expect(band.y).toBe(areas.stage.y + space.xs);
+      expect(band.height).toBe((i + 1) * lineHeightPx(theme, 'headline') + 2 * space.sm);
+    });
+  });
+
+  it('gives the board the planned geometry', () => {
+    expect(areas.hudBand).toEqual({ x: 72, y: 200, width: 936, height: 194 });
+    expect(areas.stage).toEqual({ x: 72, y: 394, width: 936, height: 1145 });
+    expect(areas.subtitleBand).toEqual({ x: 180, y: 1539, width: 720, height: 97 });
+    // 81 and 130 px from 8 px below the HUD band: 89 and 138 px of the stage.
+    expect(areas.headlineBands.map((b) => b.height)).toEqual([81, 130]);
+    expect(areas.stagesWithHeadline).toEqual([
+      { x: 72, y: 483, width: 936, height: 1056 },
+      { x: 72, y: 532, width: 936, height: 1007 },
     ]);
   });
 });

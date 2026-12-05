@@ -16,6 +16,7 @@ import { bottom } from './rect.ts';
  * Screen areas per video format, derived from the theme's safe areas (never constants).
  *
  *   full   HUD band · [headline band] · stage · subtitle band          (the stage is the board)
+ *          (the headline band is sized per chain for its headlines' lines: `headlineBandFor`)
  *
  *   card   header region: title block (title, series, SHEET, REV, handle)
  *                         chapter header ··························· hero metric
@@ -34,8 +35,14 @@ export type FormatAreas = {
   format: VideoFormat;
   /** Where boards go: the stage (full) or the diagram window (card). */
   board: Rect;
-  /** The board on beats that show a headline: below the headline band in full, the window in card. */
-  boardWithHeadline: Rect;
+  /**
+   * The board of a chain whose headlines take 1 to `HEADLINE_LINES` lines (index: lines - 1):
+   * below that headline band in full, the window in card. Read it with `boardFor`.
+   */
+  boardsWithHeadline: readonly Rect[];
+  /** The headline band per line count (index: lines - 1). Read it with `headlineBandFor`. */
+  headlineBands: readonly Rect[];
+  /** The band for the most lines: its width is the headline's room. */
   headlineBand: Rect;
   subtitleBand: Rect;
   /** Exclusion zones clipped to the board: what the layout must keep clear (none in card). */
@@ -56,12 +63,25 @@ export function formatAreas(theme: Theme, format: VideoFormat): FormatAreas {
   return format === 'card' ? cardAreas(theme) : fullAreas(theme);
 }
 
+/** The board for a chain whose headlines take `lines` lines (0: none shows one). */
+export function boardFor(areas: FormatAreas, lines: number): Rect {
+  if (lines <= 0) return areas.board;
+  return areas.boardsWithHeadline[Math.min(lines, areas.boardsWithHeadline.length) - 1]!;
+}
+
+/** The headline band for a chain whose headlines take `lines` lines (at least 1). */
+export function headlineBandFor(areas: FormatAreas, lines: number): Rect {
+  const count = areas.headlineBands.length;
+  return areas.headlineBands[Math.min(Math.max(lines, 1), count) - 1]!;
+}
+
 function fullAreas(theme: Theme): FormatAreas {
   const areas = safeAreas(theme);
   return {
     format: 'full',
     board: areas.stage,
-    boardWithHeadline: areas.stageWithHeadline,
+    boardsWithHeadline: areas.stagesWithHeadline,
+    headlineBands: areas.headlineBands,
     headlineBand: areas.headlineBand,
     subtitleBand: areas.subtitleBand,
     avoidZones: areas.avoidZones,
@@ -77,8 +97,9 @@ function cardAreas(theme: Theme): FormatAreas {
   const header = { ...block, height: bottom(chapterRow) - block.y };
   const window = cardWindow(theme, bottom(header) + theme.space.md, zones);
   const width = theme.canvas.width;
+  const card = theme.safeArea.card;
   const headlineBand = clearSymmetric(
-    { ...areas.stage, y: bottom(window) + theme.space.md, height: theme.safeArea.headlineBand },
+    { ...areas.stage, y: bottom(window) + theme.space.md, height: card.headlineBand },
     zones,
     width,
   );
@@ -86,7 +107,7 @@ function cardAreas(theme: Theme): FormatAreas {
     {
       ...areas.stage,
       y: bottom(headlineBand) + theme.space.sm,
-      height: theme.safeArea.subtitleBand,
+      height: card.subtitleBand,
     },
     zones,
     width,
@@ -97,7 +118,9 @@ function cardAreas(theme: Theme): FormatAreas {
   return {
     format: 'card',
     board: viewportBoard(theme, window),
-    boardWithHeadline: viewportBoard(theme, window),
+    // The headline goes under the window, so neither the board nor the band changes with lines.
+    boardsWithHeadline: areas.headlineBands.map(() => viewportBoard(theme, window)),
+    headlineBands: areas.headlineBands.map(() => headlineBand),
     headlineBand,
     subtitleBand,
     avoidZones: clipZones(zones, window),

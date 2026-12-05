@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildAssetRegistry, DEFAULT_REGISTRIES } from '@explainer-studio/renderer/catalog';
+import { getTheme, type Theme } from '@explainer-studio/renderer/theme';
 import {
   BeatSceneSchema,
   GeneratorOutputSchema,
@@ -130,7 +131,14 @@ const FixtureSchema = z.object({
 /** The approved library the batch ran with: the core set and the Lucide import. */
 const registries = { ...DEFAULT_REGISTRIES, assets: buildAssetRegistry(assetSeed().assets) };
 
-function fixture(name: string) {
+/** The stage the batch ran on, before the band trim gave boards more room. */
+const batchTheme: Theme = (() => {
+  const base = getTheme();
+  const safeArea = { ...base.safeArea, hudBand: 200, headlineBand: 140, subtitleBand: 180 };
+  return { ...base, id: `${base.id}-untrimmed`, safeArea: { ...safeArea, subtitleLift: 0 } };
+})();
+
+function fixture(name: string, theme: Theme = batchTheme) {
   const path = join(import.meta.dirname, 'fixtures', 'reliability-1', `${name}.json`);
   const raw = FixtureSchema.parse(JSON.parse(readFileSync(path, 'utf8')));
   const spec = validateVideoSpec(raw.spec).spec;
@@ -141,6 +149,7 @@ function fixture(name: string) {
     beatIndex: raw.beatIndex,
     notes: raw.notes,
     registries,
+    theme,
   };
   const check = generatorCheck(deps);
   const last = raw.answers.length - 1;
@@ -176,6 +185,15 @@ describe('boardFallback on reliability-1 (saved contexts and answers)', () => {
       expect(generatorSceneCheck(deps, chosen!.scene).filter((i) => !i.soft)).toEqual([]);
     },
   );
+
+  it('run-6-beat-3: on the trimmed stage, its last answer reads; only its stat card pin fails', () => {
+    const { answers } = fixture('run-6-beat-3', getTheme());
+    const codes = answers
+      .at(-1)
+      ?.issues.filter((i) => !i.soft)
+      .map((i) => i.code);
+    expect(codes).toEqual(['pin_host_refused']);
+  });
 
   it('run-5-beat4: a first board too big on its own is kept as its best attempt', () => {
     const { deps, answers } = fixture('run-5-beat4');

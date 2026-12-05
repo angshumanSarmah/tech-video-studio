@@ -1,8 +1,10 @@
 import { useMemo } from 'react';
 import { AbsoluteFill } from 'remotion';
 import { rectCss } from '../layers/rect-css.ts';
+import { formatAreas, headlineBandFor } from '../layout/format.ts';
 import { ChapterHeader } from './ChapterHeader.tsx';
 import { Headline } from './Headline.tsx';
+import { beatHeadlineLines } from './headline-band.ts';
 import { HeroMetricPill, StoryClock } from './HeroMetric.tsx';
 import { hudLayout } from './hud-layout.ts';
 import { barSlots } from './hud-slots.ts';
@@ -16,6 +18,11 @@ export function BarHud(props: HudProps) {
   const { frame, parts, chapters, chapter, cue, metric, clock, points, start, pinnedFrom } =
     useHudModel(props);
   const layout = useMemo(() => hudLayout(theme), [theme]);
+  const cueBeat = cue?.beatId;
+  const headlineBand = useMemo(() => {
+    const areas = formatAreas(theme, spec.meta.format);
+    return headlineBandFor(areas, cueBeat ? beatHeadlineLines(spec, theme, cueBeat) : 1);
+  }, [theme, spec, cueBeat]);
   const slots = useMemo(
     () => barSlots(theme, spec, { seriesLabel, channelHandle }),
     [theme, spec, seriesLabel, channelHandle],
@@ -62,7 +69,7 @@ export function BarHud(props: HudProps) {
         <Headline
           key={cue.beatId}
           theme={theme}
-          rect={layout.headline}
+          rect={headlineBand}
           cue={cue}
           room={slots.headline}
         />

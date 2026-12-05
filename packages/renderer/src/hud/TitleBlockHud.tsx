@@ -1,12 +1,13 @@
 import { useMemo } from 'react';
 import { AbsoluteFill } from 'remotion';
 import { rectCss } from '../layers/rect-css.ts';
-import { formatAreas } from '../layout/format.ts';
+import { formatAreas, headlineBandFor } from '../layout/format.ts';
 import { CardViewport } from './CardViewport.tsx';
 import { ChapterHeader } from './ChapterHeader.tsx';
 import { DimensionMetric } from './DimensionMetric.tsx';
 import { StepMarker, StepName } from './StepTracker.tsx';
 import { Headline } from './Headline.tsx';
+import { beatHeadlineLines } from './headline-band.ts';
 import { StoryClock } from './HeroMetric.tsx';
 import { revisionSlot, titleBlockSlots } from './hud-slots.ts';
 import {
@@ -34,6 +35,11 @@ export function TitleBlockHud({ variant, ...props }: Props) {
   const layout = useMemo(() => titleBlockLayout(theme, variant), [theme, variant]);
   const areas = useMemo(() => formatAreas(theme, spec.meta.format), [theme, spec.meta.format]);
   const slots = useMemo(() => titleBlockSlots(theme, variant, spec), [theme, variant, spec]);
+  const cueBeat = cue?.beatId;
+  const headlineBand = useMemo(
+    () => headlineBandFor(areas, cueBeat ? beatHeadlineLines(spec, theme, cueBeat) : 1),
+    [areas, spec, theme, cueBeat],
+  );
   const revision = useMemo(
     () => ({
       label: revisionLabel(spec.meta.part),
@@ -42,7 +48,6 @@ export function TitleBlockHud({ variant, ...props }: Props) {
     }),
     [theme, variant, spec, seriesLabel, channelHandle],
   );
-  const headlineBand = areas.headlineBand;
   const row = { display: 'flex', alignItems: 'center', gap: theme.space.md } as const;
   const showSheet = parts.stepTracker && chapter !== undefined;
 

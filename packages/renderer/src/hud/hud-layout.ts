@@ -9,7 +9,8 @@ import { safeAreas, type Rect, type TextStyleName, type Theme } from '../theme/i
  *   chapterRow  — 2 · CHAPTER QUESTION?          FROM → TO · 1:52
  *               (or, with the chapter header off, the current step's name)
  *
- * The headline has its own band at the top of the stage (`safeAreas().headlineBand`).
+ * The headline has its own band at the top of the stage, sized per chain for its lines
+ * (`headlineBandFor`); `headline` here is the band for the most lines, whose width is its room.
  */
 export type HudLayout = {
   topBar: Rect;

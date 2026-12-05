@@ -23,8 +23,8 @@ import {
 /** Run data the HUD shows that is not in the spec. */
 export type HudContext = { seriesLabel: string; channelHandle: string | null };
 
-/** Lines the headline is clamped to. */
-export const HEADLINE_LINES = 2;
+/** Lines the headline is clamped to (the safe areas size its band for each count). */
+export { HEADLINE_LINES } from '../theme/index.ts';
 
 /** Side of a step tracker dot. */
 export const STEP_DOT = 14;

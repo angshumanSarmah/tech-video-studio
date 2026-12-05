@@ -9,7 +9,8 @@ import {
   type StoryClock,
 } from '@explainer-studio/shared';
 import { formatCount } from '../primitives/counter/format.ts';
-import type { SafeAreas } from '../theme/index.ts';
+import type { Rect, SafeAreas, Theme } from '../theme/index.ts';
+import { beatHeadlineLines } from './headline-band.ts';
 import { anchorToFrame, type BeatFrameSpan } from '../timing/frames.ts';
 
 /** Pure HUD state: what each part shows at a frame. Components only animate it. */
@@ -34,15 +35,25 @@ export function visibleHudParts(spec: RenderableVideoSpec): Record<HudPart, bool
   };
 }
 
-/** True when the beat shows a headline, so its chain's board gets `stageWithHeadline`. */
+/** True when the beat shows a headline, so its chain's board sits below a headline band. */
 export function beatHasHeadline(spec: RenderableVideoSpec, beatId: string): boolean {
   if (!spec.hud.headline) return false;
   return spec.script.some((beat) => beat.beatId === beatId && beat.headline !== undefined);
 }
 
-/** The stage a beat's board may use: smaller when the beat shows a headline. */
-export function stageForBeat(areas: SafeAreas, spec: RenderableVideoSpec, beatId: string) {
-  return beatHasHeadline(spec, beatId) ? areas.stageWithHeadline : areas.stage;
+/**
+ * The stage a beat's board may use (full format): below the headline band its chain's headlines
+ * need (`beatHeadlineLines`), or the whole stage when none shows one.
+ */
+export function stageForBeat(
+  areas: SafeAreas,
+  theme: Theme,
+  spec: RenderableVideoSpec,
+  beatId: string,
+): Rect {
+  const lines = beatHeadlineLines(spec, theme, beatId);
+  if (lines === 0) return areas.stage;
+  return areas.stagesWithHeadline[Math.min(lines, areas.stagesWithHeadline.length) - 1]!;
 }
 
 /** The latest item that has started by `frame`. */

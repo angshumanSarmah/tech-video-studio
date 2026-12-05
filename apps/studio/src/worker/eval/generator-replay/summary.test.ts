@@ -135,10 +135,12 @@ describe('generator replay what-ifs', () => {
     expect(themes.hudTight.safeArea.hudBand).toBe(hudNeeded(base) + base.space.sm);
   });
 
-  it('takes extra height from the subtitle band first, then the HUD band', () => {
-    const t = extraHeightTheme(base, 200);
-    expect(t.safeArea.subtitleBand).toBe(base.safeArea.subtitleBand - 160);
-    expect(t.safeArea.hudBand).toBe(base.safeArea.hudBand - 40);
+  it('takes extra height from the subtitle band first (down to 20 px), then the HUD band', () => {
+    const t = extraHeightTheme(base, 100);
+    const give = base.safeArea.subtitleBand - 20;
+    expect(t.safeArea.subtitleBand).toBe(20);
+    expect(t.safeArea.hudBand).toBe(base.safeArea.hudBand - (100 - give));
+    expect(extraHeightTheme(base, 10).safeArea.subtitleBand).toBe(base.safeArea.subtitleBand - 10);
   });
 
   it('finds the first clearing step, or null', () => {

@@ -32,16 +32,22 @@ const taller = (base: Theme, px: number): Theme =>
     subtitleBand: base.safeArea.subtitleBand - Math.ceil(px / 2),
   });
 
-/** The band trim's frames: HUD 194, a 1- or 2-line headline band, the subtitle band's top at 1539. */
+/** The stage before the band trim, and the trimmed one with a 1-line and a 2-line headline. */
 const FRAMES: readonly [string, Theme][] = [
-  ['the stage of the time', theme],
   [
-    'a 1-line headline band',
-    withSafeArea(theme, 'trim-1', { hudBand: 194, headlineBand: 89, subtitleBand: 121 }),
+    'the stage before the band trim',
+    withSafeArea(theme, 'untrimmed', {
+      hudBand: 200,
+      headlineBand: 140,
+      subtitleBand: 180,
+      subtitleLift: 0,
+    }),
   ],
+  ['the trimmed stage, a 1-line headline band', theme],
+  // A fixed band from the stage's top as tall as the 2-line band and its gap above.
   [
-    'a 2-line headline band',
-    withSafeArea(theme, 'trim-2', { hudBand: 194, headlineBand: 138, subtitleBand: 121 }),
+    'the trimmed stage, a 2-line headline band',
+    withSafeArea(theme, '2-lines', { headlineBand: 138 }),
   ],
 ];
 

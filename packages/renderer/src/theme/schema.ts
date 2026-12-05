@@ -244,10 +244,18 @@ export const ThemeSchema = z
       gutter: PxSchema,
       /** Height of the top HUD band (top bar, chapter header, step tracker, hero metric). */
       hudBand: z.number().positive(),
-      /** Height of the headline band at the top of the stage, on beats that show a headline. */
-      headlineBand: z.number().positive(),
+      /**
+       * The headline band at the top of the stage, on beats that show a headline: a fixed height,
+       * or `lines`: sized to the lines the chain's headlines wrap to (`space.xs` below the HUD
+       * band, `space.sm` above and below the text), so a one-line headline leaves the board more.
+       */
+      headlineBand: z.union([z.number().positive(), z.literal('lines')]),
       /** Height of the bottom subtitle band. */
       subtitleBand: z.number().positive(),
+      /** Room between the subtitle band and the highest bottom info (platform caption area). */
+      subtitleLift: PxSchema,
+      /** The card format's own headline and subtitle band heights (under its diagram window). */
+      card: z.object({ headlineBand: z.number().positive(), subtitleBand: z.number().positive() }),
     }),
   })
   .superRefine((theme, ctx) => {

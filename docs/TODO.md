@@ -647,3 +647,23 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
       text now asks for the element a tag describes instead of any host with room; replay
       cannot show what a model answers to it. Count `label_on_wrong_element` in the next batch
       (reliability-2: 6, 4 of them right after the old wording moved a tag).
+- [ ] **Replay summary: judge a beat step by its first passing answer.** `eval replay-generator`
+      judges each step by its last recorded answer, which overstates failures (a live run stops
+      at the first answer that passes). The band trim's numbers (reliability-2: 53/84 steps
+      passing first time) were counted by hand.
+- [ ] **Width-bound stacking stays deferred.** The band trim gave boards height, not width: a
+      board bound by the 936 px stage width (long rows of cards) gains nothing from it.
+- [ ] **Connector labels: label vs label and label vs its own line.** Reliability-2 run 6 b3:
+      the connector label "NEW RECORDS" has its own dotted line drawn through it and sits tight
+      under the READ REPLICA label. `text_covered` checks elements reaching into a label, not
+      another label nor the label's own line. Pre-existing; seen in the band-trim compare stills.
+- [ ] **Ending card over the faded board.** Reliability-2 run 4 b8: "100 clients" and other
+      elements show through the ending card's text. On the golden ending sheet
+      (`docs/ending/`) the settled card is opaque, but while it draws on (`ENDING_DRAW_SEC`) its
+      fill is translucent over the board at 30% (`ENDING_DIM_FADE`), so board text reads through
+      the rows. Check which frame run 4's key frame is; if the text is legible over the board,
+      clear (or fully dim) the board before the card's text appears. Pre-existing; seen in the
+      band-trim compare stills.
+- [ ] **Band trim: check against phone screenshots.** The trimmed bands were checked
+      geometrically against the calibrated zones only. Run `calibrate:safe-area shorts|reels` on
+      fresh screenshots (the subtitle line now sits 40 px above Shorts' caption area, was 58).

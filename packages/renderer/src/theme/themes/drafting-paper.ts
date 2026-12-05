@@ -117,5 +117,15 @@ export const draftingPaper = {
   radius: blueprintDark.radius,
   // Lighter than the default's 4 / 6 px: softer ink outlines on paper.
   stroke: { hairline: 1.5, thin: 2, regular: 2.5, bold: 4 },
-  safeArea: blueprintDark.safeArea,
+  // Bands sized to what they draw (safe-area.test.ts recomputes them): the strip title block
+  // (186 px) plus `space.xs`; one 65 px subtitle line plus `space.sm` above and below, lifted
+  // `space.md` so the line sits 40 px above the highest bottom info (Shorts' caption area); the
+  // headline band per chain, for the lines its headlines take. The card keeps its own bands.
+  safeArea: {
+    ...blueprintDark.safeArea,
+    hudBand: 194,
+    headlineBand: 'lines',
+    subtitleBand: 97,
+    subtitleLift: 24,
+  },
 } satisfies ThemeInput;

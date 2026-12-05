@@ -76,22 +76,37 @@ describe('visibleHudParts', () => {
 });
 
 describe('beatHasHeadline / stageForBeat', () => {
-  const areas = safeAreas(getTheme());
+  const theme = getTheme();
+  const areas = safeAreas(theme);
 
-  it('reserves the headline band only on beats with a headline', () => {
+  it('reserves the headline band only on beats with a headline, sized for its lines', () => {
     const noHeadline = withSpec((s) => {
-      const beat = s.script[1];
-      if (beat) delete beat.headline;
+      const [hook, , empty] = s.script;
+      if (hook?.headline) hook.headline.text = 'Noisy clients hurt everyone';
+      if (empty) delete empty.headline;
       return s;
     });
-    expect(stageForBeat(areas, noHeadline, 'hook')).toEqual(areas.stageWithHeadline);
-    expect(stageForBeat(areas, noHeadline, 'bucket-intro')).toEqual(areas.stage);
+    expect(stageForBeat(areas, theme, noHeadline, 'hook')).toEqual(areas.stagesWithHeadline[0]);
+    // bucket-intro continues hook's board: one frame for the chain.
+    expect(stageForBeat(areas, theme, noHeadline, 'bucket-intro')).toEqual(
+      areas.stagesWithHeadline[0],
+    );
+    expect(stageForBeat(areas, theme, noHeadline, 'bucket-empty')).toEqual(areas.stage);
+  });
+
+  it('gives a headline that wraps the two-line band, and the stage below it', () => {
+    const long = withSpec((s) => {
+      const beat = s.script[0];
+      if (beat?.headline) beat.headline.text = 'One noisy client can take down every user';
+      return s;
+    });
+    expect(stageForBeat(areas, theme, long, 'hook')).toEqual(areas.stagesWithHeadline[1]);
   });
 
   it('gives every beat the full stage when headlines are toggled off', () => {
     const off = withSpec((s) => ({ ...s, hud: { ...s.hud, headline: false } }));
     expect(beatHasHeadline(off, 'hook')).toBe(false);
-    expect(stageForBeat(areas, off, 'hook')).toEqual(areas.stage);
+    expect(stageForBeat(areas, theme, off, 'hook')).toEqual(areas.stage);
   });
 });
 

@@ -66,8 +66,8 @@ export function headlineTwoLinesTheme(base: Theme): Theme {
   });
 }
 
-/** Most the subtitle band gives up before the HUD band does (`extraH`). */
-const SUBTITLE_GIVE_PX = 160;
+/** What the subtitle band keeps when it gives room up before the HUD band does (`extraH`). */
+const SUBTITLE_KEEP_PX = 20;
 export const EXTRA_HEIGHT_MAX_PX = 300;
 export const EXTRA_HEIGHT_STEP_PX = 10;
 export const GUTTER_STEP_PX = 8;
@@ -75,9 +75,10 @@ export const GUTTER_STEP_PX = 8;
 /** The board `px` taller: the subtitle band shrinks first, then the HUD band. */
 export function extraHeightTheme(base: Theme, px: number): Theme {
   const { subtitleBand, hudBand } = base.safeArea;
+  const give = Math.max(0, subtitleBand - SUBTITLE_KEEP_PX);
   return themeWith(base, {
-    subtitleBand: subtitleBand - Math.min(px, SUBTITLE_GIVE_PX),
-    hudBand: hudBand - Math.max(0, px - SUBTITLE_GIVE_PX),
+    subtitleBand: subtitleBand - Math.min(px, give),
+    hudBand: hudBand - Math.max(0, px - give),
   });
 }
 

@@ -85,9 +85,11 @@ describe('beat_without_motion', () => {
 describe('beat_without_change', () => {
   it('flags a continuing beat that adds nothing, keeps the focus and the camera', () => {
     const spec = golden((s) => {
+      // Nothing exits and the focus stays on `leak`: either reframes the camera, a change.
       const fix = scene(s, 5);
       fix.elements = [];
-      fix.events = fix.events.filter((e) => e.action === 'exit');
+      fix.events = [];
+      fix.focus = ['leak'];
     });
     expect(codes(spec)).toContain('$.scenes[5] beat_without_change');
   });

@@ -61,7 +61,7 @@ describe('SOURCE_MAX_LENGTH', () => {
     const fits = listThemes().flatMap((theme) =>
       VIDEO_FORMATS.flatMap((format) => {
         const areas = formatAreas(theme, format);
-        return [areas.board, areas.boardWithHeadline].map((frame) => {
+        return [areas.board, ...areas.boardsWithHeadline].map((frame) => {
           const line = footnoteLine(theme, frame, areas.avoidZones);
           return averageChars(theme, line.width) - SOURCE_PREFIX.length;
         });

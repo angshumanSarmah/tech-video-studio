@@ -199,5 +199,7 @@ export const blueprintDark = {
     // One 60 px headline line (two at most); reserved only on beats that show a headline.
     headlineBand: 140,
     subtitleBand: 180,
+    subtitleLift: 0,
+    card: { headlineBand: 140, subtitleBand: 180 },
   },
 } satisfies ThemeInput;

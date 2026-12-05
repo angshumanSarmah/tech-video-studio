@@ -41,7 +41,8 @@ describe('formatAreas', () => {
     const t = getTheme(id);
     const areas = formatAreas(t, 'full');
     expect(areas.board).toEqual(safeAreas(t).stage);
-    expect(areas.boardWithHeadline).toEqual(safeAreas(t).stageWithHeadline);
+    expect(areas.boardsWithHeadline).toEqual(safeAreas(t).stagesWithHeadline);
+    expect(areas.headlineBands).toEqual(safeAreas(t).headlineBands);
     expect(areas.header).toBeNull();
     expect(areas.viewport).toBeNull();
   });
@@ -62,8 +63,22 @@ describe('formatAreas', () => {
       for (const band of [headlineBand, subtitleBand]) {
         for (const zone of exclusionZones(t)) expect(overlaps(band, zone)).toBe(false);
       }
+      // The headline goes under the window: neither it nor the board changes with lines.
+      expect(new Set(areas.headlineBands.map((b) => JSON.stringify(b)))).toEqual(
+        new Set([JSON.stringify(headlineBand)]),
+      );
+      for (const b of areas.boardsWithHeadline) expect(b).toEqual(areas.board);
     },
   );
+
+  it('keeps the card geometry of the default theme as it was before the band trim', () => {
+    const areas = formatAreas(theme, 'card');
+    expect(areas.header).toEqual({ x: 72, y: 200, width: 936, height: 255 });
+    expect(areas.viewport).toEqual({ x: 74, y: 479, width: 933, height: 524 });
+    expect(areas.board).toEqual({ x: 90, y: 538, width: 901, height: 449 });
+    expect(areas.headlineBand).toEqual({ x: 180, width: 720, y: 1027, height: 140 });
+    expect(areas.subtitleBand).toEqual({ x: 180, width: 720, y: 1183, height: 180 });
+  });
 });
 
 describe('the layout fixture', () => {

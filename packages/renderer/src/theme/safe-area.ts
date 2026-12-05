@@ -15,16 +15,25 @@ export type SafeAreas = {
   subtitleBand: Rect;
   /** Full width between the gutters, from the HUD band's bottom to the subtitle band's top. */
   stage: Rect;
-  /** Top of the stage, for the beat headline; centred, clear of every zone. */
+  /**
+   * Top of the stage, for the beat headline, per line count (index: lines - 1, up to
+   * `HEADLINE_LINES`); centred, clear of every zone. A fixed `safeArea.headlineBand` gives every
+   * count the same band.
+   */
+  headlineBands: readonly Rect[];
+  /** The band for `HEADLINE_LINES` lines: its width is every headline's room. */
   headlineBand: Rect;
-  /** The stage below the headline band: what a beat with a headline has left for its board. */
-  stageWithHeadline: Rect;
+  /** The stage below each of `headlineBands`: what a chain with headlines has left for its board. */
+  stagesWithHeadline: readonly Rect[];
   /**
    * Exclusion zones clipped to the stage, minus any contained in another. The layout engine keeps
    * text and key elements out of them; background decoration may pass under.
    */
   avoidZones: Zone[];
 };
+
+/** Most lines a beat headline wraps to (the HUD clamps it there). */
+export const HEADLINE_LINES = 2;
 
 const right = (r: Rect) => r.x + r.width;
 const bottom = (r: Rect) => r.y + r.height;
@@ -99,39 +108,46 @@ export function safeAreas(theme: Theme): SafeAreas {
 
   const hudBand = clearSymmetric({ ...full, y: top, height: hudHeight }, zones, width);
   const subtitleBand = clearSymmetric(
-    { ...full, y: floor - subHeight, height: subHeight },
+    { ...full, y: floor - theme.safeArea.subtitleLift - subHeight, height: subHeight },
     zones,
     width,
   );
   const stage = { ...full, y: bottom(hudBand), height: subtitleBand.y - bottom(hudBand) };
-  const headlineBand = clearSymmetric(
-    { ...full, y: stage.y, height: theme.safeArea.headlineBand },
-    zones,
-    width,
+  const headlineBands = LINE_COUNTS.map((lines) =>
+    clearSymmetric(headlineBandRect(theme, stage, lines), zones, width),
   );
-  const stageWithHeadline = {
+  const stagesWithHeadline = headlineBands.map((band) => ({
     ...stage,
-    y: bottom(headlineBand),
-    height: bottom(stage) - bottom(headlineBand),
-  };
+    y: bottom(band),
+    height: bottom(stage) - bottom(band),
+  }));
+  const headlineBand = headlineBands[HEADLINE_LINES - 1]!;
   const areas = {
     canvas: { x: 0, y: 0, width, height },
     exclusionZones: zones,
     hudBand,
     subtitleBand,
     stage,
+    headlineBands,
     headlineBand,
-    stageWithHeadline,
+    stagesWithHeadline,
     avoidZones: clipZones(zones, stage),
   };
-  for (const name of [
-    'hudBand',
-    'subtitleBand',
-    'stage',
-    'headlineBand',
-    'stageWithHeadline',
-  ] as const) {
+  for (const name of ['hudBand', 'subtitleBand', 'stage'] as const) {
     assertNonEmpty(name, areas[name], theme.id);
   }
+  headlineBands.forEach((r, i) => assertNonEmpty(`headlineBands[${i}]`, r, theme.id));
+  stagesWithHeadline.forEach((r, i) => assertNonEmpty(`stagesWithHeadline[${i}]`, r, theme.id));
   return areas;
+}
+
+const LINE_COUNTS = Array.from({ length: HEADLINE_LINES }, (_, i) => i + 1);
+
+/** The headline band for `lines` lines, before clearing zones: fixed, or sized to the lines. */
+function headlineBandRect(theme: Theme, stage: Rect, lines: number): Rect {
+  const band = theme.safeArea.headlineBand;
+  if (band !== 'lines') return { ...stage, y: stage.y, height: band };
+  const { size, lineHeight } = theme.text.headline;
+  const text = lines * Math.ceil(size * lineHeight);
+  return { ...stage, y: stage.y + theme.space.xs, height: text + 2 * theme.space.sm };
 }

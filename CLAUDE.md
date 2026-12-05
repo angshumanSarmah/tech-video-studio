@@ -2720,9 +2720,20 @@ in both formats at four moments (default theme unless ids are given).
 - **Safe areas** come from per-platform exclusion zones (`topBar`, `actions`, `bottomInfo`: rects
   where Shorts/Reels UI covers the video). `safeAreas(theme)` derives a centred HUD band, stage
   and subtitle band from their union, plus `avoidZones` inside the stage that text and key
-  elements must stay out of. The stage's top `headlineBand` is reserved only where a headline
-  shows: a `continuesPrevious` chain with a headline beat gets `stageWithHeadline` for all its
-  beats (`formatAreas`; `stageForBeat` is the per-beat test). Calibrate zones with `calibrate:safe-area <shorts|reels>` against a
+  elements must stay out of. The stage's top headline band is reserved only where a headline
+  shows, sized for its lines: `headlineBands` / `stagesWithHeadline` hold one per line count up
+  to `HEADLINE_LINES` (2), and a `continuesPrevious` chain gets the band for the most lines any
+  of its headlines wraps to (`hud/headline-band.ts`: `chainHeadlineLines`, `wrapText` at the
+  headline's room; `boardFor` / `headlineBandFor` in `layout/format.ts`; the layout sizes the
+  board with it and the HUD draws the headline in the same band; `stageForBeat` is the per-beat
+  read). The bands are theme data (`safeArea`): `hudBand`, `subtitleBand`, `subtitleLift` (room
+  between the subtitle band and the highest bottom info) and `headlineBand`, a fixed height or
+  `lines` (`space.xs` under the HUD band, `space.sm` around the text); the card format keeps its
+  own (`safeArea.card`). The default theme's are sized to what they draw (`safe-area.test.ts`
+  recomputes them: HUD 194 = the strip title block + xs; subtitle 97 = one line + 2 sm, lifted
+  24 so the line sits 40 px above Shorts' caption area; headline 89 / 138 px of the stage for 1
+  / 2 lines), giving the board 936×1145, 936×1056 or 936×1007; `blueprint-dark` (parked) keeps
+  the fixed 200 / 140 / 180. Calibrate zones with `calibrate:safe-area <shorts|reels>` against a
   screenshot in `public/calibration/` (gitignored, as are the `docs/safe-area/*-check.png`
   outputs: they show other creators' videos).
 - **Series accents are data**, passed in as props, and adapt to the theme: draw them as
@@ -2944,8 +2955,8 @@ theme)` lays out a whole spec, memoised per spec object and theme (never per fra
     zones; a key at each beat start (the chain's first settled, later ones easing over
     `CAMERA_EASE_SEC`) and at each `focus` event, plus a semantic-zoom push (`zoomCamera`, past
     filling the frame). `BeatScene` reads `cameraAt(track, sec)` in global seconds.
-  - **Frames are parameters** (`formatAreas(theme, format)`): `full` = the stage (or
-    `stageWithHeadline`); `card` = a 16:9 window under the header region, clear of every
+  - **Frames are parameters** (`formatAreas(theme, format)`): `full` = the stage (or the stage
+    below the chain's headline band, `boardFor`); `card` = a 16:9 window under the header region, clear of every
     exclusion zone (narrowed if needed). Avoid zones are hard: a board that hits one is slid out,
     shrunk (the same arrangement, `SHRINK_STEPS`: 2% steps to 30% smaller) or re-arranged beside
     / above it, the largest clear scale winning (`chooseClear`). Modes pick orientation from the
