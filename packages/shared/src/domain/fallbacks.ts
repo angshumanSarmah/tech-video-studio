@@ -13,6 +13,12 @@ export const FALLBACK_CODES = [
   'board_split',
   /** A board still too crowded to read after the Generator's last repair, kept as it was. */
   'board_kept_best',
+  /**
+   * A board the Generator could not redraw in a repair (its answer still invalid), kept as it
+   * was so the rest of the repair is saved; when the new narration had lost its anchors, the
+   * beat's narration revision was put back with it (reliability-2 fix A).
+   */
+  'board_kept_earlier',
 ] as const;
 export type FallbackCode = (typeof FALLBACK_CODES)[number];
 

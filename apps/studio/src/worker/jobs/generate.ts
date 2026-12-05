@@ -8,6 +8,8 @@ import {
 import {
   PROGRESS_DONE_PCT,
   boardFallbackCode,
+  failureReason,
+  type BoardFallback,
   boardFallbackMessage,
   onlyLayoutCodes,
   type StepFallback,
@@ -54,6 +56,7 @@ import { writeStepFallbacks } from '#core/services/fallbacks.ts';
 import { drawBeat, type BeatResult, type BeatStepContext } from '../agents/generator/beat-step.ts';
 import { spliceBoards } from '../agents/generator/board.ts';
 import { generatorSceneCheck } from '../agents/generator/check.ts';
+import { splitBoardOf } from '../agents/generator/own-board.ts';
 import {
   beatDependency,
   beatDependents,
@@ -105,6 +108,8 @@ interface BeatRecord {
   outcome: GenerateOutput['beats'][number]['outcome'];
   retried: boolean;
   requests: readonly MissingPrimitiveRequest[];
+  /** A layout fallback the draw took. */
+  fallback?: BoardFallback;
 }
 
 interface Boards {
@@ -112,6 +117,8 @@ interface Boards {
   readonly records: Map<number, BeatRecord>;
   /** Beats drawn or reused in this job: the only ones the post-pass may retry. */
   readonly touched: Set<number>;
+  /** Beats whose redraw failed and kept their earlier board (repairs only), with why. */
+  readonly failed: Map<number, string>;
 }
 
 /**
@@ -238,7 +245,12 @@ function beatContext(deps: GenerateJobDeps, ctx: Ctx, run: Run, job: GenerateJob
 }
 
 function emptyBoards(spec: VideoSpec): Boards {
-  return { scenes: spec.story.beats.map(() => undefined), records: new Map(), touched: new Set() };
+  return {
+    scenes: spec.story.beats.map(() => undefined),
+    records: new Map(),
+    touched: new Set(),
+    failed: new Map(),
+  };
 }
 
 function record(boards: Boards, index: number, result: BeatResult, retried = false): void {
@@ -249,6 +261,7 @@ function record(boards: Boards, index: number, result: BeatResult, retried = fal
     outcome: result.reused ? 'reused' : 'generated',
     retried,
     requests: result.output.missingPrimitiveRequests,
+    ...(result.fallback ? { fallback: result.fallback } : {}),
   });
 }
 
@@ -315,6 +328,7 @@ async function regenerate(
     reason: 'regenerate',
     ...(job.input.feedback ? { feedback: job.input.feedback } : {}),
     salt: `job-${ctx.job.id}`,
+    ...ownBoard(spec, boards.scenes, index),
   });
   record(boards, index, result);
   ctx.progress(40, `Beat ${beatId} drawn again`);
@@ -332,6 +346,7 @@ async function redrawBrokenDependents(
   spec: VideoSpec,
   boards: Boards,
   index: number,
+  keepOnFailure = false,
 ): Promise<void> {
   const beatId = spec.story.beats[index]?.id ?? String(index);
   for (const j of beatDependents(spec, index)) {
@@ -339,23 +354,74 @@ async function redrawBrokenDependents(
     if (issues.length === 0) continue;
     const later = spec.story.beats[j]?.id ?? String(j);
     c.log('info', `Beat ${later} no longer fits beat ${beatId}'s new board (${codes(issues)}).`);
-    const result = await drawBeat(c, {
-      spec,
-      scenes: visibleScenes(spec, j, boards.scenes),
-      beatIndex: j,
-      reason: 'revalidate',
-    });
-    record(boards, j, result);
+    const draw = () =>
+      drawBeat(c, {
+        spec,
+        scenes: visibleScenes(spec, j, boards.scenes),
+        beatIndex: j,
+        reason: 'revalidate',
+        ...ownBoard(spec, boards.scenes, j),
+      });
+    const result = keepOnFailure ? await keptOnFailure(c, boards, j, later, draw) : await draw();
+    if (result) record(boards, j, result);
   }
 }
 
+/**
+ * A redraw in a repair: when the Generator's answer is still invalid after its repairs (and no
+ * layout fallback applies), the beat keeps the board it had and the reason is recorded, so the
+ * rest of the repair is saved (reliability-2 fix A). Any other error is thrown.
+ */
+async function keptOnFailure(
+  c: BeatStepContext,
+  boards: Boards,
+  index: number,
+  beatId: string,
+  draw: () => Promise<BeatResult>,
+): Promise<BeatResult | undefined> {
+  try {
+    return await draw();
+  } catch (error) {
+    if (!(error instanceof LlmOutputInvalidError)) throw error;
+    const reason = failureReason(error.message);
+    boards.failed.set(index, reason);
+    c.log(
+      'warn',
+      `Beat ${beatId}: the redraw still failed; its earlier board is kept (${reason}).`,
+    );
+    return undefined;
+  }
+}
+
+/** The beat's board when code split it onto its own board: a redraw keeps it there. */
+function ownBoard(
+  spec: VideoSpec,
+  scenes: readonly (BeatScene | undefined)[],
+  index: number,
+): { ownBoard?: BeatScene } {
+  const split = splitBoardOf(spec, scenes, index);
+  return split ? { ownBoard: split } : {};
+}
+
 // --- For the Curator's repairs (`repair/repair-beats.ts`) ----------------------------------------
+
+/** What a repair's redraws did: every board, the beats drawn, their fallbacks and failures. */
+export interface Redrawn {
+  readonly scenes: BeatScene[];
+  readonly drawn: number[];
+  /** Layout fallbacks the drawn beats took, by beat index. */
+  readonly fallbacks: Map<number, BoardFallback>;
+  /** Beats whose redraw still failed and kept their earlier board, with why, by beat index. */
+  readonly failed: Map<number, string>;
+}
 
 /**
  * One beat drawn again on a spec held in memory (the repair's interim spec: no version is saved
  * here), with `feedback`, then the later beats of its board (and a following semantic zoom)
  * checked against it and redrawn when they no longer pass. `salt` makes a new request call the
- * model while a resumed one reuses its finished steps. Returns every board and the indexes drawn.
+ * model while a resumed one reuses its finished steps. A board code split onto its own board
+ * stays there (`ownBoard`); a draw still invalid after its repairs keeps the board it had
+ * (`failed`; then its later beats are not redrawn). Returns every board and what was drawn.
  */
 export async function redrawBeat(
   c: BeatStepContext,
@@ -366,31 +432,37 @@ export async function redrawBeat(
     readonly feedback?: string;
     readonly salt: string;
   },
-): Promise<{ scenes: BeatScene[]; drawn: number[] }> {
+): Promise<Redrawn> {
   const boards = boardsOf(req.scenes);
-  const result = await drawBeat(c, {
-    spec: req.spec,
-    scenes: visibleScenes(req.spec, req.index, boards.scenes),
-    beatIndex: req.index,
-    reason: 'regenerate',
-    ...(req.feedback ? { feedback: req.feedback } : {}),
-    salt: req.salt,
-  });
+  const beatId = req.spec.story.beats[req.index]?.id ?? String(req.index);
+  const result = await keptOnFailure(c, boards, req.index, beatId, () =>
+    drawBeat(c, {
+      spec: req.spec,
+      scenes: visibleScenes(req.spec, req.index, boards.scenes),
+      beatIndex: req.index,
+      reason: 'regenerate',
+      ...(req.feedback ? { feedback: req.feedback } : {}),
+      salt: req.salt,
+      ...ownBoard(req.spec, boards.scenes, req.index),
+    }),
+  );
+  if (!result) return drawnBoards(boards);
   record(boards, req.index, result);
-  await redrawBrokenDependents(c, req.spec, boards, req.index);
+  await redrawBrokenDependents(c, req.spec, boards, req.index, true);
   return drawnBoards(boards);
 }
 
 /**
  * After a beat's board changed without a call (its anchors remapped): the later beats of its
- * board are checked against it and redrawn when they no longer pass.
+ * board are checked against it and redrawn when they no longer pass (each kept as it was when
+ * its redraw fails).
  */
 export async function redrawDependents(
   c: BeatStepContext,
   req: { readonly spec: VideoSpec; readonly scenes: readonly BeatScene[]; readonly index: number },
-): Promise<{ scenes: BeatScene[]; drawn: number[] }> {
+): Promise<Redrawn> {
   const boards = boardsOf(req.scenes);
-  await redrawBrokenDependents(c, req.spec, boards, req.index);
+  await redrawBrokenDependents(c, req.spec, boards, req.index, true);
   return drawnBoards(boards);
 }
 
@@ -408,15 +480,25 @@ function boardsOf(scenes: readonly BeatScene[]): Boards {
   const records = new Map<number, BeatRecord>(
     scenes.map((_, i) => [i, { stepId: null, outcome: 'kept', retried: false, requests: [] }]),
   );
-  return { scenes: [...scenes], records, touched: new Set() };
+  return { scenes: [...scenes], records, touched: new Set(), failed: new Map() };
 }
 
-function drawnBoards(boards: Boards): { scenes: BeatScene[]; drawn: number[] } {
+function drawnBoards(boards: Boards): Redrawn {
   const scenes = boards.scenes.flatMap((s) => (s ? [s] : []));
-  return { scenes, drawn: [...boards.touched].sort((a, b) => a - b) };
+  const drawn = [...boards.touched].sort((a, b) => a - b);
+  const fallbacks = new Map(
+    drawn.flatMap((i) => {
+      const fallback = boards.records.get(i)?.fallback;
+      return fallback ? [[i, fallback] as const] : [];
+    }),
+  );
+  return { scenes, drawn, fallbacks, failed: new Map(boards.failed) };
 }
 
-/** The Generator's beat context outside a `generate` job (the Curator's repairs). */
+/**
+ * The Generator's beat context outside a `generate` job (the Curator's repairs): layout
+ * fallbacks on, as in the job.
+ */
 export function generatorStepContext(
   deps: GenerateJobDeps,
   args: {
@@ -445,6 +527,7 @@ export function generatorStepContext(
     notes: args.notes,
     registries: args.registries,
     warmUp: createWarmUp(),
+    layoutFallback: true,
     signal: args.signal,
     log: args.log,
   };
@@ -536,6 +619,7 @@ async function postPass(
         reason: 'retry',
         feedback: formatIssues(issues),
         crossBoard: true,
+        ...ownBoard(job.spec, boards.scenes, index),
       });
       if (!betterThan(c, job, boards, index, result, issues.length)) {
         ctx.log(
@@ -609,6 +693,7 @@ async function unifyIcons(
         reason: 'retry',
         feedback: [...told, formatIssues(added)].join('\n'),
         crossBoard: true,
+        ...ownBoard(job.spec, boards.scenes, i),
       });
       const left = blockingIssues(boardCheck(c, job.spec, boards, i, true)).length;
       if (!betterThan(c, job, boards, i, result, left)) {

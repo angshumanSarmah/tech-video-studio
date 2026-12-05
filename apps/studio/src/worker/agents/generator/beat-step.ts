@@ -6,6 +6,7 @@ import {
   GeneratorOutputSchema,
   type BeatScene,
   type BeatStepReason,
+  type BoardFallback,
   type GeneratorBeatInput,
   type GeneratorBeatOutput,
   type GeneratorOutput,
@@ -32,15 +33,17 @@ import type { BuiltPrompt } from '#core/agents/types.ts';
 import { buildPrompt } from '#core/agents/prompt-builder.ts';
 import type { PromptVariables } from '#core/agents/prompt-variables.ts';
 import type { PromptTemplates } from '#core/agents/prompts/templates.ts';
-import { generatorCheck, type GeneratorCheckDeps } from './check.ts';
+import { generatorCheck, type GeneratorCheckDeps, type ScenePlacement } from './check.ts';
 import { generatorUserMessage } from './input.ts';
 import {
   answerBoard,
   boardFallback,
+  placedBoard,
   recordingCheck,
   type CheckedAnswer,
   type ChosenFallback,
 } from './layout-fallback.ts';
+import { ownBoardPlacement } from './own-board.ts';
 
 /**
  * One Generator beat attempt (P1C.7): build the beat's prompt, reuse a finished step with the
@@ -66,8 +69,8 @@ export interface BeatStepContext {
   readonly warmUp: <T>(call: () => Promise<T>) => Promise<T>;
   /**
    * Keep a board that still fails on layout codes only after the last repair, split onto a fresh
-   * board or as it is (`chooseLayoutFallback`), instead of failing the beat. The generate job
-   * sets it; the Curator's repairs do not (a failed redraw there keeps the earlier board).
+   * board or as it is (`chooseLayoutFallback`), instead of failing the beat. The generate job and
+   * the Curator's repairs set it.
    */
   readonly layoutFallback?: boolean;
   readonly signal: AbortSignal;
@@ -87,6 +90,11 @@ export interface BeatRequest {
   readonly salt?: string;
   /** Check across boards too (the post-pass retry). */
   readonly crossBoard?: boolean;
+  /**
+   * The board this draw replaces, when code split it onto a board of its own (`splitBoardOf`):
+   * the answer goes onto its own board again (`own-board.ts`) and keeps the split's mark.
+   */
+  readonly ownBoard?: BeatScene;
 }
 
 export interface BeatResult {
@@ -95,6 +103,8 @@ export interface BeatResult {
   readonly output: GeneratorBeatOutput;
   /** A finished step with the same input was reused: no call was made. */
   readonly reused: boolean;
+  /** A layout fallback this draw took (not one it reused or carried over). */
+  readonly fallback?: BoardFallback;
 }
 
 export async function drawBeat(c: BeatStepContext, req: BeatRequest): Promise<BeatResult> {
@@ -141,6 +151,7 @@ export function inputHash(model: string, prompt: BuiltPrompt, req: BeatRequest):
     messages: prompt.messages,
     check: req.crossBoard ? 'cross-board' : 'beat',
     salt: req.salt ?? null,
+    ...(req.ownBoard ? { ownBoard: true } : {}),
   };
   return createHash('sha256').update(JSON.stringify(key)).digest('hex');
 }
@@ -167,9 +178,10 @@ async function askBeat(
   input: GeneratorBeatInput,
   stepId: number,
   boards: GeneratorCheckDeps,
+  place: ScenePlacement | undefined,
 ): Promise<{ value: GeneratorOutput; fallback?: ChosenFallback }> {
   const answers: CheckedAnswer[] = [];
-  const check = generatorCheck(boards);
+  const check = generatorCheck(boards, place);
   try {
     const result = await c.warmUp(() =>
       c.llm.callJson({
@@ -187,7 +199,7 @@ async function askBeat(
     return { value: result.value };
   } catch (error) {
     if (!(error instanceof LlmOutputInvalidError) || !c.layoutFallback) throw error;
-    const fallback = boardFallback(boards, answers);
+    const fallback = boardFallback(boards, answers, place);
     if (!fallback) throw error;
     logFallback(c, input.beatId, fallback);
     return { value: fallback.value, fallback };
@@ -234,18 +246,43 @@ async function callBeat(
       registries: c.registries,
       ...(req.crossBoard ? { crossBoard: true } : {}),
     };
-    const answer = await askBeat(c, prompt, input, step.id, boards);
-    const output = answer.fallback
-      ? { ...boardOutput(c, boards, answer.value), scene: answer.fallback.scene }
-      : boardOutput(c, boards, answer.value);
+    const place = req.ownBoard ? ownBoardPlacement(boards) : undefined;
+    const answer = await askBeat(c, prompt, input, step.id, boards, place);
+    const scene =
+      answer.fallback?.scene ?? ownBoardScene(boards, answer.value, place, req.ownBoard);
+    const output = { ...boardOutput(c, boards, answer.value), ...(scene ? { scene } : {}) };
     for (const s of output.swaps) {
       c.log('info', `Beat ${input.beatId}: asset "${s.from}" read as "${s.to}" (${s.path}).`);
     }
     const outputPath = beatSceneOutputPath(c.runId, input.beatId, step.id);
     finishRunStep(c.db, step.id, writeDataJson(c.dataDir, outputPath, output));
-    return { stepId: step.id, scene: output.scene, output, reused: false };
+    const fallback = answer.fallback?.fallback;
+    return {
+      stepId: step.id,
+      scene: output.scene,
+      output,
+      reused: false,
+      ...(fallback ? { fallback } : {}),
+    };
   } catch (error) {
     failRunStep(c.db, step.id, error instanceof Error ? error.message : String(error));
     throw error;
   }
+}
+
+/**
+ * A clean answer for a beat that stays on its own board: placed there, with the split's mark
+ * of the board it replaces (the beat is still off the board the plan gave it). Undefined when
+ * the beat is drawn as the plan has it.
+ */
+function ownBoardScene(
+  boards: GeneratorCheckDeps,
+  value: GeneratorOutput,
+  place: ScenePlacement | undefined,
+  replaced: BeatScene | undefined,
+): BeatScene | undefined {
+  if (!place || !replaced) return undefined;
+  const scene = placedBoard(boards, value, place);
+  const kept = replaced.fallback && scene.continuesPrevious === false;
+  return kept ? { ...scene, fallback: replaced.fallback } : scene;
 }

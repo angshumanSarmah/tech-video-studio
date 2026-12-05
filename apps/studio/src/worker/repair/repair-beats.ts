@@ -3,6 +3,8 @@ import { referenceNamesToAvoid } from '#core/services/reference-retrieval.ts';
 import type { ReferenceNames } from '@explainer-studio/shared';
 import {
   bareSourceNames,
+  boardFallbackCode,
+  boardFallbackMessage,
   measuredBeatLengths,
   planOfSpec,
   remapAnchors,
@@ -20,6 +22,8 @@ import {
   type RepairRequest,
   type ResearchInput,
   type ResearchNotes,
+  type StepFallback,
+  type StoryBeat,
   type TimingSettings,
   type VideoSpec,
 } from '@explainer-studio/shared';
@@ -48,6 +52,7 @@ import { runPart, type RunPart } from '#core/services/parts.ts';
 import { researchOfStep } from '#core/services/research-notes.ts';
 import { pinnedSpecVersion, saveSpecVersion } from '#core/services/spec-versions.ts';
 import { activeStyleRules } from '#core/services/style-rules.ts';
+import { writeStepFallbacks } from '#core/services/fallbacks.ts';
 import type { BeatStepContext } from '../agents/generator/beat-step.ts';
 import { placeholderScene } from '../agents/generator/board.ts';
 import { beatAncestors, beatDependents } from '../agents/generator/schedule.ts';
@@ -64,9 +69,10 @@ import {
   generatorStepContext,
   redrawBeat,
   redrawDependents,
+  type Redrawn,
 } from '../jobs/generate.ts';
 import { formatIssues } from '#core/agents/answer.ts';
-import { LlmOutputInvalidError, type LlmClient } from '../llm/client.ts';
+import type { LlmClient } from '../llm/client.ts';
 import type { OutputIssue } from '#core/agents/types.ts';
 import { synthesizeScript, timedSpec } from '../timing/narrate.ts';
 import { timeNarration, type NarratedBeat } from '../timing/step.ts';
@@ -158,6 +164,7 @@ export async function repairBeats(deps: RepairDeps, args: RepairArgs): Promise<R
       }),
     );
     const output = await repair(deps, args, ctx, parent.id);
+    writeStepFallbacks(deps.dataDir, parent, repairFallbacks(ctx.spec, output));
     finishRunStep(
       deps.db,
       parent.id,
@@ -227,12 +234,22 @@ async function repair(
   const remaps = await remapBoards(scope, ctx, script, changed);
   const interim = interimSpec(ctx, script, narrated, remaps);
   const outcomes = new Map<string, Outcome>();
-  const scenes = await redrawBoards(deps, args, ctx, interim, remaps, outcomes, script);
+  const boards = await redrawBoards(deps, args, ctx, interim, remaps, outcomes, script);
+  const { scenes } = boards;
+  // A beat whose new words lost its board's anchors and could not be redrawn keeps its board,
+  // so its narration revision is put back with it.
+  if (boards.putBack.size > 0) {
+    script = script.map((s, i) => (boards.putBack.has(s.beatId) ? (before[i] ?? s) : s));
+  }
+  const timedOn =
+    boards.putBack.size > 0
+      ? await synthesizeScript(deps.tts, script, ctx.ttsOptions, args.signal)
+      : narrated;
   const final = timedSpec(
     deps.dataDir,
     ctx.run.id,
     { ...ctx.spec, script, scenes },
-    narrated,
+    timedOn,
     ctx.pauses,
   );
   const saved = saveSpecVersion(deps.db, deps.dataDir, {
@@ -247,8 +264,15 @@ async function repair(
     created: saved.created,
     beats: outcomesOf(before, script, outcomes),
     usage: repairUsage(deps.db, ctx.run.id, parentId),
-    requests: requestOutcomes(args.requests, ctx.spec, { script, scenes }),
+    requests: requestOutcomes(args.requests, ctx.spec, { script, scenes }, failures(outcomes)),
   };
+}
+
+/** Beats whose board could not be redrawn, with why. */
+function failures(outcomes: ReadonlyMap<string, Outcome>): Map<string, string> {
+  return new Map(
+    [...outcomes.values()].flatMap((o) => (o.redrawFailed ? [[o.beatId, o.redrawFailed]] : [])),
+  );
 }
 
 // --- 1. The Scriptwriter, one beat at a time ---------------------------------------------------
@@ -442,8 +466,9 @@ function interimSpec(
 ): VideoSpec {
   const scenes = ctx.spec.story.beats.map((beat, i) => {
     const remap = remaps.get(beat.id);
-    if (!remap) return ctx.spec.scenes[i]!;
-    return remap.ok ? remap.scene : placeholderScene(beat);
+    const scene = ctx.spec.scenes[i]!;
+    if (!remap) return scene;
+    return remap.ok ? remap.scene : placeholderOf(beat, scene);
   });
   const spec: VideoSpec = { ...ctx.spec, script, scenes };
   const timed = timeNarration(spec, narrated, ctx.pauses);
@@ -453,7 +478,27 @@ function interimSpec(
   };
 }
 
+/**
+ * A placeholder for a board whose anchors were lost. A board code split onto its own board keeps
+ * that (`continuesPrevious`, layout mode, mark), so its redraw stays there (`splitBoardOf`).
+ */
+function placeholderOf(beat: StoryBeat, scene: BeatScene): BeatScene {
+  const { layoutMode, fallback, continuesPrevious } = scene;
+  return {
+    ...placeholderScene(beat),
+    continuesPrevious,
+    ...(layoutMode ? { layoutMode } : {}),
+    ...(fallback ? { fallback } : {}),
+  };
+}
+
 // --- 4. Boards ----------------------------------------------------------------------------------
+
+/** The boards after every redraw, and the beats whose narration revision is put back. */
+interface RedrawnBoards {
+  readonly scenes: BeatScene[];
+  readonly putBack: ReadonlySet<string>;
+}
 
 async function redrawBoards(
   deps: RepairDeps,
@@ -463,7 +508,7 @@ async function redrawBoards(
   remaps: ReadonlyMap<string, Remap>,
   outcomes: Map<string, Outcome>,
   script: readonly BeatScript[],
-): Promise<BeatScene[]> {
+): Promise<RedrawnBoards> {
   const c: BeatStepContext = generatorStepContext(deps, {
     runId: ctx.run.id,
     settings: ctx.run.resolvedSettings,
@@ -476,11 +521,16 @@ async function redrawBoards(
   const salt = `repair-${inputHash({ specVersionId: args.specVersionId, requests: args.requests })}`;
   const beats = spec.story.beats;
   let scenes = [...(spec.scenes ?? [])];
-  const mark = (indexes: readonly number[], board: Outcome['board']) => {
-    for (const j of indexes) {
-      const id = beats[j]?.id;
-      if (id) outcomes.set(id, { ...(outcomes.get(id) ?? base(id)), board });
-    }
+  const putBack = new Set<string>();
+  const update = (j: number, change: Partial<Outcome>) => {
+    const id = beats[j]?.id;
+    if (id) outcomes.set(id, { ...(outcomes.get(id) ?? base(id)), ...change });
+  };
+  const record = (after: Redrawn) => {
+    scenes = after.scenes;
+    for (const j of after.drawn) update(j, { board: 'redrawn' });
+    for (const [j, fallback] of after.fallbacks) update(j, { fallback });
+    for (const [j, reason] of after.failed) update(j, { redrawFailed: reason });
   };
   const scriptChanged = new Set(
     script
@@ -501,10 +551,9 @@ async function redrawBoards(
     ];
     if (feedback.length === 0) {
       const gained = gainedIssues(c, ctx, { spec, scenes, index: i });
-      const after = await keptOrRedrawn(c, { spec, scenes, index: i, gained, salt, log: args.log });
-      scenes = after.scenes;
-      if (remap?.ok && !after.drawn.includes(i)) mark([i], 'remapped');
-      mark(after.drawn, 'redrawn');
+      const after = await keptOrRedrawn(c, { spec, scenes, index: i, gained, salt });
+      if (remap?.ok) update(i, { board: 'remapped' });
+      record(after);
       continue;
     }
     const after = await redrawBeat(c, {
@@ -514,16 +563,19 @@ async function redrawBoards(
       feedback: feedback.join('\n'),
       salt,
     });
-    scenes = after.scenes;
-    mark(after.drawn, 'redrawn');
+    record(after);
     if (remap && !remap.ok) {
-      outcomes.set(beat.id, {
-        ...(outcomes.get(beat.id) ?? base(beat.id)),
-        lost: remap.lost.map((l) => l.word),
-      });
+      update(i, { lost: remap.lost.map((l) => l.word) });
+      const reason = after.failed.get(i);
+      if (reason) {
+        // The placeholder goes: the beat keeps its board and, below, the words it was drawn for.
+        scenes[i] = ctx.spec.scenes[i]!;
+        putBack.add(beat.id);
+        update(i, { redrawFailed: `${reason}; its narration revision was put back` });
+      }
     }
   }
-  return scenes;
+  return { scenes, putBack };
 }
 
 const base = (beatId: string): Outcome => ({ beatId, script: 'kept', board: 'kept' });
@@ -557,22 +609,15 @@ async function keptOrRedrawn(
     readonly index: number;
     readonly gained: readonly OutputIssue[];
     readonly salt: string;
-    readonly log: RepairArgs['log'];
   },
-): Promise<{ scenes: BeatScene[]; drawn: number[] }> {
+): Promise<Redrawn> {
   const { spec, scenes, index } = req;
-  if (req.gained.length > 0) {
-    try {
-      const feedback = `The narration changed and the board no longer passes:\n${formatIssues(req.gained)}`;
-      return await redrawBeat(c, { spec, scenes, index, feedback, salt: req.salt });
-    } catch (error) {
-      if (!(error instanceof LlmOutputInvalidError)) throw error;
-      const beatId = spec.story.beats[index]?.id ?? String(index);
-      const codes = [...new Set(req.gained.map((i) => i.code ?? i.path))].join(', ');
-      req.log('warn', `Beat ${beatId}: the redraw did not clear ${codes}; the board is kept.`);
-    }
-  }
-  return redrawDependents(c, { spec, scenes, index });
+  if (req.gained.length === 0) return redrawDependents(c, { spec, scenes, index });
+  const feedback = `The narration changed and the board no longer passes:\n${formatIssues(req.gained)}`;
+  const redrawn = await redrawBeat(c, { spec, scenes, index, feedback, salt: req.salt });
+  if (!redrawn.failed.has(index)) return redrawn;
+  const after = await redrawDependents(c, { spec, scenes, index });
+  return { ...after, failed: new Map([...redrawn.failed, ...after.failed]) };
 }
 
 // --- 5. Result ----------------------------------------------------------------------------------
@@ -621,13 +666,55 @@ function repairUsage(db: Db, runId: number, parentId: number): LlmUsage {
 }
 
 function versionNote(version: number, outcomes: ReadonlyMap<string, Outcome>): string {
-  const boards = [...outcomes.values()].map((o) => `${o.beatId} ${o.board}`).join(', ');
+  const boards = [...outcomes.values()].map((o) => `${o.beatId} ${boardLabel(o)}`).join(', ');
   return `Repaired from v${version}${boards ? `: boards ${boards}` : ''}.`;
+}
+
+/** "redrawn", "redrawn (split)", "kept (redraw failed)". */
+export function boardLabel(beat: Outcome): string {
+  const notes = [
+    ...(beat.fallback ? [beat.fallback.kind] : []),
+    ...(beat.redrawFailed ? ['redraw failed'] : []),
+  ];
+  return notes.length > 0 ? `${beat.board} (${notes.join(', ')})` : beat.board;
+}
+
+/**
+ * The repair's fallbacks as step fallbacks (the eval report counts them): each layout fallback
+ * a redraw took, and each board kept because its redraw failed.
+ */
+function repairFallbacks(spec: VideoSpec, output: RepairOutput): StepFallback[] {
+  return output.beats.flatMap((beat) => {
+    const path = `$.scenes[${spec.story.beats.findIndex((b) => b.id === beat.beatId)}]`;
+    const { fallback, redrawFailed } = beat;
+    return [
+      ...(fallback
+        ? [
+            {
+              code: boardFallbackCode(fallback.kind),
+              path,
+              message: boardFallbackMessage(beat.beatId, fallback.kind, fallback.codes),
+            },
+          ]
+        : []),
+      ...(redrawFailed
+        ? [
+            {
+              code: 'board_kept_earlier' as const,
+              path,
+              message:
+                `Beat ${beat.beatId}'s board could not be redrawn in a repair and was kept as ` +
+                `it was: ${redrawFailed}.`,
+            },
+          ]
+        : []),
+    ];
+  });
 }
 
 function summarize(output: RepairOutput, version: number): string {
   const beats = output.beats
-    .map((b) => `${b.beatId} (script ${b.script}, board ${b.board})`)
+    .map((b) => `${b.beatId} (script ${b.script}, board ${boardLabel(b)})`)
     .join(', ');
   const saved = output.created ? `saved v${output.version}` : `unchanged, kept v${output.version}`;
   return (

@@ -21,6 +21,8 @@ apps/studio/src/core/agents/director/fixtures/reliability-1/*.json
 apps/studio/src/core/agents/scriptwriter/fixtures/reliability-1/*.json
 # Real runs' Generator beat contexts and answers (reliability-1 runs 1, 5, 6), trimmed
 apps/studio/src/worker/agents/generator/fixtures/reliability-1/*.json
+# A real run's saved Curator repair (reliability-2 run 3): spec, notes, plan, requests, answers (trimmed)
+apps/studio/src/worker/repair/fixtures/reliability-2/*.json
 
 # Generated (compared byte-for-byte by a test)
 apps/studio/src/web/theme.generated.css

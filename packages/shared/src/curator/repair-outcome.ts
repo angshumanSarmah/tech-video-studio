@@ -27,11 +27,15 @@ export interface RepairableSpec {
 
 const AGENT_NAMES = { scriptwriter: 'Scriptwriter', generator: 'Generator' } as const;
 
-/** Each request against the spec before and after the repair. */
+/**
+ * Each request against the spec before and after the repair. `failed`: beats whose board could
+ * not be redrawn and was kept (with why): an unchanged request on one says so.
+ */
 export function requestOutcomes(
   requests: readonly RepairRequest[],
   before: RepairableSpec,
   after: RepairableSpec,
+  failed: ReadonlyMap<string, string> = new Map(),
 ): RepairRequestOutcome[] {
   return requests.map((req) => {
     const base = { beatId: req.beatId, owner: req.owner, fields: [...req.fields] };
@@ -39,6 +43,8 @@ export function requestOutcomes(
     if (!sameJson(pick(before, req.beatId), pick(after, req.beatId))) {
       return { ...base, outcome: 'changed' };
     }
+    const failure = failed.get(req.beatId);
+    if (failure) return { ...base, outcome: 'unchanged', reason: failure };
     const what = req.owner === 'scriptwriter' ? req.fields.join(', ') : 'board';
     const reason = `the ${AGENT_NAMES[req.owner]} returned the same ${what}`;
     return { ...base, outcome: 'unchanged', reason };

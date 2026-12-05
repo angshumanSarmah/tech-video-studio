@@ -946,7 +946,7 @@ stepId?, aliases?, check?, signal?, log? })`** is the only way to call a model (
   so a drop can still block. The eval report counts them by `<stage>:<code>` (`RunFacts.fallbacks`,
   `repairs.fallbacks`, totals `fallbacks`, a line under Repairs and a compare row). The
   Generator's board fallbacks (`board_split`, `board_kept_best`) are written the same way by the
-  `generate` job (see "Generator").
+  `generate` job (see "Generator") and by a repair (with `board_kept_earlier`; see "Repairs").
 - **Source token budget** (`settings.research.sourceTokenBudget`, default 60,000 estimated
   tokens at 4 characters each; `select-chunks.ts`, pure): above it, each source gets a max-min
   fair share, keeps its first `KEEP_FIRST_CHUNKS` (2) chunks even past its share (so the budget
@@ -1318,8 +1318,8 @@ beginner|intermediate|expert] [--record]` runs the Scriptwriter live (the others
     reused without a call. `latestDoneStep` ignores beat rows; `doneBeatSteps` lists them.
     `latestGeneration` (`#core/services/generation.ts`) is gate 3's read.
   - **Layout fallbacks** (reliability-1 fixes 3 and 4; `generator/layout-fallback.ts`,
-    `split-board.ts`, pure; `BeatStepContext.layoutFallback`, on in the `generate` job only, never
-    in the Curator's repairs): when a beat's last repair still fails and every failing code is a
+    `split-board.ts`, pure; `BeatStepContext.layoutFallback`, on in the `generate` job and the
+    Curator's repairs, reliability-2 fix A): when a beat's last repair still fails and every failing code is a
     layout code (`LAYOUT_FALLBACK_CODES`, shared `domain/fallbacks.ts`: `text_too_small`,
     `key_element_too_small`, `too_many_elements`, `overlap`, `avoid_zone`, `connector_crosses`,
     `text_covered`; never validity, numbers, script text, registry or asset codes), the step
@@ -1340,7 +1340,13 @@ beginner|intermediate|expert] [--record]` runs the Scriptwriter live (the others
     and logs each; G3 and G4 badge them, read live from the gate's spec (`boardFallbackBadges`,
     `#core/services/board-fallbacks.ts`, advisory, Generator). `boardStart` reads a drawn
     board's own `continuesPrevious` before the plan's, so the beats after a split continue the
-    new board. Tests: `layout-fallback.test.ts` (reliability-1's saved contexts and answers,
+    new board. **A split board stays split** (`own-board.ts`, reliability-2 fix A): a redraw of
+    a beat whose drawn board starts a board the plan continues (`splitBoardOf`; a regenerate, a
+    post-pass or icon retry, a revalidate, a repair) passes `BeatRequest.ownBoard`: the model
+    gets the plan's continuing prompt as before, and every answer is split again by code and
+    checked there (`ownBoardPlacement`, `generatorCheck`'s `ScenePlacement`: issues mapped back
+    onto the answer, `answerIssue`), keeping the split's mark; only `kept_best` applies (run 3's
+    b6 rejoined its crowded board and failed). Tests: `layout-fallback.test.ts` (reliability-1's saved contexts and answers,
     `fixtures/reliability-1/`: runs 1 and 6 split, run 5 kept), `split-board.test.ts`,
     `jobs/generate.test.ts` (`crowdedCountBoard`: a split, and a kept board whose retry is no
     better).
@@ -1609,10 +1615,20 @@ beginner|intermediate|expert] [--record]` runs the Scriptwriter live (the others
   `beatBoardIssues`, `generatorStepContext`, `assetRegistries`), then the later beats of its
   board (and a following semantic zoom) that no longer pass; (5) re-timed with the final boards
   and saved as one version. Beats not named keep their script and board byte for byte.
+  **A redraw never fails the repair** (reliability-2 fix A): layout fallbacks apply as in the
+  `generate` job (a split board stays split, see "Layout fallbacks"), and a redraw still
+  invalid after its repairs keeps the board it had (`redrawBeat` / `redrawDependents` return
+  `Redrawn`: drawn, `fallbacks`, `failed`; the beat's later beats are not redrawn); a beat whose
+  new words lost its board's anchors keeps its board and its narration revision is put back
+  (`putBack`, re-synthesised from cache). So the round's other fixes are saved; an agent's
+  `LlmOutputInvalidError` (`repair_failed`) now comes only from the Scriptwriter.
 - **Repair steps** (stage `repair`, `repair/steps.ts`): one row for the repair
   (`repair/input-<step>.json`, `RepairInputSchema`; `output-<step>.json`, `RepairOutputSchema`:
   per beat `script` kept | revised, `board` kept | remapped | redrawn, the narration before and
-  after, the anchored words lost; the saved version; usage) and one per beat and kind (`script`,
+  after, the anchored words lost, the layout `fallback` a redraw took, `redrawFailed` (why the
+  board was kept; a request on it is `unchanged` with that reason); the saved version; usage; the
+  Curator's round report carries it) and its step fallbacks (`board_split`, `board_kept_best`,
+  `board_kept_earlier` at `$.scenes[i]`) and one per beat and kind (`script`,
   `narrate`, `remap`: `repair/<beat>/<kind>-input|output-<step>.json`) whose input carries an
   input hash; a finished step with the same hash is reused, and the Generator's beat steps are
   reused by theirs (a repair's salt hashes its requests), so a resumed repair pays only for what
@@ -1622,7 +1638,10 @@ beginner|intermediate|expert] [--record]` runs the Scriptwriter live (the others
   `beat_over_target`, as a Scriptwriter narration request), with real Kokoro; prints the
   narration and measured length before and after, the board outcome, the code checks left and
   the cost. Nothing is recorded. Tests: `repair/repair-beats.test.ts` (dry run, `fixtureTts`:
-  the timing fixture's words for known narration, 0.4 s a word for new text).
+  the timing fixture's words for known narration, 0.4 s a word for new text) and
+  `repair/redraw-fallbacks.test.ts` (reliability-2 run 3's saved round, `fixtures/reliability-2/`,
+  trimmed: as saved, b5 redrawn and b6 redrawn on its own board in one version; b5's answer
+  never valid, its board kept and the rest saved; b6 crowded on its own board, `kept_best`).
 
 ### Memory (P1C.10: usage and topic history, style rules)
 

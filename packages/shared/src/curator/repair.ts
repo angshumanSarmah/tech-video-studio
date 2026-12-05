@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { BoardFallbackSchema } from '../domain/fallbacks.ts';
 import { SpecIdSchema } from '../spec/ids.ts';
 import { FixFieldSchema } from './review.ts';
 import { LlmUsageSchema } from './usage.ts';
@@ -74,6 +75,13 @@ export const RepairOutputSchema = z.strictObject({
       narration: z.strictObject({ before: z.string(), after: z.string() }).optional(),
       /** Anchored words the new narration dropped (the board was drawn again). */
       lost: z.array(z.string()).optional(),
+      /** A layout fallback the board's redraw took (`split` or `kept_best`). */
+      fallback: BoardFallbackSchema.optional(),
+      /**
+       * Why the board's redraw failed (the Generator's answer still invalid): the board it had
+       * was kept, and with lost anchors the beat's narration revision was put back too.
+       */
+      redrawFailed: z.string().min(1).optional(),
     }),
   ),
   usage: LlmUsageSchema,

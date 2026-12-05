@@ -13,7 +13,12 @@ import { blockingIssues } from '#core/agents/answer.ts';
 import type { CheckAttempt } from '#core/agents/answer.ts';
 import type { OutputIssue } from '#core/agents/types.ts';
 import { settleAssetRequests } from './asset-requests.ts';
-import { generatorAssetSwaps, generatorSceneCheck, type GeneratorCheckDeps } from './check.ts';
+import {
+  generatorAssetSwaps,
+  generatorSceneCheck,
+  type GeneratorCheckDeps,
+  type ScenePlacement,
+} from './check.ts';
 import { splitBoard } from './split-board.ts';
 
 /**
@@ -146,9 +151,13 @@ export function answerBoard(
 export function boardFallback(
   deps: GeneratorCheckDeps,
   answers: readonly CheckedAnswer[],
+  place?: ScenePlacement,
 ): ChosenFallback | undefined {
+  const toScene = (value: GeneratorOutput) => placedBoard(deps, value, place);
+  // A board that stays on its own board (`place`) is split already: only `kept_best` is left.
+  if (place) return chooseLayoutFallback(answers, { toScene, split: () => undefined });
   return chooseLayoutFallback(answers, {
-    toScene: (value) => answerBoard(deps, value).output.scene,
+    toScene,
     split: (scene) => {
       const split = splitBoard(deps.spec, deps.scenes, deps.beatIndex, scene);
       if (!split) return undefined;
@@ -156,4 +165,14 @@ export function boardFallback(
       return issues.length === 0 ? split : undefined;
     },
   });
+}
+
+/** An answer as the beat's board (`answerBoard`), placed where the check placed it. */
+export function placedBoard(
+  deps: GeneratorCheckDeps,
+  value: GeneratorOutput,
+  place?: ScenePlacement,
+): BeatScene {
+  const scene = answerBoard(deps, value).output.scene;
+  return place?.(scene)?.scene ?? scene;
 }

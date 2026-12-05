@@ -70,7 +70,7 @@ import { reviewSpec, type ReviewResult } from '../agents/curator/review.ts';
 import { type PromptVariables } from '#core/agents/prompt-variables.ts';
 import type { PromptTemplates } from '#core/agents/prompts/templates.ts';
 import { LlmOutputInvalidError, type LlmClient } from '../llm/client.ts';
-import { repairBeats, restoreBeats } from '../repair/repair-beats.ts';
+import { boardLabel, repairBeats, restoreBeats } from '../repair/repair-beats.ts';
 import type { TtsProvider } from '../tts/provider.ts';
 import { defineJobHandler, type JobContext, type JobHandler } from './handler.ts';
 
@@ -701,7 +701,7 @@ export function summarize(report: CuratorReport): string {
   const plan = report.badges.filter((b) => b.needsPlanChange).length;
   const rounds = report.rounds
     .map((r) => {
-      const beats = r.repair.beats.map((b) => `${b.beatId} ${b.board}`).join(', ');
+      const beats = r.repair.beats.map((b) => `${b.beatId} ${boardLabel(b)}`).join(', ');
       const back = r.restored.length > 0 ? `; put back ${r.restored.join(', ')}` : '';
       return `round ${r.round}: ${r.requests.length} request(s) (${beats}${back})`;
     })

@@ -89,6 +89,7 @@ export const ADVISORY_CHECK_CODES = [
   'number_dropped',
   'board_split',
   'board_kept_best',
+  'board_kept_earlier',
   // Plan and script judgement calls.
   'hook_repeated',
   'narration_describes_visuals',

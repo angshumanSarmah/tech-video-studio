@@ -221,6 +221,50 @@ describe('repairBeats', () => {
     }
   });
 
+  it('puts back the narration of a beat that lost an anchor when its board cannot be redrawn', async () => {
+    const { runId, specVersionId } = await fixtureRun();
+    const before = savedSpec(specVersionId);
+    // An event on an element the board does not have: invalid, and no layout fallback applies.
+    const broken = shiftedBoard(recordedBoards('rate-limiter').beat3!, 17, 1);
+    broken.events.push({ at: { type: 'word', index: 0 }, action: 'pulse', targets: ['ghost'] });
+    const result = await repair(
+      {
+        scriptwriter: [
+          revisedBeat(
+            'beat3',
+            'a client gets twenty-four times its limit.',
+            'a client gets far more than its limit.',
+          ),
+        ],
+        generator: { beat3: [answer(broken), answer(broken), answer(broken)] },
+      },
+      runId,
+      specVersionId,
+      [narrationRequest('beat3')],
+    );
+    const reason: unknown = expect.stringMatching(
+      /^the Generator could not make a valid change: .*; its narration revision was put back$/,
+    );
+    expect(result.beats).toEqual([
+      {
+        beatId: 'beat3',
+        script: 'kept',
+        board: 'kept',
+        lost: ['twenty-four'],
+        redrawFailed: reason,
+      },
+    ]);
+    expect(result.requests).toEqual([
+      expect.objectContaining({ beatId: 'beat3', outcome: 'unchanged' }),
+    ]);
+    expect(result.requests?.[0]?.reason).toContain('its narration revision was put back');
+    expect(roleCalls(runId, 'generator')).toBe(3);
+    const after = savedSpec(result.specVersionId);
+    for (const beat of before.story.beats) {
+      expect(beatParts(after, beat.id)).toBe(beatParts(before, beat.id));
+    }
+  });
+
   it('resumes after a crash, reusing the finished revision, and reruns as a no-op', async () => {
     const { runId, specVersionId } = await fixtureRun();
     const trimmed = recordedScript('rate-limiter').script[0]!.narration.replace(...TRIM);

@@ -63,16 +63,30 @@ export interface GeneratorCheckDeps extends GeneratorBoards {
  */
 export function generatorCheck(
   deps: GeneratorCheckDeps,
+  place?: ScenePlacement,
 ): (value: unknown, attempt?: CheckAttempt) => OutputIssue[] {
   return (value, attempt) => {
     const parsed = GeneratorOutputSchema.safeParse(value);
     if (!parsed.success) return [];
     const board = withAssetSwaps(parsed.data, generatorAssetSwaps(parsed.data, deps));
-    const issues = beatIssues(deps, generatorScene(board, storyBeat(deps)));
+    const scene = generatorScene(board, storyBeat(deps));
+    const placed = place?.(scene);
+    const issues = placed
+      ? beatIssues(deps, placed.scene).map((i) => placed.answerIssue(i))
+      : beatIssues(deps, scene);
     if (!attempt?.final) return issues;
     return issues.map((issue) => (isAssetRequestIssue(issue) ? { ...issue, soft: true } : issue));
   };
 }
+
+/**
+ * Where an answer's board is placed before it is checked, when not as the plan has it: a board
+ * split onto a board of its own stays there (`own-board.ts`). Undefined: as the plan has it.
+ * `answerIssue` turns an issue on the placed board back into one on the answer.
+ */
+export type ScenePlacement = (
+  scene: BeatScene,
+) => { scene: BeatScene; answerIssue: (issue: OutputIssue) => OutputIssue } | undefined;
 
 const REQUEST_CODES: ReadonlySet<string> = new Set(ASSET_REQUEST_CODES);
 
