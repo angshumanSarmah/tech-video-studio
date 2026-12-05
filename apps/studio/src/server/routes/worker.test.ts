@@ -21,12 +21,23 @@ describe('GET /api/worker', () => {
   it('reports no worker and the jobs waiting for one', async () => {
     enqueueJob(s.db, { type: 'noop' });
     enqueueJob(s.db, { type: 'noop' });
-    expect(await status()).toEqual({
+    expect(await status()).toMatchObject({
       state: 'none',
       holder: null,
       description: null,
       queuedJobs: 2,
+      dataDir: { default: false },
     });
+  });
+
+  it('names the data dir without a path outside the repo', async () => {
+    const { dataDir } = await status();
+    expect(dataDir.name).not.toContain('/');
+    expect(dataDir.label).toBe(`DATA · ${dataDir.name}`);
+    const custom = createTestServer({ dataDirInfo: { default: true, name: 'data', label: null } });
+    const res = await custom.app.request('/api/worker');
+    expect(WorkerStatusDtoSchema.parse(await res.json()).dataDir.default).toBe(true);
+    custom.cleanup();
   });
 
   it('reports the lock holder while its heartbeat is fresh', async () => {

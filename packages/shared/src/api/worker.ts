@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { LlmModeSchema, WorkerKindSchema } from '../domain/worker.ts';
+import { DataDirDtoSchema } from './data-dir.ts';
 
 /**
  * `GET /api/worker`: who runs the jobs (the worker lock, P1C.9b), so the UI can say why a run
@@ -25,5 +26,7 @@ export const WorkerStatusDtoSchema = z.object({
   description: z.string().nullable(),
   /** Jobs waiting for a worker. */
   queuedJobs: z.number().int().nonnegative(),
+  /** The data dir this server reads and writes (the sidebar badge). */
+  dataDir: DataDirDtoSchema,
 });
 export type WorkerStatusDto = z.infer<typeof WorkerStatusDtoSchema>;

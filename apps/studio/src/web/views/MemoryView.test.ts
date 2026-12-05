@@ -7,6 +7,7 @@ import { createAppRouter } from '#web/router.ts';
 import {
   FakeEventSource,
   installFakeEventSource,
+  MAIN_DATA_DIR,
   makeEvent,
   makeRule,
   makeUsage,
@@ -17,7 +18,13 @@ import {
 beforeEach(() => installFakeEventSource());
 afterEach(() => vi.unstubAllGlobals());
 
-const WORKER = { state: 'running', holder: null, description: null, queuedJobs: 0 };
+const WORKER = {
+  state: 'running',
+  holder: null,
+  description: null,
+  queuedJobs: 0,
+  dataDir: MAIN_DATA_DIR,
+};
 const EMPTY_USAGE = makeUsage([]);
 
 async function mountMemory(path = '/memory'): Promise<{ wrapper: VueWrapper; router: Router }> {

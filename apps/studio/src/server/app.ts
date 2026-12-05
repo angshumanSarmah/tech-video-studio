@@ -1,7 +1,9 @@
 import { workspacePromptTemplates, type PromptTemplates } from '#core/agents/prompts/templates.ts';
-import type { Settings } from '@explainer-studio/shared';
+import type { DataDirDto, Settings } from '@explainer-studio/shared';
 import { Hono } from 'hono';
 import { saveConfig } from '#core/config.ts';
+import { describeDataDir } from '#core/data-dir-info.ts';
+import { findWorkspaceRoot } from '#core/workspace-root.ts';
 import type { Db } from '#core/db/client.ts';
 import { apiError, handleError } from './errors.ts';
 import { createDevRoute } from './routes/dev.ts';
@@ -35,6 +37,11 @@ export interface AppDeps {
   /** The data dir: gates read and write the run's files (notes, plans, spec versions). */
   readonly dataDir: string;
   /**
+   * The data dir as the UI shows it (`GET /api/worker`, `GET /api/settings`). Default:
+   * `describeDataDir` against the workspace root above the working directory.
+   */
+  readonly dataDirInfo?: DataDirDto;
+  /**
    * The app settings as they are now, read when a run starts (its snapshot resolves from them)
    * and by `GET /api/settings`.
    */
@@ -63,6 +70,8 @@ export interface AppDeps {
 }
 
 function createApi(deps: AppDeps) {
+  const dataDirInfo =
+    deps.dataDirInfo ?? describeDataDir(deps.dataDir, findWorkspaceRoot(process.cwd()));
   const api = new Hono()
     .route('/health', createHealthRoute(deps.uptimeSeconds ?? (() => process.uptime())))
     .route('/series', createSeriesRoute(deps.db))
@@ -75,6 +84,7 @@ function createApi(deps: AppDeps) {
         appSettings: deps.appSettings,
         saveSettings: deps.saveSettings ?? ((settings) => saveConfig(settings, deps.dataDir)),
         apiKeyFromEnv: deps.apiKeyFromEnv ?? false,
+        dataDir: dataDirInfo,
       }),
     )
     .route('/topics', createTopicsRoute(deps.db, deps.dataDir))
@@ -94,7 +104,7 @@ function createApi(deps: AppDeps) {
     .route('/events', createEventsRoute(deps.db, deps.events ?? DEFAULT_EVENT_STREAM_OPTIONS))
     .route('/exports', createExportsRoute(deps.db, deps.dataDir))
     .route('/files', createFilesRoute(deps.dataDir))
-    .route('/worker', createWorkerRoute(deps.db));
+    .route('/worker', createWorkerRoute(deps.db, dataDirInfo));
   if (deps.enableDevRoutes) api.route('/dev', createDevRoute(deps.db));
   return api;
 }

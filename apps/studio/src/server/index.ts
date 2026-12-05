@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { serve } from '@hono/node-server';
 import { loadConfig, readSettings } from '#core/config.ts';
+import { describeDataDir } from '#core/data-dir-info.ts';
 import { ensureDataDirs } from '#core/data-dirs.ts';
 import { closeDatabase, dbPathFor, openDatabase } from '#core/db/client.ts';
 import { createApp } from '#server/app.ts';
@@ -18,6 +19,7 @@ const db = openDatabase(dbPathFor(config.dataDir));
 const app = createApp({
   db,
   dataDir: config.dataDir,
+  dataDirInfo: describeDataDir(config.dataDir, config.workspaceRoot),
   // Read on each run start, so a settings edit applies to the next run without a restart.
   appSettings: () => readSettings(config.settingsPath),
   // `loadConfig` loaded `.env` into the environment; the key itself never leaves the process.

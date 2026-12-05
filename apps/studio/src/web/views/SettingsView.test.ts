@@ -5,15 +5,28 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryHistory } from 'vue-router';
 import App from '#web/App.vue';
 import { createAppRouter } from '#web/router.ts';
-import { FakeEventSource, installFakeEventSource, makeEvent, stubFetch } from '#web/testing.ts';
+import {
+  FakeEventSource,
+  installFakeEventSource,
+  MAIN_DATA_DIR,
+  makeEvent,
+  stubFetch,
+} from '#web/testing.ts';
 
 beforeEach(() => installFakeEventSource());
 afterEach(() => vi.unstubAllGlobals());
 
-const WORKER = { state: 'running', holder: null, description: null, queuedJobs: 0 };
+const WORKER = {
+  state: 'running',
+  holder: null,
+  description: null,
+  queuedJobs: 0,
+  dataDir: MAIN_DATA_DIR,
+};
 const SETTINGS: SettingsDto = {
   settings: SettingsSchema.parse({}),
   apiKey: { set: true, source: 'env' },
+  dataDir: MAIN_DATA_DIR,
 };
 const SERIES = [
   {

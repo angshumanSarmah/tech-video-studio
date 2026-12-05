@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import ColorModeSwitch from '#web/components/ColorModeSwitch.vue';
+import DataDirBadge from '#web/components/DataDirBadge.vue';
 import WorkerStatus from '#web/components/WorkerStatus.vue';
+import { useWorkerStatus } from '#web/composables/useWorkerStatus.ts';
 import { routes } from '#web/router.ts';
+
+const { status, failed } = useWorkerStatus();
 </script>
 
 <template>
@@ -10,6 +14,7 @@ import { routes } from '#web/router.ts';
       <div class="border-b border-line px-5 py-5">
         <p class="label-mono text-concept">Explainer</p>
         <p class="label-mono text-ink">Studio</p>
+        <DataDirBadge :data-dir="status?.dataDir" />
       </div>
       <nav class="flex-1 py-3">
         <RouterLink
@@ -23,7 +28,7 @@ import { routes } from '#web/router.ts';
           {{ route.meta.title }}
         </RouterLink>
       </nav>
-      <WorkerStatus />
+      <WorkerStatus :status="status" :failed="failed" />
       <ColorModeSwitch />
     </aside>
     <main class="min-w-0 flex-1 overflow-y-auto px-10 py-8">

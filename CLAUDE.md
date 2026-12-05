@@ -1928,7 +1928,13 @@ real path (symlinks followed) must stay in the data dir. Range requests get 206 
 an `ETag` (size, mtime) with `no-cache` gives 304s; `nosniff` and a sandboxing CSP on every file;
 `?download=1` sends it as an attachment. **`GET /api/worker`** (`workerStatus`,
 `#core/services/worker-status.ts`): the lock read as the next worker would judge it (`running`,
-`stale`, `none`), its holder and the queued job count. **Runs** (`RunDtoSchema`) carry
+`stale`, `none`), its holder and the queued job count.
+**Data dir** (`DataDirDto`, `describeDataDir` in `#core/data-dir-info.ts`, pure): `GET /api/worker`
+and `GET /api/settings` name the data dir as `{ default, name, label }`, never an absolute path
+(`name`: the path from the repo root, else the folder's own name; `label`: `EVAL · reliability-2`
+for `data/eval/reliability-2`, null for the default). Off the default the sidebar shows the label
+as a badge (`DataDirBadge`, `useWorkerStatus`, the sidebar's one poll) and New run warns "This is
+not your main data folder" (`lib/data-dir.ts`). **Runs** (`RunDtoSchema`) carry
 `topicTitle`, `series` (name, label, accent), `pipelineStep`, `waitingGate`, `parentRunId`, `part`,
 the run's own `costUsd` and `exportId` (its export, else null: a multi-part parent has none)
 (`RunSummary`, one query with joins and correlated subqueries).

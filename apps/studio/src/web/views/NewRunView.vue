@@ -33,6 +33,7 @@ import {
 } from '#web/lib/new-run-options.ts';
 import { sourceProblem, type SourceDraft } from '#web/lib/new-run-sources.ts';
 import { submitNewRun, type TopicChoice } from '#web/lib/new-run-submit.ts';
+import { dataDirWarning } from '#web/lib/data-dir.ts';
 import { formatUsd } from '#web/lib/run-list.ts';
 
 /**
@@ -46,6 +47,7 @@ const API = { createTopic, addSource, uploadSource, createRun };
 
 const router = useRouter();
 const settings = shallowRef<SettingsDto | null>(null);
+const dataDirNotice = computed(() => dataDirWarning(settings.value?.dataDir));
 const series = shallowRef<SeriesDto[]>([]);
 const topics = shallowRef<TopicDto[]>([]);
 const estimate = shallowRef<CostEstimateDto | null>(null);
@@ -190,6 +192,13 @@ async function submit(): Promise<void> {
     </PageHeader>
     <p v-if="loadError" class="font-mono text-xs text-problem" data-testid="load-error">
       {{ loadError }}
+    </p>
+    <p
+      v-if="dataDirNotice"
+      class="mb-6 rounded border border-focus/50 bg-focus/10 px-4 py-3 text-sm text-ink"
+      data-testid="data-dir-warning"
+    >
+      {{ dataDirNotice }}
     </p>
 
     <form v-if="settings && options" class="space-y-6" novalidate @submit.prevent="submit">

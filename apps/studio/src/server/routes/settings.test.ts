@@ -44,6 +44,12 @@ describe('GET /api/settings', () => {
   it('says when no key is set', async () => {
     expect((await settings(undefined, false)).apiKey).toEqual({ set: false, source: null });
   });
+
+  it('names the data dir by folder, never by its absolute path', async () => {
+    const body = await settings(undefined, false);
+    expect(body.dataDir.default).toBe(false);
+    expect(JSON.stringify(body.dataDir)).not.toContain(s.dataDir);
+  });
 });
 
 /** A server whose settings live in its data dir's config.json, as in the app. */

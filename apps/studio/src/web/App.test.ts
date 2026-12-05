@@ -57,6 +57,22 @@ describe('App', () => {
     expect(wrapper.get('[data-testid="worker-status"]').text()).toBe('Worker: running · 2 queued');
   });
 
+  it('marks a data folder other than the main one in the sidebar', async () => {
+    stubFetch(API);
+    expect((await mountAt('/')).wrapper.find('[data-testid="data-dir-badge"]').exists()).toBe(
+      false,
+    );
+    const dataDir = {
+      default: false,
+      name: 'data/eval/reliability-2',
+      label: 'EVAL · reliability-2',
+    };
+    stubFetch({ ...API, 'GET /api/worker': makeWorker({ dataDir }) });
+    const badge = (await mountAt('/')).wrapper.get('[data-testid="data-dir-badge"]');
+    expect(badge.text()).toBe('EVAL · reliability-2');
+    expect(badge.attributes('title')).toContain('data/eval/reliability-2');
+  });
+
   it('says the server is unreachable when the worker status cannot be read', async () => {
     vi.stubGlobal(
       'fetch',

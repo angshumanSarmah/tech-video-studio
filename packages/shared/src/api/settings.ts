@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { PronunciationsSchema } from '../config/pronunciations.ts';
 import { SettingsSchema, TtsSpeedSchema } from '../config/settings.ts';
 import { TtsVoiceIdSchema } from '../config/tts-voices.ts';
+import { DataDirDtoSchema } from './data-dir.ts';
 
 /**
  * `GET /api/settings`: the app settings (`<DATA_DIR>/config.json` over the defaults) without the
@@ -13,6 +14,8 @@ export const API_KEY_SOURCES = ['env', 'settings'] as const;
 export const SettingsDtoSchema = z.object({
   settings: SettingsSchema,
   apiKey: z.object({ set: z.boolean(), source: z.enum(API_KEY_SOURCES).nullable() }),
+  /** The data dir runs started now are written to (New run warns off the default). */
+  dataDir: DataDirDtoSchema,
 });
 export type SettingsDto = z.infer<typeof SettingsDtoSchema>;
 

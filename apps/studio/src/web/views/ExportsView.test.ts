@@ -7,6 +7,7 @@ import { createAppRouter } from '#web/router.ts';
 import {
   FakeEventSource,
   installFakeEventSource,
+  MAIN_DATA_DIR,
   makeEvent,
   makeExport,
   makeExportMetadata,
@@ -16,7 +17,13 @@ import {
 beforeEach(() => installFakeEventSource());
 afterEach(() => vi.unstubAllGlobals());
 
-const WORKER = { state: 'running', holder: null, description: null, queuedJobs: 0 };
+const WORKER = {
+  state: 'running',
+  holder: null,
+  description: null,
+  queuedJobs: 0,
+  dataDir: MAIN_DATA_DIR,
+};
 
 async function mountExports(path = '/exports'): Promise<VueWrapper> {
   const router = createAppRouter(createMemoryHistory());

@@ -1,5 +1,6 @@
 import {
   TestVoiceRequestSchema,
+  type DataDirDto,
   UpdateSettingsRequestSchema,
   type Settings,
   type SettingsDto,
@@ -16,6 +17,7 @@ export interface SettingsRouteDeps {
   readonly appSettings: () => Settings;
   readonly saveSettings: (settings: Settings) => void;
   readonly apiKeyFromEnv: boolean;
+  readonly dataDir: DataDirDto;
 }
 
 /**
@@ -25,7 +27,7 @@ export interface SettingsRouteDeps {
  * the worker (202).
  */
 export function createSettingsRoute(deps: SettingsRouteDeps) {
-  const view = () => settingsView(deps.appSettings(), deps.apiKeyFromEnv);
+  const view = () => settingsView(deps.appSettings(), deps.apiKeyFromEnv, deps.dataDir);
   return new Hono()
     .get('/', (c) => c.json<SettingsDto>(view()))
     .put('/', validate('json', UpdateSettingsRequestSchema), (c) => {
@@ -39,8 +41,12 @@ export function createSettingsRoute(deps: SettingsRouteDeps) {
 }
 
 /** The settings as sent: the stored key removed, only whether a key is set and from where. */
-export function settingsView(settings: Settings, apiKeyFromEnv: boolean): SettingsDto {
+export function settingsView(
+  settings: Settings,
+  apiKeyFromEnv: boolean,
+  dataDir: DataDirDto,
+): SettingsDto {
   const { apiKey, ...llm } = settings.llm;
   const source = apiKeyFromEnv ? 'env' : apiKey ? 'settings' : null;
-  return { settings: { ...settings, llm }, apiKey: { set: source !== null, source } };
+  return { settings: { ...settings, llm }, apiKey: { set: source !== null, source }, dataDir };
 }

@@ -7,6 +7,7 @@ import App from '#web/App.vue';
 import { createAppRouter } from '#web/router.ts';
 import {
   installFakeEventSource,
+  MAIN_DATA_DIR,
   makeBacklogGroup,
   makeBacklogItem,
   stubFetch,
@@ -15,7 +16,13 @@ import {
 beforeEach(() => installFakeEventSource());
 afterEach(() => vi.unstubAllGlobals());
 
-const WORKER = { state: 'running', holder: null, description: null, queuedJobs: 0 };
+const WORKER = {
+  state: 'running',
+  holder: null,
+  description: null,
+  queuedJobs: 0,
+  dataDir: MAIN_DATA_DIR,
+};
 const counts = (open: number, planned = 0) => ({ open, planned, built: 0, rejected: 0 });
 
 async function mountAt(path: string): Promise<{ wrapper: VueWrapper; router: Router }> {

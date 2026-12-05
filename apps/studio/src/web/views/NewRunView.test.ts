@@ -4,13 +4,23 @@ import { createPinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryHistory, type Router } from 'vue-router';
 import { createAppRouter } from '#web/router.ts';
-import { installFakeEventSource, makeRun, stubFetch } from '#web/testing.ts';
+import {
+  installFakeEventSource,
+  MAIN_DATA_DIR,
+  makeRun,
+  makeWorker,
+  stubFetch,
+} from '#web/testing.ts';
 import App from '#web/App.vue';
 
 beforeEach(installFakeEventSource);
 afterEach(() => vi.unstubAllGlobals());
 
-const SETTINGS = { settings: SettingsSchema.parse({}), apiKey: { set: true, source: 'env' } };
+const SETTINGS = {
+  settings: SettingsSchema.parse({}),
+  apiKey: { set: true, source: 'env' },
+  dataDir: MAIN_DATA_DIR,
+};
 const SERIES = [
   {
     id: 1,
@@ -57,7 +67,7 @@ const badRequest = (message: string) => () =>
 /** The API the page reads, plus whatever a test adds (topic, sources, run). */
 function api(extra: Record<string, unknown> = {}) {
   return stubFetch({
-    'GET /api/worker': { state: 'running', holder: null, description: null, queuedJobs: 0 },
+    'GET /api/worker': makeWorker(),
     'GET /api/settings': SETTINGS,
     'GET /api/series': { items: SERIES },
     'GET /api/topics': { items: [TOPIC] },
@@ -104,6 +114,23 @@ async function addFile(wrapper: VueWrapper, file: File) {
 }
 
 describe('NewRunView', () => {
+  it('warns only off the main data folder', async () => {
+    api();
+    expect((await mountNewRun()).wrapper.find('[data-testid="data-dir-warning"]').exists()).toBe(
+      false,
+    );
+    const evalDir = {
+      default: false,
+      name: 'data/eval/reliability-2',
+      label: 'EVAL · reliability-2',
+    };
+    api({ 'GET /api/settings': { ...SETTINGS, dataDir: evalDir } });
+    const { wrapper } = await mountNewRun();
+    expect(wrapper.get('[data-testid="data-dir-warning"]').text()).toContain(
+      'This is not your main data folder',
+    );
+  });
+
   it('creates the topic, then each source, then the run with the chosen settings', async () => {
     let nextSource = 20;
     const fetchMock = api({

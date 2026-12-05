@@ -8,6 +8,7 @@ import { createAppRouter } from '#web/router.ts';
 import {
   FakeEventSource,
   installFakeEventSource,
+  MAIN_DATA_DIR,
   makeAssetDetail,
   makeEvent,
   stubFetch,
@@ -16,7 +17,13 @@ import {
 beforeEach(() => installFakeEventSource());
 afterEach(() => vi.unstubAllGlobals());
 
-const WORKER = { state: 'running', holder: null, description: null, queuedJobs: 0 };
+const WORKER = {
+  state: 'running',
+  holder: null,
+  description: null,
+  queuedJobs: 0,
+  dataDir: MAIN_DATA_DIR,
+};
 
 const variant = (number: number, ok = true) => ({
   number,

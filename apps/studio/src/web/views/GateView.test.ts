@@ -14,10 +14,11 @@ import { createAppRouter } from '#web/router.ts';
 import {
   FakeEventSource,
   installFakeEventSource,
-  makeEvent,
+  MAIN_DATA_DIR,
   makeBeatSheetGate,
   makeBeatSheetPlan,
   makeDraftGate,
+  makeEvent,
   makeExport,
   makeExportMetadata,
   makeMissingAsset,
@@ -36,7 +37,13 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-const WORKER = { state: 'running', holder: null, description: null, queuedJobs: 0 };
+const WORKER = {
+  state: 'running',
+  holder: null,
+  description: null,
+  queuedJobs: 0,
+  dataDir: MAIN_DATA_DIR,
+};
 const RUN = makeRunDetail({
   status: 'awaiting_review',
   pipelineStep: 'gate_research',

@@ -817,6 +817,9 @@ export function makeBacklogGroup(overrides: Partial<BacklogGroupDto> = {}): Back
   };
 }
 
+/** The default data folder as `GET /api/worker` and `GET /api/settings` name it. */
+export const MAIN_DATA_DIR = { default: true, name: 'data', label: null } as const;
+
 export function makeWorker(overrides: Partial<WorkerStatusDto> = {}): WorkerStatusDto {
   return {
     state: 'running',
@@ -830,6 +833,7 @@ export function makeWorker(overrides: Partial<WorkerStatusDto> = {}): WorkerStat
     },
     description: 'the worker (pnpm dev or start), pid 4242 on studio-host',
     queuedJobs: 0,
+    dataDir: MAIN_DATA_DIR,
     ...overrides,
   };
 }
