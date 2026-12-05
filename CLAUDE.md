@@ -1568,10 +1568,17 @@ beginner|intermediate|expert] [--record]` runs the Scriptwriter live (the others
   `previous` = the standing issues numbered `issue-<n>`, `changedBeatIds` = beats whose script
   was revised or board not kept) merged by `mergeRoundReview` (issues on unchanged beats carry
   over; on changed beats the new ones, plus an earlier one marked `not_fixed` and not filed
-  again) → keep-best: a changed beat with more blocking issues than before (`blockingPerBeat`)
-  is put back with its whole board chain (`restoreBeats`, repair-beats.ts: script, board and
-  the chain's later beats from the better version, re-timed, saved) and keeps its earlier
-  issues. A round is judged by `blockingKeys` (`<beat>:<code or category>`). Stops
+  again) → keep-best (`jobs/keep-best.ts`, `keepBest`; reliability-2 fix C): a changed beat
+  with more blocking issues than before (`blockingPerBeat`) is put back and keeps its earlier
+  issues. A new blocking cross-beat script finding (shared `CROSS_BEAT_SCRIPT_CODES`:
+  `topic_not_defined`, `new_term_*`) on a beat the round did not revise counts on the revised
+  beat whose earlier script, put back alone, clears it (`crossBeatBlame`, loop.ts, over
+  renderer `curatorScriptProblems`). Only the worse beats go back (`restoreBeats`,
+  `restoredBeatIds`, repair-beats.ts: script and board from the better version, re-timed,
+  saved), so a continuing beat keeps its parent's new board; a beat whose put-back leaves a
+  board broken (a validation error or validity code the current spec lacks, on estimated
+  timing: an element the other board renamed) goes back with its whole board chain. A round is
+  judged by `blockingKeys` (`<beat>:<code or category>`). Stops
   (`CURATE_STOPS`): `clean` (nothing blocking), `nothing_repairable` (only the Director's,
   the Researcher's or beat-less issues block: they go to the gate unrepaired, badged
   `needsPlanChange`), `no_progress` (a round leaves the same blocking set), `max_rounds`,
@@ -1579,7 +1586,12 @@ beginner|intermediate|expert] [--record]` runs the Scriptwriter live (the others
   (payload `repair: false`; `curator:fixture` and the recorded replays use it) and
   `invalid_spec` (validation errors: no review). Tests: `jobs/curate-loop.test.ts` (seeded
   hook number fixed in one round by a remap; a Director issue to the gate; oscillation stops
-  at `max_rounds`; keep-best then `no_progress`), with `uniformTts` (0.3 s a word).
+  at `max_rounds`; keep-best then `no_progress`), with `uniformTts` (0.3 s a word);
+  `jobs/keep-best.test.ts` (reliability-2 run 4's saved round, `jobs/fixtures/reliability-2/`:
+  b2's revision dropped the main term and `topic_not_defined` stood on b1, which put b1-b3 back;
+  now blamed on b2, nothing goes back and b2's and b3's fixes stay; b5 back alone on b4's new
+  board; b2 widened to b1-b3 when b1's new board renamed what it points at; the revise check
+  on b2's saved answer).
 - **Fixture eval** (`agents/curator/fixtures.ts`): per topic `TOPIC_EXPECTATIONS` (must-find,
   may-find, must-not-flag with optional `allowedOwners`), matched by beat, category and evidence
   (an element id or a quote); `CURATOR_SEEDS`, one planted fault per review category
@@ -1600,7 +1612,8 @@ beginner|intermediate|expert] [--record]` runs the Scriptwriter live (the others
   current script, REVISE beat X and a FEEDBACK section with the issues, allowed fields, word
   budget and measured length; the answer is the script schema with one beat; `reviseCheck`
   splices it and keeps the beat's Scriptwriter issues plus `repair_scope`, a field outside the
-  request changed; `spliceRevision` takes only the allowed fields; `REVISE_VISUAL_RULE`, design
+  request changed, and the cross-beat script rules (`CROSS_BEAT_SCRIPT_CODES`) it newly breaks
+  on another beat, reported on its narration naming that beat; `spliceRevision` takes only the allowed fields; `REVISE_VISUAL_RULE`, design
   doc rev 225: a note only about what is drawn keeps the narration as it is, and narration never
   describes the screen); (2) every beat synthesised
   (`timing/narrate.ts`, shared with the `tts` job: unchanged beats are cache hits); (3) each
@@ -1616,8 +1629,12 @@ beginner|intermediate|expert] [--record]` runs the Scriptwriter live (the others
   board (and a following semantic zoom) that no longer pass; (5) re-timed with the final boards
   and saved as one version. Beats not named keep their script and board byte for byte.
   **A redraw never fails the repair** (reliability-2 fix A): layout fallbacks apply as in the
-  `generate` job (a split board stays split, see "Layout fallbacks"), and a redraw still
-  invalid after its repairs keeps the board it had (`redrawBeat` / `redrawDependents` return
+  `generate` job (a split board stays split, see "Layout fallbacks"); a redraw that ends in
+  `kept_best` replaces the board only when it leaves fewer blocking issues than that board had
+  (`keptBestIsBetter`, as the post-pass's `betterThan`; a lost-anchor beat's placeholder is
+  compared as the board it replaced, `redrawBeat`'s `earlier`), else it is kept as failed; and
+  a redraw still invalid after its repairs keeps the board it had (`redrawBeat` /
+  `redrawDependents` return
   `Redrawn`: drawn, `fallbacks`, `failed`; the beat's later beats are not redrawn); a beat whose
   new words lost its board's anchors keeps its board and its narration revision is put back
   (`putBack`, re-synthesised from cache). So the round's other fixes are saved; an agent's
@@ -1641,7 +1658,8 @@ beginner|intermediate|expert] [--record]` runs the Scriptwriter live (the others
   the timing fixture's words for known narration, 0.4 s a word for new text) and
   `repair/redraw-fallbacks.test.ts` (reliability-2 run 3's saved round, `fixtures/reliability-2/`,
   trimmed: as saved, b5 redrawn and b6 redrawn on its own board in one version; b5's answer
-  never valid, its board kept and the rest saved; b6 crowded on its own board, `kept_best`).
+  never valid, its board kept and the rest saved; b6 crowded: its `kept_best` no better than its
+  split board, which stays; with b6's board made worse, b6 redrawn after b5 takes `kept_best`).
 
 ### Memory (P1C.10: usage and topic history, style rules)
 

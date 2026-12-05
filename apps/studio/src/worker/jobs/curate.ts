@@ -1,6 +1,7 @@
 import { referenceNamesToAvoid } from '#core/services/reference-retrieval.ts';
 import {
   curatorCodeChecks,
+  curatorScriptProblems,
   DEFAULT_REGISTRIES,
   withAssetSwapped,
   type CuratorCheckContext,
@@ -55,12 +56,10 @@ import { styleRulesSection } from '#core/agents/sections.ts';
 import { latestDirection } from '#core/services/direction.ts';
 import { latestCuration } from '#core/services/curation.ts';
 import { researchOfStep } from '#core/services/research-notes.ts';
-import { getSpecVersion } from '#core/db/repositories/spec-versions.ts';
 import { pinnedSpecVersion, saveSpecVersion } from '#core/services/spec-versions.ts';
 import type { CuratorRound } from '../agents/curator/input.ts';
 import {
   blockingKeys,
-  blockingPerBeat,
   gateBadges,
   mergeRoundReview,
   numbered,
@@ -70,7 +69,8 @@ import { reviewSpec, type ReviewResult } from '../agents/curator/review.ts';
 import { type PromptVariables } from '#core/agents/prompt-variables.ts';
 import type { PromptTemplates } from '#core/agents/prompts/templates.ts';
 import { LlmOutputInvalidError, type LlmClient } from '../llm/client.ts';
-import { boardLabel, repairBeats, restoreBeats } from '../repair/repair-beats.ts';
+import { boardLabel, repairBeats } from '../repair/repair-beats.ts';
+import { keepBest, loadSpec, type Standing } from './keep-best.ts';
 import type { TtsProvider } from '../tts/provider.ts';
 import { defineJobHandler, type JobContext, type JobHandler } from './handler.ts';
 
@@ -114,7 +114,7 @@ type Ctx = JobContext<z.output<typeof PayloadSchema>>;
  * blocking issue (the Scriptwriter's or the Generator's, on a beat) to `repairBeats`, runs the
  * code checks on the repaired version and a scoped review (new issues only on the beats the round
  * changed; issues on the others carry over), puts back a beat that came out with more blocking
- * issues than it had (keep-best, `restoreBeats`), and stops when nothing blocking is left, when
+ * issues than it had (keep-best, `keepBest`), and stops when nothing blocking is left, when
  * nothing left is repairable, when a round leaves the same blocking set, or after
  * `MAX_REPAIR_ROUNDS`. The Director's and the Researcher's issues go to the gate unrepaired,
  * marked as needing a plan change. One `run_steps` row per job (stage `curate`):
@@ -161,20 +161,6 @@ async function curate(deps: CurateJobDeps, ctx: Ctx): Promise<void> {
     failRunStep(deps.db, step.id, error instanceof Error ? error.message : String(error));
     throw error;
   }
-}
-
-/**
- * Where the loop stands: the current version, its code issues (with the claim audit's
- * `claim_drops_condition`), the review's issues and the claim audit standing on it (a scoped
- * round's new claims over the ones it carried).
- */
-interface Standing {
-  readonly spec: RenderableVideoSpec;
-  readonly specVersionId: number;
-  readonly version: number;
-  readonly code: CodeIssue[];
-  readonly issues: CuratorIssue[];
-  readonly claims: Claim[];
 }
 
 /** The code checks' findings plus what the claim audit leaves (a dropped number condition). */
@@ -289,7 +275,8 @@ async function curateLoop(
     }
     const findings = (spec: RenderableVideoSpec, claims: readonly Claim[]) =>
       withClaimFindings(checks(spec), claims, job.checks.notes, spec);
-    const next = await reviewRound(deps, ctx, now, repaired, runId, findings, review);
+    const scriptCheck = (spec: RenderableVideoSpec) => curatorScriptProblems(spec, job.checks);
+    const next = await reviewRound(deps, ctx, now, repaired, runId, findings, scriptCheck, review);
     rounds.push({
       round,
       requests,
@@ -463,8 +450,9 @@ async function repairRound(
 
 /**
  * After a repair: the code checks and a scoped review on the repaired version, merged with what
- * carries over; then keep-best: a changed beat that came out with more blocking issues than it
- * had is put back (with its board) and keeps its earlier issues.
+ * carries over; then keep-best (`keepBest`): a changed beat that came out with more blocking
+ * issues than it had (a cross-beat finding counted on the beat that caused it) is put back alone
+ * and keeps its earlier issues.
  */
 async function reviewRound(
   deps: CurateJobDeps,
@@ -473,6 +461,7 @@ async function reviewRound(
   repaired: { output: RepairOutput; spec: RenderableVideoSpec },
   runId: number,
   findings: (spec: RenderableVideoSpec, claims: readonly Claim[]) => CodeIssue[],
+  scriptCheck: (spec: RenderableVideoSpec) => readonly { path: string; code: string }[],
   review: (
     spec: RenderableVideoSpec,
     code: CodeIssue[],
@@ -492,55 +481,24 @@ async function reviewRound(
     boardOnly: boardOnlyChange(now.spec, repaired.spec, changed),
   });
   const code = findings(repaired.spec, second.claims);
-  const issues = mergeRoundReview(now.issues, second, changed);
-  const was = blockingPerBeat(now.spec, now.code, now.issues);
-  const is = blockingPerBeat(repaired.spec, code, issues);
-  const worse = [...changed].filter((id) => (is.get(id) ?? 0) > (was.get(id) ?? 0));
-  const standing: Standing = {
+  const after: Standing = {
     spec: repaired.spec,
     specVersionId: repaired.output.specVersionId,
     version: repaired.output.version,
     code,
-    issues,
+    issues: mergeRoundReview(now.issues, second, changed),
     claims: second.claims,
   };
-  if (worse.length === 0) return { standing, restored: [] };
-  const restored = await restoreBeats(deps, {
+  return await keepBest(deps, {
     runId,
-    current: repaired.spec,
-    best: now.spec,
-    beatIds: worse,
+    before: now,
+    after,
+    changed,
+    findings,
+    scriptCheck,
     signal: ctx.signal,
+    log: ctx.log,
   });
-  ctx.log('warn', `Beats ${restored.beatIds.join(', ')} came out worse: put back as they were.`);
-  const spec = loadSpec(deps, restored.specVersionId);
-  const back = new Set(restored.beatIds);
-  const claims = [
-    ...second.claims.filter((c) => !back.has(c.beatId)),
-    ...now.claims.filter((c) => back.has(c.beatId)),
-  ];
-  return {
-    standing: {
-      spec,
-      specVersionId: restored.specVersionId,
-      version: restored.version,
-      code: findings(spec, claims),
-      claims,
-      issues: [
-        ...issues.filter((i) => !back.has(i.beatId)),
-        ...now.issues.filter((i) => back.has(i.beatId)),
-      ],
-    },
-    restored: restored.beatIds,
-  };
-}
-
-function loadSpec(deps: CurateJobDeps, specVersionId: number): RenderableVideoSpec {
-  const version = getSpecVersion(deps.db, specVersionId);
-  if (!version) throw new Error(`Spec version ${specVersionId} does not exist.`);
-  const result = validateRenderableVideoSpec(readDataJson(deps.dataDir, version.jsonPath));
-  if (!result.ok) throw new Error(`Spec v${version.version} is not renderable.`);
-  return result.spec;
 }
 
 interface CurateJob {

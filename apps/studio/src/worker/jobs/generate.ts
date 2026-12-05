@@ -363,8 +363,38 @@ async function redrawBrokenDependents(
         ...ownBoard(spec, boards.scenes, j),
       });
     const result = keepOnFailure ? await keptOnFailure(c, boards, j, later, draw) : await draw();
-    if (result) record(boards, j, result);
+    if (!result) continue;
+    if (keepOnFailure && !keptBestIsBetter(c, spec, boards, j, result, issues.length)) continue;
+    record(boards, j, result);
   }
+}
+
+/**
+ * In a repair, a redraw that ended in a layout fallback (`kept_best`) replaces the board in place
+ * only when it leaves fewer blocking issues than that board had (`before`), as `betterThan` holds
+ * a post-pass retry to; otherwise the earlier board stays, recorded as `failed` with why.
+ */
+function keptBestIsBetter(
+  c: BeatStepContext,
+  spec: VideoSpec,
+  boards: Boards,
+  index: number,
+  result: BeatResult,
+  before: number,
+): boolean {
+  const fallback = result.scene.fallback;
+  if (fallback?.kind !== 'kept_best') return true;
+  const trial = { scenes: [...boards.scenes] };
+  trial.scenes[index] = result.scene;
+  const after = blockingIssues(boardCheck(c, spec, trial, index, false)).length;
+  if (after < before) return true;
+  const beatId = spec.story.beats[index]?.id ?? String(index);
+  const reason =
+    `its redraw kept its best answer (${fallback.codes.join(', ')}), with ${after} blocking ` +
+    `issue(s) against ${before} on the board it had`;
+  boards.failed.set(index, reason);
+  c.log('warn', `Beat ${beatId}: the redraw is no better; its earlier board is kept (${reason}).`);
+  return false;
 }
 
 /**
@@ -420,8 +450,10 @@ export interface Redrawn {
  * here), with `feedback`, then the later beats of its board (and a following semantic zoom)
  * checked against it and redrawn when they no longer pass. `salt` makes a new request call the
  * model while a resumed one reuses its finished steps. A board code split onto its own board
- * stays there (`ownBoard`); a draw still invalid after its repairs keeps the board it had
- * (`failed`; then its later beats are not redrawn). Returns every board and what was drawn.
+ * stays there (`ownBoard`); a draw still invalid after its repairs, or one that ended in
+ * `kept_best` with no fewer blocking issues than the board it had (`keptBestIsBetter`), keeps
+ * that board (`failed`; then its later beats are not redrawn). Returns every board and what was
+ * drawn.
  */
 export async function redrawBeat(
   c: BeatStepContext,
@@ -431,6 +463,11 @@ export async function redrawBeat(
     readonly index: number;
     readonly feedback?: string;
     readonly salt: string;
+    /**
+     * The board a `kept_best` answer is compared with, where it stood (default: the beat's board
+     * in `scenes` on `spec`; a placeholder's caller passes the board it replaced).
+     */
+    readonly earlier?: { readonly spec: VideoSpec; readonly scenes: readonly BeatScene[] };
   },
 ): Promise<Redrawn> {
   const boards = boardsOf(req.scenes);
@@ -447,6 +484,11 @@ export async function redrawBeat(
     }),
   );
   if (!result) return drawnBoards(boards);
+  const earlier = req.earlier ?? req;
+  const before = beatBoardIssues(c, earlier.spec, earlier.scenes, req.index).length;
+  if (!keptBestIsBetter(c, req.spec, boards, req.index, result, before)) {
+    return drawnBoards(boards);
+  }
   record(boards, req.index, result);
   await redrawBrokenDependents(c, req.spec, boards, req.index, true);
   return drawnBoards(boards);

@@ -1,4 +1,4 @@
-import type { Registries } from '@explainer-studio/renderer/catalog';
+import { withRegistryChecks, type Registries } from '@explainer-studio/renderer/catalog';
 import { referenceNamesToAvoid } from '#core/services/reference-retrieval.ts';
 import type { ReferenceNames } from '@explainer-studio/shared';
 import {
@@ -11,6 +11,8 @@ import {
   requestOutcomes,
   ScriptwriterOutputSchema,
   validateRenderableVideoSpec,
+  validateVideoSpec,
+  VALIDITY_CHECK_CODES,
   wordBudgets,
   type BeatScene,
   type BeatScript,
@@ -562,6 +564,8 @@ async function redrawBoards(
       index: i,
       feedback: feedback.join('\n'),
       salt,
+      // A placeholder stands in for a board whose anchors were lost: compare with that board.
+      ...(remap && !remap.ok ? { earlier: { spec: ctx.spec, scenes: ctx.spec.scenes } } : {}),
     });
     record(after);
     if (remap && !remap.ok) {
@@ -726,9 +730,11 @@ function summarize(output: RepairOutput, version: number): string {
 // --- Keep-best: putting beats back -----------------------------------------------------------
 
 /**
- * Beats put back as they were in an earlier version (`best`), with every beat on their boards
- * (a board's beats share one layout), and the spec re-timed and saved as the run's next version.
- * The Curator's loop does this for a beat a round left with more blocking issues than before.
+ * Beats put back as they were in an earlier version (`best`), and the spec re-timed and saved as
+ * the run's next version. The Curator's loop does this for a beat a round left with more
+ * blocking issues than before. Only those beats go back (`restoredBeatIds`): a continuing beat
+ * put back keeps its parent's new board, and the rest of its board keeps theirs (reliability-2
+ * fix C), unless that leaves a board broken.
  */
 export async function restoreBeats(
   deps: RepairDeps,
@@ -742,25 +748,8 @@ export async function restoreBeats(
 ): Promise<{ specVersionId: number; version: number; beatIds: string[] }> {
   const run = getRun(deps.db, args.runId);
   if (!run) throw new NotFoundError('run', args.runId);
-  const beats = args.current.story.beats;
-  const group = new Set<number>();
-  for (const id of args.beatIds) {
-    const i = beats.findIndex((b) => b.id === id);
-    if (i < 0) continue;
-    for (const j of [...beatAncestors(args.current, i), i, ...beatDependents(args.current, i)]) {
-      group.add(j);
-    }
-  }
-  const ids = [...group].sort((a, b) => a - b).map((i) => beats[i]!.id);
-  const pick = <T extends { beatId: string }>(now: readonly T[], before: readonly T[]) =>
-    now.map((item) =>
-      ids.includes(item.beatId) ? (before.find((b) => b.beatId === item.beatId) ?? item) : item,
-    );
-  const spec: VideoSpec = {
-    ...args.current,
-    script: pick(args.current.script ?? [], args.best.script ?? []),
-    scenes: pick(args.current.scenes ?? [], args.best.scenes ?? []),
-  };
+  const ids = restoredBeatIds(args.current, args.best, args.beatIds);
+  const spec = withBeatsFrom(args.current, args.best, ids);
   const options = run.resolvedSettings.tts;
   const pauses = run.resolvedSettings.timing;
   const narrated = await synthesizeScript(deps.tts, spec.script ?? [], options, args.signal);
@@ -772,4 +761,63 @@ export async function restoreBeats(
     note: `Restored ${ids.join(', ')} as they were before the last repair round.`,
   });
   return { specVersionId: saved.version.id, version: saved.version.version, beatIds: ids };
+}
+
+/**
+ * The beats to put back: those asked for, alone, when the spec they make is sound; a beat whose
+ * board that breaks (a validation error or a validity code, `VALIDITY_CHECK_CODES`, on a beat of
+ * its board the current spec does not have: an element the other version's board no longer
+ * declares) goes back with its whole board (its ancestors and dependents share one layout).
+ * In beat order.
+ */
+export function restoredBeatIds(
+  current: VideoSpec,
+  best: VideoSpec,
+  beatIds: readonly string[],
+): string[] {
+  const beats = current.story.beats;
+  const indexes = beatIds.map((id) => beats.findIndex((b) => b.id === id)).filter((i) => i >= 0);
+  const broken = brokenBoards(current, withBeatsFrom(current, best, beatIds));
+  const group = new Set<number>();
+  for (const i of indexes) {
+    const board = [...beatAncestors(current, i), i, ...beatDependents(current, i)];
+    for (const j of board.some((j) => broken.has(j)) ? board : [i]) group.add(j);
+  }
+  return [...group].sort((a, b) => a - b).map((i) => beats[i]!.id);
+}
+
+/** `current` with these beats' script and board taken from `best`. */
+function withBeatsFrom(current: VideoSpec, best: VideoSpec, ids: readonly string[]): VideoSpec {
+  const pick = <T extends { beatId: string }>(now: readonly T[], before: readonly T[]) =>
+    now.map((item) =>
+      ids.includes(item.beatId) ? (before.find((b) => b.beatId === item.beatId) ?? item) : item,
+    );
+  return {
+    ...current,
+    script: pick(current.script ?? [], best.script ?? []),
+    scenes: pick(current.scenes ?? [], best.scenes ?? []),
+  };
+}
+
+/** Indexes of beats whose board `candidate` breaks where `current` does not. */
+function brokenBoards(current: VideoSpec, candidate: VideoSpec): Set<number> {
+  const known = new Set(validityIssues(current).map((i) => `${i.path} ${i.code}`));
+  return new Set(
+    validityIssues(candidate)
+      .filter((i) => !known.has(`${i.path} ${i.code}`))
+      .flatMap((i) => {
+        const index = /^\$\.scenes\[(\d+)\]/.exec(i.path)?.[1];
+        return index === undefined ? [] : [Number(index)];
+      }),
+  );
+}
+
+const isValidityCode = (code: string) => (VALIDITY_CHECK_CODES as readonly string[]).includes(code);
+
+/** Errors and validity warnings, on estimated timing (a put-back beat's words are not timed yet). */
+function validityIssues(spec: VideoSpec) {
+  const untimed: VideoSpec = { ...spec };
+  delete untimed.timing;
+  const result = withRegistryChecks(validateVideoSpec(untimed), untimed);
+  return [...result.errors, ...result.warnings.filter((w) => isValidityCode(w.code))];
 }

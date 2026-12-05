@@ -44,6 +44,22 @@ export const SCRIPT_PROBLEM_CODES = [
 ] as const;
 export type ScriptProblemCode = (typeof SCRIPT_PROBLEM_CODES)[number];
 
+/**
+ * Script rules that read several beats, so a change to one beat can raise them on another: the
+ * main term named by the early beats (`topic_not_defined`, on the first), a new term named on its
+ * beat and not before (`new_term_*`, on the beat that names it or should). A one-beat revision is
+ * held to them (`reviseCheck`), and keep-best blames such a finding on the revised beat whose
+ * change caused it (reliability-2 fix C).
+ */
+export const CROSS_BEAT_SCRIPT_CODES = [
+  'topic_not_defined',
+  'new_term_missing',
+  'new_term_too_early',
+] as const satisfies readonly ScriptProblemCode[];
+
+export const isCrossBeatScriptCode = (code: string): boolean =>
+  (CROSS_BEAT_SCRIPT_CODES as readonly string[]).includes(code);
+
 export interface ScriptProblem {
   /** JSON path into the output, e.g. `$.script[2].narration`. */
   readonly path: string;

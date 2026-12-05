@@ -19,6 +19,7 @@ import {
   type ResearchNotes,
   type RecentStructure,
   type ReferenceNames,
+  type ScriptProblem,
   type ScriptProblemCode,
   type SpecError,
   type VideoSettings,
@@ -198,11 +199,33 @@ function storyWarnings(spec: RenderableVideoSpec, ctx: CuratorCheckContext): Spe
     ...(spec.meta.part ? { part: spec.meta.part } : {}),
     ...(references ? { references } : {}),
   }).filter((p) => !PLAN_ONLY_CODES.includes(p.code));
+  return [
+    ...planned,
+    ...curatorScriptProblems(spec, ctx),
+    ...timedLengthProblems(spec, {
+      video,
+      ...(ctx.lengthOverrideSec !== undefined ? { lengthOverrideSec: ctx.lengthOverrideSec } : {}),
+    }),
+    ...hookNumberRepeats(spec, notes),
+    ...readabilityProblems(spec, video.explanationLevel),
+  ];
+}
+
+/**
+ * The Scriptwriter's checks on a finished spec as the Curator runs them (word budgets left out
+ * once it is timed). Pure on the spec's script, so keep-best can ask what a beat's earlier script
+ * would have raised (`crossBeatBlame`).
+ */
+export function curatorScriptProblems(
+  spec: RenderableVideoSpec,
+  ctx: CuratorCheckContext,
+): ScriptProblem[] {
+  const { notes, video, sourceNames, sources, references } = ctx;
   const measured = spec.timing !== undefined;
-  const scripted = scriptProblems(
+  return scriptProblems(
     { script: spec.script },
     {
-      plan,
+      plan: planOfSpec(spec),
       notes,
       topicTitle: ctx.topicTitle,
       level: video.explanationLevel,
@@ -213,16 +236,6 @@ function storyWarnings(spec: RenderableVideoSpec, ctx: CuratorCheckContext): Spe
       ...(references ? { references } : {}),
     },
   ).filter((p) => !(measured && BUDGET_CODES.includes(p.code)));
-  return [
-    ...planned,
-    ...scripted,
-    ...timedLengthProblems(spec, {
-      video,
-      ...(ctx.lengthOverrideSec !== undefined ? { lengthOverrideSec: ctx.lengthOverrideSec } : {}),
-    }),
-    ...hookNumberRepeats(spec, notes),
-    ...readabilityProblems(spec, video.explanationLevel),
-  ];
 }
 
 function warningIssues(warnings: readonly SpecError[], level: ExplanationLevel): CodeIssue[] {

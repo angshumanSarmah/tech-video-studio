@@ -1,5 +1,6 @@
 import {
   FIELD_OWNERS,
+  isCrossBeatScriptCode,
   REPAIRABLE_OWNERS,
   reviewBadgeMessage,
   type CodeIssue,
@@ -96,17 +97,70 @@ export function blockingKeys(
   return [...new Set(keys)].sort();
 }
 
-/** Blocking issues per beat (keep-best compares a round's beats by it). */
+const issueKey = (issue: { path: string; code: string }) => `${issue.path} ${issue.code}`;
+
+/**
+ * Blocking issues per beat (keep-best compares a round's beats by it). A code issue named in
+ * `blame` (by path and code, `crossBeatBlame`) counts on the beat given there, not the one its
+ * path points at.
+ */
 export function blockingPerBeat(
   spec: RenderableVideoSpec,
   code: readonly CodeIssue[],
   review: readonly CuratorIssue[],
+  blame: ReadonlyMap<string, string> = new Map(),
 ): Map<string, number> {
   const counts = new Map<string, number>();
   const bump = (beatId: string) => beatId && counts.set(beatId, (counts.get(beatId) ?? 0) + 1);
-  for (const i of code) if (i.severity === 'blocking') bump(beatOfPath(spec, i.path));
+  for (const i of code) {
+    if (i.severity === 'blocking') bump(blame.get(issueKey(i)) ?? beatOfPath(spec, i.path));
+  }
   for (const i of review) if (i.severity === 'blocking') bump(i.beatId);
   return counts;
+}
+
+/**
+ * Who caused each new blocking cross-beat script finding (`CROSS_BEAT_SCRIPT_CODES`) a round
+ * left on a beat whose script it did not revise: the revised beat whose earlier script, put back
+ * alone, clears it (`check`: the script checks on a spec). Keyed by `<path> <code>`. Reliability-2
+ * run 4: b2's revision dropped the main term, `topic_not_defined` stood on b1, and keep-best put
+ * the whole b1-b3 board back, losing b2's and b3's fixes.
+ */
+export function crossBeatBlame(args: {
+  readonly before: RenderableVideoSpec;
+  readonly after: RenderableVideoSpec;
+  /** The code issues before the round. */
+  readonly had: readonly CodeIssue[];
+  /** The code issues after it. */
+  readonly code: readonly CodeIssue[];
+  readonly check: (spec: RenderableVideoSpec) => readonly { path: string; code: string }[];
+}): Map<string, string> {
+  const { before, after } = args;
+  const earlier = new Map(before.script.map((s) => [s.beatId, s]));
+  const revised = after.script
+    .filter((s) => JSON.stringify(s) !== JSON.stringify(earlier.get(s.beatId)))
+    .map((s) => s.beatId);
+  const known = new Set(args.had.map(issueKey));
+  const fresh = args.code.filter(
+    (i) =>
+      i.severity === 'blocking' &&
+      isCrossBeatScriptCode(i.code) &&
+      !known.has(issueKey(i)) &&
+      !revised.includes(beatOfPath(after, i.path)),
+  );
+  const blame = new Map<string, string>();
+  if (fresh.length === 0) return blame;
+  const without = new Map(
+    revised.map((id) => {
+      const script = after.script.map((s) => (s.beatId === id ? (earlier.get(id) ?? s) : s));
+      return [id, new Set(args.check({ ...after, script }).map(issueKey))] as const;
+    }),
+  );
+  for (const issue of fresh) {
+    const culprit = revised.find((id) => !without.get(id)?.has(issueKey(issue)));
+    if (culprit) blame.set(issueKey(issue), culprit);
+  }
+  return blame;
 }
 
 /** The earlier round's issues as the next review lists them (`issue-<n>`). */

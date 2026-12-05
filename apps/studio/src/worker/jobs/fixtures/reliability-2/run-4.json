@@ -1,0 +1,4966 @@
+{
+  "runId": 4,
+  "topic": {
+    "title": "How retries with backoff prevent outages",
+    "notes": "Why instant retries make outages worse"
+  },
+  "seriesTag": "system-design",
+  "notes": {
+    "mechanism": {
+      "summary": "A call between services fails or times out, so the client sends the same request again \u2014 which works when the failure was partial or transient. Retrying spends the called service's time, and when the failure is overload the retry adds load and can delay recovery. Retries at several layers multiply, so Amazon retries at a single point in the stack and caps the attempts. Capped exponential backoff spaces attempts out but lines clients up at the cap, so jitter randomises each wait and turns clustered retries into an approximately constant rate.",
+      "sourceChunkIds": [
+        "source-10#chunk-2",
+        "source-10#chunk-5",
+        "source-10#chunk-6",
+        "source-10#chunk-8",
+        "source-10#chunk-10",
+        "source-11#chunk-3"
+      ],
+      "steps": [
+        {
+          "text": "A client calls another service and the call fails or exceeds its timeout.",
+          "sourceChunkIds": ["source-10#chunk-1", "source-10#chunk-2"]
+        },
+        {
+          "text": "Retrying the same request helps when the failure is partial (some requests succeed) or transient (it fails briefly).",
+          "sourceChunkIds": ["source-10#chunk-2"]
+        },
+        {
+          "text": "But the retry costs the failing service more time; if the failure is overload, the retry can make it worse and delay recovery.",
+          "sourceChunkIds": ["source-10#chunk-2", "source-10#chunk-5"]
+        },
+        {
+          "text": "Retries placed at every layer of a call stack multiply, so a database failing under load can see 243x its normal load.",
+          "sourceChunkIds": ["source-10#chunk-6"]
+        },
+        {
+          "text": "Amazon therefore retries at a single point in the stack for low-cost operations, so retries do not stack up.",
+          "sourceChunkIds": ["source-10#chunk-6"]
+        },
+        {
+          "text": "Instead of retrying at once, the client waits, and exponential backoff multiplies the wait after each attempt, capped at a maximum.",
+          "sourceChunkIds": ["source-10#chunk-6"]
+        },
+        {
+          "text": "At the cap every client retries at the same steady rate, so correlated retries collide on the service again.",
+          "sourceChunkIds": ["source-10#chunk-6", "source-10#chunk-8"]
+        },
+        {
+          "text": "Jitter adds randomness to each wait, spreading the retries so calls arrive at an approximately constant rate instead of in clusters.",
+          "sourceChunkIds": ["source-10#chunk-8", "source-11#chunk-3"]
+        },
+        {
+          "text": "The client also limits the number of attempts and uses a local token bucket, retrying at a fixed rate once the tokens are gone.",
+          "sourceChunkIds": ["source-10#chunk-6", "source-10#chunk-7"]
+        },
+        {
+          "text": "It keeps retrying only while the dependency looks healthy, and hands persistent failures to higher-level handling such as a circuit breaker.",
+          "sourceChunkIds": ["source-10#chunk-10", "source-12#chunk-4"]
+        }
+      ]
+    },
+    "plainSummary": "One service calls another, and the call fails or times out. Retrying at once helps when the failure was brief or partial. But if the service is overloaded, the retry adds more load. So clients wait longer after each failure, with randomness added to the wait. That spreads retries out, so the service can recover instead of being hit again.",
+    "analogies": [
+      {
+        "analogy": "A crowd pushing at a jammed door: everyone who shoves, bounces back and returns at the same moment jams it again.",
+        "matches": "Bouncing back is the failed call, returning is the retry, and everyone coming back together is the correlation that makes retries collide on an overloaded service.",
+        "breaksDown": "People in a crowd can see the jam and wait; separate clients cannot see each other, which is exactly why the waiting has to be randomised inside each client."
+      },
+      {
+        "analogy": "Re-dialling a busy phone line: pressing redial instantly keeps it busy, so you wait longer each time \u2014 but if everyone waits the same amount, they all redial together.",
+        "matches": "Waiting longer each time is exponential backoff; everyone redialling together is what happens when the backoff is capped and identical for all clients.",
+        "breaksDown": "On a phone line only the caller pays for a failed redial; with a service, failed retries consume the server's resources, which is why they can block recovery."
+      }
+    ],
+    "glossary": [
+      {
+        "term": "timeout",
+        "plainMeaning": "The maximum time a client waits for a request to complete before giving up.",
+        "sourceChunkIds": ["source-10#chunk-1", "source-10#chunk-3"]
+      },
+      {
+        "term": "transient failure",
+        "plainMeaning": "A request fails for a short period, so the same request may succeed a moment later.",
+        "sourceChunkIds": ["source-10#chunk-2", "source-12#chunk-1"]
+      },
+      {
+        "term": "partial failure",
+        "plainMeaning": "Only a percentage of requests fail while the rest succeed.",
+        "sourceChunkIds": ["source-10#chunk-2"]
+      },
+      {
+        "term": "retry",
+        "plainMeaning": "Sending the same request again after it failed, hoping it succeeds this time.",
+        "sourceChunkIds": ["source-10#chunk-2", "source-12#chunk-1"]
+      },
+      {
+        "term": "exponential backoff",
+        "plainMeaning": "Waiting a bit longer before each new attempt, with the wait growing quickly per attempt.",
+        "sourceChunkIds": ["source-10#chunk-6", "source-11#chunk-2"]
+      },
+      {
+        "term": "capped exponential backoff",
+        "plainMeaning": "Exponential backoff with a maximum wait, so clients never wait longer than a fixed limit.",
+        "sourceChunkIds": ["source-10#chunk-6", "source-11#chunk-2"]
+      },
+      {
+        "term": "jitter",
+        "plainMeaning": "A random amount of time added before making or retrying a request, to spread arrivals out.",
+        "sourceChunkIds": ["source-10#chunk-2", "source-10#chunk-8"]
+      },
+      {
+        "term": "correlation",
+        "plainMeaning": "Failed calls backing off to the same moment and then hitting the service together again.",
+        "sourceChunkIds": ["source-10#chunk-8"]
+      },
+      {
+        "term": "Full Jitter",
+        "plainMeaning": "A jittered backoff algorithm that picks each wait randomly between zero and the backoff limit.",
+        "sourceChunkIds": ["source-11#chunk-3"]
+      },
+      {
+        "term": "idempotent",
+        "plainMeaning": "An operation whose side effects happen only once no matter how often it is retried.",
+        "sourceChunkIds": ["source-10#chunk-7", "source-12#chunk-5"]
+      },
+      {
+        "term": "token bucket",
+        "plainMeaning": "A local budget of retries: calls may retry while tokens last, then only at a fixed rate.",
+        "sourceChunkIds": ["source-10#chunk-7"]
+      },
+      {
+        "term": "circuit breaker",
+        "plainMeaning": "Stopping all calls to a service once its errors pass a threshold, instead of retrying it.",
+        "sourceChunkIds": ["source-10#chunk-7", "source-12#chunk-4"]
+      }
+    ],
+    "facts": [
+      {
+        "id": "fact-1",
+        "statement": "Calls between services fail for many reasons \u2014 servers, networks, load balancers, software, operating systems, even operator mistakes \u2014 so systems are designed to tolerate failures rather than to never have them.",
+        "sourceChunkIds": ["source-10#chunk-1"],
+        "confidence": "high",
+        "angle": "background"
+      },
+      {
+        "id": "fact-2",
+        "statement": "A timeout is the maximum time a client waits for a request; without one, the client keeps holding resources such as memory, threads, connections or ephemeral ports while it waits, and the server can run out of them.",
+        "sourceChunkIds": ["source-10#chunk-1", "source-10#chunk-3"],
+        "confidence": "high",
+        "angle": "background"
+      },
+      {
+        "id": "fact-3",
+        "statement": "Retries work because failures are usually partial (a percentage of requests succeed) or transient (a request fails for a short period), so sending the same request again often succeeds.",
+        "sourceChunkIds": ["source-10#chunk-2"],
+        "confidence": "high",
+        "angle": "background"
+      },
+      {
+        "id": "fact-4",
+        "statement": "A retry increases load on the system being called; if that system is already near overload, retries can make matters significantly worse and can delay recovery by keeping load high after the original issue is resolved.",
+        "sourceChunkIds": ["source-10#chunk-2", "source-10#chunk-5"],
+        "confidence": "high",
+        "angle": "serves"
+      },
+      {
+        "id": "fact-5",
+        "statement": "Retries are selfish: a retrying client spends more of the server's time to raise its own chance of success, and in a distributed system there is almost no way to coordinate all clients to reach the right number of retries.",
+        "sourceChunkIds": ["source-10#chunk-5"],
+        "confidence": "high",
+        "angle": "serves"
+      },
+      {
+        "id": "fact-6",
+        "statement": "Exponential backoff increases the wait after every attempt; because exponential growth gets long quickly, implementations cap the wait, which is called capped exponential backoff.",
+        "sourceChunkIds": ["source-10#chunk-6"],
+        "confidence": "high",
+        "angle": "background"
+      },
+      {
+        "id": "fact-7",
+        "statement": "Capping backoff creates a new problem: all clients then retry constantly at the capped rate, so implementations also limit the number of retries and handle the failure higher in the architecture.",
+        "sourceChunkIds": ["source-10#chunk-6"],
+        "confidence": "high",
+        "angle": "serves"
+      },
+      {
+        "id": "fact-8",
+        "statement": "In a deeply layered stack where several layers retry, the retries multiply per layer, so a database failing under load can see its load rise 243x and is unlikely to ever recover.",
+        "sourceChunkIds": ["source-10#chunk-6"],
+        "confidence": "high",
+        "angle": "serves"
+      },
+      {
+        "id": "fact-9",
+        "statement": "Retrying at the highest layer avoids multiplied retries but wastes work already done below it; for low-cost control-plane and data-plane operations Amazon's best practice is to retry at a single point in the stack.",
+        "sourceChunkIds": ["source-10#chunk-6"],
+        "confidence": "high",
+        "angle": "serves"
+      },
+      {
+        "id": "fact-10",
+        "statement": "Circuit breakers stop calls to a downstream service entirely once an error threshold is exceeded; Amazon notes they are widely promoted but introduce modal behaviour that is hard to test and can add significant time to recovery.",
+        "sourceChunkIds": ["source-10#chunk-7"],
+        "confidence": "high",
+        "angle": "serves"
+      },
+      {
+        "id": "fact-11",
+        "statement": "Amazon limits retries locally with a token bucket: calls may retry while tokens remain, then retry at a fixed rate once tokens are exhausted; AWS added this behaviour to the AWS SDK.",
+        "sourceChunkIds": ["source-10#chunk-7"],
+        "confidence": "high",
+        "angle": "serves"
+      },
+      {
+        "id": "fact-12",
+        "statement": "APIs with side effects are not safe to retry unless they are idempotent, meaning the side effects happen only once no matter how often the client retries; read-only APIs typically are idempotent, resource-creation APIs may not be.",
+        "sourceChunkIds": ["source-10#chunk-7"],
+        "confidence": "high",
+        "angle": "background"
+      },
+      {
+        "id": "fact-13",
+        "statement": "HTTP says client errors should not be retried with the same request while server errors may succeed later, but eventual consistency blurs that line: a client error can turn into a success moments later as state propagates.",
+        "sourceChunkIds": ["source-10#chunk-8"],
+        "confidence": "high",
+        "angle": "background"
+      },
+      {
+        "id": "fact-14",
+        "statement": "When failures come from overload or contention, backoff helps less than it seems it should because of correlation: if all failed calls back off to the same time, they cause contention or overload again; jitter adds randomness to the backoff to spread retries in time.",
+        "sourceChunkIds": ["source-10#chunk-8"],
+        "confidence": "high",
+        "angle": "serves"
+      },
+      {
+        "id": "fact-15",
+        "statement": "For timers, periodic jobs and other delayed work Amazon uses a consistent per-host method that produces the same value every time on the same host, so an overload or race condition repeats in a pattern humans can diagnose instead of happening at random.",
+        "sourceChunkIds": ["source-10#chunk-9"],
+        "confidence": "high",
+        "angle": "serves"
+      },
+      {
+        "id": "fact-16",
+        "statement": "On services such as Amazon EBS and AWS Lambda, clients often send requests on a regular interval and multiple servers line up and fire at the same moment; jittering those periodic workloads let the same work be done with less server capacity.",
+        "sourceChunkIds": ["source-10#chunk-9"],
+        "confidence": "high",
+        "angle": "serves"
+      },
+      {
+        "id": "fact-17",
+        "statement": "Amazon's conclusion is that retries amplify load on a dependent system, so it retries only when it observes that the dependency is healthy and stops retrying when retries are no longer improving availability.",
+        "sourceChunkIds": ["source-10#chunk-10"],
+        "confidence": "high",
+        "angle": "serves"
+      },
+      {
+        "id": "fact-18",
+        "statement": "Optimistic concurrency control lets multiple writers modify one object without losing writes and always makes progress while the store is available, but under high contention completion time grows linearly and total work grows with the square of the number of clients.",
+        "sourceChunkIds": ["source-11#chunk-1", "source-11#chunk-2"],
+        "confidence": "high",
+        "angle": "background"
+      },
+      {
+        "id": "fact-19",
+        "statement": "In the simulation, capped exponential backoff reduced client work only slightly: it did not reduce the number of clients competing each round, it just introduced moments when no client was competing, so clusters of calls remained.",
+        "sourceChunkIds": ["source-11#chunk-2", "source-11#chunk-3"],
+        "confidence": "high",
+        "angle": "serves"
+      },
+      {
+        "id": "fact-20",
+        "statement": "Adding jitter removed the clusters: beyond the initial spike calls arrived at an approximately constant rate, and with 100 contending clients the call count fell by more than half, with better completion time than un-jittered exponential backoff.",
+        "sourceChunkIds": ["source-11#chunk-3"],
+        "confidence": "high",
+        "angle": "serves"
+      },
+      {
+        "id": "fact-21",
+        "statement": "Jittered backoff does not change the squared growth of total work, but it substantially reduces work at reasonable levels of contention, and the post calls the return on implementation complexity huge.",
+        "sourceChunkIds": ["source-11#chunk-4"],
+        "confidence": "high",
+        "angle": "serves"
+      },
+      {
+        "id": "fact-22",
+        "statement": "Cloud transient faults \u2014 momentary loss of network connectivity, temporary unavailability, timeouts when a service is busy \u2014 are typically self-correcting, and repeating the action after a suitable delay is likely to succeed.",
+        "sourceChunkIds": ["source-12#chunk-1"],
+        "confidence": "high",
+        "angle": "background"
+      },
+      {
+        "id": "fact-23",
+        "statement": "Azure's retry strategies: cancel when the fault is not transient, retry immediately only for unusual or rare faults such as a corrupted network packet, and retry after a delay for common connectivity or busy failures \u2014 spreading delays across instances so a busy service is not kept overloaded.",
+        "sourceChunkIds": ["source-12#chunk-2"],
+        "confidence": "high",
+        "angle": "serves"
+      },
+      {
+        "id": "fact-24",
+        "statement": "An aggressive retry policy with minimal delay between attempts and a large number of retries can further degrade a busy service running close to or at capacity, and can hurt the retrying application's own responsiveness.",
+        "sourceChunkIds": ["source-12#chunk-4"],
+        "confidence": "high",
+        "angle": "serves"
+      },
+      {
+        "id": "fact-25",
+        "statement": "If a task containing a retry policy invokes another task that also has one, the extra layer adds long delays; it can be better to make the lower-level task fail fast and report the reason to the caller, which applies its own policy.",
+        "sourceChunkIds": ["source-12#chunk-6"],
+        "confidence": "high",
+        "angle": "serves"
+      },
+      {
+        "id": "fact-26",
+        "statement": "A timeout or failure does not necessarily mean the side effects did not happen: a service can process a request, fail to send the response, and then receive the retry, so an action such as charging a customer's card can run twice.",
+        "sourceChunkIds": ["source-10#chunk-2", "source-12#chunk-5", "source-12#chunk-8"],
+        "confidence": "high",
+        "angle": "background"
+      },
+      {
+        "id": "fact-27",
+        "statement": "Guidance for retry logging: log early failed attempts as informational entries and only the failure of the last attempt as an error, so operators are not flooded with alerts for retries that succeeded.",
+        "sourceChunkIds": ["source-12#chunk-3"],
+        "confidence": "high",
+        "angle": "off"
+      },
+      {
+        "id": "fact-28",
+        "statement": "The retry pattern is not a fix for long-lasting faults, for business-logic failures, or for scalability problems; frequent busy faults are a sign the service or resource should be scaled out.",
+        "sourceChunkIds": ["source-12#chunk-3", "source-12#chunk-7"],
+        "confidence": "high",
+        "angle": "background"
+      },
+      {
+        "id": "fact-29",
+        "statement": "Most AWS SDKs support exponential backoff and jitter in their standard or adaptive retry modes, Azure client SDKs include built-in retry logic, and frameworks such as Polly for .NET and Resilience4j for Java exist.",
+        "sourceChunkIds": ["source-11#chunk-1", "source-12#chunk-2", "source-12#chunk-8"],
+        "confidence": "high",
+        "angle": "off"
+      }
+    ],
+    "numbers": [
+      {
+        "id": "num-1",
+        "value": "0.1",
+        "unit": "%",
+        "context": "Acceptable rate of false timeouts Amazon picks when choosing a client timeout, then reads the matching latency percentile of the downstream service.",
+        "sourceChunkId": "source-10#chunk-3",
+        "asOf": "Dec 5, 2019",
+        "angle": "background"
+      },
+      {
+        "id": "num-2",
+        "value": "20",
+        "unit": "milliseconds",
+        "context": "Timeout value on one Amazon system that saw a few timeouts right after deployments, because the timer also covered establishing a new secure connection.",
+        "sourceChunkId": "source-10#chunk-5",
+        "asOf": "Dec 5, 2019",
+        "angle": "background"
+      },
+      {
+        "id": "num-3",
+        "value": "243",
+        "unit": "x",
+        "context": "Increase in database load when a five-deep stack of service calls retries three times at each layer while the database fails queries under load.",
+        "sourceChunkId": "source-10#chunk-6",
+        "asOf": "Dec 5, 2019",
+        "angle": "serves"
+      },
+      {
+        "id": "num-4",
+        "value": "10",
+        "unit": "ms",
+        "context": "Mean network delay in the OCC simulator used to produce the post's backoff and jitter graphs.",
+        "sourceChunkId": "source-11#chunk-2",
+        "angle": "background"
+      },
+      {
+        "id": "num-5",
+        "value": "4",
+        "unit": "ms",
+        "context": "Variance of the network delay in the same OCC simulator.",
+        "sourceChunkId": "source-11#chunk-2",
+        "angle": "background"
+      },
+      {
+        "id": "num-6",
+        "value": "100",
+        "unit": "clients",
+        "context": "Contending clients in the simulation where Full Jitter cut the call count and improved completion time versus un-jittered exponential backoff.",
+        "sourceChunkId": "source-11#chunk-3",
+        "angle": "serves"
+      }
+    ],
+    "tradeOffs": [
+      {
+        "choice": "Retry a failed call at all",
+        "gains": "Raises apparent availability when failures are rare or transient, because the resent request often succeeds.",
+        "costs": "Spends more of the failing server's time; when the failure is overload, retries can make it worse and delay recovery.",
+        "sourceChunkIds": ["source-10#chunk-2", "source-10#chunk-5"],
+        "angle": "serves"
+      },
+      {
+        "choice": "Retry at a single layer of the stack instead of at every layer",
+        "gains": "Stops retries multiplying between layers, which in a deep stack can multiply load on the deepest dependency.",
+        "costs": "Retrying high in the stack wastes the work of calls that already ran below it, reducing efficiency.",
+        "sourceChunkIds": ["source-10#chunk-6"],
+        "angle": "serves"
+      },
+      {
+        "choice": "Cap the exponential backoff",
+        "gains": "Prevents the wait between attempts from growing without bound.",
+        "costs": "Every client then retries constantly at the capped rate, at the same moments as the others.",
+        "sourceChunkIds": ["source-10#chunk-6"],
+        "angle": "serves"
+      },
+      {
+        "choice": "Add jitter to the backoff",
+        "gains": "Spreads retries into an approximately constant rate and cuts total calls and completion time under contention.",
+        "costs": "Randomness makes overload patterns harder to reproduce; for scheduled work Amazon deliberately keeps the jitter deterministic per host instead.",
+        "sourceChunkIds": ["source-10#chunk-8", "source-10#chunk-9", "source-11#chunk-3"],
+        "angle": "serves"
+      },
+      {
+        "choice": "Limit retries locally with a token bucket instead of relying on a circuit breaker",
+        "gains": "All calls can still retry while tokens last and then retry at a fixed rate, without modal on/off behaviour.",
+        "costs": "Once the budget is spent, requests give up and fail earlier than they otherwise might.",
+        "sourceChunkIds": ["source-10#chunk-6", "source-10#chunk-7"],
+        "angle": "serves"
+      },
+      {
+        "choice": "Use a circuit breaker to stop calls to a failing service",
+        "gains": "Calls to the downstream service stop entirely once an error threshold is exceeded.",
+        "costs": "Introduces modal behaviour that is hard to test and can add significant time to recovery.",
+        "sourceChunkIds": ["source-10#chunk-7", "source-12#chunk-4"],
+        "angle": "serves"
+      },
+      {
+        "choice": "Choose a timeout value",
+        "gains": "Starting from the downstream latency percentile lets slow calls fail without tripping too many false timeouts.",
+        "costs": "Too high and resources are consumed while waiting; too low and more requests are retried, and a small backend latency rise can become a complete outage.",
+        "sourceChunkIds": ["source-10#chunk-3"],
+        "angle": "serves"
+      },
+      {
+        "choice": "Tune the retry policy per workload",
+        "gains": "Interactive calls can fail fast with a short delay and a message, while batch work can retry more with exponentially increasing delays.",
+        "costs": "No single policy suits both, so each caller needs its own retry configuration.",
+        "sourceChunkIds": ["source-12#chunk-4"],
+        "angle": "serves"
+      },
+      {
+        "choice": "Prefer Full Jitter over Equal Jitter",
+        "gains": "Full Jitter does less work than Equal Jitter at roughly the same call count.",
+        "costs": "It takes slightly more time than Decorrelated Jitter, and Equal Jitter's guaranteed minimum sleep, which prevents very short sleeps, is dropped.",
+        "sourceChunkIds": ["source-11#chunk-4"],
+        "angle": "serves"
+      },
+      {
+        "choice": "Make APIs idempotent so side-effecting calls are safe to retry",
+        "gains": "Side effects happen once no matter how often the request is retried, so clients can safely retry.",
+        "costs": "Requires deliberate API design such as token-based idempotency, plus care in every client.",
+        "sourceChunkIds": ["source-10#chunk-7", "source-12#chunk-5"],
+        "angle": "background"
+      }
+    ],
+    "rejectedAlternatives": [
+      {
+        "alternative": "Retrying immediately and aggressively",
+        "reason": "When failures are caused by overload, retries that increase load make matters significantly worse and can delay recovery by keeping load high after the original issue is resolved.",
+        "sourceChunkIds": ["source-10#chunk-5", "source-10#chunk-10"],
+        "angle": "serves"
+      },
+      {
+        "alternative": "Nesting a retry policy at every layer of the call stack",
+        "reason": "Retries multiply per layer, so load on the deepest dependency can rise many times over, and the extra layer adds long delays to processing.",
+        "sourceChunkIds": ["source-10#chunk-6", "source-12#chunk-6"],
+        "angle": "serves"
+      },
+      {
+        "alternative": "Using circuit breakers as the standard remedy for retry load",
+        "reason": "They introduce modal behaviour that is hard to test and can add significant time to recovery; Amazon instead limits retries locally with a token bucket.",
+        "sourceChunkIds": ["source-10#chunk-7"],
+        "angle": "serves"
+      },
+      {
+        "alternative": "Capped exponential backoff without jitter",
+        "reason": "In simulation the calls still arrived in clusters, and it did more work and took more time than any jittered approach.",
+        "sourceChunkIds": ["source-11#chunk-2", "source-11#chunk-3", "source-11#chunk-4"],
+        "angle": "serves"
+      },
+      {
+        "alternative": "Equal Jitter",
+        "reason": "It does slightly more work than Full Jitter and takes much longer.",
+        "sourceChunkIds": ["source-11#chunk-4"],
+        "angle": "background"
+      },
+      {
+        "alternative": "Decorrelated Jitter as the default",
+        "reason": "It makes more calls than Full Jitter; the source calls the decision between them less clear, with Full Jitter using less work but slightly more time.",
+        "sourceChunkIds": ["source-11#chunk-4"],
+        "angle": "background"
+      },
+      {
+        "alternative": "Retrying side-effecting APIs that are not idempotent",
+        "reason": "A timeout or failure does not prove the side effects did not happen, so the operation can be executed more than once.",
+        "sourceChunkIds": ["source-10#chunk-7", "source-12#chunk-5"],
+        "angle": "serves"
+      },
+      {
+        "alternative": "Using retries to handle long-lasting faults or scalability problems",
+        "reason": "Retrying long-lasting faults wastes time and resources; frequent busy faults are a sign the service should be scaled out instead.",
+        "sourceChunkIds": ["source-12#chunk-7"],
+        "angle": "background"
+      },
+      {
+        "alternative": "Picking the jitter for scheduled work at random on each host",
+        "reason": "Amazon uses a consistent per-host value instead, so an overload or race condition recurs in a pattern that is easier to root-cause.",
+        "sourceChunkIds": ["source-10#chunk-9"],
+        "angle": "serves"
+      }
+    ],
+    "misconceptions": [
+      {
+        "belief": "Retries only add availability; they cost nothing else.",
+        "correction": "Retries spend more of the failing server's time; when the failure is caused by overload, they can make it worse and delay recovery.",
+        "sourceChunkIds": ["source-10#chunk-5"],
+        "angle": "serves"
+      },
+      {
+        "belief": "Exponential backoff by itself stops retry storms.",
+        "correction": "Without jitter, clients still retry in clusters; capped backoff leaves groups of calls and in simulation did more work and took more time than jittered versions.",
+        "sourceChunkIds": ["source-10#chunk-6", "source-11#chunk-3", "source-11#chunk-4"],
+        "angle": "serves"
+      },
+      {
+        "belief": "A failed or timed-out call means the work did not happen.",
+        "correction": "A timeout or failure does not necessarily mean the side effects did not happen; without idempotency a retry can run the operation twice.",
+        "sourceChunkIds": ["source-10#chunk-2", "source-12#chunk-5"],
+        "angle": "background"
+      },
+      {
+        "belief": "Adding a retry at every layer makes a system more resilient.",
+        "correction": "Retries at each layer multiply, so a deep stack multiplies load on the deepest dependency instead of hiding the failure.",
+        "sourceChunkIds": ["source-10#chunk-6"],
+        "angle": "serves"
+      },
+      {
+        "belief": "A shorter timeout is always the safer choice.",
+        "correction": "Too short a timeout increases retries and traffic, and a small rise in backend latency can become a complete outage because all requests start being retried.",
+        "sourceChunkIds": ["source-10#chunk-3"],
+        "angle": "serves"
+      },
+      {
+        "belief": "Client errors should never be retried, server errors always can be.",
+        "correction": "Eventual consistency blurs that HTTP distinction; a client error can become a success moments later as state propagates.",
+        "sourceChunkIds": ["source-10#chunk-8"],
+        "angle": "background"
+      },
+      {
+        "belief": "Random jitter is always the best way to spread work out.",
+        "correction": "For scheduled work Amazon uses a deterministic per-host value so overloads and race conditions repeat in a diagnosable pattern rather than happening at random.",
+        "sourceChunkIds": ["source-10#chunk-9"],
+        "angle": "background"
+      },
+      {
+        "belief": "Frequent busy failures should be answered with more retries.",
+        "correction": "Frequent busy faults often mean the service has exhausted its resources and should be scaled out, not retried harder.",
+        "sourceChunkIds": ["source-12#chunk-3", "source-12#chunk-7"],
+        "angle": "background"
+      }
+    ],
+    "failureModes": [
+      {
+        "kind": "failure_mode",
+        "description": "Retry amplification across layers: when a database starts failing queries under load and several layers retry, load on the database can rise 243x, making recovery unlikely.",
+        "sourceChunkIds": ["source-10#chunk-6"],
+        "angle": "serves"
+      },
+      {
+        "kind": "failure_mode",
+        "description": "Correlated retries: capped backoff makes all clients retry constantly at the capped rate, so contention repeats in clusters instead of spreading out.",
+        "sourceChunkIds": ["source-10#chunk-6", "source-10#chunk-8", "source-11#chunk-3"],
+        "angle": "serves"
+      },
+      {
+        "kind": "failure_mode",
+        "description": "Too-low timeout feedback loop: many requests get retried, adding traffic and latency, and a small rise in backend latency becomes a complete outage because all requests start being retried.",
+        "sourceChunkIds": ["source-10#chunk-3"],
+        "angle": "serves"
+      },
+      {
+        "kind": "edge_case",
+        "description": "A timeout that also covers connection setup: a system with a 20 millisecond timeout saw timeouts right after deployments because establishing a new secure connection took longer; it was fixed first by raising the timeout, then by opening connections at startup before receiving traffic.",
+        "sourceChunkIds": ["source-10#chunk-5"],
+        "angle": "background"
+      },
+      {
+        "kind": "edge_case",
+        "description": "Implementation gaps: some client timeouts do not cover all remote calls, such as DNS lookups or TLS handshakes, so a call can exceed the intended limit.",
+        "sourceChunkIds": ["source-10#chunk-4"],
+        "angle": "background"
+      },
+      {
+        "kind": "failure_mode",
+        "description": "Duplicate side effects: a service processes a request successfully but fails to send the response, the retry re-sends it, and an action such as charging a card can happen twice.",
+        "sourceChunkIds": ["source-12#chunk-5", "source-12#chunk-8"],
+        "angle": "background"
+      },
+      {
+        "kind": "failure_mode",
+        "description": "Nested retry policies: a task with a retry policy calling another task with its own policy adds long delays to processing instead of failing fast.",
+        "sourceChunkIds": ["source-12#chunk-6"],
+        "angle": "serves"
+      },
+      {
+        "kind": "failure_mode",
+        "description": "Retrying hard hurts the caller too: an application with minimal delay and many retries can degrade a busy service and lose its own throughput and responsiveness while it keeps retrying.",
+        "sourceChunkIds": ["source-12#chunk-4"],
+        "angle": "serves"
+      },
+      {
+        "kind": "edge_case",
+        "description": "High contention on a shared row: with optimistic concurrency control, completion time grows linearly and total work with the square of the number of clients, and jittered backoff reduces but does not remove that growth.",
+        "sourceChunkIds": ["source-11#chunk-1", "source-11#chunk-2", "source-11#chunk-4"],
+        "angle": "background"
+      },
+      {
+        "kind": "edge_case",
+        "description": "Long-lasting faults: retrying wastes time and resources, so such faults should be reported, degraded around with an alternative service, or handled as exceptions.",
+        "sourceChunkIds": ["source-12#chunk-6", "source-12#chunk-7"],
+        "angle": "background"
+      }
+    ],
+    "hooks": [
+      {
+        "situation": "You put a retry at each layer of your call stack, the database slowed down, and load on it rose 243x and never recovered.",
+        "sourceChunkIds": ["source-10#chunk-6"]
+      },
+      {
+        "situation": "Your client uses a 20 millisecond timeout, so every deployment fires a small burst of timeouts while new connections are being set up.",
+        "sourceChunkIds": ["source-10#chunk-5"]
+      },
+      {
+        "situation": "100 clients retry the same overloaded row with exponential backoff, and the calls still arrive in clusters instead of spreading out.",
+        "sourceChunkIds": ["source-11#chunk-2", "source-11#chunk-3"]
+      },
+      {
+        "situation": "You sized the timeout to accept only 0.1% false timeouts, then a small latency bump pushed a large share of requests into retries.",
+        "sourceChunkIds": ["source-10#chunk-3"]
+      }
+    ],
+    "openQuestions": [
+      {
+        "question": "How much traffic amplification a real retry storm produced in production: the sources show a constructed deep-stack example and a simulator, not a measured outage.",
+        "reason": "not_covered",
+        "sourceChunkIds": ["source-10#chunk-6", "source-11#chunk-4"],
+        "angle": "serves"
+      },
+      {
+        "question": "What concrete starting values a service should use for backoff base, cap and maximum attempts; the sources describe how to choose a timeout but not these.",
+        "reason": "not_covered",
+        "sourceChunkIds": [],
+        "angle": "serves"
+      },
+      {
+        "question": "How to choose between Full Jitter and Decorrelated Jitter for a given latency target; the source calls that decision less clear and gives no rule.",
+        "reason": "not_covered",
+        "sourceChunkIds": ["source-11#chunk-4"],
+        "angle": "serves"
+      },
+      {
+        "question": "AWS treats circuit breakers as widely promoted but risky for retry load and prefers a local token bucket, while Azure recommends combining the Retry pattern with Circuit Breaker; the sources do not agree on how central breakers should be.",
+        "reason": "disagreement",
+        "sourceChunkIds": ["source-10#chunk-7", "source-12#chunk-4", "source-12#chunk-8"],
+        "angle": "serves",
+        "numberIds": []
+      },
+      {
+        "question": "How a server detects and discards duplicate retries of the same request beyond client-side idempotency tokens is not described.",
+        "reason": "not_covered",
+        "sourceChunkIds": [],
+        "angle": "background"
+      },
+      {
+        "question": "Whether jitter should also be applied to client-side timeout values, not only to the waits between retries, is not covered.",
+        "reason": "not_covered",
+        "sourceChunkIds": [],
+        "angle": "background"
+      },
+      {
+        "question": "What extra latency jittered retries add to a call that succeeds on its first retry is not quantified in the sources.",
+        "reason": "not_covered",
+        "sourceChunkIds": [],
+        "angle": "serves"
+      }
+    ]
+  },
+  "sources": [
+    {
+      "sourceId": 10,
+      "title": "Timeouts, retries, and backoff with jitter | AWS Builder Center",
+      "origin": "https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/"
+    },
+    {
+      "sourceId": 11,
+      "title": "Exponential Backoff and Jitter | Amazon Web Services",
+      "origin": "https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/"
+    },
+    {
+      "sourceId": 12,
+      "title": "Retry Pattern - Azure Architecture Center",
+      "origin": "https://learn.microsoft.com/en-us/azure/architecture/patterns/retry"
+    }
+  ],
+  "recent": {
+    "videos": 2,
+    "combos": [
+      "counterfactual/swimlane",
+      "object_to_data/hub_spoke",
+      "planted_question/pipeline",
+      "seen_this_bug/centered_focus",
+      "spec_card_ending/centered_focus",
+      "spec_card_ending/stacked_list",
+      "versus_split/versus_split"
+    ],
+    "patterns": [],
+    "structures": [
+      {
+        "title": "Why a queue turns spikes into waiting time",
+        "hooks": ["puzzle/versus_split"],
+        "sequences": []
+      },
+      {
+        "title": "Why nearby copies beat one far server",
+        "hooks": ["problem/seen_this_bug"],
+        "sequences": []
+      }
+    ]
+  },
+  "spec": {
+    "schemaVersion": 1,
+    "meta": {
+      "id": "run-4",
+      "series": "system-design",
+      "title": "Why instant retries make outages worse",
+      "topicClass": "concept",
+      "targetLengthSec": 68,
+      "format": "full"
+    },
+    "story": {
+      "devices": ["contention_hook", "spec_card_ending"],
+      "hook": {
+        "kind": "problem"
+      },
+      "runningExample": "A phone submits an order; the checkout service calls the inventory database, and the call is slower than its limit.",
+      "chapters": [
+        {
+          "id": "c1",
+          "title": "Why retries snowball"
+        },
+        {
+          "id": "c2",
+          "title": "Spacing retries out"
+        }
+      ],
+      "beats": [
+        {
+          "id": "b1",
+          "chapterId": "c1",
+          "intent": "One checkout request is slower than its limit, and re-sending the same request again and again at five layers pushes an overloaded database to 243x normal load.",
+          "device": "contention_hook",
+          "targetSec": 8,
+          "factIds": ["fact-8"],
+          "hookNumberIds": ["num-3"],
+          "continuesPrevious": false,
+          "layoutMode": "cycle",
+          "suggestedPatternIds": [],
+          "exampleNumbers": false,
+          "newTerms": []
+        },
+        {
+          "id": "b2",
+          "chapterId": "c1",
+          "intent": "Retrying the same request works when failures are partial or transient, but each retry spends more of the already busy service's time.",
+          "targetSec": 7,
+          "factIds": ["fact-3", "fact-4"],
+          "continuesPrevious": true,
+          "suggestedPatternIds": [],
+          "exampleNumbers": false,
+          "newTerms": ["retry"]
+        },
+        {
+          "id": "b3",
+          "chapterId": "c1",
+          "intent": "Immediate retries at every layer are rejected because load multiplies per layer and the database never recovers.",
+          "targetSec": 9,
+          "factIds": ["fact-8", "fact-5"],
+          "continuesPrevious": true,
+          "suggestedPatternIds": [],
+          "exampleNumbers": false,
+          "newTerms": []
+        },
+        {
+          "id": "b4",
+          "chapterId": "c2",
+          "intent": "Retries move to a single point in the stack so they cannot stack, which Amazon uses for low-cost operations.",
+          "targetSec": 7,
+          "factIds": ["fact-9"],
+          "continuesPrevious": false,
+          "layoutMode": "two_column",
+          "suggestedPatternIds": [],
+          "exampleNumbers": false,
+          "newTerms": []
+        },
+        {
+          "id": "b5",
+          "chapterId": "c2",
+          "intent": "The client now waits before retrying, and exponential backoff multiplies the wait after each failed attempt up to a cap.",
+          "targetSec": 8,
+          "factIds": ["fact-6"],
+          "continuesPrevious": true,
+          "suggestedPatternIds": [],
+          "exampleNumbers": false,
+          "newTerms": ["exponential backoff"]
+        },
+        {
+          "id": "b6",
+          "chapterId": "c2",
+          "intent": "At the cap every client retries at the same constant rate, so the retries still arrive together instead of spreading out.",
+          "targetSec": 9,
+          "factIds": ["fact-7", "fact-14"],
+          "continuesPrevious": true,
+          "suggestedPatternIds": [],
+          "exampleNumbers": false,
+          "newTerms": []
+        },
+        {
+          "id": "b7",
+          "chapterId": "c2",
+          "intent": "Adding jitter randomises each wait and turns clustered retries into an approximately constant arrival rate; in a 100-client simulation calls fall by more than half and complete faster.",
+          "targetSec": 10,
+          "factIds": ["fact-20", "num-6"],
+          "continuesPrevious": false,
+          "layoutMode": "cycle",
+          "suggestedPatternIds": [],
+          "exampleNumbers": false,
+          "newTerms": ["jitter"]
+        },
+        {
+          "id": "b8",
+          "chapterId": "c2",
+          "intent": "Close with a 3-line spec card: single-point retry, capped exponential backoff, and jitter, then a share line.",
+          "device": "spec_card_ending",
+          "targetSec": 10,
+          "factIds": [],
+          "continuesPrevious": true,
+          "suggestedPatternIds": [],
+          "exampleNumbers": false,
+          "newTerms": []
+        }
+      ],
+      "plantedQuestion": {
+        "text": "Why did retrying make the overload worse?",
+        "beatId": "b1",
+        "payoffBeatId": "b7"
+      },
+      "rejectedAlternative": {
+        "beatId": "b3",
+        "summary": "Retrying immediately at every layer",
+        "chosenBeatId": "b4"
+      },
+      "ending": {
+        "kind": "spec_card_ending",
+        "cta": "Share this with someone debugging a retry storm.",
+        "specCard": {
+          "lines": ["Single point retries", "Capped exponential backoff", "Jitter spreads retries"]
+        },
+        "seriesNumber": 3
+      },
+      "missingPrimitiveRequests": []
+    },
+    "hud": {
+      "topBar": true,
+      "chapterHeader": "auto",
+      "stepTracker": "auto",
+      "heroMetric": true,
+      "storyClock": true,
+      "headline": true
+    },
+    "script": [
+      {
+        "beatId": "b1",
+        "narration": "Checkout calls the inventory database, and the call is too slow. Retries at five layers push load to two hundred forty-three times normal.",
+        "headline": {
+          "text": "Retries multiply load per layer",
+          "semantic": "problem"
+        },
+        "tags": ["Slow call", "Five layers", "Overloaded database"],
+        "statCards": [
+          {
+            "value": "243x",
+            "label": "database load",
+            "sourceRef": "num-3"
+          }
+        ],
+        "source": "AWS Builder Center: timeouts, retries, backoff, jitter"
+      },
+      {
+        "beatId": "b2",
+        "narration": "A retry resends a failed request. Retries with backoff means waiting before you resend, so the busy server gets a break.",
+        "headline": {
+          "text": "Retry = send it again",
+          "semantic": "concept"
+        },
+        "tags": ["Retry"],
+        "statCards": []
+      },
+      {
+        "beatId": "b3",
+        "narration": "So retrying everywhere at once is the wrong fix. Retries at each layer multiply, and a database already failing is unlikely to ever recover.",
+        "headline": {
+          "text": "Instant retries make it worse",
+          "semantic": "decision"
+        },
+        "tags": ["Rejected"],
+        "statCards": []
+      },
+      {
+        "beatId": "b4",
+        "narration": "So pick one layer to retry. Retrying high wastes work below it, but Amazon uses a single point for cheap operations.",
+        "headline": {
+          "text": "Retry at one layer only",
+          "semantic": "decision"
+        },
+        "tags": ["Single point", "Cheap operations"],
+        "statCards": []
+      },
+      {
+        "beatId": "b5",
+        "narration": "Now the client waits. Exponential backoff means each failed attempt waits longer, until a maximum wait caps it.",
+        "headline": {
+          "text": "Exponential backoff = longer waits",
+          "semantic": "concept"
+        },
+        "tags": ["Wait longer"],
+        "statCards": []
+      },
+      {
+        "beatId": "b6",
+        "narration": "But once everyone hits that cap, all clients retry at the same steady rate. The retries still collide, so you also limit attempts.",
+        "headline": {
+          "text": "Capped waits still collide",
+          "semantic": "problem"
+        },
+        "tags": ["Same rate"],
+        "statCards": []
+      },
+      {
+        "beatId": "b7",
+        "narration": "Here's the catch: add jitter, a random delay before each retry. In a simulation with one hundred clients, calls fell by more than half and finished sooner.",
+        "headline": {
+          "text": "Jitter = random retry delay",
+          "semantic": "concept"
+        },
+        "tags": ["Jitter", "Faster completion"],
+        "statCards": [
+          {
+            "value": "100 clients",
+            "label": "contending clients",
+            "sourceRef": "num-6"
+          }
+        ],
+        "source": "Exponential Backoff and Jitter | Amazon Web Services"
+      },
+      {
+        "beatId": "b8",
+        "narration": "So the order now retries at one point, waiting longer each time, with a random spread. That slow checkout recovers instead of burying the database.",
+        "headline": {
+          "text": "Slow checkout now recovers",
+          "semantic": "resolution"
+        },
+        "tags": ["Recovers"],
+        "statCards": []
+      }
+    ],
+    "scenes": [
+      {
+        "beatId": "b1",
+        "kind": "board",
+        "layoutMode": "cycle",
+        "elements": [
+          {
+            "id": "db",
+            "primitive": "node_card",
+            "props": {
+              "title": "INVENTORY DATABASE",
+              "icon": "database",
+              "semantic": "neutral"
+            },
+            "zone": "center"
+          },
+          {
+            "id": "checkout",
+            "primitive": "node_card",
+            "props": {
+              "title": "CHECKOUT",
+              "icon": "server",
+              "semantic": "neutral"
+            },
+            "zone": "ring"
+          },
+          {
+            "id": "call",
+            "primitive": "connector",
+            "props": {
+              "from": "checkout",
+              "to": "db",
+              "heads": "end",
+              "semantic": "neutral"
+            }
+          },
+          {
+            "id": "slow_tag",
+            "primitive": "tag",
+            "props": {
+              "text": "Slow call",
+              "semantic": "problem",
+              "pin": {
+                "to": "call",
+                "side": "middle"
+              }
+            }
+          },
+          {
+            "id": "layers_tag",
+            "primitive": "tag",
+            "props": {
+              "text": "Five layers",
+              "semantic": "focus",
+              "pin": {
+                "to": "checkout",
+                "side": "bottom"
+              }
+            }
+          },
+          {
+            "id": "db_tag",
+            "primitive": "tag",
+            "props": {
+              "text": "Overloaded database",
+              "semantic": "problem",
+              "pin": {
+                "to": "db",
+                "side": "bottom"
+              }
+            }
+          },
+          {
+            "id": "load_stat",
+            "primitive": "stat_card",
+            "props": {
+              "value": "243x",
+              "label": "database load",
+              "source": "AWS Builder Center",
+              "semantic": "problem"
+            },
+            "zone": "aside"
+          }
+        ],
+        "patterns": [],
+        "events": [
+          {
+            "at": {
+              "type": "word",
+              "index": 0
+            },
+            "action": "enter",
+            "targets": ["checkout"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 3
+            },
+            "action": "enter",
+            "targets": ["db"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 4
+            },
+            "action": "enter",
+            "targets": ["call"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 10
+            },
+            "action": "enter",
+            "targets": ["slow_tag"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 10
+            },
+            "action": "focus",
+            "targets": ["call"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 11
+            },
+            "action": "move",
+            "targets": ["call"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 13
+            },
+            "action": "move",
+            "targets": ["call"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 14
+            },
+            "action": "enter",
+            "targets": ["layers_tag"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 15
+            },
+            "action": "move",
+            "targets": ["call"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 16
+            },
+            "action": "enter",
+            "targets": ["db_tag"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 16
+            },
+            "action": "focus",
+            "targets": ["db"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 18
+            },
+            "action": "enter",
+            "targets": ["load_stat"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 18
+            },
+            "action": "focus",
+            "targets": ["load_stat"]
+          }
+        ],
+        "focus": ["checkout"],
+        "transitionIn": "cut",
+        "continuesPrevious": false
+      },
+      {
+        "beatId": "b2",
+        "kind": "board",
+        "elements": [
+          {
+            "id": "retry_loop",
+            "primitive": "connector",
+            "props": {
+              "from": "db",
+              "to": "checkout",
+              "dashed": true,
+              "semantic": "focus"
+            },
+            "zone": "ring"
+          },
+          {
+            "id": "retry_tag",
+            "primitive": "tag",
+            "props": {
+              "text": "Retry",
+              "semantic": "concept",
+              "pin": {
+                "to": "retry_loop",
+                "side": "middle"
+              }
+            }
+          },
+          {
+            "id": "wait_icon",
+            "primitive": "icon",
+            "props": {
+              "asset": "hourglass",
+              "semantic": "focus"
+            },
+            "zone": "aside"
+          }
+        ],
+        "patterns": [],
+        "events": [
+          {
+            "at": {
+              "type": "word",
+              "index": 1
+            },
+            "action": "enter",
+            "targets": ["retry_loop"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 2
+            },
+            "action": "move",
+            "targets": ["retry_loop"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 8
+            },
+            "action": "enter",
+            "targets": ["wait_icon"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 10
+            },
+            "action": "focus",
+            "targets": ["wait_icon"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 13
+            },
+            "action": "move",
+            "targets": ["retry_loop"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 17
+            },
+            "action": "focus",
+            "targets": ["db"]
+          }
+        ],
+        "focus": ["retry_loop"],
+        "transitionIn": "cut",
+        "continuesPrevious": true
+      },
+      {
+        "beatId": "b3",
+        "kind": "board",
+        "elements": [
+          {
+            "id": "rejected_tag",
+            "primitive": "tag",
+            "props": {
+              "text": "Rejected",
+              "semantic": "problem",
+              "pin": {
+                "to": "db",
+                "side": "bottom"
+              }
+            }
+          }
+        ],
+        "patterns": [],
+        "events": [
+          {
+            "at": {
+              "type": "word",
+              "index": 1
+            },
+            "action": "focus",
+            "targets": ["retry_loop"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 7
+            },
+            "action": "enter",
+            "targets": ["rejected_tag"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 12
+            },
+            "action": "highlight",
+            "targets": ["layers_tag"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 13
+            },
+            "action": "pulse",
+            "targets": ["load_stat"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 16
+            },
+            "action": "focus",
+            "targets": ["db"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 18
+            },
+            "action": "reject",
+            "targets": ["db"]
+          }
+        ],
+        "focus": ["db"],
+        "transitionIn": "cut",
+        "continuesPrevious": true
+      },
+      {
+        "beatId": "b4",
+        "kind": "board",
+        "layoutMode": "two_column",
+        "elements": [
+          {
+            "id": "retry_high",
+            "primitive": "node_card",
+            "props": {
+              "title": "RETRY HIGH",
+              "subtitle": "wastes work below",
+              "icon": "repeat",
+              "semantic": "problem"
+            },
+            "zone": "left"
+          },
+          {
+            "id": "work_below",
+            "primitive": "node_card",
+            "props": {
+              "title": "WORK BELOW",
+              "subtitle": "already done",
+              "icon": "cpu",
+              "semantic": "neutral"
+            },
+            "zone": "left"
+          },
+          {
+            "id": "single_point",
+            "primitive": "node_card",
+            "props": {
+              "title": "AMAZON",
+              "subtitle": "best practice",
+              "icon": "flag",
+              "semantic": "ok"
+            },
+            "zone": "right"
+          },
+          {
+            "id": "tag_single",
+            "primitive": "tag",
+            "props": {
+              "text": "Single point",
+              "semantic": "ok",
+              "pin": {
+                "to": "single_point",
+                "side": "top"
+              }
+            }
+          },
+          {
+            "id": "tag_cheap",
+            "primitive": "tag",
+            "props": {
+              "text": "Cheap operations",
+              "semantic": "concept",
+              "pin": {
+                "to": "single_point",
+                "side": "bottom"
+              }
+            }
+          }
+        ],
+        "patterns": [],
+        "events": [
+          {
+            "at": {
+              "type": "word",
+              "index": 6
+            },
+            "action": "enter",
+            "targets": ["retry_high"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 9
+            },
+            "action": "enter",
+            "targets": ["work_below"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 10
+            },
+            "action": "highlight",
+            "targets": ["work_below"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 16
+            },
+            "action": "enter",
+            "targets": ["single_point"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 16
+            },
+            "action": "focus",
+            "targets": ["single_point"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 17
+            },
+            "action": "enter",
+            "targets": ["tag_single"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 19
+            },
+            "action": "enter",
+            "targets": ["tag_cheap"]
+          }
+        ],
+        "focus": ["retry_high"],
+        "transitionIn": "slide",
+        "continuesPrevious": false
+      },
+      {
+        "beatId": "b5",
+        "kind": "board",
+        "elements": [
+          {
+            "id": "tag_wait",
+            "primitive": "tag",
+            "props": {
+              "text": "Wait longer",
+              "semantic": "focus",
+              "pin": {
+                "to": "retry_high",
+                "side": "top"
+              }
+            }
+          }
+        ],
+        "patterns": [],
+        "events": [
+          {
+            "at": {
+              "type": "word",
+              "index": 3
+            },
+            "action": "enter",
+            "targets": ["tag_wait"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 2
+            },
+            "action": "pulse",
+            "targets": ["single_point"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 11
+            },
+            "action": "pulse",
+            "targets": ["retry_high"]
+          }
+        ],
+        "focus": ["single_point"],
+        "transitionIn": "cut",
+        "continuesPrevious": true
+      },
+      {
+        "beatId": "b6",
+        "kind": "board",
+        "elements": [
+          {
+            "id": "tag_same_rate",
+            "primitive": "tag",
+            "props": {
+              "text": "Same rate",
+              "semantic": "problem",
+              "pin": {
+                "to": "retry_high",
+                "side": "bottom"
+              }
+            }
+          }
+        ],
+        "patterns": [],
+        "events": [
+          {
+            "at": {
+              "type": "word",
+              "index": 5
+            },
+            "action": "focus",
+            "targets": ["retry_high"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 11
+            },
+            "action": "enter",
+            "targets": ["tag_same_rate"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 17
+            },
+            "action": "pulse",
+            "targets": ["retry_high"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 21
+            },
+            "action": "lock",
+            "targets": ["retry_high"]
+          }
+        ],
+        "focus": ["retry_high"],
+        "transitionIn": "cut",
+        "continuesPrevious": true
+      },
+      {
+        "beatId": "b7",
+        "kind": "board",
+        "layoutMode": "cycle",
+        "elements": [
+          {
+            "id": "shuffle",
+            "primitive": "icon",
+            "props": {
+              "asset": "shuffle",
+              "semantic": "concept"
+            },
+            "zone": "center"
+          },
+          {
+            "id": "tag_jitter",
+            "primitive": "tag",
+            "props": {
+              "text": "Jitter",
+              "semantic": "concept",
+              "pin": {
+                "to": "shuffle",
+                "side": "bottom"
+              }
+            },
+            "zone": "aside"
+          },
+          {
+            "id": "clock",
+            "primitive": "icon",
+            "props": {
+              "asset": "clock",
+              "semantic": "focus"
+            },
+            "zone": "ring"
+          },
+          {
+            "id": "repeat",
+            "primitive": "icon",
+            "props": {
+              "asset": "repeat",
+              "semantic": "neutral"
+            },
+            "zone": "ring"
+          },
+          {
+            "id": "stat_clients",
+            "primitive": "stat_card",
+            "props": {
+              "value": "100 clients",
+              "label": "contending clients",
+              "source": "Exponential Backoff and Jitter | Amazon Web Services",
+              "semantic": "neutral"
+            },
+            "zone": "aside"
+          },
+          {
+            "id": "tag_faster",
+            "primitive": "tag",
+            "props": {
+              "text": "Faster completion",
+              "semantic": "ok"
+            },
+            "zone": "aside"
+          }
+        ],
+        "patterns": [],
+        "events": [
+          {
+            "at": {
+              "type": "word",
+              "index": 4
+            },
+            "action": "enter",
+            "targets": ["shuffle"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 4
+            },
+            "action": "enter",
+            "targets": ["tag_jitter"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 7
+            },
+            "action": "enter",
+            "targets": ["clock"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 10
+            },
+            "action": "enter",
+            "targets": ["repeat"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 16
+            },
+            "action": "enter",
+            "targets": ["stat_clients"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 25
+            },
+            "action": "enter",
+            "targets": ["tag_faster"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 25
+            },
+            "action": "focus",
+            "targets": ["tag_faster"]
+          }
+        ],
+        "focus": ["shuffle"],
+        "transitionIn": "fade",
+        "continuesPrevious": false
+      },
+      {
+        "beatId": "b8",
+        "kind": "board",
+        "elements": [
+          {
+            "id": "spec_card",
+            "primitive": "statement_card",
+            "props": {
+              "lines": [
+                {
+                  "id": "one_point",
+                  "text": "One retry point",
+                  "semantic": "concept"
+                },
+                {
+                  "id": "wait_longer",
+                  "text": "Wait longer each time",
+                  "semantic": "concept"
+                },
+                {
+                  "id": "random_spread",
+                  "text": "Jitter: random spread",
+                  "semantic": "focus"
+                }
+              ]
+            },
+            "zone": "center"
+          },
+          {
+            "id": "tag_recovers",
+            "primitive": "tag",
+            "props": {
+              "text": "Recovers",
+              "semantic": "ok",
+              "pin": {
+                "to": "repeat",
+                "side": "top"
+              }
+            },
+            "zone": "aside"
+          }
+        ],
+        "patterns": [],
+        "events": [
+          {
+            "at": {
+              "type": "word",
+              "index": 4
+            },
+            "action": "enter",
+            "targets": ["spec_card"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 4
+            },
+            "action": "focus",
+            "targets": ["spec_card"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 6
+            },
+            "action": "enter",
+            "targets": ["spec_card"],
+            "params": {
+              "parts": ["one_point"]
+            }
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 9
+            },
+            "action": "enter",
+            "targets": ["spec_card"],
+            "params": {
+              "parts": ["wait_longer"]
+            }
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 14
+            },
+            "action": "enter",
+            "targets": ["spec_card"],
+            "params": {
+              "parts": ["random_spread"]
+            }
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 15
+            },
+            "action": "exit",
+            "targets": ["spec_card"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 15
+            },
+            "action": "enter",
+            "targets": ["tag_recovers"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 15
+            },
+            "action": "focus",
+            "targets": ["tag_recovers"]
+          }
+        ],
+        "focus": ["tag_faster"],
+        "transitionIn": "cut",
+        "continuesPrevious": true
+      }
+    ],
+    "timing": {
+      "audioFile": "runs/4/audio/narration-495a4bda69cd9ce9.wav",
+      "beats": [
+        {
+          "beatId": "b1",
+          "startSec": 0,
+          "endSec": 9.125,
+          "words": [
+            {
+              "text": "checkout",
+              "startSec": 0.275,
+              "endSec": 0.7
+            },
+            {
+              "text": "calls",
+              "startSec": 0.7,
+              "endSec": 0.9625
+            },
+            {
+              "text": "the",
+              "startSec": 0.9625,
+              "endSec": 1.075
+            },
+            {
+              "text": "inventory",
+              "startSec": 1.075,
+              "endSec": 1.6
+            },
+            {
+              "text": "database",
+              "startSec": 1.6,
+              "endSec": 2.295
+            },
+            {
+              "text": "and",
+              "startSec": 2.55,
+              "endSec": 2.6625
+            },
+            {
+              "text": "the",
+              "startSec": 2.6625,
+              "endSec": 2.75
+            },
+            {
+              "text": "call",
+              "startSec": 2.75,
+              "endSec": 3.05
+            },
+            {
+              "text": "is",
+              "startSec": 3.05,
+              "endSec": 3.2125
+            },
+            {
+              "text": "too",
+              "startSec": 3.2125,
+              "endSec": 3.4625
+            },
+            {
+              "text": "slow",
+              "startSec": 3.4625,
+              "endSec": 3.915
+            },
+            {
+              "text": "retries",
+              "startSec": 4.4375,
+              "endSec": 5.05
+            },
+            {
+              "text": "at",
+              "startSec": 5.05,
+              "endSec": 5.2125
+            },
+            {
+              "text": "five",
+              "startSec": 5.2125,
+              "endSec": 5.575
+            },
+            {
+              "text": "layers",
+              "startSec": 5.575,
+              "endSec": 5.9375
+            },
+            {
+              "text": "push",
+              "startSec": 5.9375,
+              "endSec": 6.275
+            },
+            {
+              "text": "load",
+              "startSec": 6.275,
+              "endSec": 6.6
+            },
+            {
+              "text": "to",
+              "startSec": 6.6,
+              "endSec": 6.7375
+            },
+            {
+              "text": "two",
+              "startSec": 6.7375,
+              "endSec": 6.95
+            },
+            {
+              "text": "hundred",
+              "startSec": 6.95,
+              "endSec": 7.3125
+            },
+            {
+              "text": "forty-three",
+              "startSec": 7.3125,
+              "endSec": 7.825
+            },
+            {
+              "text": "times",
+              "startSec": 7.825,
+              "endSec": 8.2
+            },
+            {
+              "text": "normal",
+              "startSec": 8.2,
+              "endSec": 8.635
+            }
+          ]
+        },
+        {
+          "beatId": "b2",
+          "startSec": 9.125,
+          "endSec": 17.425,
+          "words": [
+            {
+              "text": "a",
+              "startSec": 9.4,
+              "endSec": 9.475
+            },
+            {
+              "text": "retry",
+              "startSec": 9.475,
+              "endSec": 10.0375
+            },
+            {
+              "text": "resends",
+              "startSec": 10.0375,
+              "endSec": 10.6
+            },
+            {
+              "text": "a",
+              "startSec": 10.6,
+              "endSec": 10.7125
+            },
+            {
+              "text": "failed",
+              "startSec": 10.7125,
+              "endSec": 11.0625
+            },
+            {
+              "text": "request",
+              "startSec": 11.0625,
+              "endSec": 11.65
+            },
+            {
+              "text": "retries",
+              "startSec": 12.0625,
+              "endSec": 12.6125
+            },
+            {
+              "text": "with",
+              "startSec": 12.6125,
+              "endSec": 12.775
+            },
+            {
+              "text": "backoff",
+              "startSec": 12.775,
+              "endSec": 13.35
+            },
+            {
+              "text": "means",
+              "startSec": 13.35,
+              "endSec": 13.6375
+            },
+            {
+              "text": "waiting",
+              "startSec": 13.6375,
+              "endSec": 14
+            },
+            {
+              "text": "before",
+              "startSec": 14,
+              "endSec": 14.3
+            },
+            {
+              "text": "you",
+              "startSec": 14.3,
+              "endSec": 14.425
+            },
+            {
+              "text": "resend",
+              "startSec": 14.425,
+              "endSec": 15.03
+            },
+            {
+              "text": "so",
+              "startSec": 15.3,
+              "endSec": 15.4375
+            },
+            {
+              "text": "the",
+              "startSec": 15.4375,
+              "endSec": 15.525
+            },
+            {
+              "text": "busy",
+              "startSec": 15.525,
+              "endSec": 15.8625
+            },
+            {
+              "text": "server",
+              "startSec": 15.8625,
+              "endSec": 16.25
+            },
+            {
+              "text": "gets",
+              "startSec": 16.25,
+              "endSec": 16.4625
+            },
+            {
+              "text": "a",
+              "startSec": 16.4625,
+              "endSec": 16.525
+            },
+            {
+              "text": "break",
+              "startSec": 16.525,
+              "endSec": 16.975
+            }
+          ]
+        },
+        {
+          "beatId": "b3",
+          "startSec": 17.425,
+          "endSec": 27.25,
+          "words": [
+            {
+              "text": "so",
+              "startSec": 17.7,
+              "endSec": 17.8875
+            },
+            {
+              "text": "retrying",
+              "startSec": 17.8875,
+              "endSec": 18.4375
+            },
+            {
+              "text": "everywhere",
+              "startSec": 18.4375,
+              "endSec": 18.925
+            },
+            {
+              "text": "at",
+              "startSec": 18.925,
+              "endSec": 19.025
+            },
+            {
+              "text": "once",
+              "startSec": 19.025,
+              "endSec": 19.425
+            },
+            {
+              "text": "is",
+              "startSec": 19.425,
+              "endSec": 19.575
+            },
+            {
+              "text": "the",
+              "startSec": 19.575,
+              "endSec": 19.7125
+            },
+            {
+              "text": "wrong",
+              "startSec": 19.7125,
+              "endSec": 20.0875
+            },
+            {
+              "text": "fix",
+              "startSec": 20.0875,
+              "endSec": 20.58
+            },
+            {
+              "text": "retries",
+              "startSec": 21.08,
+              "endSec": 21.65
+            },
+            {
+              "text": "at",
+              "startSec": 21.65,
+              "endSec": 21.75
+            },
+            {
+              "text": "each",
+              "startSec": 21.75,
+              "endSec": 22.05
+            },
+            {
+              "text": "layer",
+              "startSec": 22.05,
+              "endSec": 22.35
+            },
+            {
+              "text": "multiply",
+              "startSec": 22.35,
+              "endSec": 23.07
+            },
+            {
+              "text": "and",
+              "startSec": 23.35,
+              "endSec": 23.4625
+            },
+            {
+              "text": "a",
+              "startSec": 23.4625,
+              "endSec": 23.525
+            },
+            {
+              "text": "database",
+              "startSec": 23.525,
+              "endSec": 24.1375
+            },
+            {
+              "text": "already",
+              "startSec": 24.1375,
+              "endSec": 24.5375
+            },
+            {
+              "text": "failing",
+              "startSec": 24.5375,
+              "endSec": 25
+            },
+            {
+              "text": "is",
+              "startSec": 25,
+              "endSec": 25.15
+            },
+            {
+              "text": "unlikely",
+              "startSec": 25.15,
+              "endSec": 25.825
+            },
+            {
+              "text": "to",
+              "startSec": 25.825,
+              "endSec": 25.9875
+            },
+            {
+              "text": "ever",
+              "startSec": 26.035,
+              "endSec": 26.225
+            },
+            {
+              "text": "recover",
+              "startSec": 26.225,
+              "endSec": 26.78
+            }
+          ]
+        },
+        {
+          "beatId": "b4",
+          "startSec": 27.25,
+          "endSec": 35.475,
+          "words": [
+            {
+              "text": "so",
+              "startSec": 27.525,
+              "endSec": 27.7
+            },
+            {
+              "text": "pick",
+              "startSec": 27.7,
+              "endSec": 27.925
+            },
+            {
+              "text": "one",
+              "startSec": 27.925,
+              "endSec": 28.15
+            },
+            {
+              "text": "layer",
+              "startSec": 28.15,
+              "endSec": 28.5
+            },
+            {
+              "text": "to",
+              "startSec": 28.5,
+              "endSec": 28.6
+            },
+            {
+              "text": "retry",
+              "startSec": 28.6,
+              "endSec": 29.19
+            },
+            {
+              "text": "retrying",
+              "startSec": 29.6375,
+              "endSec": 30.1875
+            },
+            {
+              "text": "high",
+              "startSec": 30.1875,
+              "endSec": 30.475
+            },
+            {
+              "text": "wastes",
+              "startSec": 30.475,
+              "endSec": 30.85
+            },
+            {
+              "text": "work",
+              "startSec": 30.85,
+              "endSec": 31.075
+            },
+            {
+              "text": "below",
+              "startSec": 31.075,
+              "endSec": 31.425
+            },
+            {
+              "text": "it",
+              "startSec": 31.425,
+              "endSec": 31.615
+            },
+            {
+              "text": "but",
+              "startSec": 31.875,
+              "endSec": 32.0375
+            },
+            {
+              "text": "amazon",
+              "startSec": 32.0375,
+              "endSec": 32.6
+            },
+            {
+              "text": "uses",
+              "startSec": 32.6,
+              "endSec": 32.925
+            },
+            {
+              "text": "a",
+              "startSec": 32.925,
+              "endSec": 33.05
+            },
+            {
+              "text": "single",
+              "startSec": 33.05,
+              "endSec": 33.425
+            },
+            {
+              "text": "point",
+              "startSec": 33.425,
+              "endSec": 33.8
+            },
+            {
+              "text": "for",
+              "startSec": 33.8,
+              "endSec": 33.9625
+            },
+            {
+              "text": "cheap",
+              "startSec": 33.9625,
+              "endSec": 34.2
+            },
+            {
+              "text": "operations",
+              "startSec": 34.2,
+              "endSec": 35.03
+            }
+          ]
+        },
+        {
+          "beatId": "b5",
+          "startSec": 35.475,
+          "endSec": 43.05,
+          "words": [
+            {
+              "text": "now",
+              "startSec": 35.8,
+              "endSec": 36.025
+            },
+            {
+              "text": "the",
+              "startSec": 36.025,
+              "endSec": 36.125
+            },
+            {
+              "text": "client",
+              "startSec": 36.125,
+              "endSec": 36.5
+            },
+            {
+              "text": "waits",
+              "startSec": 36.5,
+              "endSec": 36.965
+            },
+            {
+              "text": "exponential",
+              "startSec": 37.42,
+              "endSec": 38.05
+            },
+            {
+              "text": "backoff",
+              "startSec": 38.05,
+              "endSec": 38.575
+            },
+            {
+              "text": "means",
+              "startSec": 38.575,
+              "endSec": 38.8875
+            },
+            {
+              "text": "each",
+              "startSec": 38.8875,
+              "endSec": 39.1875
+            },
+            {
+              "text": "failed",
+              "startSec": 39.1875,
+              "endSec": 39.5375
+            },
+            {
+              "text": "attempt",
+              "startSec": 39.5375,
+              "endSec": 39.9
+            },
+            {
+              "text": "waits",
+              "startSec": 39.9,
+              "endSec": 40.175
+            },
+            {
+              "text": "longer",
+              "startSec": 40.175,
+              "endSec": 40.655
+            },
+            {
+              "text": "until",
+              "startSec": 40.875,
+              "endSec": 41.1625
+            },
+            {
+              "text": "a",
+              "startSec": 41.1625,
+              "endSec": 41.25
+            },
+            {
+              "text": "maximum",
+              "startSec": 41.25,
+              "endSec": 41.775
+            },
+            {
+              "text": "wait",
+              "startSec": 41.775,
+              "endSec": 42.025
+            },
+            {
+              "text": "caps",
+              "startSec": 42.025,
+              "endSec": 42.3875
+            },
+            {
+              "text": "it",
+              "startSec": 42.3875,
+              "endSec": 42.6
+            }
+          ]
+        },
+        {
+          "beatId": "b6",
+          "startSec": 43.05,
+          "endSec": 51.675,
+          "words": [
+            {
+              "text": "but",
+              "startSec": 43.345,
+              "endSec": 43.425
+            },
+            {
+              "text": "once",
+              "startSec": 43.425,
+              "endSec": 43.675
+            },
+            {
+              "text": "everyone",
+              "startSec": 43.675,
+              "endSec": 44.125
+            },
+            {
+              "text": "hits",
+              "startSec": 44.125,
+              "endSec": 44.4
+            },
+            {
+              "text": "that",
+              "startSec": 44.4,
+              "endSec": 44.6375
+            },
+            {
+              "text": "cap",
+              "startSec": 44.6375,
+              "endSec": 45.04
+            },
+            {
+              "text": "all",
+              "startSec": 45.2875,
+              "endSec": 45.5375
+            },
+            {
+              "text": "clients",
+              "startSec": 45.5375,
+              "endSec": 46
+            },
+            {
+              "text": "retry",
+              "startSec": 46,
+              "endSec": 46.45
+            },
+            {
+              "text": "at",
+              "startSec": 46.45,
+              "endSec": 46.5375
+            },
+            {
+              "text": "the",
+              "startSec": 46.5375,
+              "endSec": 46.6375
+            },
+            {
+              "text": "same",
+              "startSec": 46.6375,
+              "endSec": 46.975
+            },
+            {
+              "text": "steady",
+              "startSec": 46.975,
+              "endSec": 47.275
+            },
+            {
+              "text": "rate",
+              "startSec": 47.275,
+              "endSec": 47.65
+            },
+            {
+              "text": "the",
+              "startSec": 48.1,
+              "endSec": 48.2
+            },
+            {
+              "text": "retries",
+              "startSec": 48.2,
+              "endSec": 48.7
+            },
+            {
+              "text": "still",
+              "startSec": 48.7,
+              "endSec": 48.975
+            },
+            {
+              "text": "collide",
+              "startSec": 48.975,
+              "endSec": 49.565
+            },
+            {
+              "text": "so",
+              "startSec": 49.775,
+              "endSec": 49.9
+            },
+            {
+              "text": "you",
+              "startSec": 49.9,
+              "endSec": 50.025
+            },
+            {
+              "text": "also",
+              "startSec": 50.025,
+              "endSec": 50.4
+            },
+            {
+              "text": "limit",
+              "startSec": 50.4,
+              "endSec": 50.675
+            },
+            {
+              "text": "attempts",
+              "startSec": 50.675,
+              "endSec": 51.27
+            }
+          ]
+        },
+        {
+          "beatId": "b7",
+          "startSec": 51.675,
+          "endSec": 61.675,
+          "words": [
+            {
+              "text": "here's",
+              "startSec": 51.95,
+              "endSec": 52.225
+            },
+            {
+              "text": "the",
+              "startSec": 52.225,
+              "endSec": 52.325
+            },
+            {
+              "text": "catch",
+              "startSec": 52.325,
+              "endSec": 52.8
+            },
+            {
+              "text": "add",
+              "startSec": 52.9125,
+              "endSec": 53.1625
+            },
+            {
+              "text": "jitter",
+              "startSec": 53.1625,
+              "endSec": 53.555
+            },
+            {
+              "text": "a",
+              "startSec": 53.8375,
+              "endSec": 53.9625
+            },
+            {
+              "text": "random",
+              "startSec": 53.9625,
+              "endSec": 54.4
+            },
+            {
+              "text": "delay",
+              "startSec": 54.4,
+              "endSec": 54.775
+            },
+            {
+              "text": "before",
+              "startSec": 54.775,
+              "endSec": 55.175
+            },
+            {
+              "text": "each",
+              "startSec": 55.175,
+              "endSec": 55.4
+            },
+            {
+              "text": "retry",
+              "startSec": 55.4,
+              "endSec": 55.995
+            },
+            {
+              "text": "in",
+              "startSec": 56.535,
+              "endSec": 56.6125
+            },
+            {
+              "text": "a",
+              "startSec": 56.6125,
+              "endSec": 56.7125
+            },
+            {
+              "text": "simulation",
+              "startSec": 56.7125,
+              "endSec": 57.425
+            },
+            {
+              "text": "with",
+              "startSec": 57.425,
+              "endSec": 57.6
+            },
+            {
+              "text": "one",
+              "startSec": 57.6,
+              "endSec": 57.775
+            },
+            {
+              "text": "hundred",
+              "startSec": 57.775,
+              "endSec": 58.1
+            },
+            {
+              "text": "clients",
+              "startSec": 58.1,
+              "endSec": 58.665
+            },
+            {
+              "text": "calls",
+              "startSec": 58.8875,
+              "endSec": 59.275
+            },
+            {
+              "text": "fell",
+              "startSec": 59.275,
+              "endSec": 59.5
+            },
+            {
+              "text": "by",
+              "startSec": 59.5,
+              "endSec": 59.675
+            },
+            {
+              "text": "more",
+              "startSec": 59.675,
+              "endSec": 59.8875
+            },
+            {
+              "text": "than",
+              "startSec": 59.8875,
+              "endSec": 60.0375
+            },
+            {
+              "text": "half",
+              "startSec": 60.0375,
+              "endSec": 60.3625
+            },
+            {
+              "text": "and",
+              "startSec": 60.3625,
+              "endSec": 60.475
+            },
+            {
+              "text": "finished",
+              "startSec": 60.475,
+              "endSec": 60.775
+            },
+            {
+              "text": "sooner",
+              "startSec": 60.775,
+              "endSec": 61.2
+            }
+          ]
+        },
+        {
+          "beatId": "b8",
+          "startSec": 61.675,
+          "endSec": 71.525,
+          "words": [
+            {
+              "text": "so",
+              "startSec": 61.95,
+              "endSec": 62.0625
+            },
+            {
+              "text": "the",
+              "startSec": 62.0625,
+              "endSec": 62.2
+            },
+            {
+              "text": "order",
+              "startSec": 62.2,
+              "endSec": 62.55
+            },
+            {
+              "text": "now",
+              "startSec": 62.55,
+              "endSec": 62.8625
+            },
+            {
+              "text": "retries",
+              "startSec": 62.8625,
+              "endSec": 63.425
+            },
+            {
+              "text": "at",
+              "startSec": 63.425,
+              "endSec": 63.525
+            },
+            {
+              "text": "one",
+              "startSec": 63.525,
+              "endSec": 63.75
+            },
+            {
+              "text": "point",
+              "startSec": 63.75,
+              "endSec": 64.165
+            },
+            {
+              "text": "waiting",
+              "startSec": 64.4875,
+              "endSec": 64.9
+            },
+            {
+              "text": "longer",
+              "startSec": 64.9,
+              "endSec": 65.275
+            },
+            {
+              "text": "each",
+              "startSec": 65.275,
+              "endSec": 65.5
+            },
+            {
+              "text": "time",
+              "startSec": 65.5,
+              "endSec": 65.95
+            },
+            {
+              "text": "with",
+              "startSec": 66.15,
+              "endSec": 66.2375
+            },
+            {
+              "text": "a",
+              "startSec": 66.2375,
+              "endSec": 66.3375
+            },
+            {
+              "text": "random",
+              "startSec": 66.3375,
+              "endSec": 66.775
+            },
+            {
+              "text": "spread",
+              "startSec": 66.775,
+              "endSec": 67.225
+            },
+            {
+              "text": "that",
+              "startSec": 67.8,
+              "endSec": 68.025
+            },
+            {
+              "text": "slow",
+              "startSec": 68.025,
+              "endSec": 68.4125
+            },
+            {
+              "text": "checkout",
+              "startSec": 68.4125,
+              "endSec": 68.9
+            },
+            {
+              "text": "recovers",
+              "startSec": 68.9,
+              "endSec": 69.45
+            },
+            {
+              "text": "instead",
+              "startSec": 69.45,
+              "endSec": 69.7875
+            },
+            {
+              "text": "of",
+              "startSec": 69.7875,
+              "endSec": 69.9
+            },
+            {
+              "text": "burying",
+              "startSec": 69.9,
+              "endSec": 70.3125
+            },
+            {
+              "text": "the",
+              "startSec": 70.3125,
+              "endSec": 70.4
+            },
+            {
+              "text": "database",
+              "startSec": 70.4,
+              "endSec": 71.115
+            }
+          ]
+        }
+      ],
+      "events": [
+        {
+          "beatId": "b1",
+          "eventIndex": 0,
+          "atSec": 0.275
+        },
+        {
+          "beatId": "b1",
+          "eventIndex": 1,
+          "atSec": 1.075
+        },
+        {
+          "beatId": "b1",
+          "eventIndex": 2,
+          "atSec": 1.6
+        },
+        {
+          "beatId": "b1",
+          "eventIndex": 3,
+          "atSec": 3.4625
+        },
+        {
+          "beatId": "b1",
+          "eventIndex": 4,
+          "atSec": 3.4625
+        },
+        {
+          "beatId": "b1",
+          "eventIndex": 5,
+          "atSec": 4.4375
+        },
+        {
+          "beatId": "b1",
+          "eventIndex": 6,
+          "atSec": 5.2125
+        },
+        {
+          "beatId": "b1",
+          "eventIndex": 7,
+          "atSec": 5.575
+        },
+        {
+          "beatId": "b1",
+          "eventIndex": 8,
+          "atSec": 5.9375
+        },
+        {
+          "beatId": "b1",
+          "eventIndex": 9,
+          "atSec": 6.275
+        },
+        {
+          "beatId": "b1",
+          "eventIndex": 10,
+          "atSec": 6.275
+        },
+        {
+          "beatId": "b1",
+          "eventIndex": 11,
+          "atSec": 6.7375
+        },
+        {
+          "beatId": "b1",
+          "eventIndex": 12,
+          "atSec": 6.7375
+        },
+        {
+          "beatId": "b2",
+          "eventIndex": 0,
+          "atSec": 9.475
+        },
+        {
+          "beatId": "b2",
+          "eventIndex": 1,
+          "atSec": 10.0375
+        },
+        {
+          "beatId": "b2",
+          "eventIndex": 2,
+          "atSec": 12.775
+        },
+        {
+          "beatId": "b2",
+          "eventIndex": 3,
+          "atSec": 13.6375
+        },
+        {
+          "beatId": "b2",
+          "eventIndex": 4,
+          "atSec": 14.425
+        },
+        {
+          "beatId": "b2",
+          "eventIndex": 5,
+          "atSec": 15.8625
+        },
+        {
+          "beatId": "b3",
+          "eventIndex": 0,
+          "atSec": 17.8875
+        },
+        {
+          "beatId": "b3",
+          "eventIndex": 1,
+          "atSec": 19.7125
+        },
+        {
+          "beatId": "b3",
+          "eventIndex": 2,
+          "atSec": 22.05
+        },
+        {
+          "beatId": "b3",
+          "eventIndex": 3,
+          "atSec": 22.35
+        },
+        {
+          "beatId": "b3",
+          "eventIndex": 4,
+          "atSec": 23.525
+        },
+        {
+          "beatId": "b3",
+          "eventIndex": 5,
+          "atSec": 24.5375
+        },
+        {
+          "beatId": "b4",
+          "eventIndex": 0,
+          "atSec": 29.6375
+        },
+        {
+          "beatId": "b4",
+          "eventIndex": 1,
+          "atSec": 30.85
+        },
+        {
+          "beatId": "b4",
+          "eventIndex": 2,
+          "atSec": 31.075
+        },
+        {
+          "beatId": "b4",
+          "eventIndex": 3,
+          "atSec": 33.05
+        },
+        {
+          "beatId": "b4",
+          "eventIndex": 4,
+          "atSec": 33.05
+        },
+        {
+          "beatId": "b4",
+          "eventIndex": 5,
+          "atSec": 33.425
+        },
+        {
+          "beatId": "b4",
+          "eventIndex": 6,
+          "atSec": 33.9625
+        },
+        {
+          "beatId": "b5",
+          "eventIndex": 0,
+          "atSec": 36.5
+        },
+        {
+          "beatId": "b5",
+          "eventIndex": 1,
+          "atSec": 36.125
+        },
+        {
+          "beatId": "b5",
+          "eventIndex": 2,
+          "atSec": 40.175
+        },
+        {
+          "beatId": "b6",
+          "eventIndex": 0,
+          "atSec": 44.6375
+        },
+        {
+          "beatId": "b6",
+          "eventIndex": 1,
+          "atSec": 46.6375
+        },
+        {
+          "beatId": "b6",
+          "eventIndex": 2,
+          "atSec": 48.975
+        },
+        {
+          "beatId": "b6",
+          "eventIndex": 3,
+          "atSec": 50.4
+        },
+        {
+          "beatId": "b7",
+          "eventIndex": 0,
+          "atSec": 53.1625
+        },
+        {
+          "beatId": "b7",
+          "eventIndex": 1,
+          "atSec": 53.1625
+        },
+        {
+          "beatId": "b7",
+          "eventIndex": 2,
+          "atSec": 54.4
+        },
+        {
+          "beatId": "b7",
+          "eventIndex": 3,
+          "atSec": 55.4
+        },
+        {
+          "beatId": "b7",
+          "eventIndex": 4,
+          "atSec": 57.775
+        },
+        {
+          "beatId": "b7",
+          "eventIndex": 5,
+          "atSec": 60.475
+        },
+        {
+          "beatId": "b7",
+          "eventIndex": 6,
+          "atSec": 60.475
+        },
+        {
+          "beatId": "b8",
+          "eventIndex": 0,
+          "atSec": 62.8625
+        },
+        {
+          "beatId": "b8",
+          "eventIndex": 1,
+          "atSec": 62.8625
+        },
+        {
+          "beatId": "b8",
+          "eventIndex": 2,
+          "atSec": 63.525
+        },
+        {
+          "beatId": "b8",
+          "eventIndex": 3,
+          "atSec": 64.9
+        },
+        {
+          "beatId": "b8",
+          "eventIndex": 4,
+          "atSec": 66.3375
+        },
+        {
+          "beatId": "b8",
+          "eventIndex": 5,
+          "atSec": 66.775
+        },
+        {
+          "beatId": "b8",
+          "eventIndex": 6,
+          "atSec": 66.775
+        },
+        {
+          "beatId": "b8",
+          "eventIndex": 7,
+          "atSec": 66.775
+        }
+      ],
+      "endSec": 72.025,
+      "pauses": {
+        "beatGapSec": 0,
+        "landingSec": 0,
+        "endTailSec": 0.5
+      }
+    }
+  },
+  "repaired": {
+    "script": [
+      {
+        "beatId": "b2",
+        "narration": "Retry means resending a failed request. That helps with brief failures, but each retry costs the busy server time.",
+        "headline": {
+          "text": "Retry = send it again",
+          "semantic": "concept"
+        },
+        "tags": ["Retry"],
+        "statCards": []
+      }
+    ],
+    "scenes": [
+      {
+        "beatId": "b1",
+        "kind": "board",
+        "layoutMode": "cycle",
+        "elements": [
+          {
+            "id": "checkout",
+            "primitive": "node_card",
+            "props": {
+              "title": "CHECKOUT",
+              "icon": "server",
+              "semantic": "neutral"
+            },
+            "zone": "ring"
+          },
+          {
+            "id": "inventory_db",
+            "primitive": "node_card",
+            "props": {
+              "title": "INVENTORY DB",
+              "icon": "database",
+              "semantic": "neutral"
+            },
+            "zone": "ring"
+          },
+          {
+            "id": "call",
+            "primitive": "connector",
+            "props": {
+              "from": "checkout",
+              "to": "inventory_db",
+              "heads": "end",
+              "semantic": "focus"
+            }
+          },
+          {
+            "id": "layers_tag",
+            "primitive": "tag",
+            "props": {
+              "text": "Five layers",
+              "semantic": "focus",
+              "pin": {
+                "to": "call",
+                "side": "middle"
+              }
+            }
+          },
+          {
+            "id": "slow_tag",
+            "primitive": "tag",
+            "props": {
+              "text": "Slow call",
+              "semantic": "problem",
+              "pin": {
+                "to": "inventory_db",
+                "side": "top"
+              }
+            }
+          },
+          {
+            "id": "overloaded_tag",
+            "primitive": "tag",
+            "props": {
+              "text": "Overloaded database",
+              "semantic": "problem",
+              "pin": {
+                "to": "inventory_db",
+                "side": "bottom"
+              }
+            }
+          },
+          {
+            "id": "load_stat",
+            "primitive": "stat_card",
+            "props": {
+              "value": "243x",
+              "label": "database load",
+              "source": "AWS Builder Center",
+              "semantic": "problem"
+            },
+            "zone": "aside"
+          }
+        ],
+        "patterns": [],
+        "events": [
+          {
+            "at": {
+              "type": "word",
+              "index": 0
+            },
+            "action": "enter",
+            "targets": ["checkout"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 3
+            },
+            "action": "enter",
+            "targets": ["inventory_db"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 3
+            },
+            "action": "focus",
+            "targets": ["inventory_db"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 4
+            },
+            "action": "enter",
+            "targets": ["call"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 7
+            },
+            "action": "move",
+            "targets": ["call"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 10
+            },
+            "action": "enter",
+            "targets": ["slow_tag"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 11
+            },
+            "action": "highlight",
+            "targets": ["call"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 14
+            },
+            "action": "enter",
+            "targets": ["layers_tag"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 15
+            },
+            "action": "move",
+            "targets": ["call"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 17
+            },
+            "action": "enter",
+            "targets": ["overloaded_tag"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 18
+            },
+            "action": "enter",
+            "targets": ["load_stat"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 18
+            },
+            "action": "focus",
+            "targets": ["load_stat"]
+          }
+        ],
+        "focus": ["checkout"],
+        "transitionIn": "cut",
+        "continuesPrevious": false
+      },
+      {
+        "beatId": "b2",
+        "kind": "board",
+        "elements": [
+          {
+            "id": "retry_tag",
+            "primitive": "tag",
+            "props": {
+              "text": "Retry",
+              "semantic": "concept",
+              "pin": {
+                "to": "call",
+                "side": "middle"
+              }
+            },
+            "role": "concept",
+            "zone": "aside"
+          }
+        ],
+        "patterns": [],
+        "events": [
+          {
+            "at": {
+              "type": "word",
+              "index": 0
+            },
+            "action": "enter",
+            "targets": ["retry_tag"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 2
+            },
+            "action": "move",
+            "targets": ["call"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 13
+            },
+            "action": "move",
+            "targets": ["call"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 14
+            },
+            "action": "pulse",
+            "targets": ["load_stat"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 16
+            },
+            "action": "focus",
+            "targets": ["inventory_db"]
+          }
+        ],
+        "focus": ["retry_tag"],
+        "transitionIn": "cut",
+        "continuesPrevious": true
+      },
+      {
+        "beatId": "b3",
+        "kind": "board",
+        "elements": [
+          {
+            "id": "retry_path",
+            "primitive": "connector",
+            "props": {
+              "from": "inventory_db",
+              "to": "checkout",
+              "semantic": "problem"
+            }
+          },
+          {
+            "id": "rejected_tag",
+            "primitive": "tag",
+            "props": {
+              "text": "Rejected",
+              "semantic": "problem",
+              "pin": {
+                "to": "retry_path",
+                "side": "middle"
+              }
+            }
+          }
+        ],
+        "patterns": [],
+        "events": [
+          {
+            "at": {
+              "type": "word",
+              "index": 1
+            },
+            "action": "enter",
+            "targets": ["retry_path"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 2
+            },
+            "action": "focus",
+            "targets": ["retry_path"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 7
+            },
+            "action": "enter",
+            "targets": ["rejected_tag"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 13
+            },
+            "action": "highlight",
+            "targets": ["load_stat"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 13
+            },
+            "action": "focus",
+            "targets": ["load_stat"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 16
+            },
+            "action": "focus",
+            "targets": ["inventory_db"]
+          },
+          {
+            "at": {
+              "type": "word",
+              "index": 20
+            },
+            "action": "pulse",
+            "targets": ["inventory_db"]
+          }
+        ],
+        "focus": ["inventory_db"],
+        "transitionIn": "cut",
+        "continuesPrevious": true
+      }
+    ],
+    "timing": {
+      "audioFile": "runs/4/audio/narration-737fe7e635a25d53.wav",
+      "beats": [
+        {
+          "beatId": "b1",
+          "startSec": 0,
+          "endSec": 9.125,
+          "words": [
+            {
+              "text": "checkout",
+              "startSec": 0.275,
+              "endSec": 0.7
+            },
+            {
+              "text": "calls",
+              "startSec": 0.7,
+              "endSec": 0.9625
+            },
+            {
+              "text": "the",
+              "startSec": 0.9625,
+              "endSec": 1.075
+            },
+            {
+              "text": "inventory",
+              "startSec": 1.075,
+              "endSec": 1.6
+            },
+            {
+              "text": "database",
+              "startSec": 1.6,
+              "endSec": 2.295
+            },
+            {
+              "text": "and",
+              "startSec": 2.55,
+              "endSec": 2.6625
+            },
+            {
+              "text": "the",
+              "startSec": 2.6625,
+              "endSec": 2.75
+            },
+            {
+              "text": "call",
+              "startSec": 2.75,
+              "endSec": 3.05
+            },
+            {
+              "text": "is",
+              "startSec": 3.05,
+              "endSec": 3.2125
+            },
+            {
+              "text": "too",
+              "startSec": 3.2125,
+              "endSec": 3.4625
+            },
+            {
+              "text": "slow",
+              "startSec": 3.4625,
+              "endSec": 3.915
+            },
+            {
+              "text": "retries",
+              "startSec": 4.4375,
+              "endSec": 5.05
+            },
+            {
+              "text": "at",
+              "startSec": 5.05,
+              "endSec": 5.2125
+            },
+            {
+              "text": "five",
+              "startSec": 5.2125,
+              "endSec": 5.575
+            },
+            {
+              "text": "layers",
+              "startSec": 5.575,
+              "endSec": 5.9375
+            },
+            {
+              "text": "push",
+              "startSec": 5.9375,
+              "endSec": 6.275
+            },
+            {
+              "text": "load",
+              "startSec": 6.275,
+              "endSec": 6.6
+            },
+            {
+              "text": "to",
+              "startSec": 6.6,
+              "endSec": 6.7375
+            },
+            {
+              "text": "two",
+              "startSec": 6.7375,
+              "endSec": 6.95
+            },
+            {
+              "text": "hundred",
+              "startSec": 6.95,
+              "endSec": 7.3125
+            },
+            {
+              "text": "forty-three",
+              "startSec": 7.3125,
+              "endSec": 7.825
+            },
+            {
+              "text": "times",
+              "startSec": 7.825,
+              "endSec": 8.2
+            },
+            {
+              "text": "normal",
+              "startSec": 8.2,
+              "endSec": 8.635
+            }
+          ]
+        },
+        {
+          "beatId": "b2",
+          "startSec": 9.125,
+          "endSec": 17.125,
+          "words": [
+            {
+              "text": "retry",
+              "startSec": 9.425,
+              "endSec": 9.9875
+            },
+            {
+              "text": "means",
+              "startSec": 9.9875,
+              "endSec": 10.3
+            },
+            {
+              "text": "resending",
+              "startSec": 10.3,
+              "endSec": 10.8
+            },
+            {
+              "text": "a",
+              "startSec": 10.8,
+              "endSec": 10.9125
+            },
+            {
+              "text": "failed",
+              "startSec": 10.9125,
+              "endSec": 11.2625
+            },
+            {
+              "text": "request",
+              "startSec": 11.2625,
+              "endSec": 11.855
+            },
+            {
+              "text": "that",
+              "startSec": 12.305,
+              "endSec": 12.5
+            },
+            {
+              "text": "helps",
+              "startSec": 12.5,
+              "endSec": 12.7875
+            },
+            {
+              "text": "with",
+              "startSec": 12.7875,
+              "endSec": 12.95
+            },
+            {
+              "text": "brief",
+              "startSec": 12.95,
+              "endSec": 13.225
+            },
+            {
+              "text": "failures",
+              "startSec": 13.225,
+              "endSec": 13.865
+            },
+            {
+              "text": "but",
+              "startSec": 14.135,
+              "endSec": 14.2625
+            },
+            {
+              "text": "each",
+              "startSec": 14.305,
+              "endSec": 14.525
+            },
+            {
+              "text": "retry",
+              "startSec": 14.525,
+              "endSec": 15.0375
+            },
+            {
+              "text": "costs",
+              "startSec": 15.0375,
+              "endSec": 15.45
+            },
+            {
+              "text": "the",
+              "startSec": 15.45,
+              "endSec": 15.55
+            },
+            {
+              "text": "busy",
+              "startSec": 15.55,
+              "endSec": 15.8875
+            },
+            {
+              "text": "server",
+              "startSec": 15.8875,
+              "endSec": 16.25
+            },
+            {
+              "text": "time",
+              "startSec": 16.25,
+              "endSec": 16.68
+            }
+          ]
+        },
+        {
+          "beatId": "b3",
+          "startSec": 17.125,
+          "endSec": 26.95,
+          "words": [
+            {
+              "text": "so",
+              "startSec": 17.4,
+              "endSec": 17.5875
+            },
+            {
+              "text": "retrying",
+              "startSec": 17.5875,
+              "endSec": 18.1375
+            },
+            {
+              "text": "everywhere",
+              "startSec": 18.1375,
+              "endSec": 18.625
+            },
+            {
+              "text": "at",
+              "startSec": 18.625,
+              "endSec": 18.725
+            },
+            {
+              "text": "once",
+              "startSec": 18.725,
+              "endSec": 19.125
+            },
+            {
+              "text": "is",
+              "startSec": 19.125,
+              "endSec": 19.275
+            },
+            {
+              "text": "the",
+              "startSec": 19.275,
+              "endSec": 19.4125
+            },
+            {
+              "text": "wrong",
+              "startSec": 19.4125,
+              "endSec": 19.7875
+            },
+            {
+              "text": "fix",
+              "startSec": 19.7875,
+              "endSec": 20.28
+            },
+            {
+              "text": "retries",
+              "startSec": 20.78,
+              "endSec": 21.35
+            },
+            {
+              "text": "at",
+              "startSec": 21.35,
+              "endSec": 21.45
+            },
+            {
+              "text": "each",
+              "startSec": 21.45,
+              "endSec": 21.75
+            },
+            {
+              "text": "layer",
+              "startSec": 21.75,
+              "endSec": 22.05
+            },
+            {
+              "text": "multiply",
+              "startSec": 22.05,
+              "endSec": 22.77
+            },
+            {
+              "text": "and",
+              "startSec": 23.05,
+              "endSec": 23.1625
+            },
+            {
+              "text": "a",
+              "startSec": 23.1625,
+              "endSec": 23.225
+            },
+            {
+              "text": "database",
+              "startSec": 23.225,
+              "endSec": 23.8375
+            },
+            {
+              "text": "already",
+              "startSec": 23.8375,
+              "endSec": 24.2375
+            },
+            {
+              "text": "failing",
+              "startSec": 24.2375,
+              "endSec": 24.7
+            },
+            {
+              "text": "is",
+              "startSec": 24.7,
+              "endSec": 24.85
+            },
+            {
+              "text": "unlikely",
+              "startSec": 24.85,
+              "endSec": 25.525
+            },
+            {
+              "text": "to",
+              "startSec": 25.525,
+              "endSec": 25.6875
+            },
+            {
+              "text": "ever",
+              "startSec": 25.735,
+              "endSec": 25.925
+            },
+            {
+              "text": "recover",
+              "startSec": 25.925,
+              "endSec": 26.48
+            }
+          ]
+        },
+        {
+          "beatId": "b4",
+          "startSec": 26.95,
+          "endSec": 35.175,
+          "words": [
+            {
+              "text": "so",
+              "startSec": 27.225,
+              "endSec": 27.4
+            },
+            {
+              "text": "pick",
+              "startSec": 27.4,
+              "endSec": 27.625
+            },
+            {
+              "text": "one",
+              "startSec": 27.625,
+              "endSec": 27.85
+            },
+            {
+              "text": "layer",
+              "startSec": 27.85,
+              "endSec": 28.2
+            },
+            {
+              "text": "to",
+              "startSec": 28.2,
+              "endSec": 28.3
+            },
+            {
+              "text": "retry",
+              "startSec": 28.3,
+              "endSec": 28.89
+            },
+            {
+              "text": "retrying",
+              "startSec": 29.3375,
+              "endSec": 29.8875
+            },
+            {
+              "text": "high",
+              "startSec": 29.8875,
+              "endSec": 30.175
+            },
+            {
+              "text": "wastes",
+              "startSec": 30.175,
+              "endSec": 30.55
+            },
+            {
+              "text": "work",
+              "startSec": 30.55,
+              "endSec": 30.775
+            },
+            {
+              "text": "below",
+              "startSec": 30.775,
+              "endSec": 31.125
+            },
+            {
+              "text": "it",
+              "startSec": 31.125,
+              "endSec": 31.315
+            },
+            {
+              "text": "but",
+              "startSec": 31.575,
+              "endSec": 31.7375
+            },
+            {
+              "text": "amazon",
+              "startSec": 31.7375,
+              "endSec": 32.3
+            },
+            {
+              "text": "uses",
+              "startSec": 32.3,
+              "endSec": 32.625
+            },
+            {
+              "text": "a",
+              "startSec": 32.625,
+              "endSec": 32.75
+            },
+            {
+              "text": "single",
+              "startSec": 32.75,
+              "endSec": 33.125
+            },
+            {
+              "text": "point",
+              "startSec": 33.125,
+              "endSec": 33.5
+            },
+            {
+              "text": "for",
+              "startSec": 33.5,
+              "endSec": 33.6625
+            },
+            {
+              "text": "cheap",
+              "startSec": 33.6625,
+              "endSec": 33.9
+            },
+            {
+              "text": "operations",
+              "startSec": 33.9,
+              "endSec": 34.73
+            }
+          ]
+        },
+        {
+          "beatId": "b5",
+          "startSec": 35.175,
+          "endSec": 42.75,
+          "words": [
+            {
+              "text": "now",
+              "startSec": 35.5,
+              "endSec": 35.725
+            },
+            {
+              "text": "the",
+              "startSec": 35.725,
+              "endSec": 35.825
+            },
+            {
+              "text": "client",
+              "startSec": 35.825,
+              "endSec": 36.2
+            },
+            {
+              "text": "waits",
+              "startSec": 36.2,
+              "endSec": 36.665
+            },
+            {
+              "text": "exponential",
+              "startSec": 37.12,
+              "endSec": 37.75
+            },
+            {
+              "text": "backoff",
+              "startSec": 37.75,
+              "endSec": 38.275
+            },
+            {
+              "text": "means",
+              "startSec": 38.275,
+              "endSec": 38.5875
+            },
+            {
+              "text": "each",
+              "startSec": 38.5875,
+              "endSec": 38.8875
+            },
+            {
+              "text": "failed",
+              "startSec": 38.8875,
+              "endSec": 39.2375
+            },
+            {
+              "text": "attempt",
+              "startSec": 39.2375,
+              "endSec": 39.6
+            },
+            {
+              "text": "waits",
+              "startSec": 39.6,
+              "endSec": 39.875
+            },
+            {
+              "text": "longer",
+              "startSec": 39.875,
+              "endSec": 40.355
+            },
+            {
+              "text": "until",
+              "startSec": 40.575,
+              "endSec": 40.8625
+            },
+            {
+              "text": "a",
+              "startSec": 40.8625,
+              "endSec": 40.95
+            },
+            {
+              "text": "maximum",
+              "startSec": 40.95,
+              "endSec": 41.475
+            },
+            {
+              "text": "wait",
+              "startSec": 41.475,
+              "endSec": 41.725
+            },
+            {
+              "text": "caps",
+              "startSec": 41.725,
+              "endSec": 42.0875
+            },
+            {
+              "text": "it",
+              "startSec": 42.0875,
+              "endSec": 42.3
+            }
+          ]
+        },
+        {
+          "beatId": "b6",
+          "startSec": 42.75,
+          "endSec": 51.375,
+          "words": [
+            {
+              "text": "but",
+              "startSec": 43.045,
+              "endSec": 43.125
+            },
+            {
+              "text": "once",
+              "startSec": 43.125,
+              "endSec": 43.375
+            },
+            {
+              "text": "everyone",
+              "startSec": 43.375,
+              "endSec": 43.825
+            },
+            {
+              "text": "hits",
+              "startSec": 43.825,
+              "endSec": 44.1
+            },
+            {
+              "text": "that",
+              "startSec": 44.1,
+              "endSec": 44.3375
+            },
+            {
+              "text": "cap",
+              "startSec": 44.3375,
+              "endSec": 44.74
+            },
+            {
+              "text": "all",
+              "startSec": 44.9875,
+              "endSec": 45.2375
+            },
+            {
+              "text": "clients",
+              "startSec": 45.2375,
+              "endSec": 45.7
+            },
+            {
+              "text": "retry",
+              "startSec": 45.7,
+              "endSec": 46.15
+            },
+            {
+              "text": "at",
+              "startSec": 46.15,
+              "endSec": 46.2375
+            },
+            {
+              "text": "the",
+              "startSec": 46.2375,
+              "endSec": 46.3375
+            },
+            {
+              "text": "same",
+              "startSec": 46.3375,
+              "endSec": 46.675
+            },
+            {
+              "text": "steady",
+              "startSec": 46.675,
+              "endSec": 46.975
+            },
+            {
+              "text": "rate",
+              "startSec": 46.975,
+              "endSec": 47.35
+            },
+            {
+              "text": "the",
+              "startSec": 47.8,
+              "endSec": 47.9
+            },
+            {
+              "text": "retries",
+              "startSec": 47.9,
+              "endSec": 48.4
+            },
+            {
+              "text": "still",
+              "startSec": 48.4,
+              "endSec": 48.675
+            },
+            {
+              "text": "collide",
+              "startSec": 48.675,
+              "endSec": 49.265
+            },
+            {
+              "text": "so",
+              "startSec": 49.475,
+              "endSec": 49.6
+            },
+            {
+              "text": "you",
+              "startSec": 49.6,
+              "endSec": 49.725
+            },
+            {
+              "text": "also",
+              "startSec": 49.725,
+              "endSec": 50.1
+            },
+            {
+              "text": "limit",
+              "startSec": 50.1,
+              "endSec": 50.375
+            },
+            {
+              "text": "attempts",
+              "startSec": 50.375,
+              "endSec": 50.97
+            }
+          ]
+        },
+        {
+          "beatId": "b7",
+          "startSec": 51.375,
+          "endSec": 61.375,
+          "words": [
+            {
+              "text": "here's",
+              "startSec": 51.65,
+              "endSec": 51.925
+            },
+            {
+              "text": "the",
+              "startSec": 51.925,
+              "endSec": 52.025
+            },
+            {
+              "text": "catch",
+              "startSec": 52.025,
+              "endSec": 52.5
+            },
+            {
+              "text": "add",
+              "startSec": 52.6125,
+              "endSec": 52.8625
+            },
+            {
+              "text": "jitter",
+              "startSec": 52.8625,
+              "endSec": 53.255
+            },
+            {
+              "text": "a",
+              "startSec": 53.5375,
+              "endSec": 53.6625
+            },
+            {
+              "text": "random",
+              "startSec": 53.6625,
+              "endSec": 54.1
+            },
+            {
+              "text": "delay",
+              "startSec": 54.1,
+              "endSec": 54.475
+            },
+            {
+              "text": "before",
+              "startSec": 54.475,
+              "endSec": 54.875
+            },
+            {
+              "text": "each",
+              "startSec": 54.875,
+              "endSec": 55.1
+            },
+            {
+              "text": "retry",
+              "startSec": 55.1,
+              "endSec": 55.695
+            },
+            {
+              "text": "in",
+              "startSec": 56.235,
+              "endSec": 56.3125
+            },
+            {
+              "text": "a",
+              "startSec": 56.3125,
+              "endSec": 56.4125
+            },
+            {
+              "text": "simulation",
+              "startSec": 56.4125,
+              "endSec": 57.125
+            },
+            {
+              "text": "with",
+              "startSec": 57.125,
+              "endSec": 57.3
+            },
+            {
+              "text": "one",
+              "startSec": 57.3,
+              "endSec": 57.475
+            },
+            {
+              "text": "hundred",
+              "startSec": 57.475,
+              "endSec": 57.8
+            },
+            {
+              "text": "clients",
+              "startSec": 57.8,
+              "endSec": 58.365
+            },
+            {
+              "text": "calls",
+              "startSec": 58.5875,
+              "endSec": 58.975
+            },
+            {
+              "text": "fell",
+              "startSec": 58.975,
+              "endSec": 59.2
+            },
+            {
+              "text": "by",
+              "startSec": 59.2,
+              "endSec": 59.375
+            },
+            {
+              "text": "more",
+              "startSec": 59.375,
+              "endSec": 59.5875
+            },
+            {
+              "text": "than",
+              "startSec": 59.5875,
+              "endSec": 59.7375
+            },
+            {
+              "text": "half",
+              "startSec": 59.7375,
+              "endSec": 60.0625
+            },
+            {
+              "text": "and",
+              "startSec": 60.0625,
+              "endSec": 60.175
+            },
+            {
+              "text": "finished",
+              "startSec": 60.175,
+              "endSec": 60.475
+            },
+            {
+              "text": "sooner",
+              "startSec": 60.475,
+              "endSec": 60.9
+            }
+          ]
+        },
+        {
+          "beatId": "b8",
+          "startSec": 61.375,
+          "endSec": 71.225,
+          "words": [
+            {
+              "text": "so",
+              "startSec": 61.65,
+              "endSec": 61.7625
+            },
+            {
+              "text": "the",
+              "startSec": 61.7625,
+              "endSec": 61.9
+            },
+            {
+              "text": "order",
+              "startSec": 61.9,
+              "endSec": 62.25
+            },
+            {
+              "text": "now",
+              "startSec": 62.25,
+              "endSec": 62.5625
+            },
+            {
+              "text": "retries",
+              "startSec": 62.5625,
+              "endSec": 63.125
+            },
+            {
+              "text": "at",
+              "startSec": 63.125,
+              "endSec": 63.225
+            },
+            {
+              "text": "one",
+              "startSec": 63.225,
+              "endSec": 63.45
+            },
+            {
+              "text": "point",
+              "startSec": 63.45,
+              "endSec": 63.865
+            },
+            {
+              "text": "waiting",
+              "startSec": 64.1875,
+              "endSec": 64.6
+            },
+            {
+              "text": "longer",
+              "startSec": 64.6,
+              "endSec": 64.975
+            },
+            {
+              "text": "each",
+              "startSec": 64.975,
+              "endSec": 65.2
+            },
+            {
+              "text": "time",
+              "startSec": 65.2,
+              "endSec": 65.65
+            },
+            {
+              "text": "with",
+              "startSec": 65.85,
+              "endSec": 65.9375
+            },
+            {
+              "text": "a",
+              "startSec": 65.9375,
+              "endSec": 66.0375
+            },
+            {
+              "text": "random",
+              "startSec": 66.0375,
+              "endSec": 66.475
+            },
+            {
+              "text": "spread",
+              "startSec": 66.475,
+              "endSec": 66.925
+            },
+            {
+              "text": "that",
+              "startSec": 67.5,
+              "endSec": 67.725
+            },
+            {
+              "text": "slow",
+              "startSec": 67.725,
+              "endSec": 68.1125
+            },
+            {
+              "text": "checkout",
+              "startSec": 68.1125,
+              "endSec": 68.6
+            },
+            {
+              "text": "recovers",
+              "startSec": 68.6,
+              "endSec": 69.15
+            },
+            {
+              "text": "instead",
+              "startSec": 69.15,
+              "endSec": 69.4875
+            },
+            {
+              "text": "of",
+              "startSec": 69.4875,
+              "endSec": 69.6
+            },
+            {
+              "text": "burying",
+              "startSec": 69.6,
+              "endSec": 70.0125
+            },
+            {
+              "text": "the",
+              "startSec": 70.0125,
+              "endSec": 70.1
+            },
+            {
+              "text": "database",
+              "startSec": 70.1,
+              "endSec": 70.815
+            }
+          ]
+        }
+      ],
+      "events": [
+        {
+          "beatId": "b1",
+          "eventIndex": 0,
+          "atSec": 0.275
+        },
+        {
+          "beatId": "b1",
+          "eventIndex": 1,
+          "atSec": 1.075
+        },
+        {
+          "beatId": "b1",
+          "eventIndex": 2,
+          "atSec": 1.075
+        },
+        {
+          "beatId": "b1",
+          "eventIndex": 3,
+          "atSec": 1.6
+        },
+        {
+          "beatId": "b1",
+          "eventIndex": 4,
+          "atSec": 2.75
+        },
+        {
+          "beatId": "b1",
+          "eventIndex": 5,
+          "atSec": 3.4625
+        },
+        {
+          "beatId": "b1",
+          "eventIndex": 6,
+          "atSec": 4.4375
+        },
+        {
+          "beatId": "b1",
+          "eventIndex": 7,
+          "atSec": 5.575
+        },
+        {
+          "beatId": "b1",
+          "eventIndex": 8,
+          "atSec": 5.9375
+        },
+        {
+          "beatId": "b1",
+          "eventIndex": 9,
+          "atSec": 6.6
+        },
+        {
+          "beatId": "b1",
+          "eventIndex": 10,
+          "atSec": 6.7375
+        },
+        {
+          "beatId": "b1",
+          "eventIndex": 11,
+          "atSec": 6.7375
+        },
+        {
+          "beatId": "b2",
+          "eventIndex": 0,
+          "atSec": 9.425
+        },
+        {
+          "beatId": "b2",
+          "eventIndex": 1,
+          "atSec": 10.3
+        },
+        {
+          "beatId": "b2",
+          "eventIndex": 2,
+          "atSec": 14.525
+        },
+        {
+          "beatId": "b2",
+          "eventIndex": 3,
+          "atSec": 15.0375
+        },
+        {
+          "beatId": "b2",
+          "eventIndex": 4,
+          "atSec": 15.55
+        },
+        {
+          "beatId": "b3",
+          "eventIndex": 0,
+          "atSec": 17.5875
+        },
+        {
+          "beatId": "b3",
+          "eventIndex": 1,
+          "atSec": 18.1375
+        },
+        {
+          "beatId": "b3",
+          "eventIndex": 2,
+          "atSec": 19.4125
+        },
+        {
+          "beatId": "b3",
+          "eventIndex": 3,
+          "atSec": 22.05
+        },
+        {
+          "beatId": "b3",
+          "eventIndex": 4,
+          "atSec": 22.05
+        },
+        {
+          "beatId": "b3",
+          "eventIndex": 5,
+          "atSec": 23.225
+        },
+        {
+          "beatId": "b3",
+          "eventIndex": 6,
+          "atSec": 24.85
+        },
+        {
+          "beatId": "b4",
+          "eventIndex": 0,
+          "atSec": 29.3375
+        },
+        {
+          "beatId": "b4",
+          "eventIndex": 1,
+          "atSec": 30.55
+        },
+        {
+          "beatId": "b4",
+          "eventIndex": 2,
+          "atSec": 30.775
+        },
+        {
+          "beatId": "b4",
+          "eventIndex": 3,
+          "atSec": 32.75
+        },
+        {
+          "beatId": "b4",
+          "eventIndex": 4,
+          "atSec": 32.75
+        },
+        {
+          "beatId": "b4",
+          "eventIndex": 5,
+          "atSec": 33.125
+        },
+        {
+          "beatId": "b4",
+          "eventIndex": 6,
+          "atSec": 33.6625
+        },
+        {
+          "beatId": "b5",
+          "eventIndex": 0,
+          "atSec": 36.2
+        },
+        {
+          "beatId": "b5",
+          "eventIndex": 1,
+          "atSec": 35.825
+        },
+        {
+          "beatId": "b5",
+          "eventIndex": 2,
+          "atSec": 39.875
+        },
+        {
+          "beatId": "b6",
+          "eventIndex": 0,
+          "atSec": 44.3375
+        },
+        {
+          "beatId": "b6",
+          "eventIndex": 1,
+          "atSec": 46.3375
+        },
+        {
+          "beatId": "b6",
+          "eventIndex": 2,
+          "atSec": 48.675
+        },
+        {
+          "beatId": "b6",
+          "eventIndex": 3,
+          "atSec": 50.1
+        },
+        {
+          "beatId": "b7",
+          "eventIndex": 0,
+          "atSec": 52.8625
+        },
+        {
+          "beatId": "b7",
+          "eventIndex": 1,
+          "atSec": 52.8625
+        },
+        {
+          "beatId": "b7",
+          "eventIndex": 2,
+          "atSec": 54.1
+        },
+        {
+          "beatId": "b7",
+          "eventIndex": 3,
+          "atSec": 55.1
+        },
+        {
+          "beatId": "b7",
+          "eventIndex": 4,
+          "atSec": 57.475
+        },
+        {
+          "beatId": "b7",
+          "eventIndex": 5,
+          "atSec": 60.175
+        },
+        {
+          "beatId": "b7",
+          "eventIndex": 6,
+          "atSec": 60.175
+        },
+        {
+          "beatId": "b8",
+          "eventIndex": 0,
+          "atSec": 62.5625
+        },
+        {
+          "beatId": "b8",
+          "eventIndex": 1,
+          "atSec": 62.5625
+        },
+        {
+          "beatId": "b8",
+          "eventIndex": 2,
+          "atSec": 63.225
+        },
+        {
+          "beatId": "b8",
+          "eventIndex": 3,
+          "atSec": 64.6
+        },
+        {
+          "beatId": "b8",
+          "eventIndex": 4,
+          "atSec": 66.0375
+        },
+        {
+          "beatId": "b8",
+          "eventIndex": 5,
+          "atSec": 66.475
+        },
+        {
+          "beatId": "b8",
+          "eventIndex": 6,
+          "atSec": 66.475
+        },
+        {
+          "beatId": "b8",
+          "eventIndex": 7,
+          "atSec": 66.475
+        }
+      ],
+      "endSec": 71.725,
+      "pauses": {
+        "beatGapSec": 0,
+        "landingSec": 0,
+        "endTailSec": 0.5
+      }
+    }
+  },
+  "firstReview": [
+    {
+      "beatId": "b1",
+      "category": "label_on_wrong_element",
+      "severity": "blocking",
+      "owner": "generator",
+      "fields": ["board"],
+      "evidence": [
+        {
+          "kind": "label",
+          "elementId": "layers_tag",
+          "quote": "Five layers"
+        },
+        {
+          "kind": "label",
+          "elementId": "checkout",
+          "quote": "CHECKOUT"
+        },
+        {
+          "kind": "narration",
+          "quote": "Retries at five layers push load to two hundred forty-three times normal."
+        }
+      ],
+      "problem": "The tag \"Five layers\" is pinned to the CHECKOUT card, so it reads as a property of that one service instead of the five-layer retry stack the narration describes.",
+      "fix": "Pin layers_tag to the call connector (or draw the stack of layers) rather than to the CHECKOUT node."
+    },
+    {
+      "beatId": "b2",
+      "category": "wrong_simplification",
+      "severity": "blocking",
+      "owner": "scriptwriter",
+      "fields": ["narration"],
+      "evidence": [
+        {
+          "kind": "narration",
+          "quote": "so the busy server gets a break"
+        },
+        {
+          "kind": "fact",
+          "id": "fact-4",
+          "quote": "A retry increases load on the system being called"
+        }
+      ],
+      "problem": "The beat says spacing resends out gives the busy server a break, but the notes say a retry adds load to the called service and that capped backoff leaves the same clients competing each round, so the cost of retrying is never stated.",
+      "fix": "Replace \"so the busy server gets a break\" with a line that keeps the cost, e.g. the client waits before resending, but each retry still costs the busy service time."
+    },
+    {
+      "beatId": "b3",
+      "category": "label_on_wrong_element",
+      "severity": "blocking",
+      "owner": "generator",
+      "fields": ["board"],
+      "evidence": [
+        {
+          "kind": "label",
+          "elementId": "rejected_tag",
+          "quote": "Rejected"
+        },
+        {
+          "kind": "label",
+          "elementId": "db",
+          "quote": "INVENTORY DATABASE"
+        },
+        {
+          "kind": "narration",
+          "quote": "So retrying everywhere at once is the wrong fix."
+        }
+      ],
+      "problem": "\"Rejected\" is pinned to the INVENTORY DATABASE card, but the thing the beat rejects is retrying at every layer, not the database.",
+      "fix": "Pin rejected_tag to retry_loop (the retry path) and leave the database marked only as overloaded."
+    },
+    {
+      "beatId": "b5",
+      "category": "visual_distracts",
+      "severity": "advisory",
+      "owner": "generator",
+      "fields": ["board"],
+      "evidence": [
+        {
+          "kind": "headline",
+          "quote": "Exponential backoff = longer waits"
+        },
+        {
+          "kind": "label",
+          "elementId": "tag_wait",
+          "quote": "Wait longer"
+        }
+      ],
+      "problem": "The board keeps b4's single-point and wasted-work cards and only adds a \"Wait longer\" tag on the RETRY HIGH card, so nothing on screen shows the growing wait or the cap the narration explains.",
+      "fix": "Give the wait its own element \u2014 a wait that grows per attempt and then flattens at a maximum \u2014 instead of a tag on the wasted-work card."
+    },
+    {
+      "beatId": "b7",
+      "category": "small_stat_card",
+      "severity": "advisory",
+      "owner": "scriptwriter",
+      "fields": ["stat_cards"],
+      "evidence": [
+        {
+          "kind": "stat_card",
+          "quote": "100 clients"
+        },
+        {
+          "kind": "narration",
+          "quote": "In a simulation with one hundred clients"
+        }
+      ],
+      "problem": "The stat card repeats the simulation's setup count, which the narration already says, while the beat's actual result (calls fell by more than half) gets no card.",
+      "fix": "Drop the \"100 clients\" stat card and let the narration carry the client count."
+    },
+    {
+      "beatId": "b8",
+      "category": "missing_trade_off",
+      "severity": "advisory",
+      "owner": "director",
+      "fields": ["plan"],
+      "evidence": [
+        {
+          "kind": "note",
+          "quote": "Duplicate side effects: a service processes a request successfully but fails to send the response, the retry re-sends it"
+        },
+        {
+          "kind": "fact",
+          "id": "fact-26",
+          "quote": "A timeout or failure does not necessarily mean the side effects did not happen"
+        }
+      ],
+      "problem": "The running example is an order submitted at checkout, yet the video never says that a timed-out order may already have gone through, so the retry can place or charge it twice.",
+      "fix": "Give the plan one short line or beat on idempotency: the retried order must not repeat its side effect."
+    }
+  ],
+  "secondReview": {
+    "issues": [
+      {
+        "beatId": "b1",
+        "category": "label_on_wrong_element",
+        "severity": "blocking",
+        "owner": "generator",
+        "fields": ["board"],
+        "evidence": [
+          {
+            "kind": "label",
+            "elementId": "slow_tag",
+            "quote": "Slow call"
+          },
+          {
+            "kind": "label",
+            "elementId": "inventory_db",
+            "quote": "INVENTORY DB"
+          },
+          {
+            "kind": "narration",
+            "quote": "Checkout calls the inventory database, and the call is too slow."
+          }
+        ],
+        "problem": "The tag \"Slow call\" describes the connector between the two services, but it is pinned to the INVENTORY DB card, so the board reads as if the database itself carries a property called a slow call.",
+        "fix": "Pin slow_tag to the call connector (alongside layers_tag) and leave the database card carrying only \"Overloaded database\"."
+      }
+    ],
+    "previous": [
+      {
+        "id": "issue-1",
+        "status": "fixed"
+      },
+      {
+        "id": "issue-2",
+        "status": "fixed"
+      },
+      {
+        "id": "issue-3",
+        "status": "fixed"
+      },
+      {
+        "id": "issue-4",
+        "status": "not_fixed"
+      },
+      {
+        "id": "issue-5",
+        "status": "not_fixed"
+      },
+      {
+        "id": "issue-6",
+        "status": "not_fixed"
+      }
+    ]
+  },
+  "revise": {
+    "request": {
+      "beatId": "b2",
+      "owner": "scriptwriter",
+      "fields": ["narration"],
+      "issues": [
+        {
+          "code": "wrong_simplification",
+          "message": "The beat says spacing resends out gives the busy server a break, but the notes say a retry adds load to the called service and that capped backoff leaves the same clients competing each round, so the cost of retrying is never stated. Fix: Replace \"so the busy server gets a break\" with a line that keeps the cost, e.g. the client waits before resending, but each retry still costs the busy service time.",
+          "quotes": [
+            "so the busy server gets a break",
+            "A retry increases load on the system being called"
+          ]
+        }
+      ]
+    },
+    "answer": {
+      "script": [
+        {
+          "beatId": "b2",
+          "narration": "Retry means resending a failed request. That helps with brief failures, but each retry costs the busy server time.",
+          "headline": {
+            "text": "Retry = send it again",
+            "semantic": "concept"
+          },
+          "tags": ["Retry"],
+          "statCards": []
+        }
+      ]
+    }
+  },
+  "references": [
+    {
+      "slug": "database-failover-split-brain",
+      "names": [
+        {
+          "text": "seconds of glitch, a day of degradation",
+          "kind": "phrase"
+        },
+        {
+          "text": "DevMonk",
+          "kind": "brand"
+        }
+      ]
+    },
+    {
+      "slug": "food-delivery-eta",
+      "names": [
+        {
+          "text": "Zomato",
+          "kind": "brand"
+        },
+        {
+          "text": "DevMonk",
+          "kind": "brand"
+        }
+      ]
+    },
+    {
+      "slug": "live-score-fanout",
+      "names": [
+        {
+          "text": "Cricbuzz",
+          "kind": "brand"
+        },
+        {
+          "text": "DevMonk",
+          "kind": "brand"
+        }
+      ]
+    },
+    {
+      "slug": "quick-commerce-dark-store",
+      "names": [
+        {
+          "text": "Flipkart Minutes",
+          "kind": "brand"
+        },
+        {
+          "text": "DevMonk",
+          "kind": "brand"
+        }
+      ]
+    },
+    {
+      "slug": "ride-hailing-demand-heatmap",
+      "names": [
+        {
+          "text": "Uber",
+          "kind": "brand"
+        },
+        {
+          "text": "DevMonk",
+          "kind": "brand"
+        }
+      ]
+    },
+    {
+      "slug": "seat-booking-contention",
+      "names": [
+        {
+          "text": "BookMyShow",
+          "kind": "brand"
+        },
+        {
+          "text": "DevMonk",
+          "kind": "brand"
+        }
+      ]
+    }
+  ]
+}

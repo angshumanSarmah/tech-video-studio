@@ -1,4 +1,5 @@
 import {
+  isCrossBeatScriptCode,
   ScriptwriterOutputSchema,
   toJsonPath,
   type BeatScript,
@@ -20,7 +21,8 @@ import {
  * budget and its measured length). The answer is the script schema with one beat. Its check
  * splices that beat into the script and runs every Scriptwriter check on it (keeping only that
  * beat's issues), plus `repair_scope`: a field the request does not allow must stay exactly as
- * it was.
+ * it was, and the cross-beat script rules (main term, new terms) it newly breaks on another beat,
+ * reported on this beat.
  */
 
 export interface RepairIssue {
@@ -132,13 +134,19 @@ export function spliceRevision(
   });
 }
 
-/** The answer's check: the one beat, every Scriptwriter check on it, and its scope. */
+/**
+ * The answer's check: the one beat, every Scriptwriter check on it, its scope, and the cross-beat
+ * script rules it newly breaks on other beats (`causedElsewhere`).
+ */
 export function reviseCheck(
   deps: ScriptwriterCheckDeps,
   script: readonly BeatScript[],
   req: ReviseRequest,
 ): (value: unknown) => OutputIssue[] {
   const k = script.findIndex((s) => s.beatId === req.beatId);
+  const check = scriptwriterCheck(deps);
+  let had: Set<string> | undefined;
+  const hadBefore = () => (had ??= new Set(check({ script }).map(issueKey)));
   return (value) => {
     const parsed = ScriptwriterOutputSchema.safeParse(value);
     if (!parsed.success) return [];
@@ -155,14 +163,45 @@ export function reviseCheck(
     }
     const full = script.map((b) => (b.beatId === req.beatId ? revised : b));
     const prefix = toJsonPath(['script', k]);
-    const issues = scriptwriterCheck(deps)({ script: full })
-      .filter(
-        (i) =>
-          i.path === prefix || i.path.startsWith(`${prefix}.`) || i.path.startsWith(`${prefix}[`),
-      )
+    const inBeat = (i: OutputIssue) =>
+      i.path === prefix || i.path.startsWith(`${prefix}.`) || i.path.startsWith(`${prefix}[`);
+    const found = check({ script: full });
+    const issues = found
+      .filter(inBeat)
       .map((i) => ({ ...i, path: `$.script[0]${i.path.slice(prefix.length)}` }));
-    return [...issues, ...scopeIssues(script[k], revised, req)];
+    const elsewhere = found.filter((i) => !inBeat(i));
+    return [
+      ...issues,
+      ...causedElsewhere(elsewhere, hadBefore(), full, req.beatId),
+      ...scopeIssues(script[k], revised, req),
+    ];
   };
+}
+
+const issueKey = (issue: OutputIssue) => `${issue.path} ${issue.code ?? ''}`;
+
+/**
+ * A cross-beat script rule (`CROSS_BEAT_SCRIPT_CODES`) the revision breaks on another beat that
+ * the script did not break before (reliability-2 run 4: b2's revision dropped the main term, so
+ * `topic_not_defined` stood on b1): reported on the revised beat's narration, naming the beat.
+ */
+function causedElsewhere(
+  elsewhere: readonly OutputIssue[],
+  had: ReadonlySet<string>,
+  script: readonly BeatScript[],
+  beatId: string,
+): OutputIssue[] {
+  return elsewhere
+    .filter((i) => i.code !== undefined && isCrossBeatScriptCode(i.code) && !had.has(issueKey(i)))
+    .map((i) => {
+      const index = Number(/^\$\.script\[(\d+)\]/.exec(i.path)?.[1]);
+      const on = script[index]?.beatId ?? 'another beat';
+      return {
+        ...i,
+        path: '$.script[0].narration',
+        message: `This revision of beat "${beatId}" breaks a rule on beat "${on}": ${i.message}`,
+      };
+    });
 }
 
 /** `repair_scope`: each field outside the request is as it was. */

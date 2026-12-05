@@ -115,8 +115,12 @@ function specTts(spec: RenderableVideoSpec): TtsProvider {
   };
 }
 
-/** Run 3 as it stood before the round: its notes, plan and spec v4. */
-function seedRun(): { runId: number; specVersionId: number; spec: RenderableVideoSpec } {
+/** Run 3 as it stood before the round: its notes, plan and spec v4 (`edit`ed, for a variant). */
+function seedRun(edit: (spec: RenderableVideoSpec) => RenderableVideoSpec = (s) => s): {
+  runId: number;
+  specVersionId: number;
+  spec: RenderableVideoSpec;
+} {
   const topic = createTopic(t.db, fixture.topic);
   const series = listSeries(t.db).find((s) => s.tag === fixture.seriesTag)!;
   const run = createRun(t.db, { app: TEST_APP_SETTINGS, topicId: topic.id, seriesId: series.id });
@@ -135,14 +139,20 @@ function seedRun(): { runId: number; specVersionId: number; spec: RenderableVide
   setRunStepInput(t.db, direct.id, writeDataJson(t.dataDir, directPath, directInput));
   const plan = directPlanPath(run.id, direct.id);
   finishRunStep(t.db, direct.id, writeDataJson(t.dataDir, plan, fixture.plan));
-  const spec = validateRenderableVideoSpec(fixture.spec).spec!;
+  const spec = edit(validateRenderableVideoSpec(fixture.spec).spec!);
   const saved = saveSpecVersion(t.db, t.dataDir, { runId: run.id, spec, createdBy: 'agent' });
   return { runId: run.id, specVersionId: saved.version.id, spec };
 }
 
 /** The round's repair with these Generator answers per beat. */
-async function repairWith(answers: { b5: string[]; b6: string[] }) {
-  const { runId, specVersionId, spec } = seedRun();
+async function repairWith(
+  answers: { b5: string[]; b6: string[] },
+  variant: {
+    edit?: (spec: RenderableVideoSpec) => RenderableVideoSpec;
+    requests?: typeof fixture.requests;
+  } = {},
+) {
+  const { runId, specVersionId, spec } = seedRun(variant.edit);
   const llm = createLlmClient({
     db: t.db,
     dataDir: t.dataDir,
@@ -156,7 +166,7 @@ async function repairWith(answers: { b5: string[]; b6: string[] }) {
     {
       runId,
       specVersionId,
-      requests: fixture.requests,
+      requests: variant.requests ?? fixture.requests,
       signal: new AbortController().signal,
       log: () => undefined,
     },
@@ -258,12 +268,36 @@ describe('repairs on reliability-2 run 3 (its saved round)', () => {
     expect(fallbacksOf(runId, result)).toEqual([['board_kept_earlier', '$.scenes[4]']]);
   });
 
-  it('a layout fallback applies to a repair redraw: kept_best on its own board', async () => {
+  it('a kept_best redraw no better than the board it had keeps that board (fix C)', async () => {
     const [crowded] = fixture.answers.b6;
-    const { runId, after, result } = await repairWith({
+    const { runId, before, after, result } = await repairWith({
       b5: fixture.answers.b5,
       b6: [crowded!, crowded!, crowded!],
     });
+    // The crowded answer leaves text_covered; b6's split board had no blocking issue.
+    const reason: unknown = expect.stringMatching(
+      /^its redraw kept its best answer \(text_covered\), with 1 blocking issue\(s\) against 0/,
+    );
+    expect(result.beats).toEqual([
+      { beatId: 'b5', script: 'kept', board: 'redrawn' },
+      { beatId: 'b6', script: 'kept', board: 'kept', redrawFailed: reason },
+    ]);
+    expect(sceneOf(after, 'b6')).toEqual(sceneOf(before, 'b6'));
+    expect(fallbacksOf(runId, result)).toEqual([['board_kept_earlier', '$.scenes[5]']]);
+  });
+
+  it('a kept_best redraw replaces a board with more blocking issues (b6 after b5)', async () => {
+    const [crowded] = fixture.answers.b6;
+    // b6's board made worse: nothing enters on a word, no motion, no focus. Only b5 is asked
+    // for; b6 then fails against b5's new board and is redrawn as its dependent.
+    const worse = (spec: RenderableVideoSpec): RenderableVideoSpec => ({
+      ...spec,
+      scenes: spec.scenes.map((s) => (s.beatId === 'b6' ? { ...s, events: [], focus: [] } : s)),
+    });
+    const { runId, after, result } = await repairWith(
+      { b5: fixture.answers.b5, b6: [crowded!, crowded!, crowded!] },
+      { edit: worse, requests: fixture.requests.filter((r) => r.beatId === 'b5') },
+    );
     const fallback = { kind: 'kept_best', codes: ['text_covered'] };
     expect(result.beats).toEqual([
       { beatId: 'b5', script: 'kept', board: 'redrawn' },
