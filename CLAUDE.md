@@ -2946,10 +2946,14 @@ theme)` lays out a whole spec, memoised per spec object and theme (never per fra
     filling the frame). `BeatScene` reads `cameraAt(track, sec)` in global seconds.
   - **Frames are parameters** (`formatAreas(theme, format)`): `full` = the stage (or
     `stageWithHeadline`); `card` = a 16:9 window under the header region, clear of every
-    exclusion zone (narrowed if needed). Avoid zones are hard: a board that hits one is slid out
-    or re-arranged beside / above it. Modes pick orientation from the frame (pipeline top-down in
-    tall frames, left-right in wide), and the fit keeps the other orientation if it is clearly
-    larger.
+    exclusion zone (narrowed if needed). Avoid zones are hard: a board that hits one is slid out,
+    shrunk (the same arrangement, `SHRINK_STEPS`: 2% steps to 30% smaller) or re-arranged beside
+    / above it, the largest clear scale winning (`chooseClear`). Modes pick orientation from the
+    frame (pipeline top-down in tall frames, left-right in wide); an orientation whose units still
+    overlap after `separate` loses to one whose units do not, else the fit keeps the other
+    orientation if it is clearly larger (5%). Both keep a taller frame from adding a warning
+    (`layout/reliability-2.test.ts`: reliability-2 run 7's two boards, from
+    `fixtures/eval/taller-frame.json`, and every fixture spec stretched).
   - **Sizes:** preferred size hints at board scale; focus elements and `center`/`hub` zones ×1.2
     (`FOCUS_BOOST`). Below 18 px labels (`minReadableScale`) a board gets `text_too_small`.
   - **Primitive hooks** (registry data, no id switches): `layoutRole` (`background` map_base;

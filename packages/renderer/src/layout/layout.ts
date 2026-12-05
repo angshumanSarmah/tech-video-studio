@@ -17,7 +17,7 @@ import {
 } from './fit.ts';
 import { DEFAULT_LAYOUT_MODE, LAYOUT_MODES, type LayoutModeDefinition } from './modes.ts';
 import { minReadableScale } from './readable.ts';
-import { inside } from './rect.ts';
+import { inside, overlaps } from './rect.ts';
 import type { BoardLayout, ItemRole, LayoutFrame, LayoutWarning, PlacedItem } from './types.ts';
 import { boardWarnings } from './warnings.ts';
 
@@ -90,9 +90,10 @@ type Placement = {
 
 /**
  * Arranges and fits the board in the frame, in the frame's orientation or the other one when that
- * fits clearly larger (a near_far scale in a wide window reads better top-down); when that
- * overlaps an avoid zone, slides it clear, or re-arranges it for the part of the frame beside or
- * above the zones (largest scale wins).
+ * fits clearly larger (a near_far scale in a wide window reads better top-down), and never in one
+ * whose units still overlap when the other's do not; when that overlaps an avoid zone, slides it
+ * clear, shrinks it, or re-arranges it for the part of the frame beside or above the zones
+ * (largest scale wins).
  */
 function placeBoard(
   analysis: Analysis,
@@ -113,8 +114,14 @@ function placeBoard(
       });
       return { rect, arranged, transform: fitTransform(boundsOf(arranged), rect) };
     });
-    // The frame's own orientation unless the other one fits clearly larger.
     const [natural, flipped] = tries as [Attempt, Attempt];
+    // Units that `separate` could not pull apart lose to an orientation whose units it could
+    // (reliability-2 run 7 b4: a taller frame stacked the chain's earlier units under the ring).
+    const naturalOverlaps = unitsOverlap(analysis, natural.arranged);
+    if (naturalOverlaps !== unitsOverlap(analysis, flipped.arranged)) {
+      return naturalOverlaps ? flipped : natural;
+    }
+    // The frame's own orientation unless the other one fits clearly larger.
     return flipped.transform.scale > natural.transform.scale * 1.05 ? flipped : natural;
   };
   return chooseClear(attempt, frame, theme.space.md);
@@ -122,7 +129,30 @@ function placeBoard(
 
 type Attempt = { rect: Rect; arranged: Arranged; transform: Transform };
 
-/** The first attempt that clears the zones (as fitted or slid), else the best re-fit. */
+/** Scale factors `chooseClear` tries on a blocked fit: 2% steps, down to 30% smaller. */
+export const SHRINK_STEPS: readonly number[] = Array.from(
+  { length: 15 },
+  (_, i) => 1 - 0.02 * (i + 1),
+);
+
+/** True when two of the board's units (backgrounds aside) overlap as arranged. */
+function unitsOverlap(analysis: Analysis, arranged: Arranged): boolean {
+  const backgrounds = new Set(
+    analysis.items.filter((i) => i.role === 'background').map((i) => i.key),
+  );
+  const rects = analysis.units.flatMap((u) => {
+    const r = backgrounds.has(u.key) ? undefined : arranged.rects.get(u.key);
+    return r ? [r] : [];
+  });
+  return rects.some((a, i) => rects.slice(i + 1).some((b) => overlaps(a, b)));
+}
+
+/**
+ * The first attempt that clears the zones (as fitted or slid), else the largest of: the same
+ * arrangement shrunk (`SHRINK_STEPS`) and re-fits beside or above the zones. Shrinking keeps a
+ * board that a taller avoid zone now blocks by a little (reliability-2 run 7 b3) from being
+ * re-arranged far below the readable scale.
+ */
 export function chooseClear(
   attempt: (rect: Rect) => Attempt,
   frame: LayoutFrame,
@@ -131,8 +161,11 @@ export function chooseClear(
   const first = attempt(frame.rect);
   const cleared = clearTransform(first, frame.avoidZones);
   if (cleared) return { arranged: first.arranged, transform: cleared, clear: true, conflicts: [] };
-  const alternatives = clearFrames(frame.rect, frame.avoidZones, gap)
-    .map(attempt)
+  const shrunk = SHRINK_STEPS.map((f) => ({
+    ...first,
+    transform: fitTransform(boundsOf(first.arranged), first.rect, first.transform.scale * f),
+  }));
+  const alternatives = [...shrunk, ...clearFrames(frame.rect, frame.avoidZones, gap).map(attempt)]
     .flatMap((a) => {
       const t = clearTransform(a, frame.avoidZones);
       return t ? [{ arranged: a.arranged, transform: t }] : [];

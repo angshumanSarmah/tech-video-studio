@@ -1,0 +1,624 @@
+{
+  "spec": {
+    "schemaVersion": 1,
+    "meta": {
+      "id": "run-7",
+      "series": "ai",
+      "title": "Turning text into numbers that sit close together",
+      "topicClass": "ai-ml",
+      "targetLengthSec": 63,
+      "format": "full"
+    },
+    "story": {
+      "devices": ["persona_hook", "semantic_zoom", "brute_force_first", "spec_card_ending"],
+      "hook": { "kind": "puzzle" },
+      "metaphorWorld": "star_map",
+      "runningExample": "A developer searches an FAQ for \"how do I fix a bug\" and the top result is a doc titled \"Debugging tips\" that shares no exact words.",
+      "chapters": [{ "id": "c1", "title": "Semantic search" }],
+      "beats": [
+        {
+          "id": "b1",
+          "chapterId": "c1",
+          "intent": "How can a search return a result with no shared words?",
+          "device": "persona_hook",
+          "targetSec": 8,
+          "factIds": ["fact-8"],
+          "continuesPrevious": false,
+          "layoutMode": "two_column",
+          "suggestedPatternIds": [],
+          "exampleNumbers": false,
+          "newTerms": []
+        },
+        {
+          "id": "b2",
+          "chapterId": "c1",
+          "intent": "Each FAQ entry turns into a list of 384 numbers, its embedding, shown as a point in a star map.",
+          "device": "semantic_zoom",
+          "targetSec": 9,
+          "factIds": ["fact-1", "num-6"],
+          "continuesPrevious": false,
+          "layoutMode": "centered_focus",
+          "suggestedPatternIds": [],
+          "exampleNumbers": false,
+          "newTerms": ["embedding"]
+        },
+        {
+          "id": "b3",
+          "chapterId": "c1",
+          "intent": "The query is turned into its own embedding in the same space, so query and docs can be compared as points.",
+          "targetSec": 9,
+          "factIds": ["fact-9"],
+          "continuesPrevious": false,
+          "layoutMode": "grid",
+          "suggestedPatternIds": [],
+          "exampleNumbers": false,
+          "newTerms": ["embedding space"]
+        },
+        {
+          "id": "b4",
+          "chapterId": "c1",
+          "intent": "The query point sits close to the debugging doc and far from unrelated entries because closeness measures meaning similarity.",
+          "targetSec": 10,
+          "factIds": ["fact-2", "fact-9"],
+          "continuesPrevious": false,
+          "layoutMode": "cycle",
+          "suggestedPatternIds": [],
+          "exampleNumbers": false,
+          "newTerms": []
+        },
+        {
+          "id": "b5",
+          "chapterId": "c1",
+          "intent": "The system ranks all entries by similarity and returns the top 10, with the debugging doc first.",
+          "targetSec": 9,
+          "factIds": ["fact-14", "num-5"],
+          "continuesPrevious": true,
+          "suggestedPatternIds": [],
+          "exampleNumbers": false,
+          "newTerms": []
+        },
+        {
+          "id": "b6",
+          "chapterId": "c1",
+          "intent": "For large corpora, comparing against every entry is slow, so approximate search skips some points and returns results in milliseconds but may miss a few.",
+          "device": "brute_force_first",
+          "targetSec": 10,
+          "factIds": ["fact-18", "fact-19"],
+          "continuesPrevious": true,
+          "suggestedPatternIds": [],
+          "exampleNumbers": false,
+          "newTerms": []
+        },
+        {
+          "id": "b7",
+          "chapterId": "c1",
+          "intent": "A spec card summarizes the design: text becomes vectors, closeness means meaning, search returns the closest.",
+          "device": "spec_card_ending",
+          "targetSec": 8,
+          "factIds": [],
+          "continuesPrevious": false,
+          "layoutMode": "two_column",
+          "suggestedPatternIds": [],
+          "exampleNumbers": false,
+          "newTerms": []
+        }
+      ],
+      "plantedQuestion": {
+        "text": "How does search match meaning without shared words?",
+        "beatId": "b1",
+        "payoffBeatId": "b4"
+      },
+      "rejectedAlternative": {
+        "beatId": "b1",
+        "summary": "Keyword search matches exact words only, so it misses synonyms; the top result here has no shared words.",
+        "chosenBeatId": "b4"
+      },
+      "ending": {
+        "kind": "spec_card_ending",
+        "cta": "Share this with a teammate who debugs search.",
+        "specCard": {
+          "lines": ["Text -> vectors", "Close points = same meaning", "Return closest matches"]
+        },
+        "seriesNumber": 1
+      },
+      "missingPrimitiveRequests": []
+    },
+    "hud": {
+      "topBar": true,
+      "chapterHeader": "auto",
+      "stepTracker": "auto",
+      "heroMetric": true,
+      "storyClock": true,
+      "headline": true
+    },
+    "script": [
+      {
+        "beatId": "b1",
+        "narration": "Keyword search fails \"how do I fix a bug\". The doc \"Debugging tips\" shares no words. How does meaning find it?",
+        "headline": { "text": "Keyword search misses meaning", "semantic": "problem" },
+        "tags": ["\"how do I fix a bug\"", "\"Debugging tips\""],
+        "statCards": []
+      },
+      {
+        "beatId": "b2",
+        "narration": "Semantic search matches by meaning. Each FAQ entry becomes an embedding, a list of numbers capturing that meaning. This one holds three hundred eighty-four numbers.",
+        "headline": { "text": "Embedding = text as numbers", "semantic": "concept" },
+        "tags": ["Embedding", "One point per entry"],
+        "statCards": [{ "value": "384 numbers", "label": "per entry", "sourceRef": "num-6" }],
+        "source": "Getting Started With Embeddings"
+      },
+      {
+        "beatId": "b3",
+        "narration": "The query takes the same trip. It becomes an embedding too, placed in the same embedding space, where nearness means similar meaning.",
+        "headline": { "text": "Embedding space = map of meaning", "semantic": "concept" },
+        "tags": ["Embedding space", "Query point"],
+        "statCards": []
+      },
+      {
+        "beatId": "b4",
+        "narration": "So your query point lands close to the debugging doc, and far from unrelated entries. Two embeddings' distance measures how similar their meanings are.",
+        "headline": { "text": "Close points mean similar things", "semantic": "concept" },
+        "tags": ["Close = similar"],
+        "statCards": []
+      },
+      {
+        "beatId": "b5",
+        "narration": "Then it scores each entry by how closely its numbers point the same way. It returns the top ten, debugging doc first.",
+        "headline": { "text": "Top ten, ranked by meaning", "semantic": "resolution" },
+        "tags": ["Ranked by similarity"],
+        "statCards": [],
+        "source": "Semantic Search \u2014 Sentence Transformers documentation"
+      },
+      {
+        "beatId": "b6",
+        "narration": "But with a huge FAQ, checking every entry gets slow. Approximate search only checks part of the index. Fast, but it can miss a close hit.",
+        "headline": { "text": "Faster search, small miss risk", "semantic": "decision" },
+        "tags": ["Approximate index"],
+        "statCards": []
+      },
+      {
+        "beatId": "b7",
+        "narration": "Now \"how do I fix a bug\" lands on \"Debugging tips\" first. The words never matched; the meanings did. That's semantic search.",
+        "headline": { "text": "Meaning beats exact words", "semantic": "resolution" },
+        "tags": [],
+        "statCards": []
+      }
+    ],
+    "timing": {
+      "audioFile": "runs/7/audio/narration-0cd7f12dd055c9c6.wav",
+      "beats": [
+        {
+          "beatId": "b1",
+          "startSec": 0,
+          "endSec": 7.15,
+          "words": [
+            { "text": "keyword", "startSec": 0.25, "endSec": 0.65 },
+            { "text": "search", "startSec": 0.65, "endSec": 0.95 },
+            { "text": "fails", "startSec": 0.95, "endSec": 1.425 },
+            { "text": "how", "startSec": 1.5, "endSec": 1.6125 },
+            { "text": "do", "startSec": 1.6125, "endSec": 1.7125 },
+            { "text": "i", "startSec": 1.7125, "endSec": 1.825 },
+            { "text": "fix", "startSec": 1.825, "endSec": 2.0375 },
+            { "text": "a", "startSec": 2.0375, "endSec": 2.1 },
+            { "text": "bug", "startSec": 2.1, "endSec": 2.465 },
+            { "text": "the", "startSec": 2.9, "endSec": 2.95 },
+            { "text": "doc", "startSec": 2.95, "endSec": 3.275 },
+            { "text": "debugging", "startSec": 3.325, "endSec": 3.8375 },
+            { "text": "tips", "startSec": 3.8375, "endSec": 4.225 },
+            { "text": "shares", "startSec": 4.2875, "endSec": 4.625 },
+            { "text": "no", "startSec": 4.625, "endSec": 4.8 },
+            { "text": "words", "startSec": 4.8, "endSec": 5.28 },
+            { "text": "how", "startSec": 5.5125, "endSec": 5.6625 },
+            { "text": "does", "startSec": 5.6625, "endSec": 5.85 },
+            { "text": "meaning", "startSec": 5.85, "endSec": 6.175 },
+            { "text": "find", "startSec": 6.175, "endSec": 6.475 },
+            { "text": "it", "startSec": 6.475, "endSec": 6.615 }
+          ]
+        },
+        {
+          "beatId": "b2",
+          "startSec": 7.15,
+          "endSec": 18.125,
+          "words": [
+            { "text": "semantic", "startSec": 7.45, "endSec": 7.9625 },
+            { "text": "search", "startSec": 7.9625, "endSec": 8.3125 },
+            { "text": "matches", "startSec": 8.3125, "endSec": 8.775 },
+            { "text": "by", "startSec": 8.775, "endSec": 8.975 },
+            { "text": "meaning", "startSec": 8.975, "endSec": 9.4 },
+            { "text": "each", "startSec": 9.935, "endSec": 10.2375 },
+            { "text": "faq", "startSec": 10.2375, "endSec": 10.9125 },
+            { "text": "entry", "startSec": 10.9125, "endSec": 11.35 },
+            { "text": "becomes", "startSec": 11.35, "endSec": 11.7875 },
+            { "text": "an", "startSec": 11.7875, "endSec": 11.875 },
+            { "text": "embedding", "startSec": 11.875, "endSec": 12.45 },
+            { "text": "a", "startSec": 12.6875, "endSec": 12.8125 },
+            { "text": "list", "startSec": 12.8125, "endSec": 13.0625 },
+            { "text": "of", "startSec": 13.0625, "endSec": 13.15 },
+            { "text": "numbers", "startSec": 13.15, "endSec": 13.6125 },
+            { "text": "capturing", "startSec": 13.6125, "endSec": 14.15 },
+            { "text": "that", "startSec": 14.15, "endSec": 14.3375 },
+            { "text": "meaning", "startSec": 14.3375, "endSec": 14.75 },
+            { "text": "this", "startSec": 15.2125, "endSec": 15.45 },
+            { "text": "one", "startSec": 15.45, "endSec": 15.6 },
+            { "text": "holds", "startSec": 15.6, "endSec": 15.975 },
+            { "text": "three", "startSec": 16.05, "endSec": 16.275 },
+            { "text": "hundred", "startSec": 16.275, "endSec": 16.6375 },
+            { "text": "eighty-four", "startSec": 16.6375, "endSec": 17.125 },
+            { "text": "numbers", "startSec": 17.125, "endSec": 17.7 }
+          ]
+        },
+        {
+          "beatId": "b3",
+          "startSec": 18.125,
+          "endSec": 26.475,
+          "words": [
+            { "text": "the", "startSec": 18.375, "endSec": 18.475 },
+            { "text": "query", "startSec": 18.475, "endSec": 18.85 },
+            { "text": "takes", "startSec": 18.85, "endSec": 19.15 },
+            { "text": "the", "startSec": 19.15, "endSec": 19.275 },
+            { "text": "same", "startSec": 19.275, "endSec": 19.6 },
+            { "text": "trip", "startSec": 19.6, "endSec": 20 },
+            { "text": "it", "startSec": 20.44, "endSec": 20.5125 },
+            { "text": "becomes", "startSec": 20.5125, "endSec": 20.8875 },
+            { "text": "an", "startSec": 20.8875, "endSec": 20.975 },
+            { "text": "embedding", "startSec": 20.975, "endSec": 21.4875 },
+            { "text": "too", "startSec": 21.4875, "endSec": 21.95 },
+            { "text": "placed", "startSec": 22.135, "endSec": 22.4375 },
+            { "text": "in", "startSec": 22.4375, "endSec": 22.5125 },
+            { "text": "the", "startSec": 22.5125, "endSec": 22.6125 },
+            { "text": "same", "startSec": 22.6125, "endSec": 22.9125 },
+            { "text": "embedding", "startSec": 22.9125, "endSec": 23.375 },
+            { "text": "space", "startSec": 23.375, "endSec": 24 },
+            { "text": "where", "startSec": 24.15, "endSec": 24.2875 },
+            { "text": "nearness", "startSec": 24.2875, "endSec": 24.7625 },
+            { "text": "means", "startSec": 24.7625, "endSec": 25.125 },
+            { "text": "similar", "startSec": 25.125, "endSec": 25.575 },
+            { "text": "meaning", "startSec": 25.575, "endSec": 26 }
+          ]
+        },
+        {
+          "beatId": "b4",
+          "startSec": 26.475,
+          "endSec": 36.45,
+          "words": [
+            { "text": "so", "startSec": 26.75, "endSec": 26.85 },
+            { "text": "your", "startSec": 26.85, "endSec": 27.0125 },
+            { "text": "query", "startSec": 27.0125, "endSec": 27.3875 },
+            { "text": "point", "startSec": 27.3875, "endSec": 27.75 },
+            { "text": "lands", "startSec": 27.8, "endSec": 28.1625 },
+            { "text": "close", "startSec": 28.1625, "endSec": 28.475 },
+            { "text": "to", "startSec": 28.475, "endSec": 28.5625 },
+            { "text": "the", "startSec": 28.5625, "endSec": 28.65 },
+            { "text": "debugging", "startSec": 28.65, "endSec": 29.175 },
+            { "text": "doc", "startSec": 29.175, "endSec": 29.6 },
+            { "text": "and", "startSec": 29.875, "endSec": 30.05 },
+            { "text": "far", "startSec": 30.05, "endSec": 30.425 },
+            { "text": "from", "startSec": 30.425, "endSec": 30.6375 },
+            { "text": "unrelated", "startSec": 30.6375, "endSec": 31.3 },
+            { "text": "entries", "startSec": 31.3, "endSec": 31.9 },
+            { "text": "two", "startSec": 32.425, "endSec": 32.725 },
+            { "text": "embeddings", "startSec": 32.725, "endSec": 33.3375 },
+            { "text": "distance", "startSec": 33.3375, "endSec": 33.8 },
+            { "text": "measures", "startSec": 33.8, "endSec": 34.305 },
+            { "text": "how", "startSec": 34.43, "endSec": 34.6 },
+            { "text": "similar", "startSec": 34.6, "endSec": 35.025 },
+            { "text": "their", "startSec": 35.025, "endSec": 35.225 },
+            { "text": "meanings", "startSec": 35.225, "endSec": 35.7 },
+            { "text": "are", "startSec": 35.7, "endSec": 35.995 }
+          ]
+        },
+        {
+          "beatId": "b5",
+          "startSec": 36.45,
+          "endSec": 44.2,
+          "words": [
+            { "text": "then", "startSec": 36.725, "endSec": 36.8375 },
+            { "text": "it", "startSec": 36.8375, "endSec": 36.925 },
+            { "text": "scores", "startSec": 36.925, "endSec": 37.3125 },
+            { "text": "each", "startSec": 37.3125, "endSec": 37.55 },
+            { "text": "entry", "startSec": 37.55, "endSec": 37.975 },
+            { "text": "by", "startSec": 37.975, "endSec": 38.15 },
+            { "text": "how", "startSec": 38.15, "endSec": 38.3375 },
+            { "text": "closely", "startSec": 38.3375, "endSec": 38.7875 },
+            { "text": "its", "startSec": 38.7875, "endSec": 38.95 },
+            { "text": "numbers", "startSec": 38.95, "endSec": 39.3 },
+            { "text": "point", "startSec": 39.3, "endSec": 39.5875 },
+            { "text": "the", "startSec": 39.5875, "endSec": 39.6875 },
+            { "text": "same", "startSec": 39.6875, "endSec": 40.025 },
+            { "text": "way", "startSec": 40.025, "endSec": 40.385 },
+            { "text": "it", "startSec": 40.885, "endSec": 40.975 },
+            { "text": "returns", "startSec": 40.975, "endSec": 41.4625 },
+            { "text": "the", "startSec": 41.4625, "endSec": 41.55 },
+            { "text": "top", "startSec": 41.55, "endSec": 41.8375 },
+            { "text": "ten", "startSec": 41.8375, "endSec": 42.28 },
+            { "text": "debugging", "startSec": 42.52, "endSec": 43 },
+            { "text": "doc", "startSec": 43, "endSec": 43.3 },
+            { "text": "first", "startSec": 43.3, "endSec": 43.78 }
+          ]
+        },
+        {
+          "beatId": "b6",
+          "startSec": 44.2,
+          "endSec": 53.475,
+          "words": [
+            { "text": "but", "startSec": 44.495, "endSec": 44.5625 },
+            { "text": "with", "startSec": 44.5625, "endSec": 44.6875 },
+            { "text": "a", "startSec": 44.6875, "endSec": 44.8 },
+            { "text": "huge", "startSec": 44.8, "endSec": 45.175 },
+            { "text": "faq", "startSec": 45.175, "endSec": 45.9 },
+            { "text": "checking", "startSec": 46.0375, "endSec": 46.4625 },
+            { "text": "every", "startSec": 46.4625, "endSec": 46.8 },
+            { "text": "entry", "startSec": 46.8, "endSec": 47.175 },
+            { "text": "gets", "startSec": 47.175, "endSec": 47.4 },
+            { "text": "slow", "startSec": 47.4, "endSec": 47.84 },
+            { "text": "approximate", "startSec": 48.2875, "endSec": 48.925 },
+            { "text": "search", "startSec": 48.925, "endSec": 49.2625 },
+            { "text": "only", "startSec": 49.2625, "endSec": 49.5875 },
+            { "text": "checks", "startSec": 49.5875, "endSec": 49.9 },
+            { "text": "part", "startSec": 49.9, "endSec": 50.1125 },
+            { "text": "of", "startSec": 50.1125, "endSec": 50.1875 },
+            { "text": "the", "startSec": 50.1875, "endSec": 50.275 },
+            { "text": "index", "startSec": 50.275, "endSec": 50.84 },
+            { "text": "fast", "startSec": 51.175, "endSec": 51.65 },
+            { "text": "but", "startSec": 51.7, "endSec": 51.8375 },
+            { "text": "it", "startSec": 51.8375, "endSec": 51.925 },
+            { "text": "can", "startSec": 51.925, "endSec": 52.075 },
+            { "text": "miss", "startSec": 52.075, "endSec": 52.2875 },
+            { "text": "a", "startSec": 52.2875, "endSec": 52.35 },
+            { "text": "close", "startSec": 52.35, "endSec": 52.675 },
+            { "text": "hit", "startSec": 52.675, "endSec": 53.03 }
+          ]
+        },
+        {
+          "beatId": "b7",
+          "startSec": 53.475,
+          "endSec": 61.45,
+          "words": [
+            { "text": "now", "startSec": 53.775, "endSec": 54.05 },
+            { "text": "how", "startSec": 54.125, "endSec": 54.2625 },
+            { "text": "do", "startSec": 54.2625, "endSec": 54.3625 },
+            { "text": "i", "startSec": 54.3625, "endSec": 54.5125 },
+            { "text": "fix", "startSec": 54.5125, "endSec": 54.7375 },
+            { "text": "a", "startSec": 54.7375, "endSec": 54.8 },
+            { "text": "bug", "startSec": 54.8, "endSec": 55.05 },
+            { "text": "lands", "startSec": 55.1, "endSec": 55.4375 },
+            { "text": "on", "startSec": 55.4375, "endSec": 55.6125 },
+            { "text": "debugging", "startSec": 55.65, "endSec": 56.15 },
+            { "text": "tips", "startSec": 56.15, "endSec": 56.425 },
+            { "text": "first", "startSec": 56.475, "endSec": 56.945 },
+            { "text": "the", "startSec": 57.38, "endSec": 57.45 },
+            { "text": "words", "startSec": 57.45, "endSec": 57.825 },
+            { "text": "never", "startSec": 57.825, "endSec": 58.1 },
+            { "text": "matched", "startSec": 58.1, "endSec": 58.575 },
+            { "text": "the", "startSec": 58.695, "endSec": 58.75 },
+            { "text": "meanings", "startSec": 58.75, "endSec": 59.175 },
+            { "text": "did", "startSec": 59.175, "endSec": 59.53 },
+            { "text": "that's", "startSec": 59.875, "endSec": 60.1 },
+            { "text": "semantic", "startSec": 60.1, "endSec": 60.625 },
+            { "text": "search", "startSec": 60.625, "endSec": 61.065 }
+          ]
+        }
+      ],
+      "events": [],
+      "endSec": 61.95,
+      "pauses": { "beatGapSec": 0, "landingSec": 0, "endTailSec": 0.5 }
+    },
+    "scenes": [
+      {
+        "beatId": "b1",
+        "kind": "board",
+        "elements": [],
+        "patterns": [],
+        "events": [],
+        "focus": [],
+        "transitionIn": "cut",
+        "continuesPrevious": false
+      },
+      {
+        "beatId": "b2",
+        "kind": "board",
+        "elements": [],
+        "patterns": [],
+        "events": [],
+        "focus": [],
+        "transitionIn": "cut",
+        "continuesPrevious": false
+      },
+      {
+        "beatId": "b3",
+        "kind": "board",
+        "elements": [],
+        "patterns": [],
+        "events": [],
+        "focus": [],
+        "transitionIn": "cut",
+        "continuesPrevious": false
+      },
+      {
+        "beatId": "b4",
+        "kind": "board",
+        "elements": [],
+        "patterns": [],
+        "events": [],
+        "focus": [],
+        "transitionIn": "cut",
+        "continuesPrevious": false
+      },
+      {
+        "beatId": "b5",
+        "kind": "board",
+        "elements": [],
+        "patterns": [],
+        "events": [],
+        "focus": [],
+        "transitionIn": "cut",
+        "continuesPrevious": true
+      },
+      {
+        "beatId": "b6",
+        "kind": "board",
+        "elements": [],
+        "patterns": [],
+        "events": [],
+        "focus": [],
+        "transitionIn": "cut",
+        "continuesPrevious": true
+      },
+      {
+        "beatId": "b7",
+        "kind": "board",
+        "elements": [],
+        "patterns": [],
+        "events": [],
+        "focus": [],
+        "transitionIn": "cut",
+        "continuesPrevious": false
+      }
+    ]
+  },
+  "boards": {
+    "b3": {
+      "beatId": "b3",
+      "kind": "board",
+      "layoutMode": "grid",
+      "elements": [
+        {
+          "id": "query_point",
+          "primitive": "node_card",
+          "props": {
+            "title": "QUERY",
+            "subtitle": "\"how do I fix a bug\"",
+            "icon": "search",
+            "semantic": "focus"
+          },
+          "zone": "cell"
+        },
+        {
+          "id": "tag_query",
+          "primitive": "tag",
+          "props": {
+            "text": "Query point",
+            "semantic": "focus",
+            "pin": { "to": "query_point", "side": "right" }
+          },
+          "zone": "cell"
+        },
+        {
+          "id": "doc_point",
+          "primitive": "node_card",
+          "props": {
+            "title": "DEBUGGING TIPS",
+            "subtitle": "doc point",
+            "icon": "document",
+            "semantic": "neutral"
+          },
+          "zone": "cell"
+        },
+        {
+          "id": "far_doc",
+          "primitive": "node_card",
+          "props": {
+            "title": "REFUND POLICY",
+            "subtitle": "doc point",
+            "icon": "document",
+            "semantic": "neutral"
+          },
+          "zone": "cell"
+        },
+        {
+          "id": "tag_space",
+          "primitive": "tag",
+          "props": { "text": "Embedding space", "semantic": "concept" },
+          "zone": "aside"
+        },
+        {
+          "id": "ring",
+          "primitive": "radius_ring",
+          "props": {
+            "around": "query_point",
+            "encloses": ["doc_point"],
+            "label": "SIMILAR MEANING",
+            "semantic": "focus"
+          }
+        }
+      ],
+      "patterns": [],
+      "events": [
+        { "at": { "type": "word", "index": 1 }, "action": "enter", "targets": ["query_point"] },
+        { "at": { "type": "word", "index": 9 }, "action": "enter", "targets": ["tag_query"] },
+        { "at": { "type": "word", "index": 14 }, "action": "enter", "targets": ["doc_point"] },
+        { "at": { "type": "word", "index": 15 }, "action": "enter", "targets": ["tag_space"] },
+        { "at": { "type": "word", "index": 16 }, "action": "enter", "targets": ["far_doc"] },
+        { "at": { "type": "word", "index": 18 }, "action": "enter", "targets": ["ring"] },
+        { "at": { "type": "word", "index": 19 }, "action": "highlight", "targets": ["doc_point"] }
+      ],
+      "focus": ["query_point"],
+      "transitionIn": "fade",
+      "continuesPrevious": false
+    },
+    "b4": {
+      "beatId": "b4",
+      "kind": "board",
+      "layoutMode": "cycle",
+      "elements": [
+        {
+          "id": "query_point",
+          "primitive": "item_icon",
+          "props": { "asset": "search", "caption": "query point", "semantic": "focus" },
+          "zone": "center"
+        },
+        {
+          "id": "debugging_doc",
+          "primitive": "item_icon",
+          "props": { "asset": "document", "caption": "debugging doc", "semantic": "ok" },
+          "zone": "ring"
+        },
+        {
+          "id": "unrelated_a",
+          "primitive": "item_icon",
+          "props": { "asset": "document", "caption": "cooking FAQ", "semantic": "neutral" },
+          "zone": "aside"
+        },
+        {
+          "id": "unrelated_b",
+          "primitive": "item_icon",
+          "props": { "asset": "document", "caption": "billing FAQ", "semantic": "neutral" },
+          "zone": "aside"
+        },
+        {
+          "id": "near_link",
+          "primitive": "connector",
+          "props": {
+            "from": "query_point",
+            "to": "debugging_doc",
+            "heads": "none",
+            "semantic": "ok"
+          }
+        },
+        {
+          "id": "close_tag",
+          "primitive": "tag",
+          "props": { "text": "Close = similar", "semantic": "concept" },
+          "zone": "aside"
+        }
+      ],
+      "patterns": [],
+      "events": [
+        { "at": { "type": "word", "index": 3 }, "action": "enter", "targets": ["query_point"] },
+        { "at": { "type": "word", "index": 8 }, "action": "enter", "targets": ["debugging_doc"] },
+        { "at": { "type": "word", "index": 8 }, "action": "focus", "targets": ["debugging_doc"] },
+        {
+          "at": { "type": "word", "index": 13 },
+          "action": "enter",
+          "targets": ["unrelated_a", "unrelated_b"]
+        },
+        { "at": { "type": "word", "index": 17 }, "action": "enter", "targets": ["near_link"] },
+        { "at": { "type": "word", "index": 17 }, "action": "focus", "targets": ["near_link"] },
+        { "at": { "type": "word", "index": 20 }, "action": "enter", "targets": ["close_tag"] }
+      ],
+      "focus": ["query_point"],
+      "transitionIn": "fade",
+      "continuesPrevious": false
+    }
+  }
+}
