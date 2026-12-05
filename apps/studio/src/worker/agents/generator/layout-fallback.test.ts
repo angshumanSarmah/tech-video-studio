@@ -112,6 +112,10 @@ describe('chooseLayoutFallback', () => {
  * reliability-1's Generator failures, each beat step's context (pinned spec, the boards drawn
  * before it, the plan's notes) and its three saved answers: runs 1 and 6 were continuing beats
  * that could not fit their board (split), run 5's beat4 a board too big on its own (kept_best).
+ * Trimmed to what the check reads: the answers, the boards and the script of the beat's board as
+ * saved; the other beats' narration a placeholder of the same length (timed word for word), their
+ * on-screen items gone, the plan's prose and the notes' prose placeholders. The check gives the
+ * same issues on every answer as on the saved context, before the fallback and after.
  */
 const FixtureSchema = z.object({
   runId: z.number(),

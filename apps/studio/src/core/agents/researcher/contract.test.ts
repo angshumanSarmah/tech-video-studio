@@ -15,7 +15,10 @@ import input from './fixtures/reliability-1-run-3/input.json';
  * Reliability-1 run 3 ("Why databases write to a log before the data"): the Researcher cited
  * `num-6` ("4MB", a WAL of about 1000 pages) from source-9#chunk-13, but chunk-12 states it. Told
  * only "cite the chunk that states it", it kept the citation and rewrote the value on both repairs,
- * and the run failed. Its saved input and all three answers, as the model sent them.
+ * and the run failed. Its saved input and all three answers, trimmed to what the check reads: each
+ * chunk keeps only its sentences that state a quantity, and each answer keeps its ids, numbers,
+ * tags and citations and only the sentences of its prose that state a quantity (the rest a
+ * placeholder). The check gives the same issues on them as on the saved ones, before and after.
  */
 const saved = { input: ResearchInputSchema.parse(input), context: {} };
 const contract = answerContract(researchContract, saved);

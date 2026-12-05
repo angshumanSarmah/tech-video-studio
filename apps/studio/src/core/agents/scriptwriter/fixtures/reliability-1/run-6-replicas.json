@@ -95,19 +95,19 @@
         "hook": {
           "kind": "problem"
         },
-        "runningExample": "One user posts a comment; the app writes it to the primary, then the same user reloads and reads from a read replica.",
+        "runningExample": "<running example>",
         "chapters": [
           {
             "id": "ch-1",
-            "title": "Replica sync",
-            "question": "How do database replicas stay in sync?"
+            "title": "<chapter>",
+            "question": "<chapter question?>"
           }
         ],
         "beats": [
           {
             "id": "beat-1",
             "chapterId": "ch-1",
-            "intent": "A user posts a comment and reloads; the read replica returns a page without it while the primary already has it.",
+            "intent": "<beat intent>",
             "device": "interview_hook",
             "targetSec": 9,
             "factIds": [
@@ -128,7 +128,7 @@
           {
             "id": "beat-2",
             "chapterId": "ch-1",
-            "intent": "The primary records the comment as an ordered WAL entry, so the change is committed first to the primary.",
+            "intent": "<beat intent>",
             "device": "object_to_data",
             "targetSec": 8,
             "factIds": [
@@ -145,7 +145,7 @@
           {
             "id": "beat-3",
             "chapterId": "ch-1",
-            "intent": "The rejected file-based log shipping waits for a full 16MB WAL file; streaming replication sends records as generated, keeping the copy closer.",
+            "intent": "<beat intent>",
             "device": "brute_force_first",
             "targetSec": 10,
             "factIds": [
@@ -161,7 +161,7 @@
           {
             "id": "beat-4",
             "chapterId": "ch-1",
-            "intent": "A read on the replica arrives before the latest WAL record is replayed, so the new comment is missing; the gap is replication lag.",
+            "intent": "<beat intent>",
             "targetSec": 8,
             "factIds": [
               "fact-19",
@@ -178,7 +178,7 @@
           {
             "id": "beat-5",
             "chapterId": "ch-1",
-            "intent": "For read-your-writes, the app takes the WAL position after commit and makes the replica wait until it has replayed that far, so the comment appears.",
+            "intent": "<beat intent>",
             "targetSec": 9,
             "factIds": [
               "fact-20"
@@ -191,7 +191,7 @@
           {
             "id": "beat-6",
             "chapterId": "ch-1",
-            "intent": "Synchronous replication would make every commit wait for the standby, adding round-trip latency; the app can pick which writes need that wait instead.",
+            "intent": "<beat intent>",
             "device": "versus_split",
             "targetSec": 9,
             "factIds": [
@@ -207,7 +207,7 @@
           {
             "id": "beat-7",
             "chapterId": "ch-1",
-            "intent": "Return to the user: the comment is now visible on the replica once it waited for the log position; close with the spec card and a share line.",
+            "intent": "<beat intent>",
             "device": "callback_ending",
             "targetSec": 10,
             "factIds": [],
@@ -218,23 +218,23 @@
           }
         ],
         "plantedQuestion": {
-          "text": "Why does a copy answer before it has the latest write?",
+          "text": "<planted question?>",
           "beatId": "beat-1",
           "payoffBeatId": "beat-5"
         },
         "rejectedAlternative": {
           "beatId": "beat-3",
-          "summary": "File-based log shipping waits for a whole 16MB WAL file; streaming sends records as generated.",
+          "summary": "<rejected alternative>",
           "chosenBeatId": "beat-4"
         },
         "ending": {
           "kind": "callback_ending",
-          "cta": "Follow for more.",
+          "cta": "<cta>",
           "specCard": {
             "lines": [
-              "Primary takes writes and logs them",
-              "Replicas replay the log asynchronously",
-              "Read-your-writes waits for the replica"
+              "<spec line 1>",
+              "<spec line 2>",
+              "<spec line 3>"
             ]
           }
         },
@@ -243,103 +243,45 @@
     },
     "notes": {
       "mechanism": {
-        "summary": "A primary database takes all writes and records each change in a log. Replicas receive that log and replay it onto their own read-only copy. Because copying is usually asynchronous, a replica can answer reads before it has applied the latest commit. Applications either tolerate that older read or wait for the replica to reach a known log position.",
+        "summary": "<summary>",
         "sourceChunkIds": [
-          "source-16#chunk-1",
-          "source-16#chunk-4",
-          "source-17#chunk-1",
-          "source-17#chunk-4",
-          "source-17#chunk-8",
-          "source-18#chunk-1",
-          "source-17#chunk-23"
+          "source-16#chunk-1"
         ],
         "steps": [
           {
-            "text": "Create a replica from a source DB instance: RDS takes a snapshot of the source and creates a read-only instance from that snapshot.",
+            "text": "<text>",
             "sourceChunkIds": [
               "source-16#chunk-4"
-            ]
-          },
-          {
-            "text": "The source becomes the primary; clients send reads and writes to it, and read-only queries can go to the replica.",
-            "sourceChunkIds": [
-              "source-16#chunk-1"
-            ]
-          },
-          {
-            "text": "The primary records changes in its write-ahead log (WAL); a PostgreSQL standby continuously recovers by replaying WAL it receives.",
-            "sourceChunkIds": [
-              "source-17#chunk-1",
-              "source-17#chunk-4"
-            ]
-          },
-          {
-            "text": "File-based log shipping moves WAL a file at a time; streaming replication sends WAL records as they are generated.",
-            "sourceChunkIds": [
-              "source-17#chunk-1",
-              "source-17#chunk-7"
-            ]
-          },
-          {
-            "text": "The replica applies the WAL to its own copy; a hot standby accepts read-only queries while it is still applying the log.",
-            "sourceChunkIds": [
-              "source-17#chunk-4",
-              "source-18#chunk-1"
-            ]
-          },
-          {
-            "text": "A change becomes visible to new standby queries only after its commit record is replayed, so reads can see older data until the replica catches up.",
-            "sourceChunkIds": [
-              "source-18#chunk-1"
-            ]
-          },
-          {
-            "text": "For read-your-writes, the app gets a WAL location from the primary after commit and makes the standby wait until replay reaches that location.",
-            "sourceChunkIds": [
-              "source-17#chunk-23",
-              "source-17#chunk-24"
-            ]
-          },
-          {
-            "text": "If the primary fails, an asynchronous replica can be promoted; changes not yet copied may be lost.",
-            "sourceChunkIds": [
-              "source-16#chunk-3",
-              "source-17#chunk-2"
             ]
           }
         ]
       },
-      "plainSummary": "A database holds the master copy; helper databases keep read-only copies. Each write goes to the master copy, which records the change in a log. Helpers receive the log and apply it to their own copy. Until a helper catches up, a read there can return older data. If the app needs its own write, it waits for the helper to apply it.",
+      "plainSummary": "<plain summary>",
       "analogies": [
         {
-          "analogy": "A head chef writes each order into a kitchen log; another kitchen copies the entries as they arrive and cooks from its copy. A diner there may see an older order list until the latest entry is copied.",
-          "matches": "The primary is the head chef; its log is the write-ahead log; the other kitchen is the replica replaying changes. The diner's older list is a read from a lagging replica.",
-          "breaksDown": "Real replicas apply an exact ordered log, can be promoted, and can cancel queries that block replay; kitchens can improvise and keep serving different food."
-        },
-        {
-          "analogy": "A live event is sent to a remote screen through a delayed stream. The screen shows the same event, but a viewer sees the score as it was moments ago.",
-          "matches": "The live feed is the primary's current state; the delayed screen is a replica applying the change log later.",
-          "breaksDown": "A stream may drop or compress frames; a replica applies every WAL record in order and can be asked to wait for a specific log position."
+          "analogy": "<analogy>",
+          "matches": "<matches>",
+          "breaksDown": "<breaks down>"
         }
       ],
       "glossary": [
         {
           "term": "read replica",
-          "plainMeaning": "A read-only copy of a database that serves read queries.",
+          "plainMeaning": "<plain meaning>",
           "sourceChunkIds": [
             "source-16#chunk-1"
           ]
         },
         {
           "term": "primary DB instance",
-          "plainMeaning": "The source database that accepts reads and writes and is copied to replicas.",
+          "plainMeaning": "<plain meaning>",
           "sourceChunkIds": [
             "source-16#chunk-1"
           ]
         },
         {
           "term": "asynchronous replication",
-          "plainMeaning": "Copying changes after the write commits, so the copy can be behind.",
+          "plainMeaning": "<plain meaning>",
           "sourceChunkIds": [
             "source-16#chunk-1",
             "source-17#chunk-2",
@@ -348,7 +290,7 @@
         },
         {
           "term": "standby server",
-          "plainMeaning": "A copy server that applies the primary's log and can take over; a Multi-AZ standby replica cannot serve reads.",
+          "plainMeaning": "<plain meaning>",
           "sourceChunkIds": [
             "source-16#chunk-5",
             "source-17#chunk-1"
@@ -356,7 +298,7 @@
         },
         {
           "term": "WAL (write-ahead log)",
-          "plainMeaning": "An ordered record of changes that a database writes before applying them; replicas replay it.",
+          "plainMeaning": "<plain meaning>",
           "sourceChunkIds": [
             "source-17#chunk-1",
             "source-17#chunk-4",
@@ -365,28 +307,28 @@
         },
         {
           "term": "log shipping",
-          "plainMeaning": "Moving the primary's WAL records to a standby so it can replay them.",
+          "plainMeaning": "<plain meaning>",
           "sourceChunkIds": [
             "source-17#chunk-1"
           ]
         },
         {
           "term": "streaming replication",
-          "plainMeaning": "Sending WAL records to a standby as they are generated, instead of waiting for a full WAL file.",
+          "plainMeaning": "<plain meaning>",
           "sourceChunkIds": [
             "source-17#chunk-7"
           ]
         },
         {
           "term": "hot standby",
-          "plainMeaning": "A standby that accepts read-only queries while it applies the primary's log.",
+          "plainMeaning": "<plain meaning>",
           "sourceChunkIds": [
             "source-18#chunk-1"
           ]
         },
         {
           "term": "replication lag",
-          "plainMeaning": "How far the replica is behind the primary in applying changes.",
+          "plainMeaning": "<plain meaning>",
           "sourceChunkIds": [
             "source-17#chunk-11",
             "source-18#chunk-1"
@@ -394,7 +336,7 @@
         },
         {
           "term": "LSN",
-          "plainMeaning": "A marker for a position in the WAL stream, used to wait until a replica has replayed up to that point.",
+          "plainMeaning": "<plain meaning>",
           "sourceChunkIds": [
             "source-17#chunk-23",
             "source-17#chunk-24"
@@ -402,14 +344,14 @@
         },
         {
           "term": "read-your-writes consistency",
-          "plainMeaning": "A guarantee that a client sees its own committed write when it reads from a replica.",
+          "plainMeaning": "<plain meaning>",
           "sourceChunkIds": [
             "source-17#chunk-23"
           ]
         },
         {
           "term": "synchronous replication",
-          "plainMeaning": "A mode where a commit waits until a standby confirms it has the change.",
+          "plainMeaning": "<plain meaning>",
           "sourceChunkIds": [
             "source-17#chunk-15"
           ]
@@ -417,72 +359,17 @@
       ],
       "facts": [
         {
-          "id": "fact-1",
-          "statement": "A read replica is a read-only copy of a DB instance; applications can route read queries to it to reduce load on the primary and scale read-heavy workloads.",
-          "sourceChunkIds": [
-            "source-16#chunk-1"
-          ],
-          "confidence": "high",
-          "angle": "serves"
-        },
-        {
           "id": "fact-2",
-          "statement": "When an RDS read replica is created, the source becomes the primary DB instance; updates to the primary are copied asynchronously to the read replica, and clients get read/write access to primary but read-only access to replica.",
+          "statement": "<statement>",
           "sourceChunkIds": [
             "source-16#chunk-1"
           ],
           "confidence": "high",
           "angle": "serves"
-        },
-        {
-          "id": "fact-3",
-          "statement": "RDS creates a read replica by taking a snapshot of the source instance, creating a read-only instance from the snapshot, then using the DB engine's asynchronous replication to apply changes from the primary.",
-          "sourceChunkIds": [
-            "source-16#chunk-4"
-          ],
-          "confidence": "high",
-          "angle": "serves"
-        },
-        {
-          "id": "fact-4",
-          "statement": "In a Multi-AZ deployment, replication to the standby replica is synchronous, while replication to a read replica is asynchronous; the standby replica cannot serve read traffic.",
-          "sourceChunkIds": [
-            "source-16#chunk-5"
-          ],
-          "confidence": "high",
-          "angle": "background"
-        },
-        {
-          "id": "fact-5",
-          "statement": "A read replica can serve read traffic while the source DB instance is unavailable, but data on the replica might be stale because the source is unavailable.",
-          "sourceChunkIds": [
-            "source-16#chunk-3"
-          ],
-          "confidence": "high",
-          "angle": "serves"
-        },
-        {
-          "id": "fact-6",
-          "statement": "RDS does not support autoscaling of read replicas; replicas must be created and deleted manually.",
-          "sourceChunkIds": [
-            "source-16#chunk-4",
-            "source-16#chunk-7"
-          ],
-          "confidence": "high",
-          "angle": "off"
-        },
-        {
-          "id": "fact-7",
-          "statement": "RDS does not support circular replication: a DB instance cannot be configured as a replication source for an existing DB instance; for MariaDB, MySQL and some PostgreSQL versions a replica can be created from a replica.",
-          "sourceChunkIds": [
-            "source-16#chunk-7"
-          ],
-          "confidence": "high",
-          "angle": "off"
         },
         {
           "id": "fact-8",
-          "statement": "PostgreSQL log shipping keeps a primary in continuous archiving mode and a standby in continuous recovery mode reading WAL files from the primary.",
+          "statement": "<statement>",
           "sourceChunkIds": [
             "source-17#chunk-1"
           ],
@@ -491,7 +378,7 @@
         },
         {
           "id": "fact-9",
-          "statement": "File-based log shipping transfers WAL records a WAL file at a time; WAL files are 16MB and can be shipped over any distance.",
+          "statement": "<statement>",
           "sourceChunkIds": [
             "source-17#chunk-1"
           ],
@@ -499,17 +386,8 @@
           "angle": "background"
         },
         {
-          "id": "fact-10",
-          "statement": "Log shipping is asynchronous: WAL records are shipped after transaction commit, so a primary catastrophic failure can lose transactions not yet shipped.",
-          "sourceChunkIds": [
-            "source-17#chunk-2"
-          ],
-          "confidence": "high",
-          "angle": "serves"
-        },
-        {
           "id": "fact-11",
-          "statement": "Streaming replication sends WAL records to the standby as they are generated, without waiting for the WAL file to fill, so the standby can stay more up-to-date than with file-based log shipping.",
+          "statement": "<statement>",
           "sourceChunkIds": [
             "source-17#chunk-7"
           ],
@@ -518,7 +396,7 @@
         },
         {
           "id": "fact-12",
-          "statement": "Streaming replication is asynchronous by default; changes typically become visible on the standby under one second after commit if the standby is powerful enough to keep up.",
+          "statement": "<statement>",
           "sourceChunkIds": [
             "source-17#chunk-8"
           ],
@@ -526,26 +404,8 @@
           "angle": "serves"
         },
         {
-          "id": "fact-13",
-          "statement": "If streaming replication runs without file-based archiving, the primary can recycle WAL segments before the standby receives them; the standby then needs reinitializing from a new base backup.",
-          "sourceChunkIds": [
-            "source-17#chunk-8"
-          ],
-          "confidence": "high",
-          "angle": "background"
-        },
-        {
-          "id": "fact-14",
-          "statement": "Replication slots stop the primary from removing WAL segments until all standbys have received them, but they can retain so much WAL that pg_wal fills; max_slot_wal_keep_size can limit retained WAL.",
-          "sourceChunkIds": [
-            "source-17#chunk-12"
-          ],
-          "confidence": "high",
-          "angle": "background"
-        },
-        {
           "id": "fact-15",
-          "statement": "Synchronous replication makes each write commit wait until the commit record is written to the WAL on disk on both primary and standby; data can be lost only if both servers crash at the same time.",
+          "statement": "<statement>",
           "sourceChunkIds": [
             "source-17#chunk-15"
           ],
@@ -554,7 +414,7 @@
         },
         {
           "id": "fact-16",
-          "statement": "Synchronous replication increases transaction response time; the minimum wait is the round-trip time between primary and standby, and transaction locks stay held until transfer is confirmed.",
+          "statement": "<statement>",
           "sourceChunkIds": [
             "source-17#chunk-15",
             "source-17#chunk-20"
@@ -563,26 +423,8 @@
           "angle": "serves"
         },
         {
-          "id": "fact-17",
-          "statement": "With synchronous_commit set to remote_apply, commits wait until synchronous standbys report they replayed the transaction, making it visible to queries; this can allow load balancing with causal consistency.",
-          "sourceChunkIds": [
-            "source-17#chunk-18"
-          ],
-          "confidence": "high",
-          "angle": "serves"
-        },
-        {
-          "id": "fact-18",
-          "statement": "PostgreSQL allows synchronous replication to be set per transaction; an example workload has 10% important customer details and 90% less important data such as chat messages, so only the important changes need wait.",
-          "sourceChunkIds": [
-            "source-17#chunk-20"
-          ],
-          "confidence": "high",
-          "angle": "serves"
-        },
-        {
           "id": "fact-19",
-          "statement": "In asynchronous replication, there is a short window where changes on the primary are not yet visible on the standby; this causes inconsistency if an application writes on the primary then immediately reads the standby.",
+          "statement": "<statement>",
           "sourceChunkIds": [
             "source-17#chunk-23"
           ],
@@ -591,7 +433,7 @@
         },
         {
           "id": "fact-20",
-          "statement": "For read-your-writes consistency, the application can get a WAL location (LSN) from the primary after commit, pass it to the standby, and run WAIT FOR LSN to block reads until replay reaches that location.",
+          "statement": "<statement>",
           "sourceChunkIds": [
             "source-17#chunk-23",
             "source-17#chunk-24"
@@ -600,50 +442,13 @@
           "angle": "serves"
         },
         {
-          "id": "fact-21",
-          "statement": "Hot standby lets clients run read-only queries while the server is in archive recovery or standby mode; all such connections are strictly read-only.",
-          "sourceChunkIds": [
-            "source-18#chunk-1"
-          ],
-          "confidence": "high",
-          "angle": "serves"
-        },
-        {
           "id": "fact-22",
-          "statement": "Data on a hot standby takes time to arrive from the primary, so the same query on primary and standby can return different results; standby data is eventually consistent with the primary.",
+          "statement": "<statement>",
           "sourceChunkIds": [
             "source-18#chunk-1"
           ],
           "confidence": "high",
           "angle": "serves"
-        },
-        {
-          "id": "fact-23",
-          "statement": "On a hot standby, changes from a transaction become visible to new snapshots once the commit record is replayed; snapshots may be taken at query or transaction start depending on isolation level.",
-          "sourceChunkIds": [
-            "source-18#chunk-1"
-          ],
-          "confidence": "high",
-          "angle": "serves"
-        },
-        {
-          "id": "fact-24",
-          "statement": "Hot standby queries can be forcibly canceled or sessions disconnected when replaying WAL would conflict with them, such as a DROP TABLE on the primary or vacuum cleanup of rows still visible to a standby query.",
-          "sourceChunkIds": [
-            "source-18#chunk-5",
-            "source-18#chunk-6"
-          ],
-          "confidence": "high",
-          "angle": "serves"
-        },
-        {
-          "id": "fact-25",
-          "statement": "hot_standby_feedback can prevent vacuum cleanup conflicts on a standby, but it delays cleanup of dead rows on the primary and can cause table bloat.",
-          "sourceChunkIds": [
-            "source-18#chunk-9"
-          ],
-          "confidence": "high",
-          "angle": "background"
         }
       ],
       "numbers": [
@@ -651,7 +456,7 @@
           "id": "num-1",
           "value": "16MB",
           "unit": "",
-          "context": "Size of WAL files used by file-based log shipping in PostgreSQL.",
+          "context": "<context>",
           "sourceChunkId": "source-17#chunk-1",
           "angle": "background"
         },
@@ -659,7 +464,7 @@
           "id": "num-2",
           "value": "under one second",
           "unit": "",
-          "context": "Typical delay before changes become visible in asynchronous streaming replication when the standby keeps up.",
+          "context": "<context>",
           "sourceChunkId": "source-17#chunk-8",
           "angle": "serves"
         },
@@ -667,7 +472,7 @@
           "id": "num-3",
           "value": "10%",
           "unit": "",
-          "context": "Example share of changes that are important customer details in a PostgreSQL workload.",
+          "context": "<context>",
           "sourceChunkId": "source-17#chunk-20",
           "angle": "serves"
         },
@@ -675,7 +480,7 @@
           "id": "num-4",
           "value": "90%",
           "unit": "",
-          "context": "Example share of changes that are less important data, such as chat messages, in a PostgreSQL workload.",
+          "context": "<context>",
           "sourceChunkId": "source-17#chunk-20",
           "angle": "serves"
         },
@@ -683,376 +488,72 @@
           "id": "num-5",
           "value": "64",
           "unit": "subtransactions",
-          "context": "Long-lived write transactions with more than 64 subtransactions can delay hot standby read-only connections.",
+          "context": "<context>",
           "sourceChunkId": "source-18#chunk-10",
           "angle": "background"
         }
       ],
       "tradeOffs": [
         {
-          "choice": "Asynchronous replication as the default.",
-          "gains": "The primary does not wait for replicas, so writes keep low latency and replicas can scale reads.",
-          "costs": "A replica can serve stale data, and a primary crash can lose changes not yet shipped.",
+          "choice": "<choice>",
+          "gains": "<gains>",
+          "costs": "<costs>",
           "sourceChunkIds": [
-            "source-16#chunk-1",
-            "source-17#chunk-2",
-            "source-17#chunk-8",
-            "source-18#chunk-1"
-          ],
-          "angle": "serves"
-        },
-        {
-          "choice": "Synchronous replication for writes.",
-          "gains": "Commit is acknowledged only after WAL is on disk on primary and standby; loss needs both to crash.",
-          "costs": "Each commit waits at least the primary-to-standby round trip; locks stay held and contention rises.",
-          "sourceChunkIds": [
-            "source-17#chunk-15",
-            "source-17#chunk-20"
-          ],
-          "angle": "serves"
-        },
-        {
-          "choice": "File-based log shipping.",
-          "gains": "WAL files ship cheaply over any distance and put low administration and performance load on the primary.",
-          "costs": "It is asynchronous and less up-to-date than streaming; shrinking the loss window with archive_timeout raises bandwidth.",
-          "sourceChunkIds": [
-            "source-17#chunk-1",
-            "source-17#chunk-2"
-          ],
-          "angle": "background"
-        },
-        {
-          "choice": "Streaming replication.",
-          "gains": "Standby receives WAL records as generated and is typically under one second behind if it keeps up.",
-          "costs": "It needs a connection and WAL retention management; without archiving, old WAL can be recycled before the standby gets it.",
-          "sourceChunkIds": [
-            "source-17#chunk-7",
-            "source-17#chunk-8"
-          ],
-          "angle": "serves"
-        },
-        {
-          "choice": "Replication slots for WAL retention.",
-          "gains": "Primary keeps only WAL known to be needed until all standbys receive it.",
-          "costs": "A disconnected standby can make pg_wal grow until it fills the space; max_slot_wal_keep_size limits that.",
-          "sourceChunkIds": [
-            "source-17#chunk-12"
-          ],
-          "angle": "background"
-        },
-        {
-          "choice": "Short WAL replay delay on hot standby for high availability.",
-          "gains": "Standby cannot fall far behind because of long standby queries.",
-          "costs": "Conflicting queries are canceled sooner; long queries may fail.",
-          "sourceChunkIds": [
-            "source-18#chunk-6",
-            "source-18#chunk-7",
-            "source-18#chunk-12"
-          ],
-          "angle": "serves"
-        },
-        {
-          "choice": "Long or infinite WAL replay delay on hot standby for reporting.",
-          "gains": "Long-running standby queries are more likely to finish.",
-          "costs": "Other sessions may not see recent primary changes while replay is held back.",
-          "sourceChunkIds": [
-            "source-18#chunk-7",
-            "source-18#chunk-12"
-          ],
-          "angle": "serves"
-        },
-        {
-          "choice": "hot_standby_feedback.",
-          "gains": "Prevents vacuum cleanup from removing rows still visible to standby queries, avoiding those conflicts.",
-          "costs": "Dead-row cleanup on the primary is delayed, which can cause table bloat.",
-          "sourceChunkIds": [
-            "source-18#chunk-9"
-          ],
-          "angle": "serves"
-        },
-        {
-          "choice": "Per-transaction synchronous_commit.",
-          "gains": "Can pay sync cost only for important changes while the bulk workload stays asynchronous.",
-          "costs": "Application must choose durability per transaction; sync waits still add latency when used.",
-          "sourceChunkIds": [
-            "source-17#chunk-16",
-            "source-17#chunk-20"
-          ],
-          "angle": "serves"
-        },
-        {
-          "choice": "remote_write instead of on for synchronous_commit.",
-          "gains": "Lower response time because the standby need not flush to disk.",
-          "costs": "Weaker durability: standby OS crash can lose data, though PostgreSQL crash cannot.",
-          "sourceChunkIds": [
-            "source-17#chunk-17"
+            "source-16#chunk-1"
           ],
           "angle": "serves"
         }
       ],
       "rejectedAlternatives": [
         {
-          "alternative": "Use restoring from an archived base backup and rollforward for high availability.",
-          "reason": "It takes considerably longer than promoting a warm standby, so it only offers disaster recovery, not high availability.",
+          "alternative": "<alternative>",
+          "reason": "<reason>",
           "sourceChunkIds": [
             "source-17#chunk-2"
           ],
           "angle": "background"
-        },
-        {
-          "alternative": "Set archive_timeout very low in file-based log shipping to shrink the data-loss window.",
-          "reason": "A very low setting substantially increases bandwidth required for file shipping; streaming replication gives a smaller window.",
-          "sourceChunkIds": [
-            "source-17#chunk-2"
-          ],
-          "angle": "serves"
-        },
-        {
-          "alternative": "Switch the whole workload to synchronous replication to avoid stale read-your-writes.",
-          "reason": "PostgreSQL can provide read-your-writes without switching by waiting for the standby to replay a known WAL location; synchronous replication adds commit latency.",
-          "sourceChunkIds": [
-            "source-17#chunk-15",
-            "source-17#chunk-23"
-          ],
-          "angle": "serves"
-        },
-        {
-          "alternative": "Rely on wal_keep_size or a WAL archive instead of replication slots.",
-          "reason": "Those methods often retain more WAL segments than required, while slots retain only what is known needed.",
-          "sourceChunkIds": [
-            "source-17#chunk-12"
-          ],
-          "angle": "background"
-        },
-        {
-          "alternative": "Use hot_standby_feedback without a physical replication slot.",
-          "reason": "It protects against vacuum removing rows only while the standby is connected; a physical slot protects when disconnected.",
-          "sourceChunkIds": [
-            "source-17#chunk-12"
-          ],
-          "angle": "background"
-        },
-        {
-          "alternative": "Configure a replica to replicate back to the primary.",
-          "reason": "RDS does not support circular replication; it can only create a new read replica from an existing DB instance.",
-          "sourceChunkIds": [
-            "source-16#chunk-7"
-          ],
-          "angle": "off"
         }
       ],
       "misconceptions": [
         {
-          "belief": "A read replica is always current with the primary.",
-          "correction": "RDS copies updates asynchronously; streaming replication is asynchronous by default; data on standby is eventually consistent and can lag.",
+          "belief": "<belief>",
+          "correction": "<correction>",
           "sourceChunkIds": [
-            "source-16#chunk-1",
-            "source-17#chunk-8",
-            "source-18#chunk-1"
+            "source-16#chunk-1"
           ],
           "angle": "serves"
-        },
-        {
-          "belief": "A Multi-AZ standby can share read traffic with the primary.",
-          "correction": "The standby is synchronous but cannot serve read traffic; a read replica is the one that accepts reads.",
-          "sourceChunkIds": [
-            "source-16#chunk-5"
-          ],
-          "angle": "background"
-        },
-        {
-          "belief": "Synchronous replication means no data can ever be lost.",
-          "correction": "With synchronous commit, loss is possible only if primary and standby crash together; remote_write is weaker, and a primary restart can leave transactions not shown committed on standby.",
-          "sourceChunkIds": [
-            "source-17#chunk-15",
-            "source-17#chunk-17",
-            "source-17#chunk-22"
-          ],
-          "angle": "serves"
-        },
-        {
-          "belief": "Streaming replication has no data-loss window.",
-          "correction": "Streaming replication is asynchronous by default, so a primary crash can lose transactions committed but not yet replicated.",
-          "sourceChunkIds": [
-            "source-17#chunk-8",
-            "source-17#chunk-15"
-          ],
-          "angle": "serves"
-        },
-        {
-          "belief": "A low archive_timeout is a free way to make file-based log shipping safe.",
-          "correction": "Very low archive_timeout substantially increases bandwidth; streaming replication gives a smaller loss window without it.",
-          "sourceChunkIds": [
-            "source-17#chunk-2",
-            "source-17#chunk-8"
-          ],
-          "angle": "background"
-        },
-        {
-          "belief": "Hot standby is completely read-only, so it performs no writes.",
-          "correction": "It writes hint bits, temporary sort files and relcache files; data values do not change, but disk writes still happen.",
-          "sourceChunkIds": [
-            "source-18#chunk-13"
-          ],
-          "angle": "background"
-        },
-        {
-          "belief": "You can add an index or statistics only on a standby.",
-          "correction": "Hot standby does not accept DDL or maintenance commands; such changes must run on primary and propagate.",
-          "sourceChunkIds": [
-            "source-18#chunk-13"
-          ],
-          "angle": "background"
-        },
-        {
-          "belief": "RDS read replicas scale automatically with read demand.",
-          "correction": "RDS does not support autoscaling of read replicas; you create and delete them manually.",
-          "sourceChunkIds": [
-            "source-16#chunk-4",
-            "source-16#chunk-7"
-          ],
-          "angle": "off"
         }
       ],
       "failureModes": [
         {
           "kind": "failure_mode",
-          "description": "With asynchronous replication, a primary failure can lose transactions that committed but were not yet shipped or applied; the loss is proportional to replication delay at failover.",
+          "description": "<description>",
           "sourceChunkIds": [
-            "source-16#chunk-1",
-            "source-17#chunk-2",
-            "source-17#chunk-15"
-          ],
-          "angle": "serves"
-        },
-        {
-          "kind": "failure_mode",
-          "description": "Streaming replication without a WAL archive can recycle WAL segments before a standby receives them; the standby then needs reinitializing from a new base backup.",
-          "sourceChunkIds": [
-            "source-17#chunk-8"
-          ],
-          "angle": "serves"
-        },
-        {
-          "kind": "failure_mode",
-          "description": "A replication slot for a disconnected standby can retain WAL until pg_wal fills; max_slot_wal_keep_size limits retained WAL to avoid running out of space.",
-          "sourceChunkIds": [
-            "source-17#chunk-12"
-          ],
-          "angle": "serves"
-        },
-        {
-          "kind": "failure_mode",
-          "description": "If a synchronous standby crashes, commits waiting for its confirmation may never complete; the primary needs enough named potential standbys or a configuration change.",
-          "sourceChunkIds": [
-            "source-17#chunk-21",
-            "source-17#chunk-22"
-          ],
-          "angle": "serves"
-        },
-        {
-          "kind": "failure_mode",
-          "description": "If the primary restarts while commits wait for acknowledgment, the primary marks them committed on recovery, but some may not appear committed on the standby.",
-          "sourceChunkIds": [
-            "source-17#chunk-22"
-          ],
-          "angle": "serves"
-        },
-        {
-          "kind": "failure_mode",
-          "description": "On hot standby, replaying a DROP TABLE or vacuum cleanup can conflict with running queries; the standby cancels queries after the delay or terminates sessions for some conflicts.",
-          "sourceChunkIds": [
-            "source-18#chunk-5",
-            "source-18#chunk-6",
-            "source-18#chunk-7"
-          ],
-          "angle": "serves"
-        },
-        {
-          "kind": "failure_mode",
-          "description": "DROP DATABASE or ALTER DATABASE ... SET TABLESPACE on the primary forces all users connected to that database on the standby to disconnect immediately, regardless of max_standby_streaming_delay.",
-          "sourceChunkIds": [
-            "source-18#chunk-16"
-          ],
-          "angle": "serves"
-        },
-        {
-          "kind": "edge_case",
-          "description": "A standby's shared-memory parameter values lower than the primary's make recovery pause; the standby must be reconfigured and restarted before recovery continues.",
-          "sourceChunkIds": [
-            "source-18#chunk-11",
-            "source-18#chunk-12"
-          ],
-          "angle": "background"
-        },
-        {
-          "kind": "edge_case",
-          "description": "A hot standby may not accept read-only connections until recovery reaches a consistent state; long-lived write transactions with more than 64 subtransactions can delay this.",
-          "sourceChunkIds": [
-            "source-18#chunk-10"
-          ],
-          "angle": "background"
-        },
-        {
-          "kind": "failure_mode",
-          "description": "A long-running standby query can delay WAL replay; other sessions then do not see recent primary changes until the query finishes or the delay limit cancels it.",
-          "sourceChunkIds": [
-            "source-18#chunk-7"
+            "source-16#chunk-1"
           ],
           "angle": "serves"
         }
       ],
       "hooks": [
         {
-          "situation": "A user posts a comment, reloads, and the read replica does not show it yet; asynchronous streaming replication is typically under one second behind.",
+          "situation": "<situation>",
           "sourceChunkIds": [
-            "source-16#chunk-1",
-            "source-17#chunk-8"
+            "source-16#chunk-1"
           ]
         },
         {
-          "situation": "Your write path pays synchronous replication for every change, even though an example workload has only 10% important customer details and 90% less important chat messages.",
+          "situation": "<situation>",
           "sourceChunkIds": [
             "source-17#chunk-20"
-          ]
-        },
-        {
-          "situation": "A standby falls behind and file-based log shipping moves WAL a 16MB file at a time, so the copy can be a whole file behind.",
-          "sourceChunkIds": [
-            "source-17#chunk-1"
-          ]
-        },
-        {
-          "situation": "A long-lived write transaction with more than 64 subtransactions can keep a hot standby from accepting read-only connections until it finishes.",
-          "sourceChunkIds": [
-            "source-18#chunk-10"
           ]
         }
       ],
       "openQuestions": [
         {
-          "question": "How large is RDS read-replica replication lag in practice, and what percentiles should an application expect when reading from a replica?",
+          "question": "<question>",
           "reason": "not_covered",
           "sourceChunkIds": [],
           "angle": "serves"
-        },
-        {
-          "question": "Does RDS expose a WAL location or LSN wait mechanism like PostgreSQL's WAIT FOR LSN, so an application can enforce read-your-writes on an RDS read replica?",
-          "reason": "not_covered",
-          "sourceChunkIds": [],
-          "angle": "serves"
-        },
-        {
-          "question": "How do applications or connection poolers choose which read replica to query, and how do they handle a lagging replica?",
-          "reason": "not_covered",
-          "sourceChunkIds": [],
-          "angle": "serves"
-        },
-        {
-          "question": "What are the actual dollar costs of RDS read replicas and cross-Region data transfer?",
-          "reason": "not_covered",
-          "sourceChunkIds": [],
-          "angle": "off"
         }
       ]
     },
@@ -1074,86 +575,7 @@
       }
     ],
     "channelHandle": null,
-    "references": [
-      {
-        "slug": "database-failover-split-brain",
-        "names": [
-          {
-            "text": "seconds of glitch, a day of degradation",
-            "kind": "phrase"
-          },
-          {
-            "text": "DevMonk",
-            "kind": "brand"
-          }
-        ]
-      },
-      {
-        "slug": "food-delivery-eta",
-        "names": [
-          {
-            "text": "Zomato",
-            "kind": "brand"
-          },
-          {
-            "text": "DevMonk",
-            "kind": "brand"
-          }
-        ]
-      },
-      {
-        "slug": "live-score-fanout",
-        "names": [
-          {
-            "text": "Cricbuzz",
-            "kind": "brand"
-          },
-          {
-            "text": "DevMonk",
-            "kind": "brand"
-          }
-        ]
-      },
-      {
-        "slug": "quick-commerce-dark-store",
-        "names": [
-          {
-            "text": "Flipkart Minutes",
-            "kind": "brand"
-          },
-          {
-            "text": "DevMonk",
-            "kind": "brand"
-          }
-        ]
-      },
-      {
-        "slug": "ride-hailing-demand-heatmap",
-        "names": [
-          {
-            "text": "Uber",
-            "kind": "brand"
-          },
-          {
-            "text": "DevMonk",
-            "kind": "brand"
-          }
-        ]
-      },
-      {
-        "slug": "seat-booking-contention",
-        "names": [
-          {
-            "text": "BookMyShow",
-            "kind": "brand"
-          },
-          {
-            "text": "DevMonk",
-            "kind": "brand"
-          }
-        ]
-      }
-    ]
+    "references": []
   },
   "answers": [
     {

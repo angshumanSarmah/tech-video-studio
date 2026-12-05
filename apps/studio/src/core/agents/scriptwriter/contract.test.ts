@@ -8,7 +8,10 @@ import replicas from './fixtures/reliability-1/run-6-replicas.json';
 /**
  * Reliability-1's Scriptwriter steps that failed `topic_not_defined` though their opening beats
  * named the topic in other words (reliability-1 fix 9): each step's saved input and check
- * context, and its answers as the model sent them.
+ * context, and its answers as the model sent them. Trimmed to what the check reads: the notes keep
+ * their ids, numbers, glossary terms, tags and citations, the plan its structure, terms and source
+ * lines, with every other prose field a placeholder; no reference names. The check gives the same
+ * issues on the trimmed steps as on the saved ones, before fix 9 and after.
  */
 interface SavedStep {
   readonly input: unknown;

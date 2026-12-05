@@ -9,7 +9,10 @@ import queues from './fixtures/reliability-1/run-2-queues.json';
 /**
  * Reliability-1's Director steps whose first answer failed only on a check that was too strict
  * (reliability-1 fix 9): each step's saved input and check context, and the first answer as the
- * model sent it. Each cost the run a repair turn; each now passes on its first attempt.
+ * model sent it. Each cost the run a repair turn; each now passes on its first attempt. Trimmed to
+ * what the check reads: the notes keep their ids, numbers, glossary terms, tags and citations, with
+ * every prose field a placeholder; no reference briefs or names. The check gives the same issues on
+ * the trimmed steps as on the saved ones, before fix 9 and after.
  */
 interface SavedStep {
   readonly input: unknown;
