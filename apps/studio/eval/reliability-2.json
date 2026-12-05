@@ -1,0 +1,87 @@
+{
+  "id": "reliability-2",
+  "description": "The eight topics of reliability-1 again, after its fixes, run unattended with every gate on auto and default settings: how often the pipeline finishes a correct video alone, and which defects recur.",
+  "costLimitUsd": 5,
+  "topics": [
+    {
+      "title": "How a CDN gets videos to you faster",
+      "angle": "Why nearby copies beat one far server, and what goes stale",
+      "series": "system-design",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/HowCloudFrontWorks.html",
+        "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Expiration.html",
+        "https://en.wikipedia.org/wiki/Content_delivery_network"
+      ]
+    },
+    {
+      "title": "How message queues keep services from falling over",
+      "angle": "Buffering bursts, and the cost of delay",
+      "series": "system-design",
+      "sources": [
+        "https://learn.microsoft.com/en-us/azure/architecture/patterns/queue-based-load-leveling",
+        "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/welcome.html",
+        "https://www.rabbitmq.com/tutorials/tutorial-two-python"
+      ]
+    },
+    {
+      "title": "Why databases write to a log before the data",
+      "angle": "Surviving a crash mid-write",
+      "series": "system-design",
+      "sources": [
+        "https://www.postgresql.org/docs/current/wal-intro.html",
+        "https://www.postgresql.org/docs/current/wal-reliability.html",
+        "https://www.sqlite.org/wal.html"
+      ]
+    },
+    {
+      "title": "How retries with backoff prevent outages",
+      "angle": "Why instant retries make outages worse",
+      "series": "system-design",
+      "sources": [
+        "https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/",
+        "https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/",
+        "https://learn.microsoft.com/en-us/azure/architecture/patterns/retry"
+      ]
+    },
+    {
+      "title": "How cache expiry decides what is fresh",
+      "angle": "TTLs, and serving stale data on purpose",
+      "series": "system-design",
+      "sources": [
+        "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching",
+        "https://www.rfc-editor.org/rfc/rfc5861.html",
+        "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html"
+      ]
+    },
+    {
+      "title": "How database replicas stay in sync",
+      "angle": "Copying writes, and reading a slightly old copy",
+      "series": "system-design",
+      "sources": [
+        "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html",
+        "https://www.postgresql.org/docs/current/warm-standby.html",
+        "https://www.postgresql.org/docs/current/hot-standby.html"
+      ]
+    },
+    {
+      "title": "How embeddings let AI search by meaning",
+      "angle": "Turning text into numbers that sit close together",
+      "series": "ai",
+      "sources": [
+        "https://developers.google.com/machine-learning/crash-course/embeddings/embedding-space",
+        "https://sbert.net/examples/sentence_transformer/applications/semantic-search/README.html",
+        "https://huggingface.co/blog/getting-started-with-embeddings"
+      ]
+    },
+    {
+      "title": "How attention helps an LLM read a long prompt",
+      "angle": "Which earlier words each word looks at",
+      "series": "ai",
+      "sources": [
+        "https://d2l.ai/chapter_attention-mechanisms-and-transformers/queries-keys-values.html",
+        "https://huggingface.co/learn/llm-course/chapter1/4",
+        "https://en.wikipedia.org/wiki/Attention_(machine_learning)"
+      ]
+    }
+  ]
+}
