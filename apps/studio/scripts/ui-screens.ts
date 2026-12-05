@@ -1911,7 +1911,7 @@ interface PlayerState {
   readonly src: string;
   readonly duration: number;
   readonly cues: number;
-  readonly showing: boolean;
+  readonly trackMode: string;
 }
 
 /** The open player's video as it is now (no named functions inside: tsx would wrap them). */
@@ -1923,7 +1923,7 @@ const readPlayer = (page: Page) =>
       src: video.currentSrc,
       duration: Number.isFinite(video.duration) ? video.duration : 0,
       cues: track?.cues?.length ?? 0,
-      showing: track?.mode === 'showing',
+      trackMode: track?.mode ?? 'none',
     };
   });
 
@@ -1970,7 +1970,8 @@ const detached = (page: Page, testId: string) =>
 
 /**
  * The export player on an exported run: Exports' poster opens it with the MP4 from the file
- * route, the SRT's cues on a showing subtitles track and a seek that lands; Esc closes it. Watch
+ * route, the SRT's cues on a hidden subtitles track (the captions are burned in; CC turns it
+ * on) and a seek that lands; Esc closes it. Watch
  * on Runs opens the same video in place, and a click outside it closes it.
  */
 async function playerCheck(page: Page): Promise<void> {
@@ -1997,7 +1998,10 @@ async function playerCheck(page: Page): Promise<void> {
     state.duration > 0 && Math.abs(state.duration - item.durationSec) < 1,
     `its metadata loads (${state.duration.toFixed(1)} s; exported ${item.durationSec} s)`,
   );
-  check(state.cues > 0 && state.showing, `its SRT shows as subtitles (${state.cues} cues)`);
+  check(
+    state.cues > 0 && state.trackMode === 'hidden',
+    `its SRT loads as a hidden subtitles track, off until CC (${state.cues} cues, ${state.trackMode})`,
+  );
   const seek = await seekPlayer(page, SEEK_SHARE);
   check(
     seek.at >= 0 && Math.abs(seek.at - seek.target) < 0.5,

@@ -8,8 +8,9 @@ import { exportFacts, srtToVtt, uploadTitle } from '#web/lib/exports.ts';
 /**
  * A finished video over the page: its MP4 from the file route (range requests, so it seeks)
  * with its SRT as a subtitles track. A `<track>` reads only WebVTT, so the SRT is fetched and
- * converted (`srtToVtt`) into a blob URL; without it the video still plays. Esc or a click
- * outside the video closes it.
+ * converted (`srtToVtt`) into a blob URL; without it the video still plays. The video burns its
+ * captions in, so the track loads hidden (cues read, nothing drawn) and the player's CC button
+ * turns it on. Esc or a click outside the video closes it.
  */
 const props = defineProps<{ item: ExportDto }>();
 const emit = defineEmits<{ close: [] }>();
@@ -23,9 +24,10 @@ async function loadSubtitles() {
     const vtt = srtToVtt(await readFileText(props.item.srtPath));
     subtitlesUrl.value = URL.createObjectURL(new Blob([vtt], { type: 'text/vtt' }));
     await nextTick();
-    // A track added after the video started is not chosen by `default`: show it explicitly.
-    const shown = track.value?.track;
-    if (shown) shown.mode = 'showing';
+    // Hidden, not disabled: its cues load, so CC shows them at once; not showing, since the
+    // video already burns the same captions in.
+    const loaded = track.value?.track;
+    if (loaded) loaded.mode = 'hidden';
   } catch (e) {
     subtitlesError.value = `No subtitles: ${errorMessage(e)}`;
   }
@@ -87,7 +89,6 @@ onBeforeUnmount(() => {
           srclang="en"
           label="Subtitles"
           :src="subtitlesUrl"
-          default
           data-testid="export-subtitles"
         />
       </video>

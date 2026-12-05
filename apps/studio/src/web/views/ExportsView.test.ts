@@ -160,6 +160,10 @@ describe('ExportsView', () => {
         'blob:subtitles',
       ),
     );
+    // Off by default (the captions are burned in): never `default`, so CC turns it on.
+    expect(
+      document.querySelector('[data-testid="export-subtitles"]')?.hasAttribute('default'),
+    ).toBe(false);
     expect(await blobs[0]!.text()).toBe('WEBVTT\n\n1\n00:00:00.000 --> 00:00:01.250\nA cache\n');
 
     video.click();

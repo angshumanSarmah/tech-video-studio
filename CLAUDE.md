@@ -2475,7 +2475,8 @@ src/web/
   title; `#export-<id>`
   (G4's link) scrolls to it and marks it. Its poster opens `ExportPlayer` (an overlay: the MP4
   from the file route, so it seeks; the SRT fetched and turned into a WebVTT blob, `srtToVtt`,
-  since a `<track>` reads only WebVTT; Esc or a click outside the video closes it). A run with
+  since a `<track>` reads only WebVTT, loaded hidden: the video burns its captions in, so the
+  player's CC turns the track on; Esc or a click outside the video closes it). A run with
   an `exportId` has `WatchExport` (Watch) beside its Runs row (outside the row's link) and on
   its run page: it reads `GET /api/exports?runId=` and opens the same player in place.
 - **Settings** (`SettingsView`, `/settings`, U7; `lib/settings-view.ts`, `components/settings/`):
@@ -2580,7 +2581,7 @@ src/web/
   and checks the local-only refusals over the
   real socket, and before Settings the export player (`playerCheck`, on an exported run:
   Exports' poster plays the MP4 from the file route, its metadata and the SRT's cues load on a
-  showing track, a seek lands, Esc closes it; Watch on Runs opens the same video in place and a
+  hidden track (off by default: the captions are burned in; CC shows it), a seek lands, Esc closes it; Watch on Runs opens the same video in place and a
   click outside closes it; code run in the page has no named inner functions, which tsx wraps
   in an `__name` the page lacks); exit 1 on a failed check. Its worker
   replays its own recordings (`<scratch>/dry-run/screens/`: the Researcher's and the Director's
