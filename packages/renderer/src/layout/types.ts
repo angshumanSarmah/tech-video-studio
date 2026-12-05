@@ -1,5 +1,5 @@
 import type { Point } from '../primitives/geometry.ts';
-import type { LinkLabel, Size } from '../primitives/types.ts';
+import type { LinkLabel, Size, SpanPlacement } from '../primitives/types.ts';
 import type { Rect, Zone } from '../theme/index.ts';
 import type { Block, Guide } from './blocks.ts';
 
@@ -45,6 +45,8 @@ export type PlacedItem = {
   z: number;
   /** For relational items: the path in the item's own box px (layout output, never authored). */
   path?: readonly Point[];
+  /** A span over some parts of its target (a `bracket`): where its brace runs (`SpanPlacement`). */
+  span?: SpanPlacement;
   /** Contained items (an `inset_panel`'s children), with rects in the container's box px. */
   children?: readonly PlacedItem[];
 };
@@ -66,6 +68,7 @@ export const LAYOUT_WARNING_CODES = [
   'text_covered',
   'avoid_zone',
   'key_element_too_small',
+  'bracket_spans_other_parts',
 ] as const;
 export type LayoutWarningCode = (typeof LAYOUT_WARNING_CODES)[number];
 

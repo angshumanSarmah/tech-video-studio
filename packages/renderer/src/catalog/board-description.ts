@@ -10,6 +10,7 @@ import {
   type SceneEvent,
 } from '@explainer-studio/shared';
 import { beatLayoutMode } from '../layout/modes.ts';
+import { partSpan } from '../layout/part-span.ts';
 import { eventParts } from '../primitives/parts.ts';
 import { beatWorld, sceneChain } from '../scene/beat-world.ts';
 import { getTheme, type Theme } from '../theme/index.ts';
@@ -61,9 +62,11 @@ export type BoardItemDescription = {
   /**
    * Other elements it points to: a pin (with its side), a connector's ends, a container's
    * children; `name` is the target as a viewer reads it: its first text, else an icon's asset
-   * ("icon disk"), so a label pinned to the wrong element shows.
+   * ("icon disk"), so a label pinned to the wrong element shows. A ref limited to some of its
+   * target's `parts` (a `bracket` over slots) lists them, with `brace`: where the brace is drawn
+   * (`above` or `below` them, or across the `whole` element when it cannot group only them).
    */
-  refs: { key: string; id: string; side?: string; name?: string }[];
+  refs: BoardRef[];
   /** A pattern instance's narration anchors (`params.at`). */
   anchors: { name: string; at: AnchorDescription }[];
   /** A pattern instance's elements (`<instance>/<id>`) with their screen texts. */
@@ -72,6 +75,15 @@ export type BoardItemDescription = {
   events: EventDescription[];
   /** As the beat leaves the screen. */
   end: { present: boolean; held: readonly HeldState[]; highlighted: boolean };
+};
+
+export type BoardRef = {
+  key: string;
+  id: string;
+  side?: string;
+  name?: string;
+  parts?: readonly string[];
+  brace?: 'above' | 'below' | 'whole';
 };
 
 export type BoardDescription = {
@@ -107,7 +119,8 @@ export function describeBoard(
     boardState(spec, beatId, { registries, theme }).entries.map((e) => [e.id, e]),
   );
   const inner = innerTexts(spec, beatId, registries);
-  const ctx: ItemContext = { scene, words, after, inner, registries };
+  const elements = new Map(chain.flatMap((s) => s.elements.map((e) => [e.id, e] as const)));
+  const ctx: ItemContext = { scene, words, after, inner, registries, theme, elements };
   const kept = chain
     .slice(0, -1)
     .flatMap((s) => itemsOf(s, false, ctx))
@@ -152,6 +165,9 @@ type ItemContext = {
   after: ReadonlyMap<string, BoardEntry>;
   inner: ReadonlyMap<string, { type: string; texts: string[] }>;
   registries: Registries;
+  theme: Theme;
+  /** The board's elements so far (every scene of its chain), by id. */
+  elements: ReadonlyMap<string, BeatScene['elements'][number]>;
 };
 
 function wordsOf(spec: RenderableVideoSpec, beatId: string): Words {
@@ -183,6 +199,7 @@ function itemsOf(scene: BeatScene, added: boolean, ctx: ItemContext): BoardItemD
         key: pathText(r.path),
         id: r.id,
         ...(r.pin !== undefined ? { side: r.pin } : {}),
+        ...(r.parts ? { parts: r.parts, ...braceOf(r.id, r.parts, refs.length, ctx) } : {}),
       })),
     });
   });
@@ -201,6 +218,23 @@ function itemsOf(scene: BeatScene, added: boolean, ctx: ItemContext): BoardItemD
     });
   });
   return [...elements, ...patterns];
+}
+
+/** Where a brace over `parts` of `id` is drawn, as the layout places it (`partSpan`). */
+function braceOf(
+  id: string,
+  parts: readonly string[],
+  targets: number,
+  ctx: ItemContext,
+): Pick<BoardRef, 'brace'> {
+  const target = ctx.elements.get(id);
+  const definition = target && ctx.registries.primitives.get(target.primitive);
+  if (!target || !definition) return {};
+  const parsed = definition.propsSchema.safeParse(target.props);
+  if (!parsed.success) return {};
+  const result = targets === 1 ? partSpan(definition, parsed.data, parts, ctx.theme) : undefined;
+  if (result?.kind !== 'span') return { brace: 'whole' };
+  return { brace: result.span.side === 'top' ? 'above' : 'below' };
 }
 
 function item(

@@ -180,13 +180,33 @@ function boardItems(analysis: Analysis, arranged: Arranged, t: Transform): Place
     .flatMap((item) => {
       const rect = arranged.rects.get(item.key);
       if (!rect || item.role === 'overlay') return [];
-      const placed = placedItem(item, applyRect(t, rect), t.scale * item.boost);
+      const placed = withSpan(
+        placedItem(item, applyRect(t, rect), t.scale * item.boost),
+        item,
+        rect,
+        arranged,
+      );
       const path = arranged.paths.get(item.key);
       if (!path) return [placed];
       // Box px equal logical px for relational items (they are never boosted).
       return [{ ...placed, path: path.map((p) => ({ x: p.x - rect.x, y: p.y - rect.y })) }];
     })
     .sort((a, b) => a.z - b.z);
+}
+
+/**
+ * A span over some parts of its target gets where its brace runs: the parts' x-range on the
+ * target's placed rect, in the span's box px (logical px: spans are never boosted).
+ */
+function withSpan(placed: PlacedItem, item: SceneItem, rect: Rect, arranged: Arranged): PlacedItem {
+  const target = arranged.rects.get(item.span?.[0] ?? '');
+  if (!item.spanParts || !target) return placed;
+  const { side, from, to } = item.spanParts;
+  const at = (f: number) => target.x + f * target.width - rect.x;
+  return {
+    ...placed,
+    span: { from: at(from), to: at(to), targets: side === 'top' ? 'below' : 'above' },
+  };
 }
 
 function placedItem(item: SceneItem, rect: Rect, scale: number): PlacedItem {

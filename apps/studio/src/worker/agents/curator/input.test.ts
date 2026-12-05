@@ -9,7 +9,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import { FIXTURE_WORDS_PER_SEC, fixtureTopic, type FixtureTopicId } from '../fixture-topics.ts';
 import { fixtureGeneratedSpec, recordedNotes } from '../generator/testing.ts';
-import { curatorUserMessage, partLine, reviewBeatTexts } from './input.ts';
+import { boardLines, curatorUserMessage, partLine, reviewBeatTexts } from './input.ts';
 
 const SERIES = {
   'rate-limiter': { name: 'System Design', label: 'SYSTEM DESIGN' },
@@ -184,5 +184,49 @@ describe('reviewBeatTexts: the drawn values PASS claims must list', () => {
     const claims = message('rate-limiter');
     expect(claims).toContain('- beat2 bucket to "99" · read with: unit "tokens", label "capacity"');
     expect(message('rate-limiter', undefined, 'story')).not.toContain('## DRAWN VALUES');
+  });
+});
+
+/** reliability-2 run 8's `beat_mask`: the bracket over p1-p3 was read as spanning the grid. */
+describe('boardLines: a bracket over some parts', () => {
+  const board = (brace: 'above' | 'whole') =>
+    boardLines({
+      beatId: 'beat_mask',
+      layoutMode: 'grid',
+      focus: [],
+      items: [
+        {
+          id: 'can_look',
+          kind: 'element',
+          type: 'bracket',
+          added: true,
+          texts: [{ key: 'label', value: 'CAN LOOK' }],
+          numbers: [],
+          colours: [],
+          icons: [],
+          refs: [
+            {
+              key: 'targets[0]',
+              id: 'word_slots',
+              name: 'slot_grid "WORD POSITIONS"',
+              parts: ['p1', 'p2', 'p3'],
+              brace,
+            },
+          ],
+          anchors: [],
+          inner: [],
+          events: [],
+          end: { present: true, held: [], highlighted: false },
+        },
+      ],
+    }).join('\n');
+
+  it('names the parts and where the brace is drawn', () => {
+    expect(board('above')).toContain(
+      'targets[0] word_slots (slot_grid "WORD POSITIONS", only parts p1, p2, p3, brace drawn above them)',
+    );
+    expect(board('whole')).toContain(
+      'only parts p1, p2, p3, but its brace is drawn across the whole element)',
+    );
   });
 });

@@ -4,6 +4,7 @@ import {
   type AnchorDescription,
   type BoardDescription,
   type BoardItemDescription,
+  type BoardRef,
   type EventDescription,
   type Registries,
 } from '@explainer-studio/renderer/catalog';
@@ -528,10 +529,7 @@ function itemLine(item: BoardItemDescription): string {
     ...item.numbers.map((n) => `${n.key} ${n.value}`),
     ...item.colours.map((c) => `${c.key} ${c.value}`),
     ...item.icons.map((c) => `${c.key} ${c.value}`),
-    ...item.refs.map(
-      (r) =>
-        `${r.key} ${r.id}${r.name || r.side ? ` (${[r.name, r.side].filter(Boolean).join(', ')})` : ''}`,
-    ),
+    ...item.refs.map(refText),
     ...item.anchors.map((a) => `${a.name} on ${anchorText(a.at)}`),
     ...item.events.map(eventText),
     ...endText(item),
@@ -541,6 +539,18 @@ function itemLine(item: BoardItemDescription): string {
       `  - ${i.id} · ${i.type}${i.texts.length > 0 ? ` · ${i.texts.map(quoted).join(', ')}` : ''}`,
   );
   return [parts.join(' · '), ...inner].join('\n');
+}
+
+/** A ref: its target, named, with its pin side, or the parts it groups and where its brace is. */
+function refText(ref: BoardRef): string {
+  const about = [ref.name, ref.side, ...(ref.parts ? [partsText(ref)] : [])].filter(Boolean);
+  return `${ref.key} ${ref.id}${about.length > 0 ? ` (${about.join(', ')})` : ''}`;
+}
+
+function partsText(ref: BoardRef): string {
+  const parts = `only parts ${(ref.parts ?? []).join(', ')}`;
+  if (ref.brace === 'whole') return `${parts}, but its brace is drawn across the whole element`;
+  return ref.brace ? `${parts}, brace drawn ${ref.brace} them` : parts;
 }
 
 function anchorText(at: AnchorDescription): string {

@@ -5,6 +5,7 @@ import { MARKER_SIZE } from '../scene/marker.ts';
 import type { Theme } from '../theme/index.ts';
 import { clusterBlocks, type Cluster } from './cluster.ts';
 import { containerSize } from './containers.ts';
+import { partSpan, partSpanProblem, type PartSpan } from './part-span.ts';
 import type { LayoutModeDefinition } from './modes.ts';
 import type { ItemRole, LayoutWarning, Link, Unit } from './types.ts';
 
@@ -39,6 +40,8 @@ export type SceneItem = {
   pin?: { host: string; side: PinSide };
   /** A `span` item (a bracket): the items it spans. */
   span?: readonly string[];
+  /** A span over some parts of its one target: the side it sits on and the parts' x-range. */
+  spanParts?: PartSpan;
   /** A `ring` or `frame` item: the item it surrounds or shares a rect with. */
   target?: string;
   /** A ring's other refs: items it must enclose (with their side pins). */
@@ -64,7 +67,7 @@ export function analyse(
 ): Analysis {
   const warnings: LayoutWarning[] = [];
   const base = worldItems.map((item, order) => baseItem(item, order, mode, theme, warnings));
-  const items = resolveRefs(base, warnings).map((i) => withBoost(i, focus));
+  const items = resolveRefs(base, warnings, theme).map((i) => withBoost(i, focus));
   const clusters = clusterBlocks(items, theme.space.xs);
   const units = items
     .filter((i) => UNIT_ROLES.includes(i.role))
@@ -154,8 +157,13 @@ function baseRole(item: WorldItem, mode: LayoutModeDefinition, zone: string): It
  * back to them. Anything unresolved stays as it was placed by its zone (an ordinary element, or
  * an overlay on the map).
  */
-function resolveRefs(items: readonly SceneItem[], warnings: LayoutWarning[]): SceneItem[] {
+function resolveRefs(
+  items: readonly SceneItem[],
+  warnings: LayoutWarning[],
+  theme: Theme,
+): SceneItem[] {
   const board = new Set(items.filter((i) => i.role !== 'overlay').map((i) => i.key));
+  const byKey = new Map(items.map((i) => [i.key, i]));
   const settled = items.map((i): SceneItem => {
     if (i.role === 'overlay') return i;
     const pinRef = i.refs.find((r) => r.pin !== undefined);
@@ -168,7 +176,7 @@ function resolveRefs(items: readonly SceneItem[], warnings: LayoutWarning[]): Sc
     }
     switch (layoutRole) {
       case 'span':
-        return { ...i, role: 'pin', span: ids };
+        return spanItem(i, ids, byKey, theme, warnings);
       case 'ring':
         return { ...i, role: 'decoration', target: ids[0], encloses: ids.slice(1) };
       case 'frame':
@@ -178,6 +186,32 @@ function resolveRefs(items: readonly SceneItem[], warnings: LayoutWarning[]): Sc
     }
   });
   return dropBadPins(settled, warnings);
+}
+
+/**
+ * A span sits under its targets; one over some parts of its target sits on the side where its
+ * brace groups only those parts (`partSpan`), else under the whole target with a warning.
+ */
+function spanItem(
+  item: SceneItem,
+  ids: readonly string[],
+  byKey: ReadonlyMap<string, SceneItem>,
+  theme: Theme,
+  warnings: LayoutWarning[],
+): SceneItem {
+  const span: SceneItem = { ...item, role: 'pin', span: ids };
+  const parts = item.refs.find((r) => r.parts !== undefined)?.parts;
+  const target = byKey.get(ids[0] ?? '')?.item;
+  if (!parts || ids.length !== 1 || target?.kind !== 'primitive') return span;
+  const result = partSpan(target.definition, target.props, parts, theme);
+  if (result.kind === 'span') return { ...span, spanParts: result.span };
+  const about = { key: target.key, primitive: target.definition.id };
+  warnings.push({
+    code: 'bracket_spans_other_parts',
+    message: partSpanProblem(item.key, about, parts, result),
+    keys: [item.key],
+  });
+  return span;
 }
 
 /** Pins whose host is missing, of the wrong kind, or part of a cycle become ordinary elements. */

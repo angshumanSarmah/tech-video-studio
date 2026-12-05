@@ -1,4 +1,5 @@
 import { estimateBeatTimings } from '@explainer-studio/shared';
+import bracketOverParts from '../../fixtures/eval/bracket-over-parts.json';
 import rateLimiterJson from '../../fixtures/rate-limiter.json';
 
 type Json = Record<string, unknown>;
@@ -12,6 +13,26 @@ type SpecJson = Json & { scenes: { elements?: Json[]; patterns?: Json[]; events?
 export function fixtureSpec(): SpecJson {
   const copy: unknown = structuredClone(rateLimiterJson);
   return copy as SpecJson;
+}
+
+/**
+ * reliability-2 run 8's `beat_mask` board (spec v6) with its narration, headline and tags (source
+ * line dropped), as the rate-limiter fixture's third beat (`bucket-empty`, a new board): a
+ * "CAN LOOK" `bracket` over slots p1-p3, the first row of a two-row `slot_grid`, which the layout
+ * drew under the whole grid. `parts` replaces the bracket's parts.
+ */
+export function bracketOverPartsSpec(parts?: readonly string[]): SpecJson {
+  const spec = fixtureSpec();
+  const mask = structuredClone(bracketOverParts.mask) as Json & { elements: Json[] };
+  if (parts) {
+    const bracket = mask.elements.find((e) => e.id === 'can_look') as Json & { props: Json };
+    bracket.props = { ...bracket.props, parts: [...parts] };
+  }
+  spec.scenes[2] = { ...mask, beatId: 'bucket-empty' } as SpecJson['scenes'][number];
+  const script = spec.script as Json[];
+  script[2] = { ...script[2], ...structuredClone(bracketOverParts.script) };
+  delete script[2]?.source;
+  return spec;
 }
 
 /**

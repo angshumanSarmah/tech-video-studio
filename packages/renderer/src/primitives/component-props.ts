@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import type { Theme } from '../theme/index.ts';
 import type { ElementState, PartState } from './element-state.ts';
 import type { Point } from './geometry.ts';
-import type { Size } from './types.ts';
+import type { Size, SpanPlacement } from './types.ts';
 
 /**
  * What every primitive component receives: parsed props, the box the layout gave it, and its
@@ -20,6 +20,11 @@ export type PrimitiveComponentProps<P> = {
    * its box.
    */
   path?: readonly Point[];
+  /**
+   * Where a span primitive's (`bracket`) brace runs in its box, when it groups only some parts of
+   * its target. Layout output; absent otherwise, where it spans its whole box under its targets.
+   */
+  span?: SpanPlacement;
   /**
    * Contained elements, already drawn (an `inset_panel`'s children; see `ElementRef.contains`).
    * Only containers read it.

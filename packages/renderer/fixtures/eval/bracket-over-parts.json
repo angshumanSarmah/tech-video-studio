@@ -1,0 +1,146 @@
+{
+  "mask": {
+    "beatId": "beat_mask",
+    "kind": "board",
+    "layoutMode": "grid",
+    "elements": [
+      {
+        "id": "word_slots",
+        "primitive": "slot_grid",
+        "props": {
+          "kind": "documents",
+          "cols": 3,
+          "label": "WORD POSITIONS",
+          "slots": [
+            {
+              "id": "p1",
+              "label": "P1"
+            },
+            {
+              "id": "p2",
+              "label": "P2"
+            },
+            {
+              "id": "p3",
+              "label": "P3"
+            },
+            {
+              "id": "p4",
+              "label": "P4"
+            },
+            {
+              "id": "p5",
+              "label": "P5"
+            },
+            {
+              "id": "p6",
+              "label": "P6"
+            }
+          ]
+        },
+        "zone": "cell"
+      },
+      {
+        "id": "decoder",
+        "primitive": "node_card",
+        "props": {
+          "title": "DECODER",
+          "subtitle": "reads earlier words only",
+          "icon": "brain",
+          "semantic": "neutral"
+        },
+        "zone": "aside"
+      },
+      {
+        "id": "can_look",
+        "primitive": "bracket",
+        "props": {
+          "targets": ["word_slots"],
+          "parts": ["p1", "p2", "p3"],
+          "label": "CAN LOOK",
+          "semantic": "ok"
+        }
+      },
+      {
+        "id": "future_masked",
+        "primitive": "tag",
+        "props": {
+          "text": "future masked",
+          "semantic": "problem",
+          "pin": {
+            "to": "word_slots",
+            "side": "bottom"
+          }
+        }
+      }
+    ],
+    "patterns": [],
+    "events": [
+      {
+        "at": {
+          "type": "word",
+          "index": 1
+        },
+        "action": "enter",
+        "targets": ["word_slots"]
+      },
+      {
+        "at": {
+          "type": "word",
+          "index": 6
+        },
+        "action": "enter",
+        "targets": ["decoder"]
+      },
+      {
+        "at": {
+          "type": "word",
+          "index": 11
+        },
+        "action": "enter",
+        "targets": ["can_look"]
+      },
+      {
+        "at": {
+          "type": "word",
+          "index": 12
+        },
+        "action": "highlight",
+        "targets": ["word_slots"],
+        "params": {
+          "parts": ["p1", "p2", "p3"]
+        }
+      },
+      {
+        "at": {
+          "type": "word",
+          "index": 21
+        },
+        "action": "enter",
+        "targets": ["future_masked"]
+      },
+      {
+        "at": {
+          "type": "word",
+          "index": 24
+        },
+        "action": "reject",
+        "targets": ["word_slots"],
+        "params": {
+          "parts": ["p4", "p5", "p6"]
+        }
+      }
+    ],
+    "focus": ["word_slots"],
+    "transitionIn": "fade",
+    "continuesPrevious": false
+  },
+  "script": {
+    "narration": "So predicting the fourth word, the decoder may look at only positions one to three. That's causal masking: weights pointing at later words are dropped.",
+    "headline": {
+      "text": "causal masking = no peeking ahead",
+      "semantic": "concept"
+    },
+    "tags": ["future masked"]
+  }
+}

@@ -3,8 +3,9 @@ import { LineMark } from '../../emphasis/Mark.tsx';
 import { semanticTint, textCss } from '../../theme/index.ts';
 import type { PrimitiveComponentProps } from '../component-props.ts';
 import { clamp01, partialPolyline, pathD } from '../geometry.ts';
+import { approxTextWidth, lineHeightPx } from '../measure.ts';
 import { revealState } from '../reveal.ts';
-import { bracePoints } from './brace.ts';
+import { braceLayout } from './brace.ts';
 import { BRACE_DEPTH, type BracketProps } from './definition.ts';
 
 /** The label fades in over the last part of the draw. */
@@ -12,16 +13,19 @@ const LABEL_FROM = 0.6;
 
 /**
  * A brace with a label at its tip, across its box: on a board the layout makes the box span its
- * targets, under them.
+ * targets, under them; over some parts of its target, the layout's `span` says where the brace
+ * runs and whether the parts are above or below it.
  */
-export function Bracket({ theme, props, box, state }: PrimitiveComponentProps<BracketProps>) {
+export function Bracket({ theme, props, box, state, span }: PrimitiveComponentProps<BracketProps>) {
   const { draw, opacity } = revealState(state);
   const tint = semanticTint(theme, props.semantic);
-  const inset = theme.stroke.bold;
-  const points = bracePoints(box.width - 2 * inset, BRACE_DEPTH).map((p) => ({
-    x: p.x + inset,
-    y: p.y + inset,
-  }));
+  const { points, label } = braceLayout(box, span, {
+    inset: theme.stroke.bold,
+    depth: BRACE_DEPTH,
+    labelGap: theme.space.sm,
+    labelWidth: approxTextWidth(theme, 'tag', props.label) + 2 * theme.space.xs,
+    labelHeight: lineHeightPx(theme, 'tag'),
+  });
   const d = pathD(partialPolyline(points, draw));
   const width = emphasisLineWidth(theme, state, {
     rest: theme.stroke.regular,
@@ -54,9 +58,9 @@ export function Bracket({ theme, props, box, state }: PrimitiveComponentProps<Br
         style={{
           ...textCss(theme, 'tag'),
           position: 'absolute',
-          left: 0,
-          right: 0,
-          top: inset + BRACE_DEPTH + theme.space.sm,
+          left: label.left,
+          width: label.width,
+          top: label.top,
           textAlign: 'center',
           whiteSpace: 'nowrap',
           color: colour,

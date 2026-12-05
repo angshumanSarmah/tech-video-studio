@@ -61,9 +61,17 @@ export function WorldItemView({ theme, item, frame, fps, containerPresence = 1, 
   // Dimmed, muted text keeps its contrast floor (`dimmedTheme`).
   const drawTheme = dimmedTheme(theme, state.dimmed);
   const path = placed?.path;
+  const span = placed?.span;
   if (placed?.children) {
     return drawn(
-      <Component theme={drawTheme} props={item.props} box={box} state={state} path={path}>
+      <Component
+        theme={drawTheme}
+        props={item.props}
+        box={box}
+        state={state}
+        path={path}
+        span={span}
+      >
         {item.children.map((child) => {
           const at = placed.children?.find((c) => c.key === child.key);
           if (!at) return null;
@@ -96,7 +104,7 @@ export function WorldItemView({ theme, item, frame, fps, containerPresence = 1, 
   }
   const room = childRoom(theme, box, item.children.length);
   return drawn(
-    <Component theme={drawTheme} props={item.props} box={box} state={state} path={path}>
+    <Component theme={drawTheme} props={item.props} box={box} state={state} path={path} span={span}>
       {item.children.map((child) => (
         <Fit
           key={child.key}

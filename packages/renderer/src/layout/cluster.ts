@@ -8,7 +8,7 @@ import type { ItemRole } from './types.ts';
  * layout mode places them as one block and room for the pins is reserved up front. A pin sits
  * `gap` from its host's side, centred on it; several pins on one side line up (rows on top and
  * bottom, columns left and right); pins of pins nest. A span (a bracket) reserves room under the
- * last element it spans. Midpoint pins follow connectors and are placed later. Pure.
+ * last element it spans (above it, for one over parts on its top edge: `spanParts`). Midpoint pins follow connectors and are placed later. Pure.
  */
 
 export type Cluster = { block: Block };
@@ -57,7 +57,7 @@ function attachments(items: readonly SceneItem[]): Map<string, Attachment[]> {
   }
   for (const item of items) {
     const last = item.span?.at(-1);
-    if (last !== undefined) add(last, { key: item.key, side: 'bottom' });
+    if (last !== undefined) add(last, { key: item.key, side: item.spanParts?.side ?? 'bottom' });
   }
   return result;
 }

@@ -1478,7 +1478,9 @@ beginner|intermediate|expert] [--record]` runs the Scriptwriter live (the others
   over the registries): what earlier beats of the board left on screen, then what this beat adds;
   each item with its screen texts and drawn numbers by prop path (`schema-leaves.ts`), colours,
   icons, refs (pins with their side, connector ends, each named by its target's first text,
-  else its asset: `pin.to icon-disk (icon disk, top)`), a pattern's anchors and inner elements,
+  else its asset: `pin.to icon-disk (icon disk, top)`; a bracket's `parts` with where its brace
+  is drawn: `only parts p1, p2, p3, brace drawn above them`, or across the whole element), a
+  pattern's anchors and inner elements,
   this beat's events with the narration word each happens on (index and word as written), and
   its state as the beat ends; the focus over the beat. `reviewBeatTexts` gives the quote checks
   the same texts (narration, headline, tags, stat card values and labels, source line, each
@@ -2956,7 +2958,8 @@ theme)` lays out a whole spec, memoised per spec object and theme (never per fra
     when an element reaches more than `TEXT_COVER_GRAZE_PX` into it), `linkLabel` (above), and `clippedLines` (lines
     drawn on one line and cut off, by ellipsis or clip, past a room computed from the box:
     `node_card` subtitle, `data_block` fields, `segmented_time_bar` labels; the component cuts
-    at the same room function). A `radius_ring` grows to
+    at the same room function), and `partRects` (where each part is drawn, in box px: `slot_grid`
+    shares `slotRects` with its component). A `radius_ring` grows to
     enclose its `encloses` elements and their side pins. Relational components get `path` (box px, layout output) and draw
     `standalonePath` only on sheets.
   - **Connector routing** (`routing.ts`): a connector stays a straight edge-to-edge line when it
@@ -2977,13 +2980,21 @@ theme)` lays out a whole spec, memoised per spec object and theme (never per fra
     and what is pinned to their sides (`roomTakers`); on a continuing beat, `text_too_small` and
     `too_many_elements` in an earlier beat of its board say only its additions can change, and
     that pinned elements are not counted as elements.
+  - **Brackets over parts** (`layout/part-span.ts`, reliability-2 fix D): a `bracket` with
+    `parts` of its one target sits where its brace groups only those parts (`partSpan`, from the
+    target's `partRects`): under the target when nothing else of it lies between the parts and
+    the brace, else above it (run 8: p1-p3, the first row of a two-row `slot_grid`); its
+    `PlacedItem.span` (`SpanPlacement`, passed to the component as `span`) says where the brace
+    runs in its box and on which side the parts are. When neither side works (p1 and p3 of a
+    row), or the target has no `partRects`, it is drawn under the whole target and the layout
+    warns `bracket_spans_other_parts` (repaired, blocking) naming the parts it would also span.
   - **Pins:** `tag`, `counter`, `timer_ring` and `callout` take `pin: { to, side }` (`top`,
     `bottom`, `left`, `right`, or `middle` of a connector: beside its midpoint). The layout keeps
     them on that side of their host wherever it goes; unresolved pins get `pin_unresolved`.
   - **Warnings** (`LayoutWarning`; `specLayoutWarnings(spec, theme)` gives `{ path, code,
 message }` for the Curator): `too_many_elements` (mode `maxUnits`), `text_too_small`,
     `overlap`, `connector_crosses`, `text_covered`, `unknown_zone`, `unknown_layout_mode`, `layout_mode_ignored`,
-    `pin_unresolved`, `avoid_zone`, `key_element_too_small` (`key-size.ts`, advisory: a placed
+    `pin_unresolved`, `bracket_spans_other_parts`, `avoid_zone`, `key_element_too_small` (`key-size.ts`, advisory: a placed
     solid component, a `zoomable` primitive such as a card or an icon, whose longer side is under
     `keyElementMinPx(theme)`: the theme's icon side at `minReadableScale`, 69 px by default, a
     lower bound beside `text_too_small`; run 1's b2 icons were 73 px), and

@@ -44,6 +44,13 @@ export type Size = { width: number; height: number };
 /** The text a relational primitive draws between its ends (`linkLabel`), logical px. */
 export type LinkLabel = { width: number; rise: number };
 
+/**
+ * Where a span primitive's brace runs in its own box px (`from` to `to` across it), and which
+ * side of the box its targets are on (layout output). Without it the brace spans the whole box
+ * with its targets above.
+ */
+export type SpanPlacement = { from: number; to: number; targets: 'above' | 'below' };
+
 /** A line a component draws on one line and cuts off when it does not fit (`clippedLines`). */
 export type ClippedLine = {
   /** Where the text comes from in the props, e.g. `['subtitle']` or `['fields', 2]`. */
@@ -190,6 +197,13 @@ export interface PrimitiveDefinition<Id extends string = string, S extends z.Zod
    * (`textWidth`), is wider. Omit when it never cuts text off.
    */
   clippedLines?(props: z.output<S>, box: Size, theme: Theme): ClippedLine[];
+  /**
+   * Where each part (`parts`) is drawn, in box px at `box`, by part id: what a `bracket` over
+   * some parts spans (`layout/part-span.ts`). The component must draw the parts there (share the
+   * function). Omit when parts have no place of their own; a bracket over them is then drawn
+   * under the whole element and the layout warns `bracket_spans_other_parts`.
+   */
+  partRects?(props: z.output<S>, box: Size, theme: Theme): ReadonlyMap<string, Rect>;
   /**
    * Where contained elements go inside a container (an `inset_panel`): its padding in box px.
    * The layout sizes the container to its children plus this. Omit for non-containers.

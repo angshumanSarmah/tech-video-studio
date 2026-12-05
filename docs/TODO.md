@@ -629,3 +629,9 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
 - [ ] **Dropped number in a disagreement.** A dropped number leaves the disagreement that named
       it; when it was its only id, the disagreement reads as one about a choice and no longer
       blocks G1 under `disagreementBlocks: numbers` (the `number_dropped` warning still shows).
+- [ ] **Brackets over parts: other primitives and the bottom stack.** Only `slot_grid` has
+      `partRects`; a bracket over parts of any other element (`segmented_time_bar` segments,
+      `conveyor_queue` items, `device_frame` rows) is drawn under the whole element and warns
+      `bracket_spans_other_parts`. Add `partRects` where the Generator reaches for it. A brace
+      under its target still stacks below the target's bottom pins (a tag sits between the parts
+      and the brace); one above it shares the top row with top pins, centred on the target.

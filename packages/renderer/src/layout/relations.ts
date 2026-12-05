@@ -281,7 +281,10 @@ export function besideRect(
   }
 }
 
-/** Under its targets, as wide as all of them (at least its own width), centred on them. */
+/**
+ * Under its targets (above them for one over parts on its target's top edge, `spanParts`), as
+ * wide as all of them (at least its own width), centred on them.
+ */
 function placeSpan(item: SceneItem, rects: Map<string, Rect>, params: RelationParams): boolean {
   const targets = (item.span ?? []).map((k) => rects.get(k));
   if (targets.some((r) => !r)) return false;
@@ -290,7 +293,10 @@ function placeSpan(item: SceneItem, rects: Map<string, Rect>, params: RelationPa
   const own = sizeOf(item);
   const width = Math.max(own.width, span.width);
   const reserved = rects.get(item.key);
-  const y = Math.max(reserved?.y ?? -Infinity, bottom(span) + params.pinGap);
+  const y =
+    item.spanParts?.side === 'top'
+      ? Math.min(reserved?.y ?? Infinity, span.y - params.pinGap - own.height)
+      : Math.max(reserved?.y ?? -Infinity, bottom(span) + params.pinGap);
   rects.set(item.key, { x: span.x + (span.width - width) / 2, y, width, height: own.height });
   return true;
 }

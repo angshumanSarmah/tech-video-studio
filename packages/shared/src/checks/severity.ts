@@ -123,6 +123,8 @@ export const RENDERER_BLOCKING_CHECK_CODES = [
   'beat_over_target',
   'video_out_of_range',
   'hook_number_repeated',
+  // A bracket over parts that the layout can only draw over its whole target.
+  'bracket_spans_other_parts',
   // Asset requests (P1C.12): soft on the Generator's last attempt only, where code settles them.
   'asset_without_request',
   'asset_request_known',

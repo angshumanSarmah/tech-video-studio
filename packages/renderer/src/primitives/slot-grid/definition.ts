@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Theme } from '../../theme/index.ts';
+import type { Rect, Theme } from '../../theme/index.ts';
 import {
   AssetIdSchema,
   idsOf,
@@ -9,8 +9,8 @@ import {
   semanticProp,
 } from '../common-props.ts';
 import { approxTextWidth, lineHeightPx } from '../measure.ts';
-import { definePrimitive, type SizeHints } from '../types.ts';
-import { slotGridShape } from './slots.ts';
+import { definePrimitive, type Size, type SizeHints } from '../types.ts';
+import { slotGridShape, slotRows } from './slots.ts';
 
 export const SLOT_KINDS = ['inventory', 'shelf', 'seats', 'documents'] as const;
 export type SlotKind = (typeof SLOT_KINDS)[number];
@@ -66,6 +66,30 @@ export function slotGridSizeHints(props: SlotGridProps, theme: Theme): SizeHints
   return { minWidth: width, minHeight: height, preferredWidth: width, preferredHeight: height };
 }
 
+/**
+ * Each slot's card in box px, as `SlotGrid` lays them out: rows from the top under a `gap`
+ * padding, each row centred across the box, cards `gap` apart.
+ */
+export function slotRects(
+  props: SlotGridProps,
+  box: Size,
+  theme: Theme,
+): ReadonlyMap<string, Rect> {
+  const m = slotMetrics(props, theme);
+  const { cols } = slotGridShape(props.slots.length, props.cols);
+  const rects = new Map<string, Rect>();
+  slotRows(props.slots, cols).forEach((row, r) => {
+    const rowWidth = row.length * m.card.width + (row.length - 1) * m.gap;
+    const left = (box.width - rowWidth) / 2;
+    const y = m.gap + r * (m.card.height + m.gap);
+    row.forEach((slot, c) => {
+      const x = left + c * (m.card.width + m.gap);
+      rects.set(slot.id, { x, y, width: m.card.width, height: m.card.height });
+    });
+  });
+  return rects;
+}
+
 export const slotGridPrimitive = definePrimitive({
   id: 'slot_grid',
   family: 'object',
@@ -79,6 +103,7 @@ export const slotGridPrimitive = definePrimitive({
     actions: ['enter', 'exit', 'lock', 'highlight', 'reject', 'pulse', 'dim'],
     ids: (props) => idsOf(props.slots),
   },
+  partRects: slotRects,
   description: {
     summary:
       'A grid of labelled slots: bins of stock, a shelf, cinema seats or documents. Each slot is ' +
