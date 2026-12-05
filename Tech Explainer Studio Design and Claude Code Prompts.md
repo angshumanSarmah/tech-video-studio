@@ -1810,6 +1810,15 @@ Phase 1 is done when all of these hold; phase 2 starts only after.
 - A `semantic_zoom` beat starts a new board.
 - Deferred until measured: trimming the HUD, headline and subtitle bands, and width-bound layouts stacking in tall frames.
 
+**Reliability eval 2 (2026-12-05): 3 of 8 finished, 0 failed, 5 waited at G3.** The run-killing failures are gone; the bottleneck moved to the Curator's repair loop, which could not land fixes for findings that were mostly real (6 real, 9 partly, 1 false of 16). Decisions:
+
+- A failed redraw inside the Curator's repair keeps the earlier board instead of discarding the round; a split board stays split when redrawn; layout fallbacks apply in repairs too.
+- Keep-best puts back only the beat that got worse, and a cross-beat finding is blamed on the beat that caused it; the revise check runs the cross-beat script rules.
+- The Curator sees the parts an element reference targets, so it judges what is actually drawn.
+- Tag hosting: stat cards never host tags; a pin's room is freed once it exits; a connector can hold more than one pin; the layout repair message stops pushing tags onto any free host.
+- The HUD, headline and subtitle bands shrink to what they need (headline band by its real line count), giving the board more height, within the platforms' safe zones; reviewed on rendered frames before it ships.
+- Width-bound stacking stays deferred until a what-if shows it rescues beats.
+
 * [ ] Asset seeding pass done for the first topic batch (P1C.13) and its drafts reviewed.
 * [ ] Three real videos made end to end from the UI: one System Design, one AI, one internals topic.
 * [ ] Each passed the gate reviews with only small edits, no hand-rewritten scenes.

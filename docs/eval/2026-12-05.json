@@ -1,0 +1,1231 @@
+{
+  "batchId": "reliability-2",
+  "generatedAt": "2026-12-05T05:28:08.365Z",
+  "gitHead": "72125acb87dd4d9eb7652e183aac5e5bafd86861",
+  "promptVersions": {
+    "preamble": 1,
+    "researcher": 4,
+    "director": 5,
+    "scriptwriter": 8,
+    "generator": 3,
+    "curator": 4,
+    "analyst": 2,
+    "reference": 1,
+    "asset": 1,
+    "metadata": 1
+  },
+  "dataDir": "data/eval/reliability-2",
+  "startedAt": "2026-12-05T02:37:51.335Z",
+  "finishedAt": "2026-12-05T04:37:59.121Z",
+  "stoppedEarly": null,
+  "costLimitUsd": 5,
+  "videos": [
+    {
+      "index": 1,
+      "title": "How a CDN gets videos to you faster",
+      "series": "System Design",
+      "runIds": [1],
+      "parts": 0,
+      "outcome": {
+        "finished": true,
+        "status": "done",
+        "step": "done",
+        "reason": null,
+        "alone": true
+      },
+      "human": [],
+      "gaps": {
+        "probes": null,
+        "generate": null,
+        "curate": null,
+        "length": null
+      },
+      "gatesAutoApproved": 4,
+      "repairs": {
+        "llmRetries": {
+          "researcher": 1,
+          "scriptwriter": 2,
+          "generator": 7,
+          "curator": 3
+        },
+        "llmRetryCodes": {
+          "researcher": {
+            "too_big": 1,
+            "unsourced_number": 1
+          },
+          "scriptwriter": {
+            "numbers_per_sentence": 1,
+            "claim_drops_condition": 2
+          },
+          "generator": {
+            "text_too_small": 4,
+            "text_covered": 2,
+            "element_without_enter": 1,
+            "script_text_changed": 1,
+            "connector_crosses": 1
+          },
+          "curator": {
+            "claim_drops_condition": 1,
+            "too_big": 2,
+            "quote_not_found": 1
+          }
+        },
+        "llmGaveUp": {},
+        "generatorRetried": 0,
+        "iconSwaps": 4,
+        "curateRounds": 1,
+        "curateStops": ["clean"],
+        "repairRequests": {
+          "scriptwriter": 3,
+          "generator": 1
+        },
+        "scriptsRevised": 3,
+        "boardsRemapped": 0,
+        "boardsRedrawn": 4,
+        "beatsRestored": 0,
+        "regenerates": 0,
+        "fallbacks": {}
+      },
+      "findings": {
+        "code": {
+          "focus_colour_off_focus": {
+            "blocking": 0,
+            "advisory": 1
+          },
+          "ok_element_rejected": {
+            "blocking": 0,
+            "advisory": 1
+          }
+        },
+        "review": {
+          "term_before_shown": {
+            "blocking": 0,
+            "advisory": 1
+          }
+        },
+        "droppedUnverified": 0
+      },
+      "u8": {
+        "visualContradicts": {
+          "blocking": 0,
+          "advisory": 0,
+          "quotingNumber": 0
+        },
+        "labelOverlaps": [],
+        "standInBoards": [],
+        "boards": 8,
+        "boardsNamingExample": 6,
+        "thinBeats": [],
+        "fill": {
+          "beats": 8,
+          "meanOfFrame": 0.4280488313911712,
+          "minOfFrame": 0.3293622859510449,
+          "maxOfFrame": 0.4895833333333334,
+          "meanOfBoard": 0.8842014203243249,
+          "boardOfFrame": 0.48372395833333337
+        }
+      },
+      "variety": {},
+      "costByRole": {
+        "researcher": 0.02144577,
+        "director": 0.036722092,
+        "scriptwriter": 0.016337922,
+        "generator": 0.09931385399999997,
+        "curator": 0.03280476,
+        "metadata": 0.0007272719999999999
+      },
+      "costUsd": 0.20735167000000002,
+      "stageSec": {
+        "ingest": 0.757,
+        "research": 101.253,
+        "direct": 168.78,
+        "script": 48.419,
+        "tts": 9.552999999999999,
+        "generate": 268.401,
+        "curate": 381.407,
+        "render_stills": 6.565,
+        "render_draft": 22.78,
+        "render_final": 35.345
+      },
+      "wallSec": 1044.337,
+      "length": {
+        "exportSec": 62.533,
+        "targetSec": 62,
+        "minSec": 45,
+        "maxSec": 150,
+        "overTarget": 0.008596774193548429,
+        "inRange": true
+      }
+    },
+    {
+      "index": 2,
+      "title": "How message queues keep services from falling over",
+      "series": "System Design",
+      "runIds": [2],
+      "parts": 0,
+      "outcome": {
+        "finished": true,
+        "status": "done",
+        "step": "done",
+        "reason": null,
+        "alone": true
+      },
+      "human": [],
+      "gaps": {
+        "probes": null,
+        "generate": null,
+        "curate": null,
+        "length": null
+      },
+      "gatesAutoApproved": 4,
+      "repairs": {
+        "llmRetries": {
+          "generator": 5,
+          "curator": 1
+        },
+        "llmRetryCodes": {
+          "generator": {
+            "script_text_missing": 1,
+            "text_too_small": 4
+          },
+          "curator": {
+            "field_not_owned": 1,
+            "category_not_in_pass": 1
+          }
+        },
+        "llmGaveUp": {
+          "generator": 1
+        },
+        "generatorRetried": 1,
+        "iconSwaps": 1,
+        "curateRounds": 1,
+        "curateStops": ["clean"],
+        "repairRequests": {
+          "scriptwriter": 1
+        },
+        "scriptsRevised": 1,
+        "boardsRemapped": 0,
+        "boardsRedrawn": 1,
+        "beatsRestored": 0,
+        "regenerates": 0,
+        "fallbacks": {}
+      },
+      "findings": {
+        "code": {},
+        "review": {
+          "missing_trade_off": {
+            "blocking": 0,
+            "advisory": 1
+          }
+        },
+        "droppedUnverified": 0
+      },
+      "u8": {
+        "visualContradicts": {
+          "blocking": 0,
+          "advisory": 0,
+          "quotingNumber": 0
+        },
+        "labelOverlaps": [],
+        "standInBoards": [],
+        "boards": 7,
+        "boardsNamingExample": 5,
+        "thinBeats": [],
+        "fill": {
+          "beats": 7,
+          "meanOfFrame": 0.37139415675092635,
+          "minOfFrame": 0.10968749999999995,
+          "maxOfFrame": 0.4661458333333333,
+          "meanOfBoard": 0.7777901574359004,
+          "boardOfFrame": 0.4795386904761905
+        }
+      },
+      "variety": {},
+      "costByRole": {
+        "researcher": 0.013098677999999999,
+        "director": 0.040927612,
+        "scriptwriter": 0.010760909999999999,
+        "generator": 0.066919242,
+        "curator": 0.02047311,
+        "metadata": 0.000585972
+      },
+      "costUsd": 0.15276552399999999,
+      "stageSec": {
+        "ingest": 2.353,
+        "research": 72.899,
+        "direct": 192.481,
+        "script": 34.214,
+        "tts": 10.935,
+        "generate": 283.205,
+        "curate": 158.422,
+        "render_stills": 4.103,
+        "render_draft": 24.877,
+        "render_final": 38.266
+      },
+      "wallSec": 822.835,
+      "length": {
+        "exportSec": 71.833,
+        "targetSec": 75,
+        "minSec": 45,
+        "maxSec": 150,
+        "overTarget": -0.042226666666666635,
+        "inRange": true
+      }
+    },
+    {
+      "index": 3,
+      "title": "Why databases write to a log before the data",
+      "series": "System Design",
+      "runIds": [3],
+      "parts": 0,
+      "outcome": {
+        "finished": false,
+        "status": "awaiting_review",
+        "step": "gate_scenes",
+        "reason": "b5: visual_contradicts · b6: label_on_wrong_element · b6: wrong_simplification",
+        "alone": false
+      },
+      "human": [
+        {
+          "kind": "gate",
+          "runId": 3,
+          "step": "gate_scenes",
+          "reasons": [
+            "b5: visual_contradicts",
+            "b6: label_on_wrong_element",
+            "b6: wrong_simplification"
+          ]
+        }
+      ],
+      "gaps": {
+        "probes": null,
+        "generate": null,
+        "curate": null,
+        "length": "stopped at gate_scenes"
+      },
+      "gatesAutoApproved": 2,
+      "repairs": {
+        "llmRetries": {
+          "researcher": 1,
+          "scriptwriter": 1,
+          "generator": 9
+        },
+        "llmRetryCodes": {
+          "researcher": {
+            "too_big": 1,
+            "number_value_not_numeric": 1
+          },
+          "scriptwriter": {
+            "new_term_too_early": 1
+          },
+          "generator": {
+            "overlap": 1,
+            "text_too_small": 6,
+            "unsupported_action": 1,
+            "recover_without_reject": 1
+          }
+        },
+        "llmGaveUp": {
+          "generator": 2
+        },
+        "generatorRetried": 0,
+        "iconSwaps": 1,
+        "curateRounds": 0,
+        "curateStops": ["repair_failed"],
+        "repairRequests": {},
+        "scriptsRevised": 0,
+        "boardsRemapped": 0,
+        "boardsRedrawn": 0,
+        "beatsRestored": 0,
+        "regenerates": 0,
+        "fallbacks": {
+          "generate:board_split": 1
+        }
+      },
+      "findings": {
+        "code": {
+          "focus_colour_off_focus": {
+            "blocking": 0,
+            "advisory": 1
+          }
+        },
+        "review": {
+          "visual_contradicts": {
+            "blocking": 1,
+            "advisory": 0
+          },
+          "label_on_wrong_element": {
+            "blocking": 1,
+            "advisory": 0
+          },
+          "wrong_simplification": {
+            "blocking": 1,
+            "advisory": 0
+          }
+        },
+        "droppedUnverified": 0
+      },
+      "u8": {
+        "visualContradicts": {
+          "blocking": 1,
+          "advisory": 0,
+          "quotingNumber": 0
+        },
+        "labelOverlaps": ["b6: \"REDO\" over disk"],
+        "standInBoards": ["b1: A, B, C, D, E, F"],
+        "boards": 7,
+        "boardsNamingExample": 4,
+        "thinBeats": ["b3: tag: Log first"],
+        "fill": {
+          "beats": 7,
+          "meanOfFrame": 0.37397364840251973,
+          "minOfFrame": 0.08624999999999995,
+          "maxOfFrame": 0.4895833333333333,
+          "meanOfBoard": 0.781138553426671,
+          "boardOfFrame": 0.4795386904761905
+        }
+      },
+      "variety": {},
+      "costByRole": {
+        "researcher": 0.025439124,
+        "director": 0.036714171999999996,
+        "scriptwriter": 0.009995772,
+        "generator": 0.07098423599999999,
+        "curator": 0.033382986
+      },
+      "costUsd": 0.17651629,
+      "stageSec": {
+        "ingest": 3.721,
+        "research": 126.32,
+        "direct": 165.541,
+        "script": 55.382,
+        "tts": 10.177,
+        "generate": 191.785,
+        "curate": 397.333,
+        "render_stills": 4.09
+      },
+      "wallSec": 955.428,
+      "length": {
+        "exportSec": null,
+        "targetSec": 65,
+        "minSec": 45,
+        "maxSec": 150,
+        "overTarget": null,
+        "inRange": null
+      }
+    },
+    {
+      "index": 4,
+      "title": "How retries with backoff prevent outages",
+      "series": "System Design",
+      "runIds": [4],
+      "parts": 0,
+      "outcome": {
+        "finished": false,
+        "status": "awaiting_review",
+        "step": "gate_scenes",
+        "reason": "b1: label_on_wrong_element · b2: wrong_simplification · b3: label_on_wrong_element",
+        "alone": false
+      },
+      "human": [
+        {
+          "kind": "gate",
+          "runId": 4,
+          "step": "gate_scenes",
+          "reasons": [
+            "b1: label_on_wrong_element",
+            "b2: wrong_simplification",
+            "b3: label_on_wrong_element"
+          ]
+        }
+      ],
+      "gaps": {
+        "probes": null,
+        "generate": null,
+        "curate": null,
+        "length": "stopped at gate_scenes"
+      },
+      "gatesAutoApproved": 2,
+      "repairs": {
+        "llmRetries": {
+          "researcher": 1,
+          "scriptwriter": 1,
+          "generator": 5,
+          "curator": 1
+        },
+        "llmRetryCodes": {
+          "researcher": {
+            "too_big": 1,
+            "number_value_not_numeric": 1
+          },
+          "scriptwriter": {
+            "topic_not_defined": 1
+          },
+          "generator": {
+            "text_too_small": 4,
+            "pin_unresolved": 1,
+            "overlap": 1
+          },
+          "curator": {
+            "evidence_missing": 1
+          }
+        },
+        "llmGaveUp": {},
+        "generatorRetried": 0,
+        "iconSwaps": 0,
+        "curateRounds": 1,
+        "curateStops": ["no_progress"],
+        "repairRequests": {
+          "generator": 2,
+          "scriptwriter": 1
+        },
+        "scriptsRevised": 1,
+        "boardsRemapped": 0,
+        "boardsRedrawn": 3,
+        "beatsRestored": 3,
+        "regenerates": 0,
+        "fallbacks": {}
+      },
+      "findings": {
+        "code": {
+          "focus_colour_off_focus": {
+            "blocking": 0,
+            "advisory": 3
+          },
+          "readability_low": {
+            "blocking": 0,
+            "advisory": 1
+          }
+        },
+        "review": {
+          "visual_distracts": {
+            "blocking": 0,
+            "advisory": 1
+          },
+          "small_stat_card": {
+            "blocking": 0,
+            "advisory": 1
+          },
+          "missing_trade_off": {
+            "blocking": 0,
+            "advisory": 1
+          },
+          "label_on_wrong_element": {
+            "blocking": 2,
+            "advisory": 0
+          },
+          "wrong_simplification": {
+            "blocking": 1,
+            "advisory": 0
+          }
+        },
+        "droppedUnverified": 0
+      },
+      "u8": {
+        "visualContradicts": {
+          "blocking": 0,
+          "advisory": 0,
+          "quotingNumber": 0
+        },
+        "labelOverlaps": [],
+        "standInBoards": [],
+        "boards": 8,
+        "boardsNamingExample": 1,
+        "thinBeats": ["b3: tag: Rejected", "b5: tag: Wait longer", "b6: tag: Same rate"],
+        "fill": {
+          "beats": 8,
+          "meanOfFrame": 0.29765815256552086,
+          "minOfFrame": 0.16859509253139457,
+          "maxOfFrame": 0.3986123965445871,
+          "meanOfBoard": 0.6312831124384509,
+          "boardOfFrame": 0.47493489583333337
+        }
+      },
+      "variety": {},
+      "costByRole": {
+        "researcher": 0.02442396,
+        "director": 0.031971412,
+        "scriptwriter": 0.00804537,
+        "generator": 0.06964190999999997,
+        "curator": 0.021922764
+      },
+      "costUsd": 0.15600541599999998,
+      "stageSec": {
+        "ingest": 2.319,
+        "research": 124.966,
+        "direct": 138.55,
+        "script": 21.895,
+        "tts": 10.751,
+        "generate": 197.465,
+        "curate": 313.158,
+        "render_stills": 4.521
+      },
+      "wallSec": 814.693,
+      "length": {
+        "exportSec": null,
+        "targetSec": 68,
+        "minSec": 45,
+        "maxSec": 150,
+        "overTarget": null,
+        "inRange": null
+      }
+    },
+    {
+      "index": 5,
+      "title": "How cache expiry decides what is fresh",
+      "series": "System Design",
+      "runIds": [5],
+      "parts": 0,
+      "outcome": {
+        "finished": false,
+        "status": "awaiting_review",
+        "step": "gate_scenes",
+        "reason": "b2: wrong_simplification · b5: label_on_wrong_element · b6: visual_contradicts",
+        "alone": false
+      },
+      "human": [
+        {
+          "kind": "gate",
+          "runId": 5,
+          "step": "gate_scenes",
+          "reasons": [
+            "b2: wrong_simplification",
+            "b5: label_on_wrong_element",
+            "b6: visual_contradicts"
+          ]
+        }
+      ],
+      "gaps": {
+        "probes": null,
+        "generate": null,
+        "curate": null,
+        "length": "stopped at gate_scenes"
+      },
+      "gatesAutoApproved": 2,
+      "repairs": {
+        "llmRetries": {
+          "researcher": 1,
+          "director": 1,
+          "scriptwriter": 1,
+          "generator": 9,
+          "curator": 1
+        },
+        "llmRetryCodes": {
+          "researcher": {
+            "too_big": 1
+          },
+          "director": {
+            "term_before_intro": 1
+          },
+          "scriptwriter": {
+            "topic_not_defined": 1
+          },
+          "generator": {
+            "text_too_small": 9,
+            "recover_without_reject": 1
+          },
+          "curator": {
+            "quote_not_found": 1,
+            "evidence_missing": 1
+          }
+        },
+        "llmGaveUp": {
+          "generator": 1
+        },
+        "generatorRetried": 0,
+        "iconSwaps": 0,
+        "curateRounds": 0,
+        "curateStops": ["repair_failed"],
+        "repairRequests": {},
+        "scriptsRevised": 0,
+        "boardsRemapped": 0,
+        "boardsRedrawn": 0,
+        "beatsRestored": 0,
+        "regenerates": 0,
+        "fallbacks": {}
+      },
+      "findings": {
+        "code": {
+          "focus_colour_off_focus": {
+            "blocking": 0,
+            "advisory": 1
+          },
+          "readability_low": {
+            "blocking": 0,
+            "advisory": 1
+          }
+        },
+        "review": {
+          "wrong_simplification": {
+            "blocking": 1,
+            "advisory": 0
+          },
+          "label_on_wrong_element": {
+            "blocking": 1,
+            "advisory": 0
+          },
+          "visual_contradicts": {
+            "blocking": 1,
+            "advisory": 0
+          },
+          "missing_trade_off": {
+            "blocking": 0,
+            "advisory": 1
+          }
+        },
+        "droppedUnverified": 0
+      },
+      "u8": {
+        "visualContradicts": {
+          "blocking": 1,
+          "advisory": 0,
+          "quotingNumber": 0
+        },
+        "labelOverlaps": [],
+        "standInBoards": [],
+        "boards": 7,
+        "boardsNamingExample": 3,
+        "thinBeats": [],
+        "fill": {
+          "beats": 7,
+          "meanOfFrame": 0.3080089573526091,
+          "minOfFrame": 0.09708036748882638,
+          "maxOfFrame": 0.4661458333333333,
+          "meanOfBoard": 0.6593323631554716,
+          "boardOfFrame": 0.4694940476190476
+        }
+      },
+      "variety": {},
+      "costByRole": {
+        "researcher": 0.03406668,
+        "director": 0.043060907999999995,
+        "scriptwriter": 0.010169370000000002,
+        "generator": 0.07106861399999999,
+        "curator": 0.02832771
+      },
+      "costUsd": 0.18669328200000002,
+      "stageSec": {
+        "ingest": 1.434,
+        "research": 167.591,
+        "direct": 175.483,
+        "script": 44.973,
+        "tts": 12.040999999999999,
+        "generate": 248.054,
+        "curate": 345.397,
+        "render_stills": 3.982
+      },
+      "wallSec": 1000.037,
+      "length": {
+        "exportSec": null,
+        "targetSec": 88,
+        "minSec": 45,
+        "maxSec": 150,
+        "overTarget": null,
+        "inRange": null
+      }
+    },
+    {
+      "index": 6,
+      "title": "How database replicas stay in sync",
+      "series": "System Design",
+      "runIds": [6],
+      "parts": 0,
+      "outcome": {
+        "finished": false,
+        "status": "awaiting_review",
+        "step": "gate_scenes",
+        "reason": "b5: text_too_small_on_screen · b6: text_too_small_on_screen · b7: unsupported_claim · b5: wrong_simplification · b6: visual_contradicts · b6: label_on_wrong_element",
+        "alone": false
+      },
+      "human": [
+        {
+          "kind": "gate",
+          "runId": 6,
+          "step": "gate_scenes",
+          "reasons": [
+            "b5: text_too_small_on_screen",
+            "b6: text_too_small_on_screen",
+            "b7: unsupported_claim",
+            "b5: wrong_simplification",
+            "b6: visual_contradicts",
+            "b6: label_on_wrong_element"
+          ]
+        }
+      ],
+      "gaps": {
+        "probes": null,
+        "generate": null,
+        "curate": null,
+        "length": "stopped at gate_scenes"
+      },
+      "gatesAutoApproved": 2,
+      "repairs": {
+        "llmRetries": {
+          "director": 1,
+          "generator": 12
+        },
+        "llmRetryCodes": {
+          "director": {
+            "term_before_intro": 1,
+            "cta_has_series_label": 1
+          },
+          "generator": {
+            "text_too_small": 11,
+            "overlap": 1,
+            "text_covered": 1
+          }
+        },
+        "llmGaveUp": {
+          "generator": 3
+        },
+        "generatorRetried": 0,
+        "iconSwaps": 0,
+        "curateRounds": 0,
+        "curateStops": ["repair_failed"],
+        "repairRequests": {},
+        "scriptsRevised": 0,
+        "boardsRemapped": 0,
+        "boardsRedrawn": 0,
+        "beatsRestored": 0,
+        "regenerates": 0,
+        "fallbacks": {
+          "generate:board_kept_best": 1
+        }
+      },
+      "findings": {
+        "code": {
+          "text_too_small_on_screen": {
+            "blocking": 2,
+            "advisory": 0
+          },
+          "focus_colour_off_focus": {
+            "blocking": 0,
+            "advisory": 2
+          }
+        },
+        "review": {
+          "unsupported_claim": {
+            "blocking": 1,
+            "advisory": 0
+          },
+          "wrong_simplification": {
+            "blocking": 1,
+            "advisory": 0
+          },
+          "visual_contradicts": {
+            "blocking": 1,
+            "advisory": 0
+          },
+          "label_on_wrong_element": {
+            "blocking": 1,
+            "advisory": 0
+          },
+          "missing_trade_off": {
+            "blocking": 0,
+            "advisory": 1
+          }
+        },
+        "droppedUnverified": 0
+      },
+      "u8": {
+        "visualContradicts": {
+          "blocking": 1,
+          "advisory": 0,
+          "quotingNumber": 0
+        },
+        "labelOverlaps": [],
+        "standInBoards": ["b2: 1, 2, 3"],
+        "boards": 7,
+        "boardsNamingExample": 3,
+        "thinBeats": ["b6: tag: one read waits"],
+        "fill": {
+          "beats": 7,
+          "meanOfFrame": 0.3518880220574223,
+          "minOfFrame": 0.09478166543574597,
+          "maxOfFrame": 0.4661458333333334,
+          "meanOfBoard": 0.7534977126506599,
+          "boardOfFrame": 0.4694940476190476
+        }
+      },
+      "variety": {},
+      "costByRole": {
+        "researcher": 0.015783528,
+        "director": 0.039139364,
+        "scriptwriter": 0.01210014,
+        "generator": 0.09915260999999999,
+        "curator": 0.031999224
+      },
+      "costUsd": 0.19817486600000003,
+      "stageSec": {
+        "ingest": 2.134,
+        "research": 86.109,
+        "direct": 161.297,
+        "script": 44.546,
+        "tts": 10.924,
+        "generate": 286.99,
+        "curate": 507.525,
+        "render_stills": 4.053
+      },
+      "wallSec": 1104.654,
+      "length": {
+        "exportSec": null,
+        "targetSec": 72,
+        "minSec": 45,
+        "maxSec": 150,
+        "overTarget": null,
+        "inRange": null
+      }
+    },
+    {
+      "index": 7,
+      "title": "How embeddings let AI search by meaning",
+      "series": "AI",
+      "runIds": [7],
+      "parts": 0,
+      "outcome": {
+        "finished": true,
+        "status": "done",
+        "step": "done",
+        "reason": null,
+        "alone": true
+      },
+      "human": [],
+      "gaps": {
+        "probes": null,
+        "generate": null,
+        "curate": null,
+        "length": null
+      },
+      "gatesAutoApproved": 4,
+      "repairs": {
+        "llmRetries": {
+          "director": 1,
+          "generator": 4
+        },
+        "llmRetryCodes": {
+          "director": {
+            "hook_not_question": 1,
+            "zoom_continues_board": 1
+          },
+          "generator": {
+            "overlap": 1,
+            "text_too_small": 2,
+            "script_text_changed": 1
+          }
+        },
+        "llmGaveUp": {},
+        "generatorRetried": 0,
+        "iconSwaps": 0,
+        "curateRounds": 1,
+        "curateStops": ["clean"],
+        "repairRequests": {
+          "generator": 1
+        },
+        "scriptsRevised": 0,
+        "boardsRemapped": 0,
+        "boardsRedrawn": 1,
+        "beatsRestored": 0,
+        "regenerates": 0,
+        "fallbacks": {}
+      },
+      "findings": {
+        "code": {
+          "focus_colour_off_focus": {
+            "blocking": 0,
+            "advisory": 1
+          }
+        },
+        "review": {
+          "visual_distracts": {
+            "blocking": 0,
+            "advisory": 1
+          }
+        },
+        "droppedUnverified": 0
+      },
+      "u8": {
+        "visualContradicts": {
+          "blocking": 0,
+          "advisory": 0,
+          "quotingNumber": 0
+        },
+        "labelOverlaps": [],
+        "standInBoards": [],
+        "boards": 7,
+        "boardsNamingExample": 6,
+        "thinBeats": [],
+        "fill": {
+          "beats": 7,
+          "meanOfFrame": 0.3233778338312648,
+          "minOfFrame": 0.09854818583221352,
+          "maxOfFrame": 0.4895833333333334,
+          "meanOfBoard": 0.6816927856001397,
+          "boardOfFrame": 0.4761904761904762
+        }
+      },
+      "variety": {},
+      "costByRole": {
+        "researcher": 0.017676678,
+        "director": 0.040894876,
+        "scriptwriter": 0.007579679999999999,
+        "generator": 0.06767340000000001,
+        "curator": 0.017526431999999998,
+        "metadata": 0.000498672
+      },
+      "costUsd": 0.15184973799999998,
+      "stageSec": {
+        "ingest": 3.513,
+        "research": 103.216,
+        "direct": 174.256,
+        "script": 40.558,
+        "tts": 9.488000000000001,
+        "generate": 172.433,
+        "curate": 201.545,
+        "render_stills": 4.354,
+        "render_draft": 21.669,
+        "render_final": 33.205
+      },
+      "wallSec": 765.323,
+      "length": {
+        "exportSec": 61.967,
+        "targetSec": 63,
+        "minSec": 45,
+        "maxSec": 150,
+        "overTarget": -0.01639682539682541,
+        "inRange": true
+      }
+    },
+    {
+      "index": 8,
+      "title": "How attention helps an LLM read a long prompt",
+      "series": "AI",
+      "runIds": [8],
+      "parts": 0,
+      "outcome": {
+        "finished": false,
+        "status": "awaiting_review",
+        "step": "gate_scenes",
+        "reason": "beat_mask: visual_contradicts",
+        "alone": false
+      },
+      "human": [
+        {
+          "kind": "gate",
+          "runId": 8,
+          "step": "gate_scenes",
+          "reasons": ["beat_mask: visual_contradicts"]
+        }
+      ],
+      "gaps": {
+        "probes": null,
+        "generate": null,
+        "curate": null,
+        "length": "stopped at gate_scenes"
+      },
+      "gatesAutoApproved": 2,
+      "repairs": {
+        "llmRetries": {
+          "researcher": 1,
+          "director": 1,
+          "scriptwriter": 1,
+          "generator": 8,
+          "curator": 1
+        },
+        "llmRetryCodes": {
+          "researcher": {
+            "unsourced_number": 1,
+            "number_not_in_source": 1
+          },
+          "director": {
+            "too_many_numbers_in_beat": 1,
+            "unknown_term": 1,
+            "hook_not_question": 1,
+            "hook_too_many_numbers": 1,
+            "number_not_in_notes": 1
+          },
+          "scriptwriter": {
+            "sentence_too_long": 1,
+            "number_not_in_notes": 1
+          },
+          "generator": {
+            "connector_crosses": 3,
+            "text_too_small": 4,
+            "screen_number_not_in_notes": 1
+          },
+          "curator": {
+            "category_not_in_pass": 1
+          }
+        },
+        "llmGaveUp": {},
+        "generatorRetried": 0,
+        "iconSwaps": 0,
+        "curateRounds": 2,
+        "curateStops": ["max_rounds"],
+        "repairRequests": {
+          "generator": 3,
+          "scriptwriter": 1
+        },
+        "scriptsRevised": 1,
+        "boardsRemapped": 0,
+        "boardsRedrawn": 4,
+        "beatsRestored": 0,
+        "regenerates": 0,
+        "fallbacks": {}
+      },
+      "findings": {
+        "code": {
+          "focus_colour_off_focus": {
+            "blocking": 0,
+            "advisory": 1
+          }
+        },
+        "review": {
+          "label_on_wrong_element": {
+            "blocking": 0,
+            "advisory": 1
+          },
+          "visual_contradicts": {
+            "blocking": 1,
+            "advisory": 0
+          }
+        },
+        "droppedUnverified": 0
+      },
+      "u8": {
+        "visualContradicts": {
+          "blocking": 1,
+          "advisory": 0,
+          "quotingNumber": 0
+        },
+        "labelOverlaps": [],
+        "standInBoards": ["beat_score: KEY A, KEY B, KEY C"],
+        "boards": 7,
+        "boardsNamingExample": 2,
+        "thinBeats": ["beat_spec: tag: learned shares"],
+        "fill": {
+          "beats": 7,
+          "meanOfFrame": 0.43405535101102377,
+          "minOfFrame": 0.3257664821163825,
+          "maxOfFrame": 0.4661458333333334,
+          "meanOfBoard": 0.9311578479789562,
+          "boardOfFrame": 0.46614583333333337
+        }
+      },
+      "variety": {},
+      "costByRole": {
+        "researcher": 0.0211197,
+        "director": 0.032614296,
+        "scriptwriter": 0.011277714,
+        "generator": 0.05825666400000001,
+        "curator": 0.023987682
+      },
+      "costUsd": 0.14725605600000002,
+      "stageSec": {
+        "ingest": 2.853,
+        "research": 100.013,
+        "direct": 132.579,
+        "script": 54.971,
+        "tts": 10.184000000000001,
+        "generate": 123.712,
+        "curate": 266.282,
+        "render_stills": 3.939
+      },
+      "wallSec": 695.607,
+      "length": {
+        "exportSec": null,
+        "targetSec": 66,
+        "minSec": 45,
+        "maxSec": 150,
+        "overTarget": null,
+        "inRange": null
+      }
+    }
+  ],
+  "totals": {
+    "videos": 8,
+    "finished": 3,
+    "finishedAlone": 3,
+    "humanStops": 5,
+    "stopsByKind": {
+      "gate_scenes": 5
+    },
+    "costUsd": 1.376612842,
+    "costByRole": {
+      "researcher": 0.173054118,
+      "director": 0.30204473200000004,
+      "scriptwriter": 0.086266878,
+      "generator": 0.6030105299999998,
+      "curator": 0.210424668,
+      "metadata": 0.0018119159999999998
+    },
+    "llmRetries": {
+      "researcher": 5,
+      "scriptwriter": 6,
+      "generator": 59,
+      "curator": 7,
+      "director": 4
+    },
+    "llmGaveUp": {
+      "generator": 7
+    },
+    "curateRounds": 6,
+    "fallbacks": {
+      "generate:board_split": 1,
+      "generate:board_kept_best": 1
+    },
+    "findingsBlocking": {
+      "focus_colour_off_focus": 0,
+      "ok_element_rejected": 0,
+      "term_before_shown": 0,
+      "missing_trade_off": 0,
+      "visual_contradicts": 4,
+      "label_on_wrong_element": 5,
+      "wrong_simplification": 4,
+      "readability_low": 0,
+      "visual_distracts": 0,
+      "small_stat_card": 0,
+      "text_too_small_on_screen": 2,
+      "unsupported_claim": 1
+    },
+    "findingsAdvisory": {
+      "focus_colour_off_focus": 10,
+      "ok_element_rejected": 1,
+      "term_before_shown": 1,
+      "missing_trade_off": 4,
+      "visual_contradicts": 0,
+      "label_on_wrong_element": 1,
+      "wrong_simplification": 0,
+      "readability_low": 2,
+      "visual_distracts": 2,
+      "small_stat_card": 1,
+      "text_too_small_on_screen": 0,
+      "unsupported_claim": 0
+    },
+    "u8": {
+      "visualContradicts": 4,
+      "visualContradictsBlocking": 4,
+      "labelOverlaps": 1,
+      "standInBoards": 3,
+      "thinBeats": 6,
+      "boards": 58,
+      "boardsNamingExample": 30,
+      "meanFillOfFrame": 0.36105061917030723
+    },
+    "varietyVideos": {},
+    "meanStageSec": {
+      "ingest": 2.3855000000000004,
+      "research": 110.29587500000001,
+      "direct": 163.62087499999998,
+      "script": 43.119749999999996,
+      "tts": 10.506625,
+      "generate": 221.505625,
+      "curate": 321.38362500000005,
+      "render_stills": 4.450875,
+      "render_draft": 23.108666666666664,
+      "render_final": 35.60533333333333
+    },
+    "meanWallSec": 900.3642500000001,
+    "meanOverTarget": -0.01667557262331454,
+    "inRange": 3
+  }
+}
