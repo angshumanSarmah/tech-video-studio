@@ -254,8 +254,11 @@ export const ThemeSchema = z
       subtitleBand: z.number().positive(),
       /** Room between the subtitle band and the highest bottom info (platform caption area). */
       subtitleLift: PxSchema,
-      /** The card format's own headline and subtitle band heights (under its diagram window). */
-      card: z.object({ headlineBand: z.number().positive(), subtitleBand: z.number().positive() }),
+      /**
+       * The card format's own headline band height (under its diagram window). Its captions use
+       * the full format's subtitle band, so both formats caption on the same line.
+       */
+      card: z.object({ headlineBand: z.number().positive() }),
     }),
   })
   .superRefine((theme, ctx) => {

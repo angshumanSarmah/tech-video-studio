@@ -2729,7 +2729,7 @@ in both formats at four moments (default theme unless ids are given).
   read). The bands are theme data (`safeArea`): `hudBand`, `subtitleBand`, `subtitleLift` (room
   between the subtitle band and the highest bottom info) and `headlineBand`, a fixed height or
   `lines` (`space.xs` under the HUD band, `space.sm` around the text); the card format keeps its
-  own (`safeArea.card`). The default theme's are sized to what they draw (`safe-area.test.ts`
+  own headline band (`safeArea.card`) and uses the full subtitle band. The default theme's are sized to what they draw (`safe-area.test.ts`
   recomputes them: HUD 194 = the strip title block + xs; subtitle 97 = one line + 2 sm, lifted
   24 so the line sits 40 px above Shorts' caption area; headline 89 / 138 px of the stage for 1
   / 2 lines), giving the board 936×1145, 936×1056 or 936×1007; `blueprint-dark` (parked) keeps
@@ -2889,9 +2889,8 @@ channelHandle })` measures the same strings (`subjectText`, `chapterHeaderText`,
   `$.story.ending.specCard.lines[i]` and `$.story.ending.cta`). `beatKeyFrame` keeps the final
   beat's still before the card.
 - **Subtitles** (`src/subtitles`): word-by-word karaoke captions in the format's
-  `subtitleBand` (`formatAreas`; card has its own height, `safeArea.card.subtitleBand`, ending
-  where the full band ends): fixed per format, never following the board or the card window
-  (`Subtitles.test.tsx`). `buildSubtitleCues(spec, theme)` (pure,
+  `subtitleBand` (`formatAreas`; card uses the full format's, so both caption on the same line):
+  fixed, never following the board or the card window (`Subtitles.test.tsx`). `buildSubtitleCues(spec, theme)` (pure,
   exported through `catalog`) is the single source for the burned-in captions and the SRT.
   Cues are one line of at most `MAX_CUE_WORDS` (4) words, never spanning two beats, split
   (`chunking.ts`) at pauses longer than `PAUSE_BREAK_SEC` (0.25 s, on the speech-trimmed word

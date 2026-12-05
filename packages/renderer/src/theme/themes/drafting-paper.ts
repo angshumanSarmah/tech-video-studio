@@ -120,7 +120,7 @@ export const draftingPaper = {
   // Bands sized to what they draw (safe-area.test.ts recomputes them): the strip title block
   // (186 px) plus `space.xs`; one 65 px subtitle line plus `space.sm` above and below, lifted
   // `space.md` so the line sits 40 px above the highest bottom info (Shorts' caption area); the
-  // headline band per chain, for the lines its headlines take. The card keeps its own bands.
+  // headline band per chain, for the lines its headlines take. The card keeps its own headline band.
   safeArea: {
     ...blueprintDark.safeArea,
     hudBand: 194,

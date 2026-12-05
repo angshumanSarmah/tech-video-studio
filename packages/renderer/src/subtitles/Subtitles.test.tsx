@@ -61,14 +61,16 @@ describe('Subtitles', () => {
   );
 
   it.each(listThemes().map((t) => t.id))(
-    '%s: the card band ends where the full band does, at the bottom of the screen',
+    '%s: card and full captions sit in the same box, the bottom subtitle band',
     (themeId) => {
       const theme = getTheme(themeId);
-      const full = formatAreas(theme, 'full').subtitleBand;
-      const card = formatAreas(theme, 'card').subtitleBand;
+      const [full, card] = (['full', 'card'] as const).map((format) => {
+        const spec = withFormat(layoutModesBoardSpec, format);
+        const beat = effectiveTiming(spec).beats[0]!;
+        return captionBox(themeId, spec, beat.words.at(-1)!.startSec);
+      });
       expect(full).toEqual(safeAreas(theme).subtitleBand);
-      expect(bottom(card)).toBe(bottom(full));
-      expect(card.height).toBe(theme.safeArea.card.subtitleBand);
+      expect(card).toEqual(full);
     },
   );
 });

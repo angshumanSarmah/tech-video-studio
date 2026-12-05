@@ -77,8 +77,8 @@ describe('formatAreas', () => {
     expect(areas.viewport).toEqual({ x: 74, y: 479, width: 933, height: 524 });
     expect(areas.board).toEqual({ x: 90, y: 538, width: 901, height: 449 });
     expect(areas.headlineBand).toEqual({ x: 180, width: 720, y: 1027, height: 140 });
-    // Its own height, ending where the full format's band ends (1636), not under the window.
-    expect(areas.subtitleBand).toEqual({ x: 180, width: 720, y: 1456, height: 180 });
+    // The full format's band (1539-1636), not under the window.
+    expect(areas.subtitleBand).toEqual({ x: 180, width: 720, y: 1539, height: 97 });
   });
 });
 

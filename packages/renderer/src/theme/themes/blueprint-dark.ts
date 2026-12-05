@@ -200,6 +200,6 @@ export const blueprintDark = {
     headlineBand: 140,
     subtitleBand: 180,
     subtitleLift: 0,
-    card: { headlineBand: 140, subtitleBand: 180 },
+    card: { headlineBand: 140 },
   },
 } satisfies ThemeInput;
