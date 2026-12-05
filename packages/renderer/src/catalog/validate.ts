@@ -18,7 +18,7 @@ import {
   patternWarnings,
   wordsByBeat,
 } from './pattern-checks.ts';
-import { elementRefErrors, partErrors } from './relation-checks.ts';
+import { elementRefErrors, partErrors, pinHostWarnings } from './relation-checks.ts';
 import { sceneScopes, type Scope, type ScopeEntry } from './scope.ts';
 import { findTimelineWarnings } from './timeline-checks.ts';
 
@@ -132,8 +132,10 @@ export function findRegistryWarnings(
       elementAssetUses(element, ['scenes', i, 'elements', j], scene.beatId, registries),
     ),
   );
+  const scenes = spec.scenes ?? [];
   return [
     ...unknownAssetWarnings(elementUses, spec, registries),
+    ...pinHostWarnings(scenes, sceneScopes(scenes, registries), registries),
     ...patternWarnings(spec, registries),
     ...findTimelineWarnings(spec, registries),
   ];

@@ -133,7 +133,9 @@ describe('generatorCheck: seeded faults, with paths into the answer', () => {
     const [found] = issues(3, crowdedCountBoard(), scenes);
     expect(found?.message).toMatch(/^Your additions shrink this board below readable: The board/);
     expect(found?.message).toMatch(/fits at \d+% \(labels [\d.]+px; readable needs 75%\)/);
-    expect(found?.message).toContain('exiting an element frees no room');
+    expect(found?.message).toContain('exiting an element frees no room, except a pinned one');
+    expect(found?.message).toContain('Pin each tag to the element its words describe');
+    expect(found?.message).not.toContain('already on screen instead');
     expect(found?.message).toContain('Never drop or reword a script item.');
     expect(found?.message).not.toContain('Use fewer or smaller elements');
   });

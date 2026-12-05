@@ -6,6 +6,7 @@ import type { Theme } from '../theme/index.ts';
 import { clusterBlocks, type Cluster } from './cluster.ts';
 import { containerSize } from './containers.ts';
 import { partSpan, partSpanProblem, type PartSpan } from './part-span.ts';
+import { ALWAYS, presenceSpans, type Span } from './pin-slots.ts';
 import type { LayoutModeDefinition } from './modes.ts';
 import type { ItemRole, LayoutWarning, Link, Unit } from './types.ts';
 
@@ -13,7 +14,8 @@ import type { ItemRole, LayoutWarning, Link, Unit } from './types.ts';
  * Turns a board's world items into what the layout modes place: units (solid and background
  * elements with everything pinned to their sides, as one cluster), links (connectors between
  * units) and each item's role. Refs that cannot be honoured (a pin to a missing element, a pin
- * cycle) are dropped with a warning and the item is placed as an ordinary element. Pure.
+ * cycle) are dropped with a warning and the item is placed as an ordinary element, and so is a pin
+ * to a primitive that hosts none (`hostsPins: false`: the registry check reports that). Pure.
  */
 
 /** A focus element is drawn this much larger than the rest, so it is always the largest. */
@@ -54,6 +56,8 @@ export type Analysis = {
   links: readonly Link[];
   /** Each unit's cluster: the unit's item and its pins, positioned inside the unit's rect. */
   clusters: ReadonlyMap<string, Cluster>;
+  /** When each item is on screen over the chain (`presenceSpans`); missing keys always are. */
+  presence: ReadonlyMap<string, readonly Span[]>;
   warnings: readonly LayoutWarning[];
 };
 
@@ -68,7 +72,8 @@ export function analyse(
   const warnings: LayoutWarning[] = [];
   const base = worldItems.map((item, order) => baseItem(item, order, mode, theme, warnings));
   const items = resolveRefs(base, warnings, theme).map((i) => withBoost(i, focus));
-  const clusters = clusterBlocks(items, theme.space.xs);
+  const presence = new Map(items.map((i) => [i.key, spansOf(i)] as const));
+  const clusters = clusterBlocks(items, theme.space.xs, (key) => presence.get(key) ?? ALWAYS);
   const units = items
     .filter((i) => UNIT_ROLES.includes(i.role))
     .map((i): Unit => {
@@ -80,7 +85,11 @@ export function analyse(
         order: i.order,
       };
     });
-  return { items, units, links: linksOf(items, theme), clusters, warnings };
+  return { items, units, links: linksOf(items, theme), clusters, presence, warnings };
+}
+
+function spansOf(item: SceneItem): readonly Span[] {
+  return item.item.kind === 'primitive' ? presenceSpans(item.item.events) : ALWAYS;
 }
 
 function baseItem(
@@ -218,11 +227,18 @@ function spanItem(
 function dropBadPins(items: SceneItem[], warnings: LayoutWarning[]): SceneItem[] {
   const byKey = new Map(items.map((i) => [i.key, i]));
   return items.map((i) => {
+    // A host that takes no pins (a stat card): the registry check reports it (`pin_host_refused`).
+    if (refusesPins(i, byKey)) return withoutPin(i);
     const problem = pinProblem(i, byKey);
     if (!problem) return i;
     warnings.push({ code: 'pin_unresolved', message: `"${i.key}" ${problem}`, keys: [i.key] });
     return withoutPin(i);
   });
+}
+
+function refusesPins(item: SceneItem, byKey: ReadonlyMap<string, SceneItem>): boolean {
+  const host = item.pin ? byKey.get(item.pin.host)?.item : undefined;
+  return host?.kind === 'primitive' && host.definition.hostsPins === false;
 }
 
 function withoutPin(item: SceneItem): SceneItem {

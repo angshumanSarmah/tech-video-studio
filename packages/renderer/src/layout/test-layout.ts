@@ -5,7 +5,6 @@ import type { PrimitiveItem } from '../scene/scene-layers.ts';
 import { getTheme, safeAreas, type Theme } from '../theme/index.ts';
 import { inside, overlaps, pathCrossesRect, pointsRect } from './rect.ts';
 import type { BoardLayout, LayoutFrame, PlacedItem } from './types.ts';
-import { overlapWarnings } from './warnings.ts';
 
 /** Test helpers: world items without a spec, standard frames, and the layout invariants. */
 
@@ -73,7 +72,8 @@ export function canvasPath(placed: PlacedItem) {
  * the frame, and nothing touches an avoid zone (a path counts where its line passes).
  */
 export function expectValidBoard(layout: BoardLayout, frame: LayoutFrame): void {
-  expect(overlapWarnings(layout.items)).toEqual([]);
+  // The board's own check: pins never on screen together may share a slot (`pin-slots.ts`).
+  expect(layout.warnings.filter((w) => w.code === 'overlap')).toEqual([]);
   for (const placed of [...layout.items, ...layout.overlays]) {
     const path = placed.path ? canvasPath(placed) : undefined;
     const shape = path ? (pointsRect(path) ?? placed.rect) : placed.rect;

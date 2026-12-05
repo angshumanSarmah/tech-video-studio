@@ -271,7 +271,8 @@ function continuing(
 
 /**
  * The board's scale headroom: every element of a board keeps its place, so each one this beat
- * adds shrinks the whole board, and exiting one frees no room.
+ * adds shrinks the whole board, and exiting one frees no room, except a pinned one (its place
+ * beside its host goes to the next element pinned to that side).
  */
 export function scaleLine(scale: number, readable: number): string {
   const pct = (v: number) => Math.round(v * 100);
@@ -280,14 +281,15 @@ export function scaleLine(scale: number, readable: number): string {
     room <= 0
       ? 'none: add nothing beyond the script items'
       : room < 5
-        ? 'almost none: add only the script items, each pinned to an element already here'
+        ? 'almost none: add only the script items, each pinned to the element it describes'
         : room < 15
           ? 'little: add few, small elements'
           : 'some';
   return (
     `space left: the board is drawn at ${pct(scale)}% of full size and text stays readable down to ` +
     `${pct(readable)}%, so room is ${verdict}. Everything here keeps its place and size; each ` +
-    'element you add shrinks the whole board, and exiting one frees no room.'
+    'element you add shrinks the whole board, and exiting one frees no room, except a pinned ' +
+    'one: its place beside its host goes to an element pinned to that side after it exits.'
   );
 }
 

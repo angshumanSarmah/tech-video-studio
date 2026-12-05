@@ -103,6 +103,8 @@ export interface ReplayedBeatStep {
   readonly codes: readonly string[];
   /** A split board's carried elements. */
   readonly carried: readonly string[];
+  /** The call whose answer a fallback keeps (split or kept_best). */
+  readonly keptCall?: number;
 }
 
 export interface ReplayResult {
@@ -130,6 +132,8 @@ interface StepAnswers {
   readonly repair: boolean;
   deps?: GeneratorCheckDeps;
   readonly checked: CheckedAnswer[];
+  /** The call of each `checked` answer. */
+  readonly checkedCalls: number[];
   readonly entries: ReplayEntry[];
 }
 
@@ -156,6 +160,7 @@ function replayRun(runId: number, options: ReplayOptions): ReplayResult {
       run: runId,
       repair: ctx?.job.stage === 'repair',
       checked: [],
+      checkedCalls: [],
       entries: [],
     };
     byStep.set(beatStep.id, step);
@@ -169,6 +174,7 @@ function replayRun(runId: number, options: ReplayOptions): ReplayResult {
     out.push(replayed.entry);
     step.entries.push(replayed.entry);
     step.checked.push(replayed.checked);
+    step.checkedCalls.push(call.id);
     step.deps = replayed.deps;
   }
   return {
@@ -187,11 +193,13 @@ function beatStepOutcome(id: number, step: StepAnswers): ReplayedBeatStep {
   if (codes.length === 0) return { ...base, outcome: 'passed', codes, carried: [] };
   const fallback = !step.repair && step.deps ? boardFallback(step.deps, step.checked) : undefined;
   if (!fallback) return { ...base, outcome: 'failed', codes, carried: [] };
+  const kept = step.checkedCalls[step.checked.findIndex((c) => c.value === fallback.value)];
   return {
     ...base,
     outcome: fallback.fallback.kind,
     codes: fallback.fallback.codes,
     carried: fallback.carried ?? [],
+    ...(kept !== undefined ? { keptCall: kept } : {}),
   };
 }
 

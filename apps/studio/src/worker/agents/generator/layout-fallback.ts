@@ -2,6 +2,7 @@ import { withAssetSwaps } from '@explainer-studio/renderer/catalog';
 import {
   GeneratorOutputSchema,
   generatorScene,
+  onlyFallbackTriggerCodes,
   onlyLayoutCodes,
   toJsonPath,
   type BeatScene,
@@ -58,11 +59,12 @@ const layoutOnly = (answer: CheckedAnswer) => onlyLayoutCodes(failingCodes(answe
 
 /**
  * The answers a fallback may keep, best first (fewest failing issues, the later attempt on a
- * tie): none unless the last attempt failed on layout codes only.
+ * tie): only those failing on layout codes alone, and none unless the last attempt failed on
+ * layout codes or a refused pin host only (`FALLBACK_TRIGGER_CODES`).
  */
 export function layoutCandidates(answers: readonly CheckedAnswer[]): CheckedAnswer[] {
   const last = answers.at(-1);
-  if (!last?.final || !layoutOnly(last)) return [];
+  if (!last?.final || !onlyFallbackTriggerCodes(failingCodes(last))) return [];
   return answers
     .map((answer, order) => ({ answer, order }))
     .filter(({ answer }) => layoutOnly(answer))

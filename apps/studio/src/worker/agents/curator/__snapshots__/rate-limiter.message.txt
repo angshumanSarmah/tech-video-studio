@@ -654,7 +654,7 @@ added in this beat:
 - check_card · node_card · title "LIMITER CHECK" · subtitle "calls the store" · semantic neutral · icon search · enter on 13 "Store" · reject on 31 "counted" · as the beat ends: rejected
 - latency_card · stat_card · value "80 ms" · label "Store call after failover" · source "Post-incident report: checkout errors on 14 March 2025" · semantic problem · enter on 20 "eighty"
 - zone_tag · tag · text "cross-zone replica" · semantic concept · pin.to store (node_card "STORE", bottom) · enter on 9 "replica"
-- timeout_tag · tag · text "past the timeout" · semantic problem · pin.to latency_card (stat_card "80 ms", top) · enter on 27 "timeout,"
+- timeout_tag · tag · text "past the timeout" · semantic problem · pin.to check_card (node_card "LIMITER CHECK", top) · enter on 27 "timeout,"
 focus: store from the start → latency_card on 20 "eighty" → check_card on 28 "so"
 code findings:
 none

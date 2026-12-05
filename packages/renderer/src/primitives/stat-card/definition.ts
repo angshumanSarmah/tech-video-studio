@@ -45,6 +45,7 @@ export const statCardPrimitive = definePrimitive({
   id: 'stat_card',
   family: 'metric',
   focusDim: 'never',
+  hostsPins: false,
   propsSchema: StatCardPropsSchema,
   actions: ['enter', 'exit', 'highlight', 'dim', 'pulse'],
   sizeHints: statCardSizeHints,

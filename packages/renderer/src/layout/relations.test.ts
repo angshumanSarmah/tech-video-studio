@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { pointAlong, type Point } from '../primitives/geometry.ts';
 import type { PinSide } from '../primitives/types.ts';
 import type { WorldItem } from '../scene/beat-world.ts';
+import type { ElementEvent } from '../primitives/element-state.ts';
 import { layout } from './layout.ts';
-import { bottom, centre, inflate, inside, pathCrossesRect, right } from './rect.ts';
+import { bottom, centre, inflate, inside, overlaps, pathCrossesRect, right } from './rect.ts';
 import {
   byKey,
   canvasPath,
@@ -20,6 +21,19 @@ import type { BoardLayout, PlacedItem } from './types.ts';
 
 const pinned = (key: string, to: string, side: PinSide) =>
   tag(key, undefined, { pin: { to, side } });
+
+/** An item that enters (and exits) at these seconds of the chain. */
+function timed(world: WorldItem, enter: number, exit?: number): WorldItem {
+  if (world.kind !== 'primitive') return world;
+  const event = (action: 'enter' | 'exit', sec: number): ElementEvent => ({
+    action,
+    sec,
+    frame: Math.round(sec * 30),
+    beatEndSec: 99,
+  });
+  const events = [event('enter', enter), ...(exit !== undefined ? [event('exit', exit)] : [])];
+  return { ...world, events };
+}
 
 /** Where a pin sits relative to its host, in host-scaled px: the gap and the centre offset. */
 function attachment(layout: BoardLayout, key: string, host: string, side: PinSide) {
@@ -100,6 +114,74 @@ describe('pins', () => {
       expect(pathCrossesRect(path, pin)).toBe(false);
       expectValidBoard(result, frame);
     }
+  });
+
+  it('gives a pin that exits its place to one pinned to the same side after it (fix E)', () => {
+    const board = (later: WorldItem) => [
+      node('host', 'row'),
+      timed(pinned('first', 'host', 'bottom'), 0, 2),
+      later,
+      node('below', 'row'),
+    ];
+    const after = layout(
+      {
+        items: board(timed(pinned('second', 'host', 'bottom'), 3)),
+        mode: 'stacked_list',
+        focus: [],
+      },
+      theme,
+      fullFrame(),
+    );
+    expectValidBoard(after, fullFrame());
+    expect(byKey(after, 'second').rect.y).toBeCloseTo(byKey(after, 'first').rect.y, 5);
+    expect(attachment(after, 'second', 'host', 'bottom').gap).toBeCloseTo(theme.space.xs, 5);
+    const together = layout(
+      {
+        items: board(timed(pinned('second', 'host', 'bottom'), 1)),
+        mode: 'stacked_list',
+        focus: [],
+      },
+      theme,
+      fullFrame(),
+    );
+    expectValidBoard(together, fullFrame());
+    expect(byKey(together, 'second').rect.y).toBeGreaterThan(bottom(byKey(together, 'first').rect));
+  });
+
+  it('holds several pins on one connector, clear of each other and of the line (fix E)', () => {
+    const items = [
+      node('a', 'source'),
+      node('b', 'sink'),
+      link('ab', 'a', 'b'),
+      ...['one', 'two', 'three'].map((k) => pinned(k, 'ab', 'middle')),
+    ];
+    for (const frame of [fullFrame(), wideFrame()]) {
+      const result = layout({ items, mode: 'pipeline', focus: [] }, theme, frame);
+      expectValidBoard(result, frame);
+      const path = canvasPath(byKey(result, 'ab'));
+      const rects = ['one', 'two', 'three'].map((k) => byKey(result, k).rect);
+      for (const r of rects) expect(pathCrossesRect(path, r)).toBe(false);
+      expect(overlaps(rects[0]!, rects[1]!) || overlaps(rects[1]!, rects[2]!)).toBe(false);
+      expect(overlaps(rects[0]!, rects[2]!)).toBe(false);
+    }
+  });
+
+  it('puts a midpoint pin that enters after another one exits in its place', () => {
+    const items = [
+      node('a', 'source'),
+      node('b', 'sink'),
+      link('ab', 'a', 'b'),
+      timed(pinned('before', 'ab', 'middle'), 0, 2),
+      timed(pinned('after', 'ab', 'middle'), 3),
+    ];
+    const result = layout({ items, mode: 'pipeline', focus: [] }, theme, fullFrame());
+    expectValidBoard(result, fullFrame());
+    // The same place beside the line: same side and anchor (edges toward the line agree).
+    const place = (k: string) => {
+      const r = byKey(result, k).rect;
+      return { x: r.x, y: r.y + r.height / 2 };
+    };
+    expect(place('after')).toEqual(place('before'));
   });
 
   it('chains pins and drops pin cycles with a warning', () => {

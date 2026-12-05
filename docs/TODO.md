@@ -635,3 +635,15 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
       `bracket_spans_other_parts`. Add `partRects` where the Generator reaches for it. A brace
       under its target still stacks below the target's bottom pins (a tag sits between the parts
       and the brace); one above it shares the top row with top pins, centred on the target.
+- [ ] **Midpoint pins on a cycle ring.** The ring placer keeps neighbours `ctx.gap` apart but
+      not a `linkGap` apart along a link, so a tag on a short link between two ring cards
+      overlaps them (reliability-2 run 4 b1, call 106: CHECKOUT and INVENTORY DATABASE 40 px
+      apart, under one tag's height). Fix E's several-pins placement cannot help there.
+- [ ] **Tags pinned to one member of a group.** A tag about a whole row of elements ("weights
+      sum to one" over keys A-C) pinned to one of them (reliability-2 run 8 `beat_score`, the
+      model's own first choice, no room pressure). Needs a group target (a bracket, a pin to
+      several) or a Generator rule; fix E does not cover it.
+- [ ] **Measure fix E's repair wording.** The `text_too_small` / `too_many_elements` repair
+      text now asks for the element a tag describes instead of any host with room; replay
+      cannot show what a model answers to it. Count `label_on_wrong_element` in the next batch
+      (reliability-2: 6, 4 of them right after the old wording moved a tag).

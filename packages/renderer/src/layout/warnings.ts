@@ -5,6 +5,7 @@ import { ASIDE } from './place/common.ts';
 import { minReadableScale } from './readable.ts';
 import { overlaps, pathCrossesRect } from './rect.ts';
 import { boxOf, type ItemRole, type LayoutWarning, type PlacedItem } from './types.ts';
+import { ALWAYS, shownTogether, type Span } from './pin-slots.ts';
 
 /**
  * Warnings about a placed board, for the Curator: more elements than the mode reads well with,
@@ -26,7 +27,7 @@ export function boardWarnings(input: Input): LayoutWarning[] {
   return [
     ...capacityWarnings(input),
     ...readabilityWarnings(input),
-    ...overlapWarnings(input.items),
+    ...overlapWarnings(input.items, input.analysis.presence),
     ...crossingWarnings(input.analysis, input.items),
     ...coveredTextWarnings(input.analysis, input.items, input.theme),
   ];
@@ -84,13 +85,21 @@ function roomTakers(analysis: Analysis): string {
   );
 }
 
-/** Pairs of solid items that overlap (an item never overlaps what it is pinned to: pins touch). */
-export function overlapWarnings(items: readonly PlacedItem[]): LayoutWarning[] {
+/**
+ * Pairs of solid items that overlap (an item never overlaps what it is pinned to: pins touch),
+ * leaving out pairs never on screen together (pins sharing a slot, `pin-slots.ts`).
+ */
+export function overlapWarnings(
+  items: readonly PlacedItem[],
+  presence: ReadonlyMap<string, readonly Span[]> = new Map(),
+): LayoutWarning[] {
   const solids = items.filter((i) => SOLID_ROLES.includes(i.role));
+  const spans = (key: string) => presence.get(key) ?? ALWAYS;
   const warnings: LayoutWarning[] = [];
   solids.forEach((a, i) => {
     for (const b of solids.slice(i + 1)) {
       if (!overlaps(a.rect, b.rect)) continue;
+      if (!shownTogether(spans(a.key), spans(b.key))) continue;
       warnings.push({
         code: 'overlap',
         message: `"${a.key}" and "${b.key}" overlap.`,

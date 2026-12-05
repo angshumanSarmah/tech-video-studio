@@ -112,13 +112,15 @@ export function summarizeRuns(
 
 /**
  * A beat step that did not pass on its last answer: `↳ run 1 · step 40 · b3: split
- * (text_too_small); carried: cdn, origin`, or kept_best, failed (its codes) or unreadable.
+ * (text_too_small); carried: cdn, origin; kept call 52`, or kept_best (with the call it keeps),
+ * failed (its codes) or unreadable.
  */
 export function beatStepLine(step: ReplayedBeatStep): string {
   const where = `run ${step.run} · step ${step.step} · ${step.beat}`;
   const codes = step.codes.length > 0 ? ` (${step.codes.join(', ')})` : '';
   const carried = step.outcome === 'split' ? `; carried: ${step.carried.join(', ') || 'none'}` : '';
-  return `↳ ${where}: ${step.outcome}${codes}${carried}`;
+  const kept = step.keptCall !== undefined ? `; kept call ${step.keptCall}` : '';
+  return `↳ ${where}: ${step.outcome}${codes}${carried}${kept}`;
 }
 
 const STEP_ORDER: readonly BeatStepOutcome[] = [

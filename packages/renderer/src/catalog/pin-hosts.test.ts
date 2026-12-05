@@ -6,6 +6,7 @@ import { PRIMITIVES } from '../primitives/registry.ts';
 import { getTheme } from '../theme/index.ts';
 import { boardState } from './board-state.ts';
 import { pinHostText, primitivePinHost, takesPin } from './pin-hosts.ts';
+import { PIN_HOST_REFUSED } from './relation-checks.ts';
 import { withRegistryChecks } from './validate.ts';
 
 describe('pin hosts (registry data)', () => {
@@ -17,6 +18,7 @@ describe('pin hosts (registry data)', () => {
     expect(host('packet_stream')).toBe('none');
     expect(host('statement_card')).toBe('none');
     expect(host('no_such_primitive')).toBe('none');
+    expect(host('stat_card')).toBe('none');
     expect(pinHostText('middle')).toBe('pins: middle only');
   });
 
@@ -79,6 +81,46 @@ describe('a pin to a pattern instance', () => {
     const spec = pinnedTo('gate');
     const result = withRegistryChecks(validateRenderableVideoSpec(spec), spec);
     expect(result.errors.filter((e) => e.code === 'invalid_element_ref')).toEqual([]);
+  });
+});
+
+/** The pattern board's first beat, plus a card, a stat card and a tag pinned to the stat card. */
+function pinnedToStatCard(): RenderableVideoSpec {
+  const spec = pinnedTo('figure');
+  spec.scenes[0]!.elements.splice(1, 0, {
+    id: 'figure',
+    primitive: 'stat_card',
+    props: { value: '42%', label: 'Example share', source: 'Example source' },
+  });
+  return spec;
+}
+
+describe('a pin to a stat card (reliability-2 fix E)', () => {
+  it('is a repaired warning naming the elements that can host it, not an error', () => {
+    const spec = pinnedToStatCard();
+    const result = withRegistryChecks(validateRenderableVideoSpec(spec), spec);
+    expect(result.ok).toBe(true);
+    const found = result.warnings.filter((w) => w.code === PIN_HOST_REFUSED);
+    expect(found.map((w) => w.path)).toEqual(['$.scenes[0].elements[2].props.pin.to']);
+    expect(found[0]?.message).toBe(
+      '"figure" is a stat_card, which hosts no pins: "note" would read as a property of it. Pin ' +
+        '"note" to the element its words describe (on this board: gate), or give it a zone instead.',
+    );
+  });
+
+  it('is refused by the layout: the tag is placed on its own, with no second warning', () => {
+    const layout = specLayout(pinnedToStatCard(), getTheme());
+    const chain = layout.beats.get(patternFlowBoardSpec.scenes[0]!.beatId)!.chain;
+    expect(chain.board.items.find((i) => i.key === 'note')?.role).toBe('solid');
+    const codes = chain.board.warnings.filter((w) => w.keys.includes('note')).map((w) => w.code);
+    expect(codes).not.toContain('pin_unresolved');
+  });
+
+  it('shows the stat card on ON SCREEN as hosting no pins', () => {
+    const spec = pinnedToStatCard();
+    spec.scenes[1] = { ...spec.scenes[1]!, continuesPrevious: true };
+    const entries = boardState(spec, spec.scenes[0]!.beatId).entries;
+    expect(entries.find((e) => e.id === 'figure')?.pinHost).toBe('none');
   });
 });
 

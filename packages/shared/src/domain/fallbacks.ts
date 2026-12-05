@@ -57,6 +57,23 @@ export function onlyLayoutCodes(codes: readonly (string | undefined)[]): boolean
 }
 
 /**
+ * Codes a last answer may also fail on and still fall back to an earlier board that fails only
+ * on layout codes (never kept itself): a tag pinned to an element that hosts no pins
+ * (`pin_host_refused`, reliability-2 fix E) is usually a repair that moved a tag to wherever had
+ * room, so the earlier board, its tag on the element it describes, is the better one to keep.
+ */
+export const FALLBACK_TRIGGER_CODES = [...LAYOUT_FALLBACK_CODES, 'pin_host_refused'] as const;
+
+const FALLBACK_TRIGGER: ReadonlySet<string> = new Set(FALLBACK_TRIGGER_CODES);
+
+/** A last answer failing only on these may fall back (`FALLBACK_TRIGGER_CODES`). */
+export function onlyFallbackTriggerCodes(codes: readonly (string | undefined)[]): boolean {
+  return (
+    codes.length > 0 && codes.every((code) => code !== undefined && FALLBACK_TRIGGER.has(code))
+  );
+}
+
+/**
  * - `split`: a continuing beat moved onto a fresh board carrying only the elements it uses; it
  *   passed every check there.
  * - `kept_best`: the attempt with the fewest layout issues kept as it is; the post-pass and the

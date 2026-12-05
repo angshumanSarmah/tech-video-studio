@@ -187,10 +187,24 @@ function sceneIndexOf(path: string): number | undefined {
 const FEWER_ELEMENTS = 'Use fewer or smaller elements.';
 const SPLIT_BEAT = 'Split the beat or group elements.';
 
-/** What a continuing beat can do about room: only what it adds changes. */
+/**
+ * What a continuing beat can do about room: only what it adds changes, and a pinned element
+ * that exits frees its place on its host's side (`pin-slots.ts`).
+ */
 const ONLY_ADDITIONS =
   'Everything already ON SCREEN keeps its place and size, and exiting an element frees no ' +
-  'room, so change only what this beat adds. Never drop or reword a script item.';
+  'room, except a pinned one: its place beside its host goes to an element pinned to that ' +
+  'side after it exits. So change only what this beat adds. Never drop or reword a script item.';
+
+/**
+ * Where a tag goes when room is short (reliability-2 fix E): on the element its words describe,
+ * never on whichever element has room (a repair that did so put "Log reused" on MEMORY).
+ */
+const PIN_WHERE_IT_BELONGS =
+  'Pin each tag to the element its words describe, never to another one because it has room ' +
+  '(a stat card hosts no pins). If that element has no room left, exit a tag already pinned ' +
+  'to that side of it, or shorten the text you wrote yourself (labels and tags that are not ' +
+  'script items).';
 
 /**
  * An issue this answer causes in an earlier beat of its board. One about room (a board too
@@ -203,9 +217,8 @@ function earlierBeatMessage(issue: SpecError): string {
     const measured = issue.message.replace(FEWER_ELEMENTS, '').replace(/\s+\(/, ' (').trim();
     return (
       `Your additions shrink this board below readable: ${measured} Add the script items and ` +
-      'only what the narration shows happening, pin each script tag to the top or bottom of an ' +
-      'element already on screen instead of placing it on its own, and keep text you write ' +
-      `short. ${ONLY_ADDITIONS}`
+      'only what the narration shows happening, each tag pinned (top or bottom) instead of ' +
+      `placed on its own. ${PIN_WHERE_IT_BELONGS} ${ONLY_ADDITIONS}`
     );
   }
   if (issue.code === 'too_many_elements') {
@@ -213,7 +226,7 @@ function earlierBeatMessage(issue: SpecError): string {
     return (
       `Your additions put this board over its element limit: ${measured} Pinned elements do ` +
       'not count as elements here: pin each new script tag to an element already ON SCREEN ' +
-      `that hosts pins, instead of placing it on its own or in a zone. ${ONLY_ADDITIONS}`
+      `instead of placing it on its own or in a zone. ${PIN_WHERE_IT_BELONGS} ${ONLY_ADDITIONS}`
     );
   }
   return `${prefix}${issue.message}`;

@@ -211,3 +211,54 @@ function containErrors(
 function error(path: Path, code: string, message: string): SpecError {
   return { path: toJsonPath(path), code, message };
 }
+
+/** The code for a pin to an element whose primitive hosts none (`hostsPins: false`). */
+export const PIN_HOST_REFUSED = 'pin_host_refused';
+
+/**
+ * Pins to an element whose primitive hosts none (a stat card): pinned there, the label reads as
+ * a property of that element (reliability-2 run 6: "one read waits" on the 90% card). A warning
+ * (the layout places such a pin on its own, so the spec still renders), repaired and blocking.
+ */
+export function pinHostWarnings(
+  scenes: readonly BeatScene[],
+  scopes: readonly Scope[],
+  registries: Registries,
+): SpecError[] {
+  return scenes.flatMap((scene, i) => {
+    const scope: Scope = scopes[i] ?? new Map<string, ScopeEntry>();
+    return scene.elements.flatMap((element, j) => {
+      const definition = registries.primitives.get(element.primitive);
+      const props = definition?.propsSchema.safeParse(element.props);
+      if (!definition?.elementRefs || !props?.success) return [];
+      return definition.elementRefs(props.data).flatMap((ref) => {
+        const entry = scope.get(ref.id);
+        if (ref.pin === undefined || !entry) return [];
+        if (registries.primitives.get(entry.label)?.hostsPins !== false) return [];
+        const path = ['scenes', i, 'elements', j, 'props', ...ref.path];
+        const message = noPinHostMessage(element.id, ref, entry, scope, registries);
+        return [error(path, PIN_HOST_REFUSED, message)];
+      });
+    });
+  });
+}
+
+/**
+ * A pin to a primitive that hosts none (a stat card): pinned there, the label reads as a
+ * property of that element. Points at the elements that can take the pin, and asks for the one
+ * the label describes, never one picked because it has room.
+ */
+function noPinHostMessage(
+  owner: string,
+  ref: ElementRef,
+  entry: ScopeEntry,
+  scope: Scope,
+  registries: Registries,
+): string {
+  const hosts = pinHosts(scope, owner, ref.pin === 'middle' ? 'middle' : 'sides', registries);
+  const choose = hosts.length > 0 ? ` (on this board: ${hosts.join(', ')})` : '';
+  return (
+    `"${ref.id}" is a ${entry.label}, which hosts no pins: "${owner}" would read as a property ` +
+    `of it. Pin "${owner}" to the element its words describe${choose}, or give it a zone instead.`
+  );
+}

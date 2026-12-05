@@ -1,25 +1,28 @@
 import type { Size } from '../primitives/types.ts';
-import { column, combine, EMPTY_BLOCK, row, shift, single, type Block } from './blocks.ts';
+import { combine, EMPTY_BLOCK, shift, single, type Block } from './blocks.ts';
 import type { SceneItem } from './analyse.ts';
+import { blockSpans, slotted, type SlotEntry, type Span } from './pin-slots.ts';
 import type { ItemRole } from './types.ts';
 
 /**
  * Clusters: a unit (a solid or background element) with everything pinned to its sides, so the
  * layout mode places them as one block and room for the pins is reserved up front. A pin sits
- * `gap` from its host's side, centred on it; several pins on one side line up (rows on top and
- * bottom, columns left and right); pins of pins nest. A span (a bracket) reserves room under the
+ * `gap` from its host's side, centred on it; several pins on one side line up (a row on top, a
+ * column on the other sides), except that pins never on screen together share a slot
+ * (`pin-slots.ts`: a pin that exits frees its place); pins of pins nest. A span (a bracket) reserves room under the
  * last element it spans (above it, for one over parts on its top edge: `spanParts`). Midpoint pins follow connectors and are placed later. Pure.
  */
 
 export type Cluster = { block: Block };
 
-type SideBlocks = { top: Block[]; bottom: Block[]; left: Block[]; right: Block[] };
+type SideBlocks = Record<'top' | 'bottom' | 'left' | 'right', SlotEntry[]>;
 
 const UNIT_ROLES: readonly ItemRole[] = ['solid', 'background'];
 
 export function clusterBlocks(
   items: readonly SceneItem[],
   gap: number,
+  spansOf: (key: string) => readonly Span[],
 ): ReadonlyMap<string, Cluster> {
   const attached = attachments(items);
   const byKey = new Map(items.map((i) => [i.key, i]));
@@ -33,7 +36,8 @@ export function clusterBlocks(
     const sides: SideBlocks = { top: [], bottom: [], left: [], right: [] };
     if (depth <= items.length) {
       for (const { key: child, side } of attached.get(key) ?? []) {
-        sides[side].push(build(child, depth + 1));
+        const block = build(child, depth + 1);
+        sides[side].push({ block, spans: blockSpans(block, spansOf) });
       }
     }
     return around(single(key, size), sides, gap);
@@ -65,10 +69,10 @@ function attachments(items: readonly SceneItem[]): Map<string, Attachment[]> {
 /** The host block with its side blocks around it, moved to the origin. */
 function around(host: Block, sides: SideBlocks, gap: number): Block {
   const { width: w, height: h } = host;
-  const top = row(sides.top, gap);
-  const bottom = column(sides.bottom, gap);
-  const left = column(sides.left, gap);
-  const right = column(sides.right, gap);
+  const top = slotted(sides.top, 'row', gap, { x: 'centre', y: 'end' });
+  const bottom = slotted(sides.bottom, 'column', gap, { x: 'centre', y: 'start' });
+  const left = slotted(sides.left, 'column', gap, { x: 'end', y: 'centre' });
+  const right = slotted(sides.right, 'column', gap, { x: 'start', y: 'centre' });
   const parts = [host];
   if (top.width > 0) parts.push(shift(top, (w - top.width) / 2, -gap - top.height));
   if (bottom.width > 0) parts.push(shift(bottom, (w - bottom.width) / 2, h + gap));

@@ -4,6 +4,7 @@ import type { Analysis } from './analyse.ts';
 import type { Guide } from './blocks.ts';
 import { shiftGuide, shiftPoint, widenLabelledGaps, type Insertion } from './link-room.ts';
 import type { LayoutModeDefinition } from './modes.ts';
+import { ALWAYS, assignSlots } from './pin-slots.ts';
 import { placeFollowers } from './relations.ts';
 import { separate } from './separate.ts';
 import type { ModeContext, Unit } from './types.ts';
@@ -50,14 +51,20 @@ export function arrange(
   const paths = new Map(
     [...block.routes].map(([key, pts]) => [key, pts.map((p) => shiftPoint(p, room))] as const),
   );
-  placeFollowers(analysis.items, rects, paths, {
-    pinGap: theme.space.xs,
-    portGap: theme.space.xs,
-    clearance: theme.space.xs,
-    cornerRadius: theme.radius.md,
-    labelBand: ctx.labelBand,
-    ringPad: theme.space.md,
-  });
+  placeFollowers(
+    analysis.items,
+    rects,
+    paths,
+    {
+      pinGap: theme.space.xs,
+      portGap: theme.space.xs,
+      clearance: theme.space.xs,
+      cornerRadius: theme.radius.md,
+      labelBand: ctx.labelBand,
+      ringPad: theme.space.md,
+    },
+    analysis.presence,
+  );
   return { rects, paths, guides: block.guides.map((g) => shiftGuide(g, room)) };
 }
 
@@ -119,14 +126,24 @@ function pinnedSides(analysis: Analysis): Map<string, Set<string>> {
 }
 
 /**
- * Space between linked units: room for a label on each side of the line, and for any midpoint
- * pin along the flow (its height in a tall frame, where links mostly run down; its width in a
- * wide one).
+ * Space between linked units: room for a label on each side of the line, and for a connector's
+ * midpoint pins along the flow (their height in a tall frame, where links mostly run down; their
+ * width in a wide one): one pin's length holds two (one each side of the line), three lengths
+ * hold up to six (`besideLine` also tries a step along the line each way). Pins never on screen
+ * together count once (`assignSlots`).
  */
 function linkGap(analysis: Analysis, gap: number, band: number, tall: boolean): number {
-  const pins = analysis.items
-    .filter((i) => i.pin?.side === 'middle')
-    .map((i) => (tall ? i.size.height : i.size.width) + 2 * gap);
+  const byHost = new Map<string, Analysis['items'][number][]>();
+  for (const i of analysis.items) {
+    if (i.pin?.side === 'middle') byHost.set(i.pin.host, [...(byHost.get(i.pin.host) ?? []), i]);
+  }
+  const pins = [...byHost.values()].map((group) => {
+    const length = Math.max(...group.map((i) => (tall ? i.size.height : i.size.width)));
+    const spans = group.map((i) => ({ spans: analysis.presence.get(i.key) ?? ALWAYS }));
+    const places = assignSlots(spans).length;
+    const lengths = places <= 2 ? 1 : 3;
+    return lengths * length + (lengths - 1) * gap + 2 * gap;
+  });
   return Math.max(2 * gap, 2 * band, ...pins);
 }
 

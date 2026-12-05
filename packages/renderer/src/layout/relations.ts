@@ -2,6 +2,7 @@ import { pointAlong, type Point } from '../primitives/geometry.ts';
 import type { Size } from '../primitives/types.ts';
 import type { Rect } from '../theme/index.ts';
 import type { SceneItem } from './analyse.ts';
+import { ALWAYS, shownTogether, type Span } from './pin-slots.ts';
 import { bottom, centre, inflate, overlaps, pointsRect, union } from './rect.ts';
 import { routeConnector, type RouteParams } from './routing.ts';
 
@@ -9,7 +10,9 @@ import { routeConnector, type RouteParams } from './routing.ts';
  * Everything that follows another item, placed once the mode has placed the units: frames share
  * their target's rect, rings surround theirs, connectors run between their ends' edges (or along a
  * route the mode drew), packet streams along their connector, midpoint pins sit on their
- * connector's middle, pins on items outside any cluster sit on their host's side, and spans run
+ * connector's middle (several on one connector take the free places beside and along it; one
+ * never on screen with another may take its place), pins on items outside any cluster sit on
+ * their host's side, and spans run
  * under their targets. Items that depend on each other are placed in passes. Pure; mutates the
  * maps it is given.
  */
@@ -35,6 +38,8 @@ type Pass = {
   earlier: ReadonlyMap<string, Rect>;
   params: RelationParams;
   items: readonly SceneItem[];
+  /** When each item is on screen (`Analysis.presence`). */
+  presence: ReadonlyMap<string, readonly Span[]>;
 };
 
 /**
@@ -47,10 +52,12 @@ export function placeFollowers(
   rects: Map<string, Rect>,
   paths: Map<string, readonly Point[]>,
   params: RelationParams,
+  presence: ReadonlyMap<string, readonly Span[]> = new Map(),
 ): void {
   const baseRects = new Map(rects);
   const basePaths = new Map(paths);
-  const first = runPass({ rects, paths, anchors: new Map(), earlier: new Map(), params, items });
+  const pass = { anchors: new Map(), params, items, presence };
+  const first = runPass({ ...pass, rects, paths, earlier: new Map() });
   const pins = new Map(
     items
       .filter((i) => i.role === 'pin')
@@ -63,7 +70,7 @@ export function placeFollowers(
   baseRects.forEach((r, k) => rects.set(k, r));
   paths.clear();
   basePaths.forEach((p, k) => paths.set(k, p));
-  runPass({ rects, paths, anchors: new Map(), earlier: pins, params, items });
+  runPass({ ...pass, anchors: new Map(), rects, paths, earlier: pins });
 }
 
 function runPass(pass: Pass): Pass {
@@ -201,10 +208,16 @@ function obstaclesFor(item: SceneItem, pass: Pass): Rect[] {
   });
 }
 
-/** The elements and other pins a pin must not cover (placed so far). */
+/**
+ * The elements and other pins a pin must not cover (placed so far), less those never on screen
+ * with it: a pin that exits leaves its place to one that enters after it.
+ */
 function pinObstacles(item: SceneItem, pass: Pass): Rect[] {
+  const spans = (key: string) => pass.presence.get(key) ?? ALWAYS;
+  const own = spans(item.key);
   return pass.items.flatMap((other) => {
     if (other.key === item.key || (other.role !== 'solid' && other.role !== 'pin')) return [];
+    if (!shownTogether(own, spans(other.key))) return [];
     const r = pass.rects.get(other.key);
     return r ? [r] : [];
   });
@@ -234,10 +247,16 @@ function placePin(
   return true;
 }
 
+/** How many steps along its connector a midpoint pin tries each way when its middle is taken. */
+const ALONG_STEPS = 2;
+
 /**
  * A midpoint pin beside its connector, so the line never runs through it: below a mostly
  * horizontal line (its label is above), right of a mostly vertical one, `gap` away. When that
- * side would cover an element (a route hugging a column), the other side.
+ * side would cover an element or another pin (a route hugging a column, a second pin on the same
+ * connector), the other side; then one pin's length further along the line, each way
+ * (`ALONG_STEPS`), so a connector holds several pins (reliability-2 fix E). Nowhere free: the
+ * preferred place.
  */
 export function besideLine(
   at: { point: Point; angle: number },
@@ -245,9 +264,23 @@ export function besideLine(
   gap: number,
   blocked: readonly Rect[] = [],
 ): Rect {
-  const { point } = at;
   const horizontal = Math.abs(Math.cos(at.angle)) >= Math.abs(Math.sin(at.angle));
-  const sides: Rect[] = horizontal
+  const step = (horizontal ? size.width : size.height) + gap;
+  const shifts = [0];
+  for (let k = 1; k <= ALONG_STEPS; k += 1) shifts.push(k * step, -k * step);
+  const candidates = shifts.flatMap((shift) => {
+    const point = horizontal
+      ? { x: at.point.x + shift, y: at.point.y }
+      : { x: at.point.x, y: at.point.y + shift };
+    return sidesOf(point, size, gap, horizontal);
+  });
+  const free = (r: Rect) => !blocked.some((b) => overlaps(r, b));
+  return candidates.find(free) ?? (candidates[0] as Rect);
+}
+
+/** The preferred place beside a line at `point`, then the other side. */
+function sidesOf(point: Point, size: Size, gap: number, horizontal: boolean): Rect[] {
+  return horizontal
     ? [
         { x: point.x - size.width / 2, y: point.y + gap, ...size },
         { x: point.x - size.width / 2, y: point.y - gap - size.height, ...size },
@@ -256,9 +289,6 @@ export function besideLine(
         { x: point.x + gap, y: point.y - size.height / 2, ...size },
         { x: point.x - gap - size.width, y: point.y - size.height / 2, ...size },
       ];
-  const [preferred, other] = sides as [Rect, Rect];
-  const free = (r: Rect) => !blocked.some((b) => overlaps(r, b));
-  return free(preferred) || !free(other) ? preferred : other;
 }
 
 /** A rect of `size` centred on one side of `host`, `gap` away from it. */

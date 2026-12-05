@@ -206,7 +206,7 @@ The narration lasts 11.54 s.
 - agree (tag) "shared store": present; actions: enter, exit, highlight, dim, pulse, reject, recover; pins: top, bottom, left, right
 focus: shared
 units on screen: 2 of at most 8
-space left: the board is drawn at 88% of full size and text stays readable down to 75%, so room is little: add few, small elements. Everything here keeps its place and size; each element you add shrinks the whole board, and exiting one frees no room.
+space left: the board is drawn at 88% of full size and text stays readable down to 75%, so room is little: add few, small elements. Everything here keeps its place and size; each element you add shrinks the whole board, and exiting one frees no room, except a pinned one: its place beside its host goes to an element pinned to that side after it exits.
 
 ## PREVIOUS BEAT
 {

@@ -1322,10 +1322,12 @@ beginner|intermediate|expert] [--record]` runs the Scriptwriter live (the others
     Curator's repairs, reliability-2 fix A): when a beat's last repair still fails and every failing code is a
     layout code (`LAYOUT_FALLBACK_CODES`, shared `domain/fallbacks.ts`: `text_too_small`,
     `key_element_too_small`, `too_many_elements`, `overlap`, `avoid_zone`, `connector_crosses`,
-    `text_covered`; never validity, numbers, script text, registry or asset codes), the step
-    keeps a board instead of failing the run, with no new call (`recordingCheck` keeps each
-    parsed answer with its issues; `boardFallback`): (a) **split**: on a continuing beat, the best
-    answer that, moved onto a fresh board (`splitBoard`: `continuesPrevious` false, the chain's
+    `text_covered`; never validity, numbers, script text, registry or asset codes), or those and
+    `pin_host_refused` (`FALLBACK_TRIGGER_CODES`, reliability-2 fix E: a last repair that moved a
+    tag onto a stat card keeps the earlier board instead), the step keeps a board instead of
+    failing the run, with no new call (`recordingCheck` keeps each parsed answer with its issues;
+    `boardFallback`), only ever one failing on layout codes alone: (a) **split**: on a continuing
+    beat, the best answer that, moved onto a fresh board (`splitBoard`: `continuesPrevious` false, the chain's
     layout mode, only the inherited elements it refers to in props, events and focus and what
     those refer to, each entering on word 0, the earlier boards' asset requests for ids they
     draw; never when it needs an inherited pattern instance), passes every check; (b) else
@@ -2286,7 +2288,7 @@ DATA_DIR=data/eval/reliability-1 pnpm studio eval replay-generator reliability-1
   run (`summary.ts`: answers, beats passing on their last answer, beat steps by how they end
   today (`ReplayedBeatStep`: passed, `split`, `kept_best` (the job's `boardFallback` on the
   step's answers; never for a repair's), failed, unreadable; a `↳` line each that did not
-  pass), what-ifs), and writes one entry
+  pass, naming the call a fallback keeps, `keptCall`), what-ifs), and writes one entry
   per answer (`ReplayEntry`: codes, messages, `metrics` from the layout, what-ifs) to
   `<DATA_DIR>/eval/<batch>/generator-replay.json`. What-ifs (`names.ts`; `what-ifs.ts`): theme
   variants with tighter safe-area bands (`hudTight`, `hudHead`, `allBands`,
@@ -2991,6 +2993,17 @@ theme)` lays out a whole spec, memoised per spec object and theme (never per fra
   - **Pins:** `tag`, `counter`, `timer_ring` and `callout` take `pin: { to, side }` (`top`,
     `bottom`, `left`, `right`, or `middle` of a connector: beside its midpoint). The layout keeps
     them on that side of their host wherever it goes; unresolved pins get `pin_unresolved`.
+    Reliability-2 fix E: a primitive with `hostsPins: false` (`stat_card`: a tag there reads as
+    a property of its number) hosts none: the registry warning `pin_host_refused` (repaired,
+    blocking; `pinHostWarnings`, `catalog/relation-checks.ts`, naming the board's hosts) and the
+    layout places the tag on its own (no second warning). **Pins share places over time**
+    (`layout/pin-slots.ts`: `presenceSpans` from each item's events, an exit counting until it
+    has played out; `Analysis.presence`): pins on one side of a host, or on one connector's
+    middle, never on screen together share a place, so a pin that exits frees its room for one
+    pinned there after it (`slotted` in the cluster, `pinObstacles` for midpoint pins), and
+    `overlap` skips such pairs. **Several midpoint pins on one connector:** `besideLine` tries
+    the other side of the line, then one pin's length along it each way (`ALONG_STEPS`), and
+    `linkGap` reserves three pin lengths for a connector needing 3-6 places (one holds two).
   - **Warnings** (`LayoutWarning`; `specLayoutWarnings(spec, theme)` gives `{ path, code,
 message }` for the Curator): `too_many_elements` (mode `maxUnits`), `text_too_small`,
     `overlap`, `connector_crosses`, `text_covered`, `unknown_zone`, `unknown_layout_mode`, `layout_mode_ignored`,

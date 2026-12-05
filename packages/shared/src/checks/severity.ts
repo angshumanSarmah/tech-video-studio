@@ -125,6 +125,8 @@ export const RENDERER_BLOCKING_CHECK_CODES = [
   'hook_number_repeated',
   // A bracket over parts that the layout can only draw over its whole target.
   'bracket_spans_other_parts',
+  // A tag pinned to an element that hosts no pins (a stat card): it reads as a property of it.
+  'pin_host_refused',
   // Asset requests (P1C.12): soft on the Generator's last attempt only, where code settles them.
   'asset_without_request',
   'asset_request_known',

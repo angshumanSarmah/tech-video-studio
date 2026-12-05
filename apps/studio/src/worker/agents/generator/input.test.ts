@@ -81,7 +81,8 @@ describe('scaleLine', () => {
     expect(scaleLine(0.78, 0.75)).toContain('room is almost none:');
     expect(scaleLine(0.85, 0.75)).toContain('room is little:');
     expect(scaleLine(1, 0.75)).toContain('room is some.');
-    expect(scaleLine(1, 0.75)).toContain('exiting one frees no room');
+    expect(scaleLine(1, 0.75)).toContain('exiting one frees no room, except a pinned one');
+    expect(scaleLine(0.78, 0.75)).toContain('each pinned to the element it describes');
   });
 });
 

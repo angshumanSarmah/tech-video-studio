@@ -88,14 +88,20 @@ describe('generator replay summary', () => {
       carried: [],
       ...extra,
     });
-    const steps = [step('passed'), step('split', { carried: ['own', 'link'] }), step('kept_best')];
+    const steps = [
+      step('passed'),
+      step('split', { carried: ['own', 'link'] }),
+      step('kept_best', { keptCall: 52 }),
+    ];
     const [one] = summarizeRuns([answer({})], steps);
     expect(one?.steps).toEqual({ passed: 1, split: 1, kept_best: 1 });
     expect(runLine(one!)).toMatch(/; beat steps: 1 passed, 1 split, 1 kept_best$/);
     expect(beatStepLine(steps[1]!)).toBe(
       '↳ run 1 · step 7 · b3: split (text_too_small); carried: own, link',
     );
-    expect(beatStepLine(steps[2]!)).toBe('↳ run 1 · step 7 · b3: kept_best (text_too_small)');
+    expect(beatStepLine(steps[2]!)).toBe(
+      '↳ run 1 · step 7 · b3: kept_best (text_too_small); kept call 52',
+    );
   });
 
   it('writes one line per answer', () => {

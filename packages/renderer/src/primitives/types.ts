@@ -173,6 +173,12 @@ export interface PrimitiveDefinition<Id extends string = string, S extends z.Zod
    */
   focusDim?: 'never';
   /**
+   * `false`: nothing may be pinned to it (`stat_card`: a tag pinned to a number reads as a
+   * property of that number, reliability-2 run 6). The registry check refuses such a pin
+   * (`invalid_element_ref`) and the layout places it on its own (`pin_unresolved`).
+   */
+  hostsPins?: false;
+  /**
    * Text it draws outside its own body (a label on a ring's rim, a connector's label beside its
    * line), in box px; `path` is a relational item's placed path in box px. The layout reports
    * `text_covered` when an element is placed over one. Omit when all its text is inside it.
