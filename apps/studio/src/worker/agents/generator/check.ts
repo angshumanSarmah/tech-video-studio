@@ -26,6 +26,7 @@ import {
 import type { CheckAttempt } from '#core/agents/answer.ts';
 import type { OutputIssue } from '#core/agents/types.ts';
 import { boardStart, placeholderScene, spliceBoards, type GeneratorBoards } from './board.ts';
+import { settleScriptTags, type SettledTags } from './script-tags.ts';
 
 /**
  * The Generator's checks for one beat (P1C.7): its board spliced into the run's timed spec, then
@@ -39,7 +40,8 @@ import { boardStart, placeholderScene, spliceBoards, type GeneratorBoards } from
  * advisory (`unknown_asset`: drawn as placeholders and recorded), but each needs a request
  * (`assetRequestIssues`, P1C.12). A warning whose code the one table does not repair on
  * (`repairsOn`: `unknown_asset`, `key_element_too_small`) is soft, listed in a repair turn but
- * never the reason for one. Validation errors are always hard.
+ * never the reason for one. Validation errors are always hard. On the last attempt the answer's
+ * tags are first settled to the script (`settleBeatTags`, reliability-3), as the step keeps it.
  */
 
 export interface GeneratorCheckDeps extends GeneratorBoards {
@@ -68,7 +70,9 @@ export function generatorCheck(
   return (value, attempt) => {
     const parsed = GeneratorOutputSchema.safeParse(value);
     if (!parsed.success) return [];
-    const board = withAssetSwaps(parsed.data, generatorAssetSwaps(parsed.data, deps));
+    // The last answer is checked as code will keep it: its tags settled to the script.
+    const answer = attempt?.final ? settleBeatTags(deps, parsed.data).board : parsed.data;
+    const board = withAssetSwaps(answer, generatorAssetSwaps(answer, deps));
     const scene = generatorScene(board, storyBeat(deps));
     const placed = place?.(scene);
     const issues = placed
@@ -110,6 +114,14 @@ export function generatorAssetSwaps(
 ): AssetSwap[] {
   const slots = new Set((deps.spec.logos ?? []).map((l) => l.id));
   return boardAssetSwaps(output, deps.registries, slots);
+}
+
+/**
+ * The answer's tags settled to this beat's script tags (`settleScriptTags`): what the step keeps
+ * of the last answer, which the final check sees.
+ */
+export function settleBeatTags(deps: GeneratorCheckDeps, answer: GeneratorOutput): SettledTags {
+  return settleScriptTags(answer, deps.spec.script?.[deps.beatIndex]?.tags ?? []);
 }
 
 function storyBeat(deps: GeneratorCheckDeps): StoryBeat {

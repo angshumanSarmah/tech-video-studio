@@ -19,6 +19,16 @@ export const FALLBACK_CODES = [
    * beat's narration revision was put back with it (reliability-2 fix A).
    */
   'board_kept_earlier',
+  /**
+   * A tag on the Generator's last answer that nearly matched one of the beat's script tags (case,
+   * punctuation, plural, one small word), set to the script's text by code (reliability-3).
+   */
+  'tag_snapped',
+  /**
+   * A tag on the Generator's last answer that matched none of the beat's script tags (the
+   * Generator may add none of its own), removed by code with the events that named it.
+   */
+  'tag_removed',
 ] as const;
 export type FallbackCode = (typeof FALLBACK_CODES)[number];
 
@@ -110,4 +120,53 @@ export function boardFallbackMessage(
     : `Beat ${beatId}'s board still failed on layout after the Generator's last repair ` +
         `(${failed}); its best attempt was kept. Regenerate the board with fewer or smaller ` +
         'elements, or edit it.';
+}
+
+/**
+ * A tag code fixed on the Generator's last answer before its final check (reliability-3): the
+ * script owns every tag, so one that nearly matches a script tag is `snapped` to its text and
+ * one that matches none is `removed` (its event targets and focus with it). Recorded with the
+ * beat step's board and as the step fallbacks `tag_snapped` / `tag_removed`.
+ */
+export const TAG_FIX_KINDS = ['snapped', 'removed'] as const;
+export type TagFixKind = (typeof TAG_FIX_KINDS)[number];
+
+export const TagFixSchema = z.strictObject({
+  kind: z.enum(TAG_FIX_KINDS),
+  /** The tag in the answer as the model wrote it (`$.elements[j]`). */
+  path: z.string().min(1),
+  /** The tag's text as written. */
+  text: z.string(),
+  /** The script tag it was set to (`snapped` only). */
+  to: z.string().optional(),
+  /** Events dropped because they named only this tag (`removed` only). */
+  eventsDropped: z.number().int().min(0).optional(),
+});
+export type TagFix = z.infer<typeof TagFixSchema>;
+
+/** The step fallback code of a tag fix. */
+export function tagFixCode(kind: TagFixKind): FallbackCode {
+  return kind === 'snapped' ? 'tag_snapped' : 'tag_removed';
+}
+
+/** What a tag fix did (step fallback message). */
+export function tagFixMessage(beatId: string, fix: TagFix): string {
+  return fix.kind === 'snapped'
+    ? `Beat ${beatId}: the Generator's tag "${fix.text}" was set to the script's "${fix.to ?? ''}".`
+    : `Beat ${beatId}: the Generator's tag "${fix.text}" is not a script tag of the beat, so ` +
+        'code removed it' +
+        (fix.eventsDropped ? ` and ${fix.eventsDropped} event(s) that named only it.` : '.');
+}
+
+/** A beat's tag fixes as step fallbacks, at its board's path. */
+export function tagFixFallbacks(
+  beatId: string,
+  path: string,
+  fixes: readonly TagFix[],
+): StepFallback[] {
+  return fixes.map((fix) => ({
+    code: tagFixCode(fix.kind),
+    path,
+    message: tagFixMessage(beatId, fix),
+  }));
 }

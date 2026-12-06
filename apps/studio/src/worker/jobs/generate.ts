@@ -13,6 +13,8 @@ import {
   boardFallbackMessage,
   onlyLayoutCodes,
   type StepFallback,
+  type TagFix,
+  tagFixFallbacks,
   SpecIdSchema,
   validateVideoSpec,
   type BeatScene,
@@ -110,6 +112,8 @@ interface BeatRecord {
   requests: readonly MissingPrimitiveRequest[];
   /** A layout fallback the draw took. */
   fallback?: BoardFallback;
+  /** Tags code snapped to the script or removed on the board (`settleScriptTags`). */
+  tagFixes?: readonly TagFix[];
 }
 
 interface Boards {
@@ -262,6 +266,7 @@ function record(boards: Boards, index: number, result: BeatResult, retried = fal
     retried,
     requests: result.output.missingPrimitiveRequests,
     ...(result.fallback ? { fallback: result.fallback } : {}),
+    ...(result.output.tagFixes?.length ? { tagFixes: result.output.tagFixes } : {}),
   });
 }
 
@@ -441,6 +446,8 @@ export interface Redrawn {
   readonly drawn: number[];
   /** Layout fallbacks the drawn beats took, by beat index. */
   readonly fallbacks: Map<number, BoardFallback>;
+  /** Tags code fixed on the drawn beats' boards, by beat index. */
+  readonly tagFixes: Map<number, readonly TagFix[]>;
   /** Beats whose redraw still failed and kept their earlier board, with why, by beat index. */
   readonly failed: Map<number, string>;
 }
@@ -534,7 +541,13 @@ function drawnBoards(boards: Boards): Redrawn {
       return fallback ? [[i, fallback] as const] : [];
     }),
   );
-  return { scenes, drawn, fallbacks, failed: new Map(boards.failed) };
+  const tagFixes = new Map(
+    drawn.flatMap((i) => {
+      const fixes = boards.records.get(i)?.tagFixes;
+      return fixes?.length ? [[i, fixes] as const] : [];
+    }),
+  );
+  return { scenes, drawn, fallbacks, tagFixes, failed: new Map(boards.failed) };
 }
 
 /**
@@ -852,6 +865,7 @@ function save(
     }),
     warnings,
     fallbacks: boardFallbacks(job, boards),
+    tagFixes: boardTagFixes(job, boards),
     iconSwaps,
     usage: jobUsage(deps.db, runId, jobStepId),
   };
@@ -866,16 +880,26 @@ function boardFallbacks(job: GenerateJob, boards: Boards): GenerateOutput['fallb
   });
 }
 
+/** The tags code fixed on the boards this job drew (or reused), in beat order. */
+function boardTagFixes(job: GenerateJob, boards: Boards): GenerateOutput['tagFixes'] {
+  return job.spec.story.beats.flatMap((beat, i) => {
+    const fixes = boards.records.get(i)?.tagFixes ?? [];
+    return fixes.length > 0 ? [{ beatId: beat.id, fixes: [...fixes] }] : [];
+  });
+}
+
 /** The job's fallbacks as step fallbacks: the eval report counts them, as the Researcher's. */
 function stepFallbacks(job: GenerateJob, output: GenerateOutput): StepFallback[] {
-  return output.fallbacks.map(({ beatId, kind, codes }) => {
-    const index = job.spec.story.beats.findIndex((b) => b.id === beatId);
-    return {
+  const path = (beatId: string) =>
+    `$.scenes[${job.spec.story.beats.findIndex((b) => b.id === beatId)}]`;
+  return [
+    ...output.fallbacks.map(({ beatId, kind, codes }) => ({
       code: boardFallbackCode(kind),
-      path: `$.scenes[${index}]`,
+      path: path(beatId),
       message: boardFallbackMessage(beatId, kind, codes),
-    };
-  });
+    })),
+    ...output.tagFixes.flatMap(({ beatId, fixes }) => tagFixFallbacks(beatId, path(beatId), fixes)),
+  ];
 }
 
 /** The pinned spec with every board and the beats' missing-primitive requests; no errors. */

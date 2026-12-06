@@ -4,6 +4,7 @@ import type { ReferenceNames } from '@explainer-studio/shared';
 import {
   bareSourceNames,
   boardFallbackCode,
+  tagFixFallbacks,
   boardFallbackMessage,
   measuredBeatLengths,
   planOfSpec,
@@ -532,6 +533,7 @@ async function redrawBoards(
     scenes = after.scenes;
     for (const j of after.drawn) update(j, { board: 'redrawn' });
     for (const [j, fallback] of after.fallbacks) update(j, { fallback });
+    for (const [j, fixes] of after.tagFixes) update(j, { tagFixes: [...fixes] });
     for (const [j, reason] of after.failed) update(j, { redrawFailed: reason });
   };
   const scriptChanged = new Set(
@@ -685,13 +687,14 @@ export function boardLabel(beat: Outcome): string {
 
 /**
  * The repair's fallbacks as step fallbacks (the eval report counts them): each layout fallback
- * a redraw took, and each board kept because its redraw failed.
+ * a redraw took, each tag it fixed, and each board kept because its redraw failed.
  */
 function repairFallbacks(spec: VideoSpec, output: RepairOutput): StepFallback[] {
   return output.beats.flatMap((beat) => {
     const path = `$.scenes[${spec.story.beats.findIndex((b) => b.id === beat.beatId)}]`;
     const { fallback, redrawFailed } = beat;
     return [
+      ...tagFixFallbacks(beat.beatId, path, beat.tagFixes ?? []),
       ...(fallback
         ? [
             {

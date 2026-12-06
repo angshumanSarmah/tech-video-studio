@@ -205,6 +205,46 @@ describe('generatorCheck: on-screen text (with the recorded research notes)', ()
   });
 });
 
+describe('generatorCheck: tags settled to the script on the last attempt (reliability-3)', () => {
+  const lastIssues = (value: unknown) => generatorCheck(deps(0))(value, { final: true });
+
+  /** The hook board with a tag of the Generator's own, entering on a word and in focus. */
+  function inventedTag(): Board {
+    const board = hookBoard();
+    board.elements.push({
+      id: 'own',
+      primitive: 'tag',
+      props: { text: 'Gateway busy', pin: { to: 'limiter', side: 'top' } },
+    });
+    board.events.push({ at: word(13), action: 'enter', targets: ['own'] });
+    board.focus = ['limiter', 'own'];
+    return board;
+  }
+
+  it('reports a tag of its own before the last attempt, for the repair turn', () => {
+    expect(paths(issues(0, inventedTag()))).toEqual([
+      '$.elements[5].props.text script_text_changed',
+    ]);
+  });
+
+  it('passes the last attempt with that tag removed', () => {
+    expect(paths(lastIssues(inventedTag()))).toEqual([]);
+  });
+
+  it('passes the last attempt with a reworded script tag snapped', () => {
+    const board = hookBoard();
+    board.elements[2]!.props.text = 'Checkout failing!';
+    expect(paths(issues(0, board))).toContain('$.elements[2].props.text script_text_changed');
+    expect(paths(lastIssues(board))).toEqual([]);
+  });
+
+  it('still fails the last attempt on a script tag missing', () => {
+    const board = hookBoard();
+    board.elements[2]!.props.text = 'Checkout broke';
+    expect(paths(lastIssues(board))).toEqual(['$.elements script_text_missing']);
+  });
+});
+
 describe("generatorCheck: the one table's repair column (repairsOn)", () => {
   it('keeps errors and the codes it repairs on hard, advisory at the gates or not', () => {
     const board = { ...hookBoard(), focus: [] };

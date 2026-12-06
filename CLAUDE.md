@@ -945,8 +945,9 @@ stepId?, aliases?, check?, signal?, log? })`** is the only way to call a model (
   warnings (`number_dropped`, path `$.numbers`); the thin-research rule reads the saved notes,
   so a drop can still block. The eval report counts them by `<stage>:<code>` (`RunFacts.fallbacks`,
   `repairs.fallbacks`, totals `fallbacks`, a line under Repairs and a compare row). The
-  Generator's board fallbacks (`board_split`, `board_kept_best`) are written the same way by the
-  `generate` job (see "Generator") and by a repair (with `board_kept_earlier`; see "Repairs").
+  Generator's board fallbacks (`board_split`, `board_kept_best`) and tag fixes (`tag_snapped`,
+  `tag_removed`) are written the same way by the `generate` job (see "Generator") and by a
+  repair (with `board_kept_earlier`; see "Repairs").
 - **Source token budget** (`settings.research.sourceTokenBudget`, default 60,000 estimated
   tokens at 4 characters each; `select-chunks.ts`, pure): above it, each source gets a max-min
   fair share, keeps its first `KEEP_FIRST_CHUNKS` (2) chunks even past its share (so the budget
@@ -1352,6 +1353,18 @@ beginner|intermediate|expert] [--record]` runs the Scriptwriter live (the others
     `fixtures/reliability-1/`: runs 1 and 6 split, run 5 kept), `split-board.test.ts`,
     `jobs/generate.test.ts` (`crowdedCountBoard`: a split, and a kept board whose retry is no
     better).
+  - **Tags settled to the script** (reliability-3; `generator/script-tags.ts`,
+    `settleScriptTags`, pure): before the last attempt's check (`generatorCheck` with `final`,
+    `settleBeatTags`) and whenever an answer becomes a board (`answerBoard`: a no-op on an answer
+    that passed), a tag that is not one of the beat's script tags as written is fixed by code: one
+    that nearly is (`nearTag`: case, punctuation, plurals, one small word more or less, never a
+    negation) is snapped to the script's text; any other (a second copy included) is removed with
+    the event targets and focus naming it. Exact matches are taken first. A script tag missing is
+    still `script_text_missing`, so a final answer that failed on a tag of its own now passes or
+    takes a layout fallback (runs 3 and 5 of reliability-3). Recorded on the beat step's output
+    (`tagFixes`, `TagFixSchema`), the job output's `tagFixes`, a repair beat's `tagFixes`, a log
+    line each and the step fallbacks `tag_snapped` / `tag_removed` (advisory; the eval report
+    counts them). Tests: `script-tags.test.ts`, `check.test.ts`, `jobs/generate.test.ts`.
   - **Post-pass:** with every board in place, each beat drawn in this job is checked again
     (`generatorSceneCheck` with `crossBoard`: also `layerWarnings`, and what needs the next
     board); one that fails (on a code the one table repairs on: `static_beats`,

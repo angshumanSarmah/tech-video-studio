@@ -9,6 +9,7 @@ import {
   type BoardFallback,
   type GeneratorBeatOutput,
   type GeneratorOutput,
+  type TagFix,
 } from '@explainer-studio/shared';
 import { blockingIssues } from '#core/agents/answer.ts';
 import type { CheckAttempt } from '#core/agents/answer.ts';
@@ -17,6 +18,7 @@ import { settleAssetRequests } from './asset-requests.ts';
 import {
   generatorAssetSwaps,
   generatorSceneCheck,
+  settleBeatTags,
   type GeneratorCheckDeps,
   type ScenePlacement,
 } from './check.ts';
@@ -124,8 +126,10 @@ function codesOf(answer: CheckedAnswer): string[] {
 }
 
 /**
- * An answer as the beat's board (`deps.beatIndex`): near-identical asset ids swapped and its
- * asset requests settled, as the beat step saves it; `notes` are the settling's log lines.
+ * An answer as the beat's board (`deps.beatIndex`): its tags settled to the script
+ * (`settleBeatTags`: a no-op on an answer that passed its checks), near-identical asset ids
+ * swapped and its asset requests settled, as the beat step saves it; `notes` are the settling's
+ * log lines.
  */
 export function answerBoard(
   deps: GeneratorCheckDeps,
@@ -133,16 +137,18 @@ export function answerBoard(
 ): { output: GeneratorBeatOutput; notes: string[] } {
   const beat = deps.spec.story.beats[deps.beatIndex];
   if (!beat) throw new Error(`No story beat at index ${deps.beatIndex}.`);
-  const swaps = generatorAssetSwaps(value, deps);
-  const settled = settleAssetRequests(withAssetSwaps(value, swaps), deps.registries);
+  const tags = settleBeatTags(deps, value);
+  const swaps = generatorAssetSwaps(tags.board, deps);
+  const settled = settleAssetRequests(withAssetSwaps(tags.board, swaps), deps.registries);
   const board = settled.board;
   return {
     output: {
       scene: generatorScene(board, beat),
       swaps: swaps.map((s) => ({ path: toJsonPath(s.path), from: s.from, to: s.to })),
       missingPrimitiveRequests: board.missingPrimitiveRequests ?? [],
+      ...(tags.fixes.length > 0 ? { tagFixes: tags.fixes } : {}),
     },
-    notes: settled.notes,
+    notes: [...tags.fixes.map(tagFixNote), ...settled.notes],
   };
 }
 
@@ -177,4 +183,11 @@ export function placedBoard(
 ): BeatScene {
   const scene = answerBoard(deps, value).output.scene;
   return place?.(scene)?.scene ?? scene;
+}
+
+function tagFixNote(fix: TagFix): string {
+  return fix.kind === 'snapped'
+    ? `tag "${fix.text}" (${fix.path}) set to the script's "${fix.to ?? ''}".`
+    : `tag "${fix.text}" (${fix.path}) removed: not a script tag of this beat` +
+        (fix.eventsDropped ? `, with ${fix.eventsDropped} event(s) naming only it.` : '.');
 }

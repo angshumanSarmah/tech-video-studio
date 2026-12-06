@@ -85,11 +85,14 @@ export const ADVISORY_CHECK_CODES = [
   'source_thin',
   'angle_not_covered',
   // Fallbacks: a research number dropped on the Researcher's last attempt; a board split onto a
-  // fresh board or kept with layout issues after the Generator's last repair (G3 badges).
+  // fresh board or kept with layout issues after the Generator's last repair (G3 badges); a
+  // tag on its last answer snapped to the script's text or removed (reliability-3).
   'number_dropped',
   'board_split',
   'board_kept_best',
   'board_kept_earlier',
+  'tag_snapped',
+  'tag_removed',
   // Plan and script judgement calls.
   'hook_repeated',
   'narration_describes_visuals',

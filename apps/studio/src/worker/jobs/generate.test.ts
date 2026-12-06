@@ -588,6 +588,56 @@ describe('generate job (rate-limiter fixture, hand-written boards, dry run)', ()
         'board_kept_best',
       ]);
     });
+
+    it("settles the last answer's tags to the script, so a crowded board still falls back", async () => {
+      const { runId, specVersionId } = await scripted();
+      const crowded = answer(crowdedCountBoard('left'));
+      const invented = crowdedCountBoard('left');
+      invented.elements.push({ id: 'own_tag', primitive: 'tag', props: { text: 'Lost update' } });
+      invented.events.push({
+        at: { type: 'word', index: 20 },
+        action: 'enter',
+        targets: ['own_tag'],
+      });
+      invented.elements[0]!.props.text = 'Double spends';
+      const job = await generate(
+        registry({ ...cleanAnswers(), beat4: [crowded, crowded, answer(invented)] }),
+        runId,
+        { specVersionId },
+      );
+      expect(job.status).toBe('done');
+
+      const output = latestGeneration(t.db, t.dataDir, runId)!.output;
+      expect(output.fallbacks).toEqual([
+        { beatId: 'beat4', kind: 'split', codes: ['text_too_small'] },
+      ]);
+      expect(output.tagFixes).toEqual([
+        {
+          beatId: 'beat4',
+          fixes: [
+            { kind: 'snapped', path: '$.elements[0]', text: 'Double spends', to: 'double spend' },
+            { kind: 'removed', path: '$.elements[2]', text: 'Lost update', eventsDropped: 1 },
+          ],
+        },
+      ]);
+      const board = latestSpec(runId).scenes?.[3];
+      expect(board?.elements.map((e) => [e.id, e.props?.text])).toEqual([
+        ['own', undefined],
+        ['double', 'double spend'],
+        ['extra', undefined],
+      ]);
+      expect(board?.events.some((e) => e.targets.includes('own_tag'))).toBe(false);
+      expect(
+        runFallbacks(t.db, t.dataDir, runId).map((f) => [f.fallback.code, f.fallback.path]),
+      ).toEqual([
+        ['board_split', '$.scenes[3]'],
+        ['tag_snapped', '$.scenes[3]'],
+        ['tag_removed', '$.scenes[3]'],
+      ]);
+      expect(logs(runId).map((l) => l.message)).toContainEqual(
+        expect.stringMatching(/^Beat beat4: tag "Lost update" \(\$\.elements\[2\]\) removed/),
+      );
+    });
   });
 
   it('swaps near-identical asset ids (logged), and records requested new ones as missing assets', async () => {

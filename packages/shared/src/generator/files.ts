@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { BOARD_FALLBACK_KINDS } from '../domain/fallbacks.ts';
+import { BOARD_FALLBACK_KINDS, TagFixSchema } from '../domain/fallbacks.ts';
 import { SpecIdSchema } from '../spec/ids.ts';
 import { BeatSceneSchema } from '../spec/scene.ts';
 import { MissingPrimitiveRequestSchema } from '../spec/story.ts';
@@ -53,6 +53,8 @@ export const GeneratorBeatOutputSchema = z.strictObject({
   scene: BeatSceneSchema,
   swaps: z.array(AssetSwapRecordSchema),
   missingPrimitiveRequests: z.array(MissingPrimitiveRequestSchema),
+  /** Tags code snapped to the script or removed before the last check (older outputs: none). */
+  tagFixes: z.array(TagFixSchema).optional(),
 });
 export type GeneratorBeatOutput = z.infer<typeof GeneratorBeatOutputSchema>;
 
@@ -136,6 +138,10 @@ export const GenerateOutputSchema = z.strictObject({
         codes: z.array(z.string().min(1)),
       }),
     )
+    .default([]),
+  /** Tags code snapped to the script or removed on the boards this job drew (older: none). */
+  tagFixes: z
+    .array(z.strictObject({ beatId: SpecIdSchema, fixes: z.array(TagFixSchema).min(1) }))
     .default([]),
   /** Icons the post-pass unified across beats (older outputs have none). */
   iconSwaps: z.array(IconSwapRecordSchema).default([]),
