@@ -3,11 +3,13 @@ import { describe, expect, it } from 'vitest';
 import {
   documentIdFromHeading,
   documentIdFromUrl,
+  pathSegmentName,
   siteNameFromHost,
   urlSourceTitle,
   usableTitle,
 } from './derived-title.ts';
 import { extractHtml } from './html.ts';
+import { extractMarkdown } from './markdown.ts';
 
 const RFC_URL = 'https://www.rfc-editor.org/rfc/rfc5861.html';
 const fixture = (name: string) =>
@@ -68,6 +70,87 @@ describe('urlSourceTitle on pages', () => {
   });
 });
 
+describe('urlSourceTitle on GitHub repos', () => {
+  // The readme endpoint returns the repo's README whatever its file name, so an .rst README is
+  // read as markdown; its ruled title is a heading in both.
+  const repoTitle = (url: string, readme: string) =>
+    urlSourceTitle({ url: new URL(url), format: 'markdown', title: extractMarkdown(readme).title });
+
+  it('titles a repo by its README’s first heading, .rst included', () => {
+    expect(
+      repoTitle(
+        'https://github.com/alex/what-happens-when',
+        fixture('what-happens-when-readme.rst'),
+      ),
+    ).toEqual({ title: 'What happens when...', titleDerived: false });
+  });
+
+  it('titles a repo whose README has no heading by the repo name, not the site', () => {
+    const readme = 'A durable work queue for one SQLite file.\n\nProducers insert rows.\n';
+    expect(repoTitle('https://github.com/alex/what-happens-when', readme)).toEqual({
+      title: 'what-happens-when',
+      titleDerived: true,
+    });
+    expect(repoTitle('https://github.com/example-org/tidewater/tree/v2.1/docs', readme)).toEqual({
+      title: 'tidewater',
+      titleDerived: true,
+    });
+    expect(repoTitle('https://notes.example.com/queues/', readme)).toEqual({
+      title: 'Example',
+      titleDerived: true,
+    });
+  });
+});
+
+describe('urlSourceTitle on a page titled by its site', () => {
+  it('adds the last path segment when the title is only the site name', () => {
+    expect(
+      titleOf(
+        'https://www.acme-cloud.com/en-IN/blog/request-matching/',
+        fixture('site-title-post.html'),
+      ),
+    ).toEqual({ title: 'Acme Cloud · Request matching', titleDerived: true });
+  });
+
+  const page = (title: string, heading: string | null, path = '/blog/matching/') =>
+    urlSourceTitle({
+      url: new URL(`https://www.acme-cloud.com${path}`),
+      format: 'html',
+      title,
+      heading,
+    });
+
+  it('adds the page’s first heading when the title is one word', () => {
+    expect(page('Acme', 'Pairing rounds')).toEqual({
+      title: 'Acme · Pairing rounds',
+      titleDerived: true,
+    });
+  });
+
+  it('skips a heading that is itself bare, and takes the path segment', () => {
+    expect(page('Acme', 'Nav')).toEqual({ title: 'Acme · Matching', titleDerived: true });
+  });
+
+  it('lets a heading that already says the title stand alone', () => {
+    expect(page('Acme', 'Acme request matching')).toEqual({
+      title: 'Acme request matching',
+      titleDerived: true,
+    });
+  });
+
+  it('never doubles a name, and leaves a title that says enough', () => {
+    expect(page('Matching', 'Matching')).toEqual({ title: 'Matching', titleDerived: false });
+    expect(page('Matching', null, '/blog/matching/')).toEqual({
+      title: 'Matching',
+      titleDerived: false,
+    });
+    expect(page('Request matching at Acme', 'Nav')).toEqual({
+      title: 'Request matching at Acme',
+      titleDerived: false,
+    });
+  });
+});
+
 describe('urlSourceTitle on PDFs', () => {
   const pdf = (url: string) =>
     urlSourceTitle({ url: new URL(url), format: 'pdf', title: null }).title;
@@ -95,6 +178,17 @@ describe('document ids', () => {
     expect(documentIdFromHeading('PEP 8 – Style Guide')).toBe('PEP 8');
     expect(documentIdFromHeading('Why RFC 7231 matters')).toBeNull();
     expect(documentIdFromHeading(null)).toBeNull();
+  });
+});
+
+describe('pathSegmentName', () => {
+  it('reads the last segment as a phrase', () => {
+    const name = (url: string) => pathSegmentName(new URL(url));
+    expect(name('https://www.acme-cloud.com/en-IN/blog/request-matching/')).toBe(
+      'Request matching',
+    );
+    expect(name('https://notes.example.com/posts/ring_hashing.html')).toBe('Ring hashing');
+    expect(name('https://notes.example.com/')).toBeNull();
   });
 });
 

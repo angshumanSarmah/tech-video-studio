@@ -47,6 +47,17 @@ export function githubRawRequest(url: URL): SourceRequest | null {
   return null;
 }
 
+/**
+ * The repo name of a GitHub URL (`github.com/alex/what-happens-when` → "what-happens-when",
+ * repo, `tree`, `blob` and raw URLs alike); null for every other URL. A README with no heading
+ * of its own is titled by it, so the source is not called "Github" (`derived-title.ts`).
+ */
+export function githubRepoName(url: URL): string | null {
+  if (!GITHUB_HOSTS.has(url.hostname) && url.hostname !== RAW_HOST) return null;
+  const repo = url.pathname.split('/').filter(Boolean).map(decode)[1];
+  return repo === undefined ? null : repo.replace(/\.git$/, '') || null;
+}
+
 function readmeRequest(
   repoPath: string,
   dir: readonly string[],

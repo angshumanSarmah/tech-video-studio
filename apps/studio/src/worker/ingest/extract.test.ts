@@ -4,6 +4,7 @@ import { SourceIngestError } from './errors.ts';
 import { detectFormat, extractDocument, uploadFormat } from './extract.ts';
 import { buildPdf } from './fixtures/pdf-builder.ts';
 import { decodeHtml, extractHtml } from './html.ts';
+import { extractMarkdown } from './markdown.ts';
 import { normalizeText } from './normalize.ts';
 
 const fixture = (name: string) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url));
@@ -84,6 +85,19 @@ describe('markdown extraction', () => {
     expect(doc.text).toContain('# claim the next job (this line is code, not a heading)');
     expect(doc.text).not.toContain('HIDDEN-MD');
     expect(doc.text).not.toContain('<!--');
+  });
+
+  // GitHub's readme endpoint returns the repo's README whatever its file name, so an .rst
+  // README arrives as markdown; its ruled title is a heading in both.
+  it('takes a ruled title as the heading, so a README.rst is not left untitled', async () => {
+    const doc = await extractDocument({
+      bytes: fixture('what-happens-when-readme.rst'),
+      format: 'markdown',
+      contentType: 'application/vnd.github.raw; charset=utf-8',
+      url: 'https://api.github.com/repos/alex/what-happens-when/readme',
+    });
+    expect(doc.title).toBe('What happens when...');
+    expect(doc.text).toContain('The "enter" key bottoms out');
   });
 });
 
@@ -185,5 +199,26 @@ describe('detectFormat', () => {
     expect(uploadFormat('notes.MD')).toBe('markdown');
     expect(uploadFormat('paper.pdf')).toBe('pdf');
     expect(() => uploadFormat('page.html')).toThrow(/only \.md, .*\.docx, \.csv, \.json uploads/);
+  });
+});
+
+describe('markdown headings', () => {
+  const title = (source: string) => extractMarkdown(source).title;
+
+  it('prefers a top-level heading, of either form', () => {
+    expect(title('## Claiming\n\nRing hashing\n============\n')).toBe('Ring hashing');
+    expect(title('Claiming\n--------\n\n# Ring hashing\n')).toBe('Ring hashing');
+    expect(title('Claiming\n--------\n\nText.\n')).toBe('Claiming');
+  });
+
+  it('reads a title between rules (rst’s overline), not the rules', () => {
+    expect(title('============\nRing hashing\n============\n\nText.\n')).toBe('Ring hashing');
+  });
+
+  it('is not fooled by front matter, lists, tables or quotes above a rule', () => {
+    expect(title('---\ntitle: Ring\ndate: 2026-01-01\n---\n\n## Claiming\n')).toBe('Claiming');
+    expect(title('- a list item\n-------------\n\n## Claiming\n')).toBe('Claiming');
+    expect(title('| a | b |\n|---|---|\n\n## Claiming\n')).toBe('Claiming');
+    expect(title('> quoted\n--------\n\n## Claiming\n')).toBe('Claiming');
   });
 });

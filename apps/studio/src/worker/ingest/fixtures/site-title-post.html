@@ -1,0 +1,52 @@
+<!doctype html>
+<!--
+  A page whose own <title> is nothing but the site's name, with its post title in an <h2> and no
+  <h1> at all: the shape that left a source called "Acme Cloud", a bare source line. All text is
+  invented. Trimmed to the markup the title rules read.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Acme Cloud</title>
+    <meta property="og:site_name" content="Acme Cloud" />
+  </head>
+  <body>
+    <nav aria-label="Site">
+      <a href="/en-IN/">Acme Cloud</a>
+      <a href="/en-IN/blog/">Blog</a>
+    </nav>
+    <main>
+      <article>
+        <h2>How request matching picks a worker</h2>
+        <p class="byline">Platform team · 14 March 2026</p>
+        <p>
+          Matching is the step between a request arriving and a worker starting it. The dispatcher
+          keeps every idle worker in one ordered pool and every waiting request in a second pool,
+          and pairs them once a second rather than on arrival, so a request that waited longer is
+          never passed over by one that arrived while the pool was empty.
+        </p>
+        <p>
+          A pairing round reads both pools, scores each pair by the distance between the worker and
+          the request and by how long the request has waited, then commits the pairs in one
+          transaction. Committing together matters: a worker handed two requests in the same round
+          would have to refuse one, and a refusal costs another full second of waiting.
+        </p>
+        <p>
+          The round is deliberately cheap. Scoring every idle worker against every waiting request
+          would grow with the square of the pool, so the dispatcher looks only at the thirty
+          nearest workers for each request and falls back to the whole pool when none of them is
+          free. In the shadow deployment that kept the slowest pairing round under 40 ms while the
+          pools held about 9,000 workers and 4,000 requests.
+        </p>
+        <p>
+          Requests that no round can pair are held, not dropped. After three rounds the dispatcher
+          widens the distance it will accept; after ten it tells the caller to try again, which is
+          the only outcome the caller ever sees as a failure.
+        </p>
+      </article>
+    </main>
+    <footer>
+      <p>Acme Cloud</p>
+    </footer>
+  </body>
+</html>

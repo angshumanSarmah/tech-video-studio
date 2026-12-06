@@ -21,8 +21,8 @@ export function sourceLabel(source: Pick<ResearchSourceStat, 'title' | 'origin'>
 
 /** Shown beside a derived title (`titleDerived`): where it came from and what to do. */
 export const DERIVED_TITLE_NOTE =
-  'The source has no title of its own: this one was made from its address, its first ' +
-  'heading or its file name. Rename it if a source line should say more.';
+  'The source has no title of its own, or only a bare one: this one was made from its first ' +
+  'heading, its address, its repo or its file name. Rename it if a source line should say more.';
 
 /** Why a typed source name cannot be saved, in words; null when it can. */
 export function sourceTitleProblem(title: string): string | null {

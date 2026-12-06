@@ -1,6 +1,7 @@
 import { posix } from 'node:path';
-import { isUrlLikeTitle } from '@explainer-studio/shared';
+import { isBareSourceLine, isUrlLikeTitle } from '@explainer-studio/shared';
 import type { DocumentFormat } from './extract.ts';
+import { githubRepoName } from './github.ts';
 import { cleanTitle } from './normalize.ts';
 
 /**
@@ -78,21 +79,62 @@ export interface UrlTitleInput {
 }
 
 /**
- * A fetched source's title: its own when usable, else a document id in the URL or opening its
- * first heading, else that heading, else a PDF's file name, else the site's name.
+ * A fetched source's title: its own when usable (a bare one qualified, below), else a document
+ * id in the URL or opening its first heading, else that heading, else a PDF's file name, else a
+ * GitHub repo's name, else the site's name.
  */
 export function urlSourceTitle(input: UrlTitleInput): SourceTitle {
-  const own = usableTitle(input.title);
-  if (own) return { title: own, titleDerived: false };
   const heading = usableTitle(input.heading);
+  const own = usableTitle(input.title);
+  if (own) return qualified(own, input.url, heading);
   const derived =
     documentIdFromUrl(input.url) ??
     documentIdFromHeading(heading) ??
     heading ??
     pdfFileName(input.url, input.format) ??
+    githubRepoName(input.url) ??
     siteNameFromHost(input.url.hostname);
   return { title: cleanTitle(derived), titleDerived: true };
 }
+
+/**
+ * A title that says too little on its own — one word, or nothing but the site's name, the rule
+ * a source line is held to (`isBareSourceLine`) — with what the page is about added: its first
+ * heading, else its last path segment ("Uber" → "Uber · Matching"). A heading that is itself
+ * bare is no better than the title (a nav heading on a page with several `<h1>`s), so the path
+ * segment is taken instead. A heading that already says the title stands alone ("Uber" → "Uber
+ * Marketplace Matching"), and a title that already says what was found is left as it is, so
+ * nothing is ever doubled.
+ */
+function qualified(own: string, url: URL, heading: string | null): SourceTitle {
+  const names = [siteNameFromHost(url.hostname)];
+  if (!isBareSourceLine(own, names)) return { title: own, titleDerived: false };
+  const about =
+    heading !== null && !isBareSourceLine(heading, names) ? heading : pathSegmentName(url);
+  const title = about === null ? own : withAbout(own, about);
+  return title === own
+    ? { title: own, titleDerived: false }
+    : { title: cleanTitle(title), titleDerived: true };
+}
+
+function withAbout(own: string, about: string): string {
+  const [title, found] = [fold(own), fold(about)];
+  if (found.includes(title)) return about;
+  if (title.includes(found)) return own;
+  return `${own} · ${about}`;
+}
+
+/** "Matching" from `/en-IN/blog/matching/`: the last path segment as a phrase, null if there is none. */
+export function pathSegmentName(url: URL): string | null {
+  const segment = safeDecode(url.pathname.split('/').filter(Boolean).at(-1) ?? '');
+  const words = segment
+    .replace(/\.[a-z0-9]{1,5}$/i, '')
+    .replace(/[-_]+/g, ' ')
+    .trim();
+  return words === '' ? null : words[0]!.toUpperCase() + words.slice(1);
+}
+
+const fold = (text: string) => text.trim().toLowerCase().replace(/\s+/g, ' ');
 
 /** A PDF's file name from the URL (only a `.pdf` extension dropped: `1706.03762` keeps its dot). */
 function pdfFileName(url: URL, format: DocumentFormat): string | null {

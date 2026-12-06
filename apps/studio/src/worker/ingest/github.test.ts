@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { githubRawRequest } from './github.ts';
+import { githubRawRequest, githubRepoName } from './github.ts';
 
 const map = (url: string) => githubRawRequest(new URL(url));
 
@@ -42,5 +42,27 @@ describe('githubRawRequest', () => {
     expect(map('https://github.com/example-org')).toBeNull();
     expect(map('https://gist.github.com/example-user/abc123')).toBeNull();
     expect(map('https://notes.example.com/github.com/a/b')).toBeNull();
+  });
+});
+
+describe('githubRepoName', () => {
+  const name = (url: string) => githubRepoName(new URL(url));
+
+  it('reads the repo name from repo, tree, blob and raw URLs', () => {
+    expect(name('https://github.com/alex/what-happens-when')).toBe('what-happens-when');
+    expect(name('https://github.com/example-org/tidewater.git?tab=readme')).toBe('tidewater');
+    expect(name('https://www.github.com/example-org/tidewater/tree/v2.1/docs')).toBe('tidewater');
+    expect(name('https://github.com/example-org/tidewater/blob/main/docs/claiming.md')).toBe(
+      'tidewater',
+    );
+    expect(name('https://raw.githubusercontent.com/example-org/tidewater/main/README.md')).toBe(
+      'tidewater',
+    );
+  });
+
+  it('is null without a repo, and for other hosts', () => {
+    expect(name('https://github.com/example-org')).toBeNull();
+    expect(name('https://github.com/')).toBeNull();
+    expect(name('https://notes.example.com/github.com/a/b')).toBeNull();
   });
 });

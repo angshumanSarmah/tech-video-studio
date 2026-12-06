@@ -619,10 +619,24 @@ a; b`, then one paragraph per row, `- a: 1; b: 2`, so a row is citable alone and
   **Derived titles** (`derived-title.ts`, pure): a fetched source whose document gives no usable
   title (none, or an address: `isUrlLikeTitle`, shared) is titled, in order, by a document id in
   a URL path segment that is only the id or opening its first `<h1>` (`RFC 5861`, `PEP 8`, BCP,
-  STD), that `<h1>` (`ExtractedDocument.heading`, read before Readability), a PDF's file name,
+  STD), that `<h1>` (`ExtractedDocument.heading`, read before Readability), a PDF's file name, a
+  GitHub repo's name (`githubRepoName`, `github.ts`: repo, `tree`, `blob` and raw URLs;
+  `github.com/alex/what-happens-when` → "what-happens-when", not "Github"),
   else the site name (`siteNameFromHost`: `rfc-editor.org` → "RFC Editor"); an upload without one
   by its file name. Never a raw URL (the RFC 5861 page, no `<title>` or `<h1>`, was titled by its
-  URL and its source line failed `source_label_bare`). Such a title is `titleDerived` (sources
+  URL and its source line failed `source_label_bare`). A title the document does give but that
+  says too little — one word, or nothing but the site's name, `isBareSourceLine` on the site name,
+  the rule a source line is held to — gets what the page is about added (`qualified`): its first
+  `<h1>`, else its last path segment as a phrase (`pathSegmentName`): "Acme Cloud" → "Acme Cloud ·
+  Request matching". A heading that is itself bare is skipped for the path segment (a nav heading
+  on a page with several `<h1>`s), a heading that already says the title stands alone ("Uber" →
+  "Uber Marketplace Matching"), and a title that already says what was found is left as it is, so
+  a name is never doubled. **A README's title is the first heading of any form**
+  (`markdown.ts`, `headings`): a `#` heading, or a line ruled underneath or between rules
+  (`====`, `----`, rst's `~` and `^`), which is a Setext heading in markdown and how
+  reStructuredText writes one — GitHub's readme endpoint returns the repo's README whatever its
+  file name, so a README.rst is read by its title instead of falling through to the repo name.
+  Such a title is `titleDerived` (sources
   column, `SourceDto`, `ResearchSourceStat`): G1 marks it, and `PATCH
 /api/topics/:id/sources/:sourceId` (`RenameSourceRequestSchema`, never an address;
   `renameTopicSource`) renames any source, no longer derived; a derived title never replaces
@@ -639,8 +653,9 @@ a; b`, then one paragraph per row, `- a: 1; b: 2`, so a row is citable alone and
   chunk is `text.slice(start, end)`.
 - Tests use saved fixtures in `ingest/fixtures/` (an article with planted hidden instructions, a
   README with HTML comments, a PDF built by `fixtures/pdf-builder.ts`, a JavaScript-only page, a
-  CSV and a JSON file, and `.docx` files built by `fixtures/docx-builder.ts`; all text invented,
-  except `rfc5861.html`: the real RFC page, trimmed, for derived titles) and
+  CSV and a JSON file, a page titled by nothing but its site (`site-title-post.html`), and
+  `.docx` files built by `fixtures/docx-builder.ts`; all text invented, except `rfc5861.html`
+  and `what-happens-when-readme.rst`: real pages, trimmed, for derived titles) and
   `ingest/testing.ts` (`fakeWeb`: a URL-routed fake `fetch` and a recording `sleep`).
 
 ### Render service (`src/worker/render`, jobs in `jobs/render.ts`)
