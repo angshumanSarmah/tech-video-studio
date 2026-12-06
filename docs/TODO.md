@@ -667,3 +667,11 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
 - [ ] **Band trim: check against phone screenshots.** The trimmed bands were checked
       geometrically against the calibrated zones only. Run `calibrate:safe-area shorts|reels` on
       fresh screenshots (the subtitle line now sits 40 px above Shorts' caption area, was 58).
+- [ ] **A Scriptwriter revise failure names the wrong beat.** A one-beat revision
+      (`repairBeats`' script step, `reviseCheck`) answers `{ script: [<one beat>] }`, and its
+      issues are rewritten to `$.script[0]…`, numbered within that beat. The call passes no
+      `beatId` to `callJson` (the Generator's does), so its `LlmOutputInvalidError` has no
+      "(beat <id>)" in its first line, and `readableError` / `errorSummary` read `$.script[0]`
+      as the plan's first beat: a failed revise of b5 is shown as "Beat b1 · narration". Pass
+      `beatId` on the revise call and read a `$.script[0]` path under a named head as that beat
+      (as `ANSWER_ITEM_PATH` does for the Generator's lists).

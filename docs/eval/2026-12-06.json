@@ -1,0 +1,1139 @@
+{
+  "batchId": "reliability-3",
+  "generatedAt": "2026-12-06T01:53:26.541Z",
+  "gitHead": "97455a826003f0d1682b5a586bf0c6ba478ebbc3",
+  "promptVersions": {
+    "preamble": 1,
+    "researcher": 4,
+    "director": 5,
+    "scriptwriter": 8,
+    "generator": 3,
+    "curator": 4,
+    "analyst": 2,
+    "reference": 1,
+    "asset": 1,
+    "metadata": 1
+  },
+  "dataDir": "data/eval/reliability-3",
+  "startedAt": "2026-12-05T14:34:28.423Z",
+  "finishedAt": "2026-12-05T16:41:08.350Z",
+  "stoppedEarly": null,
+  "costLimitUsd": 5,
+  "videos": [
+    {
+      "index": 1,
+      "title": "How a CDN gets videos to you faster",
+      "series": "System Design",
+      "runIds": [1],
+      "parts": 0,
+      "outcome": {
+        "finished": true,
+        "status": "done",
+        "step": "done",
+        "reason": null,
+        "alone": true
+      },
+      "human": [],
+      "gaps": {
+        "probes": null,
+        "generate": null,
+        "curate": null,
+        "length": null
+      },
+      "gatesAutoApproved": 4,
+      "repairs": {
+        "llmRetries": {
+          "director": 1,
+          "generator": 4,
+          "curator": 2
+        },
+        "llmRetryCodes": {
+          "director": {
+            "cta_has_series_label": 1
+          },
+          "generator": {
+            "text_too_small": 4,
+            "text_covered": 1,
+            "screen_number_not_in_notes": 1
+          },
+          "curator": {
+            "too_big": 2,
+            "evidence_missing": 1,
+            "category_not_in_pass": 1,
+            "claim_drops_condition": 1
+          }
+        },
+        "llmGaveUp": {
+          "generator": 1
+        },
+        "generatorRetried": 0,
+        "iconSwaps": 0,
+        "curateRounds": 0,
+        "curateStops": ["clean"],
+        "repairRequests": {},
+        "scriptsRevised": 0,
+        "boardsRemapped": 0,
+        "boardsRedrawn": 0,
+        "beatsRestored": 0,
+        "regenerates": 0,
+        "fallbacks": {
+          "generate:board_split": 1
+        }
+      },
+      "findings": {
+        "code": {
+          "focus_colour_off_focus": {
+            "blocking": 0,
+            "advisory": 1
+          }
+        },
+        "review": {},
+        "droppedUnverified": 0
+      },
+      "u8": {
+        "visualContradicts": {
+          "blocking": 0,
+          "advisory": 0,
+          "quotingNumber": 0
+        },
+        "labelOverlaps": [],
+        "standInBoards": [],
+        "boards": 9,
+        "boardsNamingExample": 6,
+        "thinBeats": ["beat-6: tag: TTL"],
+        "fill": {
+          "beats": 9,
+          "meanOfFrame": 0.41862209710397763,
+          "minOfFrame": 0.21692257217847769,
+          "maxOfFrame": 0.5499999999999999,
+          "meanOfBoard": 0.7656101691866564,
+          "boardOfFrame": 0.5473958333333333
+        }
+      },
+      "variety": {},
+      "costByRole": {
+        "researcher": 0.013033577999999999,
+        "director": 0.04804496400000001,
+        "scriptwriter": 0.00687933,
+        "generator": 0.055993193999999996,
+        "curator": 0.028866264000000003,
+        "metadata": 0.000273972
+      },
+      "costUsd": 0.153091302,
+      "stageSec": {
+        "ingest": 1.885,
+        "research": 68.661,
+        "direct": 237.262,
+        "script": 31.625,
+        "tts": 11.682,
+        "generate": 212.625,
+        "curate": 188.194,
+        "render_stills": 6.35,
+        "render_draft": 27.704,
+        "render_final": 39.446
+      },
+      "wallSec": 826.529,
+      "length": {
+        "exportSec": 78.6,
+        "targetSec": 81,
+        "minSec": 45,
+        "maxSec": 150,
+        "overTarget": -0.029629629629629672,
+        "inRange": true
+      }
+    },
+    {
+      "index": 2,
+      "title": "How message queues keep services from falling over",
+      "series": "System Design",
+      "runIds": [2],
+      "parts": 0,
+      "outcome": {
+        "finished": true,
+        "status": "done",
+        "step": "done",
+        "reason": null,
+        "alone": true
+      },
+      "human": [],
+      "gaps": {
+        "probes": null,
+        "generate": null,
+        "curate": null,
+        "length": null
+      },
+      "gatesAutoApproved": 4,
+      "repairs": {
+        "llmRetries": {
+          "director": 1,
+          "scriptwriter": 1,
+          "generator": 2,
+          "curator": 1
+        },
+        "llmRetryCodes": {
+          "director": {
+            "payoff_too_soon": 1,
+            "number_not_in_notes": 1
+          },
+          "scriptwriter": {
+            "headline_not_concept": 1,
+            "new_term_missing": 1,
+            "topic_not_defined": 1
+          },
+          "generator": {
+            "text_too_small": 1,
+            "connector_crosses": 1
+          },
+          "curator": {
+            "owner_not_allowed": 1,
+            "category_not_in_pass": 1,
+            "quote_not_found": 1
+          }
+        },
+        "llmGaveUp": {},
+        "generatorRetried": 0,
+        "iconSwaps": 0,
+        "curateRounds": 0,
+        "curateStops": ["clean"],
+        "repairRequests": {},
+        "scriptsRevised": 0,
+        "boardsRemapped": 0,
+        "boardsRedrawn": 0,
+        "beatsRestored": 0,
+        "regenerates": 0,
+        "fallbacks": {}
+      },
+      "findings": {
+        "code": {
+          "focus_colour_off_focus": {
+            "blocking": 0,
+            "advisory": 2
+          },
+          "ok_element_rejected": {
+            "blocking": 0,
+            "advisory": 1
+          }
+        },
+        "review": {
+          "wrong_simplification": {
+            "blocking": 0,
+            "advisory": 1
+          },
+          "missing_trade_off": {
+            "blocking": 0,
+            "advisory": 1
+          }
+        },
+        "droppedUnverified": 0
+      },
+      "u8": {
+        "visualContradicts": {
+          "blocking": 0,
+          "advisory": 0,
+          "quotingNumber": 0
+        },
+        "labelOverlaps": [],
+        "standInBoards": [],
+        "boards": 8,
+        "boardsNamingExample": 4,
+        "thinBeats": [],
+        "fill": {
+          "beats": 8,
+          "meanOfFrame": 0.406918995348474,
+          "minOfFrame": 0.2191271142652269,
+          "maxOfFrame": 0.5265624999999999,
+          "meanOfBoard": 0.7590930184111415,
+          "boardOfFrame": 0.5348307291666666
+        }
+      },
+      "variety": {},
+      "costByRole": {
+        "researcher": 0.014313078,
+        "director": 0.042752908,
+        "scriptwriter": 0.016720884000000002,
+        "generator": 0.05199482999999999,
+        "curator": 0.019118892,
+        "metadata": 0.000671022
+      },
+      "costUsd": 0.145571614,
+      "stageSec": {
+        "ingest": 2.119,
+        "research": 76.976,
+        "direct": 214.848,
+        "script": 90.809,
+        "tts": 13.923,
+        "generate": 181.829,
+        "curate": 119.92,
+        "render_stills": 4.448,
+        "render_draft": 25.947,
+        "render_final": 40.257
+      },
+      "wallSec": 772.163,
+      "length": {
+        "exportSec": 74.7,
+        "targetSec": 75,
+        "minSec": 45,
+        "maxSec": 150,
+        "overTarget": -0.0040000000000000036,
+        "inRange": true
+      }
+    },
+    {
+      "index": 3,
+      "title": "Why databases write to a log before the data",
+      "series": "System Design",
+      "runIds": [3],
+      "parts": 0,
+      "outcome": {
+        "finished": false,
+        "status": "failed",
+        "step": "generate",
+        "reason": "generator output is still invalid after 2 repair attempts:\n- $.elements[2].props.text: This tag is not one of this beat's script items, written exactly. Use one of: tag \"Recovery replay\". Add none of your own.\n- $.elements[3].props.text: This tag is not one of this beat's script items, written exactly. Use one of: tag \"Recovery replay\". Add none of your own.",
+        "alone": false
+      },
+      "human": [
+        {
+          "kind": "failure",
+          "runId": 3,
+          "step": "generate",
+          "reasons": [
+            "generator output is still invalid after 2 repair attempts:\n- $.elements[2].props.text: This tag is not one of this beat's script items, written exactly. Use one of: tag \"Recovery replay\". Add none of your own.\n- $.elements[3].props.text: This tag is not one of this beat's script items, written exactly. Use one of: tag \"Recovery replay\". Add none of your own."
+          ]
+        }
+      ],
+      "gaps": {
+        "probes": "stopped at generate",
+        "generate": "stopped at generate",
+        "curate": "stopped at generate",
+        "length": "stopped at generate"
+      },
+      "gatesAutoApproved": 2,
+      "repairs": {
+        "llmRetries": {
+          "researcher": 2,
+          "director": 2,
+          "scriptwriter": 1,
+          "generator": 8
+        },
+        "llmRetryCodes": {
+          "researcher": {
+            "unsourced_number": 1,
+            "number_not_in_source": 1,
+            "number_value_not_numeric": 1
+          },
+          "director": {
+            "invalid_type": 1,
+            "too_many_numbers_in_beat": 1,
+            "mixed_system_numbers": 1,
+            "zoom_continues_board": 1
+          },
+          "scriptwriter": {
+            "numbers_per_sentence": 1,
+            "number_not_in_notes": 1,
+            "numbers_per_beat": 1
+          },
+          "generator": {
+            "text_too_small": 6,
+            "script_text_changed": 1,
+            "text_covered": 1,
+            "unsupported_action": 1
+          }
+        },
+        "llmGaveUp": {
+          "generator": 2
+        },
+        "generatorRetried": 0,
+        "iconSwaps": 0,
+        "curateRounds": 0,
+        "curateStops": [],
+        "repairRequests": {},
+        "scriptsRevised": 0,
+        "boardsRemapped": 0,
+        "boardsRedrawn": 0,
+        "beatsRestored": 0,
+        "regenerates": 0,
+        "fallbacks": {}
+      },
+      "findings": {
+        "code": {},
+        "review": {},
+        "droppedUnverified": 0
+      },
+      "u8": {
+        "visualContradicts": {
+          "blocking": 0,
+          "advisory": 0,
+          "quotingNumber": 0
+        },
+        "labelOverlaps": [],
+        "standInBoards": [],
+        "boards": 0,
+        "boardsNamingExample": 0,
+        "thinBeats": [],
+        "fill": null
+      },
+      "variety": {},
+      "costByRole": {
+        "researcher": 0.031055081999999994,
+        "director": 0.067164152,
+        "scriptwriter": 0.016359954,
+        "generator": 0.08737611
+      },
+      "costUsd": 0.20195529799999995,
+      "stageSec": {
+        "ingest": 9.46,
+        "research": 149.523,
+        "direct": 338.453,
+        "script": 85.179,
+        "tts": 12.609,
+        "generate": 318.978
+      },
+      "wallSec": 915.272,
+      "length": {
+        "exportSec": null,
+        "targetSec": 75,
+        "minSec": 45,
+        "maxSec": 150,
+        "overTarget": null,
+        "inRange": null
+      }
+    },
+    {
+      "index": 4,
+      "title": "How retries with backoff prevent outages",
+      "series": "System Design",
+      "runIds": [4],
+      "parts": 0,
+      "outcome": {
+        "finished": true,
+        "status": "done",
+        "step": "done",
+        "reason": null,
+        "alone": true
+      },
+      "human": [],
+      "gaps": {
+        "probes": null,
+        "generate": null,
+        "curate": null,
+        "length": null
+      },
+      "gatesAutoApproved": 4,
+      "repairs": {
+        "llmRetries": {
+          "director": 1,
+          "scriptwriter": 2,
+          "generator": 4,
+          "curator": 2
+        },
+        "llmRetryCodes": {
+          "director": {
+            "cta_has_series_label": 1
+          },
+          "scriptwriter": {
+            "sentence_too_long": 1,
+            "too_many_tags_continuing": 1,
+            "topic_not_defined": 1,
+            "claim_drops_condition": 1,
+            "numbers_per_sentence": 1
+          },
+          "generator": {
+            "text_covered": 1,
+            "text_too_small": 3,
+            "events_share_word": 1
+          },
+          "curator": {
+            "quote_not_found": 1,
+            "too_big": 1
+          }
+        },
+        "llmGaveUp": {},
+        "generatorRetried": 0,
+        "iconSwaps": 0,
+        "curateRounds": 2,
+        "curateStops": ["clean"],
+        "repairRequests": {
+          "generator": 2,
+          "scriptwriter": 1
+        },
+        "scriptsRevised": 1,
+        "boardsRemapped": 0,
+        "boardsRedrawn": 5,
+        "beatsRestored": 0,
+        "regenerates": 0,
+        "fallbacks": {}
+      },
+      "findings": {
+        "code": {
+          "readability_low": {
+            "blocking": 0,
+            "advisory": 1
+          }
+        },
+        "review": {
+          "missing_trade_off": {
+            "blocking": 0,
+            "advisory": 1
+          },
+          "term_before_shown": {
+            "blocking": 0,
+            "advisory": 1
+          },
+          "wrong_simplification": {
+            "blocking": 0,
+            "advisory": 1
+          }
+        },
+        "droppedUnverified": 0
+      },
+      "u8": {
+        "visualContradicts": {
+          "blocking": 0,
+          "advisory": 0,
+          "quotingNumber": 0
+        },
+        "labelOverlaps": [],
+        "standInBoards": [],
+        "boards": 8,
+        "boardsNamingExample": 4,
+        "thinBeats": ["b-jitter-need: tag: Jitter"],
+        "fill": {
+          "beats": 8,
+          "meanOfFrame": 0.4578309123762186,
+          "minOfFrame": 0.36166169345308435,
+          "maxOfFrame": 0.55,
+          "meanOfBoard": 0.8499279287132743,
+          "boardOfFrame": 0.5382812499999999
+        }
+      },
+      "variety": {},
+      "costByRole": {
+        "researcher": 0.015225828,
+        "director": 0.049008256,
+        "scriptwriter": 0.019176462,
+        "generator": 0.108840624,
+        "curator": 0.03981062999999999,
+        "metadata": 0.000585072
+      },
+      "costUsd": 0.232646872,
+      "stageSec": {
+        "ingest": 4.192,
+        "research": 84.08,
+        "direct": 262.996,
+        "script": 98.327,
+        "tts": 12.141,
+        "generate": 288.802,
+        "curate": 576.614,
+        "render_stills": 4.344,
+        "render_draft": 25.161,
+        "render_final": 38.524
+      },
+      "wallSec": 1396.274,
+      "length": {
+        "exportSec": 72.8,
+        "targetSec": 75,
+        "minSec": 45,
+        "maxSec": 150,
+        "overTarget": -0.029333333333333322,
+        "inRange": true
+      }
+    },
+    {
+      "index": 5,
+      "title": "How cache expiry decides what is fresh",
+      "series": "System Design",
+      "runIds": [5],
+      "parts": 0,
+      "outcome": {
+        "finished": false,
+        "status": "failed",
+        "step": "generate",
+        "reason": "generator output is still invalid after 2 repair attempts:\n- $.scenes[3]: Your additions shrink this board below readable: The board only fits at 68% (labels 16.2px; readable needs 75%). Widest at full size: cache 683 x 241 px with tag-error-page (bottom) pinned to it; origin 612 x 288 px with tag-not-modified (top), tag-no-body (bottom), tag-origin-down (top) pinned to it. Pins on the left or right of an element add to its width, on the top or bottom to its height.  (cache, origin) Add the script items and only what the narration shows happening, each tag pinned (top or bottom) instead of placed on its own. Pin each tag to the element its words describe, never to another one because it has room (a stat card hosts no pins). If that element has no room left, exit a tag already pinned to that side of it, or shorten the text you wrote yourself (labels and tags that are not script items). Everything already ON SCREEN keeps its place and size, and exiting an element frees no room, except a pinned one: its place beside its host goes to an element pinned to that side after it exits. So change only what this beat adds. Never drop or reword a script item.\n- $.elements[1].props.text: This tag is not one of this beat's script items, written exactly. Use one of: tag \"Origin down\". Add none of your own.",
+        "alone": false
+      },
+      "human": [
+        {
+          "kind": "failure",
+          "runId": 5,
+          "step": "generate",
+          "reasons": [
+            "generator output is still invalid after 2 repair attempts:\n- $.scenes[3]: Your additions shrink this board below readable: The board only fits at 68% (labels 16.2px; readable needs 75%). Widest at full size: cache 683 x 241 px with tag-error-page (bottom) pinned to it; origin 612 x 288 px with tag-not-modified (top), tag-no-body (bottom), tag-origin-down (top) pinned to it. Pins on the left or right of an element add to its width, on the top or bottom to its height.  (cache, origin) Add the script items and only what the narration shows happening, each tag pinned (top or bottom) instead of placed on its own. Pin each tag to the element its words describe, never to another one because it has room (a stat card hosts no pins). If that element has no room left, exit a tag already pinned to that side of it, or shorten the text you wrote yourself (labels and tags that are not script items). Everything already ON SCREEN keeps its place and size, and exiting an element frees no room, except a pinned one: its place beside its host goes to an element pinned to that side after it exits. So change only what this beat adds. Never drop or reword a script item.\n- $.elements[1].props.text: This tag is not one of this beat's script items, written exactly. Use one of: tag \"Origin down\". Add none of your own."
+          ]
+        }
+      ],
+      "gaps": {
+        "probes": "stopped at generate",
+        "generate": "stopped at generate",
+        "curate": "stopped at generate",
+        "length": "stopped at generate"
+      },
+      "gatesAutoApproved": 2,
+      "repairs": {
+        "llmRetries": {
+          "director": 1,
+          "scriptwriter": 1,
+          "generator": 8
+        },
+        "llmRetryCodes": {
+          "director": {
+            "term_before_intro": 1,
+            "zoom_continues_board": 1
+          },
+          "scriptwriter": {
+            "sentence_too_long": 1
+          },
+          "generator": {
+            "text_too_small": 7,
+            "recover_without_reject": 1,
+            "unsupported_action": 1,
+            "text_covered": 2
+          }
+        },
+        "llmGaveUp": {
+          "generator": 1
+        },
+        "generatorRetried": 0,
+        "iconSwaps": 0,
+        "curateRounds": 0,
+        "curateStops": [],
+        "repairRequests": {},
+        "scriptsRevised": 0,
+        "boardsRemapped": 0,
+        "boardsRedrawn": 0,
+        "beatsRestored": 0,
+        "regenerates": 0,
+        "fallbacks": {}
+      },
+      "findings": {
+        "code": {},
+        "review": {},
+        "droppedUnverified": 0
+      },
+      "u8": {
+        "visualContradicts": {
+          "blocking": 0,
+          "advisory": 0,
+          "quotingNumber": 0
+        },
+        "labelOverlaps": [],
+        "standInBoards": [],
+        "boards": 0,
+        "boardsNamingExample": 0,
+        "thinBeats": [],
+        "fill": null
+      },
+      "variety": {},
+      "costByRole": {
+        "researcher": 0.017328828,
+        "director": 0.048353799999999995,
+        "scriptwriter": 0.005610954,
+        "generator": 0.05624086199999999
+      },
+      "costUsd": 0.127534444,
+      "stageSec": {
+        "ingest": 2.19,
+        "research": 94.38,
+        "direct": 227.268,
+        "script": 26.033,
+        "tts": 10.68,
+        "generate": 225.752
+      },
+      "wallSec": 587.377,
+      "length": {
+        "exportSec": null,
+        "targetSec": 72,
+        "minSec": 45,
+        "maxSec": 150,
+        "overTarget": null,
+        "inRange": null
+      }
+    },
+    {
+      "index": 6,
+      "title": "How database replicas stay in sync",
+      "series": "System Design",
+      "runIds": [6],
+      "parts": 0,
+      "outcome": {
+        "finished": true,
+        "status": "done",
+        "step": "done",
+        "reason": null,
+        "alone": true
+      },
+      "human": [],
+      "gaps": {
+        "probes": null,
+        "generate": null,
+        "curate": null,
+        "length": null
+      },
+      "gatesAutoApproved": 4,
+      "repairs": {
+        "llmRetries": {
+          "director": 1,
+          "scriptwriter": 1,
+          "generator": 7
+        },
+        "llmRetryCodes": {
+          "director": {
+            "hook_not_question": 1,
+            "chapter_order": 1
+          },
+          "scriptwriter": {
+            "claim_drops_condition": 1
+          },
+          "generator": {
+            "text_too_small": 7
+          }
+        },
+        "llmGaveUp": {
+          "generator": 1
+        },
+        "generatorRetried": 0,
+        "iconSwaps": 1,
+        "curateRounds": 1,
+        "curateStops": ["clean"],
+        "repairRequests": {
+          "scriptwriter": 1
+        },
+        "scriptsRevised": 1,
+        "boardsRemapped": 0,
+        "boardsRedrawn": 1,
+        "beatsRestored": 0,
+        "regenerates": 0,
+        "fallbacks": {
+          "generate:board_split": 1
+        }
+      },
+      "findings": {
+        "code": {
+          "focus_colour_off_focus": {
+            "blocking": 0,
+            "advisory": 1
+          }
+        },
+        "review": {
+          "missing_trade_off": {
+            "blocking": 0,
+            "advisory": 1
+          }
+        },
+        "droppedUnverified": 0
+      },
+      "u8": {
+        "visualContradicts": {
+          "blocking": 0,
+          "advisory": 0,
+          "quotingNumber": 0
+        },
+        "labelOverlaps": [],
+        "standInBoards": [],
+        "boards": 7,
+        "boardsNamingExample": 6,
+        "thinBeats": [],
+        "fill": {
+          "beats": 7,
+          "meanOfFrame": 0.15724993484839858,
+          "minOfFrame": 0.09098369515747316,
+          "maxOfFrame": 0.23385416666666667,
+          "meanOfBoard": 0.686744869348545,
+          "boardOfFrame": 0.23050595238095237
+        }
+      },
+      "variety": {},
+      "costByRole": {
+        "researcher": 0.019463928,
+        "director": 0.043908216,
+        "scriptwriter": 0.011785710000000001,
+        "generator": 0.07071416400000001,
+        "curator": 0.019528548,
+        "metadata": 0.000614172
+      },
+      "costUsd": 0.16601473799999994,
+      "stageSec": {
+        "ingest": 9.262,
+        "research": 103.165,
+        "direct": 203.452,
+        "script": 36.265,
+        "tts": 10.485999999999999,
+        "generate": 231.557,
+        "curate": 164.97,
+        "render_stills": 3.944,
+        "render_draft": 20.892,
+        "render_final": 32.81
+      },
+      "wallSec": 817.891,
+      "length": {
+        "exportSec": 59.1,
+        "targetSec": 58,
+        "minSec": 45,
+        "maxSec": 150,
+        "overTarget": 0.018965517241379404,
+        "inRange": true
+      }
+    },
+    {
+      "index": 7,
+      "title": "How embeddings let AI search by meaning",
+      "series": "AI",
+      "runIds": [7],
+      "parts": 0,
+      "outcome": {
+        "finished": true,
+        "status": "done",
+        "step": "done",
+        "reason": null,
+        "alone": true
+      },
+      "human": [],
+      "gaps": {
+        "probes": null,
+        "generate": null,
+        "curate": null,
+        "length": null
+      },
+      "gatesAutoApproved": 4,
+      "repairs": {
+        "llmRetries": {
+          "researcher": 1,
+          "director": 1,
+          "generator": 4,
+          "curator": 2,
+          "metadata": 1
+        },
+        "llmRetryCodes": {
+          "researcher": {
+            "too_big": 1
+          },
+          "director": {
+            "unknown_term": 1
+          },
+          "generator": {
+            "text_too_small": 3,
+            "text_covered": 1
+          },
+          "curator": {
+            "evidence_missing": 1,
+            "category_not_in_pass": 1
+          },
+          "metadata": {
+            "json_syntax": 1
+          }
+        },
+        "llmGaveUp": {},
+        "generatorRetried": 0,
+        "iconSwaps": 1,
+        "curateRounds": 1,
+        "curateStops": ["clean"],
+        "repairRequests": {
+          "scriptwriter": 1
+        },
+        "scriptsRevised": 1,
+        "boardsRemapped": 0,
+        "boardsRedrawn": 1,
+        "beatsRestored": 0,
+        "regenerates": 0,
+        "fallbacks": {}
+      },
+      "findings": {
+        "code": {
+          "focus_colour_off_focus": {
+            "blocking": 0,
+            "advisory": 2
+          },
+          "readability_low": {
+            "blocking": 0,
+            "advisory": 1
+          }
+        },
+        "review": {
+          "term_before_shown": {
+            "blocking": 0,
+            "advisory": 1
+          }
+        },
+        "droppedUnverified": 0
+      },
+      "u8": {
+        "visualContradicts": {
+          "blocking": 0,
+          "advisory": 0,
+          "quotingNumber": 0
+        },
+        "labelOverlaps": [],
+        "standInBoards": [],
+        "boards": 7,
+        "boardsNamingExample": 4,
+        "thinBeats": [],
+        "fill": {
+          "beats": 7,
+          "meanOfFrame": 0.48225661242773754,
+          "minOfFrame": 0.3647269736842106,
+          "maxOfFrame": 0.5265625,
+          "meanOfBoard": 0.9116415957583585,
+          "boardOfFrame": 0.5299107142857142
+        }
+      },
+      "variety": {},
+      "costByRole": {
+        "researcher": 0.017869740000000002,
+        "director": 0.039153971999999995,
+        "scriptwriter": 0.012227909999999998,
+        "generator": 0.082676094,
+        "curator": 0.018303114000000002,
+        "metadata": 0.000869514
+      },
+      "costUsd": 0.171100344,
+      "stageSec": {
+        "ingest": 1.717,
+        "research": 86.519,
+        "direct": 175.777,
+        "script": 60.615,
+        "tts": 13.854999999999999,
+        "generate": 356.576,
+        "curate": 163.021,
+        "render_stills": 3.911,
+        "render_draft": 23.151,
+        "render_final": 39.849
+      },
+      "wallSec": 926.063,
+      "length": {
+        "exportSec": 67.667,
+        "targetSec": 65,
+        "minSec": 45,
+        "maxSec": 150,
+        "overTarget": 0.041030769230769204,
+        "inRange": true
+      }
+    },
+    {
+      "index": 8,
+      "title": "How attention helps an LLM read a long prompt",
+      "series": "AI",
+      "runIds": [8],
+      "parts": 0,
+      "outcome": {
+        "finished": true,
+        "status": "done",
+        "step": "done",
+        "reason": null,
+        "alone": true
+      },
+      "human": [],
+      "gaps": {
+        "probes": null,
+        "generate": null,
+        "curate": null,
+        "length": null
+      },
+      "gatesAutoApproved": 4,
+      "repairs": {
+        "llmRetries": {
+          "researcher": 1,
+          "director": 1,
+          "scriptwriter": 1,
+          "generator": 11,
+          "curator": 3,
+          "metadata": 1
+        },
+        "llmRetryCodes": {
+          "researcher": {
+            "too_big": 1,
+            "unsourced_number": 1,
+            "number_not_in_source": 1,
+            "number_value_not_numeric": 1
+          },
+          "director": {
+            "too_many_numbers_in_beat": 1,
+            "devices_unused": 1
+          },
+          "scriptwriter": {
+            "numbers_per_sentence": 1,
+            "sentence_too_long": 1,
+            "number_not_in_notes": 1
+          },
+          "generator": {
+            "text_too_small": 11,
+            "text_covered": 1
+          },
+          "curator": {
+            "category_not_in_pass": 2,
+            "quote_not_found": 1,
+            "owner_not_allowed": 1
+          },
+          "metadata": {
+            "url_not_a_source": 1,
+            "source_missing": 1
+          }
+        },
+        "llmGaveUp": {
+          "generator": 4
+        },
+        "generatorRetried": 2,
+        "iconSwaps": 0,
+        "curateRounds": 1,
+        "curateStops": ["clean"],
+        "repairRequests": {
+          "generator": 1
+        },
+        "scriptsRevised": 0,
+        "boardsRemapped": 0,
+        "boardsRedrawn": 2,
+        "beatsRestored": 0,
+        "regenerates": 0,
+        "fallbacks": {
+          "generate:board_split": 2
+        }
+      },
+      "findings": {
+        "code": {},
+        "review": {
+          "visual_distracts": {
+            "blocking": 0,
+            "advisory": 2
+          },
+          "visual_contradicts": {
+            "blocking": 0,
+            "advisory": 1
+          },
+          "term_before_shown": {
+            "blocking": 0,
+            "advisory": 1
+          }
+        },
+        "droppedUnverified": 0
+      },
+      "u8": {
+        "visualContradicts": {
+          "blocking": 0,
+          "advisory": 1,
+          "quotingNumber": 1
+        },
+        "labelOverlaps": [],
+        "standInBoards": [],
+        "boards": 8,
+        "boardsNamingExample": 3,
+        "thinBeats": ["b2_solution: tag: all tokens kept", "b8_cost: tag: memory grows"],
+        "fill": {
+          "beats": 8,
+          "meanOfFrame": 0.3857725681599482,
+          "minOfFrame": 0.15449999999999994,
+          "maxOfFrame": 0.5265625,
+          "meanOfBoard": 0.7210477789178938,
+          "boardOfFrame": 0.5382812499999999
+        }
+      },
+      "variety": {},
+      "costByRole": {
+        "researcher": 0.025152599999999997,
+        "director": 0.043378808000000005,
+        "scriptwriter": 0.012009119999999998,
+        "generator": 0.12913501800000002,
+        "curator": 0.029593668,
+        "metadata": 0.001146648
+      },
+      "costUsd": 0.24041586200000006,
+      "stageSec": {
+        "ingest": 3.026,
+        "research": 123.012,
+        "direct": 191.87,
+        "script": 65.209,
+        "tts": 12.113000000000001,
+        "generate": 533.599,
+        "curate": 351.074,
+        "render_stills": 4.491,
+        "render_draft": 25.406,
+        "render_final": 42.414
+      },
+      "wallSec": 1353.305,
+      "length": {
+        "exportSec": 73.533,
+        "targetSec": 73,
+        "minSec": 45,
+        "maxSec": 150,
+        "overTarget": 0.0073013698630137736,
+        "inRange": true
+      }
+    }
+  ],
+  "totals": {
+    "videos": 8,
+    "finished": 6,
+    "finishedAlone": 6,
+    "humanStops": 2,
+    "stopsByKind": {
+      "failure": 2
+    },
+    "costUsd": 1.438330474,
+    "costByRole": {
+      "researcher": 0.15344266199999998,
+      "director": 0.381765076,
+      "scriptwriter": 0.100770324,
+      "generator": 0.6429708960000001,
+      "curator": 0.155221116,
+      "metadata": 0.0041604
+    },
+    "llmRetries": {
+      "director": 9,
+      "generator": 48,
+      "curator": 10,
+      "scriptwriter": 7,
+      "researcher": 4,
+      "metadata": 2
+    },
+    "llmGaveUp": {
+      "generator": 9
+    },
+    "curateRounds": 5,
+    "fallbacks": {
+      "generate:board_split": 4
+    },
+    "findingsBlocking": {
+      "focus_colour_off_focus": 0,
+      "ok_element_rejected": 0,
+      "wrong_simplification": 0,
+      "missing_trade_off": 0,
+      "readability_low": 0,
+      "term_before_shown": 0,
+      "visual_distracts": 0,
+      "visual_contradicts": 0
+    },
+    "findingsAdvisory": {
+      "focus_colour_off_focus": 6,
+      "ok_element_rejected": 1,
+      "wrong_simplification": 2,
+      "missing_trade_off": 3,
+      "readability_low": 2,
+      "term_before_shown": 3,
+      "visual_distracts": 2,
+      "visual_contradicts": 1
+    },
+    "u8": {
+      "visualContradicts": 1,
+      "visualContradictsBlocking": 0,
+      "labelOverlaps": 0,
+      "standInBoards": 0,
+      "thinBeats": 4,
+      "boards": 47,
+      "boardsNamingExample": 27,
+      "meanFillOfFrame": 0.3847751867107924
+    },
+    "varietyVideos": {},
+    "meanStageSec": {
+      "ingest": 4.231375,
+      "research": 98.2895,
+      "direct": 231.49075,
+      "script": 61.75775,
+      "tts": 12.186125,
+      "generate": 293.71475000000004,
+      "curate": 260.6321666666667,
+      "render_stills": 4.581333333333333,
+      "render_draft": 24.710166666666666,
+      "render_final": 38.88333333333333
+    },
+    "meanWallSec": 949.35925,
+    "meanOverTarget": 0.0007224488953665639,
+    "inRange": 6
+  }
+}
