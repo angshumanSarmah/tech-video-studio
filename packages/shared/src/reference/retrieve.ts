@@ -10,8 +10,9 @@ import { referenceDevices, referencePatterns, type ReferenceRecord } from './rec
 /**
  * Picking reference videos for a Director call (P1C.11), in code: no embeddings, no model. The
  * run's topic class is not known before the Director answers, so it is expected: a previous
- * plan's class, else the class whose example topics the title is closest to, else the series'
- * (AI: ai-ml). Candidate devices are that class's preferred ones plus what the notes support
+ * plan's class, else the class whose example topics the title is closest to (ties to the series'
+ * default class), else the series' default class (a series setting; the seeded AI series: ai-ml).
+ * Candidate devices are that class's preferred ones plus what the notes support
  * (an incident, failure modes, rejected alternatives, misconceptions, numbers). A reference
  * scores on class, shared devices and series, and loses for a hook or main pattern sequence a
  * recent video used and for each recent video that was shown it, so the Director is not pushed
@@ -39,9 +40,6 @@ export const REFERENCE_SCORE = {
 /** Notes with this many numbers support a pinned hero metric. */
 const HERO_METRIC_NUMBERS = 3;
 
-/** Expected class by series when the title names no class's example: AI topics are ai-ml. */
-const SERIES_CLASS: Readonly<Record<string, TopicClass>> = { ai: 'ai-ml' };
-
 export interface RetrievalReference {
   readonly slug: string;
   readonly record: ReferenceRecord;
@@ -50,6 +48,8 @@ export interface RetrievalReference {
 export interface RetrievalInput {
   readonly topicTitle: string;
   readonly seriesTag: string;
+  /** The series' default topic class (`series.default_topic_class`): the class prior. */
+  readonly seriesTopicClass?: TopicClass;
   readonly notes?: ResearchNotes;
   /** The class of a plan this run already has (a regenerate or rerun). */
   readonly previousTopicClass?: TopicClass;
@@ -124,7 +124,7 @@ export function expectedClass(input: RetrievalInput): ExpectedClass | undefined 
   if (input.previousTopicClass) {
     return { topicClass: input.previousTopicClass, from: 'previous_plan' };
   }
-  const prior = SERIES_CLASS[input.seriesTag];
+  const prior = input.seriesTopicClass;
   let best: { topicClass: TopicClass; similarity: number } | undefined;
   for (const entry of TOPIC_CLASS_CATALOGUE.entries) {
     const similarity = Math.max(

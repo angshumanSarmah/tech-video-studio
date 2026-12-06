@@ -174,11 +174,12 @@ function pickFor(
   const { db } = ctx;
   const dataDir = ctx.config.dataDir;
   if ('topic' in from) {
-    seriesIdOf(ctx, from.series);
+    const series = getSeries(db, seriesIdOf(ctx, from.series))!;
     const recent = recentUsage(db);
     return scoreReferences(db, dataDir, {
       topicTitle: from.topic,
-      seriesTag: from.series,
+      seriesTag: series.tag,
+      seriesTopicClass: series.defaultTopicClass,
       memory: { styleRules: [], recent, pastTopics: [] },
     });
   }
@@ -192,6 +193,7 @@ function pickFor(
   return scoreReferences(db, dataDir, {
     topicTitle: topic.title,
     seriesTag: series.tag,
+    seriesTopicClass: series.defaultTopicClass,
     ...(notes ? { notes } : {}),
     ...(previous ? { previousTopicClass: previous.plan.meta.topicClass } : {}),
     memory: directorMemory(db, run.id),

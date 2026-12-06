@@ -25,4 +25,5 @@ export function seriesLines(rows: readonly Series[]): string[] {
 }
 
 const seriesLine = (s: Series) =>
-  `${s.tag.padEnd(16)} ${s.name} · HUD "${s.label}" · accent ${s.accentColour}`;
+  `${s.tag.padEnd(16)} ${s.name} · HUD "${s.label}" · accent ${s.accentColour} · ` +
+  `topic class ${s.defaultTopicClass ?? 'none'}`;

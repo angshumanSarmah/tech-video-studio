@@ -35,6 +35,7 @@ const SERIES = [
     tag: 'system-design',
     label: 'SYSTEM DESIGN',
     accentColour: '#4f8cff',
+    defaultTopicClass: null,
   },
 ];
 const ROOM =
@@ -138,6 +139,7 @@ describe('SettingsView', () => {
       tag: 'web-basics',
       label: 'WEB BASICS',
       accentColour: '#0E7C66',
+      defaultTopicClass: 'internals',
     };
     let posts = 0;
     const fetchMock = routes({
@@ -180,6 +182,7 @@ describe('SettingsView', () => {
     );
 
     await form.get('[data-testid="new-series-accent"]').setValue('#0e7c66');
+    await form.get('[data-testid="new-series-topic-class"]').setValue('internals');
     await form.trigger('submit');
     await flushPromises();
     const sent = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST');
@@ -189,9 +192,36 @@ describe('SettingsView', () => {
       tag: 'web-basics',
       label: 'WEB BASICS',
       accentColour: '#0e7c66',
+      defaultTopicClass: 'internals',
     });
     expect(wrapper.find('[data-testid="new-series"]').exists()).toBe(false);
-    expect(wrapper.find('[data-testid="series-web-basics"]').exists()).toBe(true);
+    const card = wrapper.get('[data-testid="series-web-basics"]');
+    expect(
+      (card.get('[data-testid="series-topic-class"]').element as HTMLSelectElement).value,
+    ).toBe('internals');
+  });
+
+  it('saves a series’ default topic class, and none as null', async () => {
+    const answers = ['product-design', null];
+    const fetchMock = routes({
+      'PUT /api/series/1': () =>
+        Response.json({ ...SERIES[0], defaultTopicClass: answers.shift() ?? null }),
+    });
+    const wrapper = await mountSettings();
+    const card = wrapper.get('[data-testid="series-system-design"]');
+    const select = card.get('[data-testid="series-topic-class"]');
+    expect((select.element as HTMLSelectElement).value).toBe('');
+    await select.setValue('product-design');
+    await card.get('[data-testid="series-save"]').trigger('click');
+    await flushPromises();
+    expect((select.element as HTMLSelectElement).value).toBe('product-design');
+    await select.setValue('');
+    await card.get('[data-testid="series-save"]').trigger('click');
+    await flushPromises();
+    const sent = fetchMock.mock.calls
+      .filter(([, init]) => init?.method === 'PUT')
+      .map(([, init]) => JSON.parse(init?.body as string) as { defaultTopicClass: unknown });
+    expect(sent.map((b) => b.defaultTopicClass)).toEqual(['product-design', null]);
   });
 
   it('plays the test voice once its job is done', async () => {

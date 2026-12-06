@@ -60,24 +60,37 @@ function input(over: Partial<RetrievalInput> = {}): RetrievalInput {
 }
 
 describe('expectedClass', () => {
+  const ai = { seriesTag: 'ai', seriesTopicClass: 'ai-ml' } as const;
+
   it('takes a previous plan’s class, then the title’s, then the series’', () => {
     expect(expectedClass(input({ previousTopicClass: 'internals' }))).toEqual({
       topicClass: 'internals',
       from: 'previous_plan',
     });
     expect(expectedClass(input())).toEqual({ topicClass: 'concept', from: 'title' });
-    expect(
-      expectedClass(input({ topicTitle: 'How an LLM tokenizer works', seriesTag: 'ai' })),
-    ).toEqual({ topicClass: 'ai-ml', from: 'title' });
+    expect(expectedClass(input({ topicTitle: 'How an LLM tokenizer works', ...ai }))).toEqual({
+      topicClass: 'ai-ml',
+      from: 'title',
+    });
     // A tie between classes goes to the series' class.
-    expect(
-      expectedClass(input({ topicTitle: 'KV cache in transformers', seriesTag: 'ai' })),
-    ).toEqual({ topicClass: 'ai-ml', from: 'title' });
-    expect(expectedClass(input({ topicTitle: 'Something new', seriesTag: 'ai' }))).toEqual({
+    expect(expectedClass(input({ topicTitle: 'KV cache in transformers', ...ai }))).toEqual({
+      topicClass: 'ai-ml',
+      from: 'title',
+    });
+    expect(expectedClass(input({ topicTitle: 'Something new', ...ai }))).toEqual({
       topicClass: 'ai-ml',
       from: 'series',
     });
     expect(expectedClass(input({ topicTitle: 'Something new' }))).toBeUndefined();
+  });
+
+  it('reads the series’ default class, never its tag', () => {
+    const created = { seriesTag: 'how-apps-work', seriesTopicClass: 'product-design' } as const;
+    expect(expectedClass(input({ topicTitle: 'Something new', ...created }))).toEqual({
+      topicClass: 'product-design',
+      from: 'series',
+    });
+    expect(expectedClass(input({ topicTitle: 'Something new', seriesTag: 'ai' }))).toBeUndefined();
   });
 });
 

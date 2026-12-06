@@ -34,6 +34,7 @@ import {
   CreateSeriesRequestSchema,
   type CreateSeriesRequest,
   SeriesTagSchema,
+  TOPIC_CLASSES,
   type FixField,
   type RegenerateTarget,
   type RerunStep,
@@ -337,9 +338,10 @@ export const USAGE = `Usage: pnpm studio <command> [options]
         --from reruns a step and everything after it; --only reruns one step and stops at the
         gate it feeds. Steps: ${RERUN_STEPS.join(', ')}.
   series                  The series: tag, name, HUD label and accent. --series takes a tag.
-  series add <tag> --name "<name>" --label "<HUD LABEL>" --accent <#rrggbb>
+  series add <tag> --name "<name>" --label "<HUD LABEL>" --accent <#rrggbb> [--topic-class <class>]
         A new series (tag: a lowercase slug). The label must fit the video HUD and the accent
-        must be readable on the default video theme; a refusal says how to fix it.
+        must be readable on the default video theme; a refusal says how to fix it. --topic-class
+        (${TOPIC_CLASSES.join(', ')}) is the class reference retrieval expects for its topics.
   status [<run>]          Recent runs, or one run with its gates, parts and the worker lock.
   cost <run>              The run's LLM cost per role (a multi-part video: every part).
   rules [--status <s>] [--scope <s>]      Style rules (statuses: ${MEMORY_RULE_STATUSES.join(', ')}).
@@ -1129,9 +1131,11 @@ function parseSeries(args: readonly string[]): SeriesCommand {
     name: { type: 'string' },
     label: { type: 'string' },
     accent: { type: 'string' },
+    'topic-class': { type: 'string' },
   });
   const [sub = 'list', ...rest] = found;
-  const form = 'series add <tag> --name "<name>" --label "<HUD LABEL>" --accent <#rrggbb>';
+  const form =
+    'series add <tag> --name "<name>" --label "<HUD LABEL>" --accent <#rrggbb> [--topic-class <class>]';
   if (sub === 'list') {
     if (rest.length > 0 || Object.keys(values).length > 0) throw new UsageError('Expected: series');
     return { kind: 'series', action: 'list' };
@@ -1143,15 +1147,22 @@ function parseSeries(args: readonly string[]): SeriesCommand {
     name: values.name,
     label: values.label,
     accentColour: values.accent,
+    ...(values['topic-class'] === undefined ? {} : { defaultTopicClass: values['topic-class'] }),
   });
   if (!parsed.success) {
-    const flag = (key: PropertyKey | undefined) =>
-      key === 'accentColour' ? '--accent' : key === 'tag' ? '<tag>' : `--${String(key)}`;
+    const flag = (key: PropertyKey | undefined) => SERIES_FLAGS[String(key)] ?? `--${String(key)}`;
     const lines = parsed.error.issues.map((i) => `${flag(i.path[0])}: ${i.message}`);
     throw new UsageError(`${lines.join('\n')}\nExpected: ${form}`);
   }
   return { kind: 'series', action: 'add', series: parsed.data };
 }
+
+/** A series request field's flag, for a refusal. */
+const SERIES_FLAGS: Readonly<Record<string, string>> = {
+  accentColour: '--accent',
+  tag: '<tag>',
+  defaultTopicClass: '--topic-class',
+};
 
 function parseRender(args: readonly string[]): Command {
   const { values, positionals: found } = parse(args, {

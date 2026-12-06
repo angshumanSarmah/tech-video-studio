@@ -11,10 +11,12 @@ import {
   withField,
   type DraftField,
 } from '#web/lib/new-series.ts';
+import TopicClassSelect from './TopicClassSelect.vue';
 
 /**
- * A new series: name, tag (its stable id: `--series`, batch files), HUD label and accent. Tag
- * and label follow the name until typed. The server refuses a tag in use, a label that could be
+ * A new series: name, tag (its stable id: `--series`, batch files), HUD label, accent and
+ * default topic class (reference retrieval's class prior). Tag and label follow the name until
+ * typed. The server refuses a tag in use, a label that could be
  * cut off and an accent too faint for the video; the refusal shows under the form.
  */
 const emit = defineEmits<{ created: [series: SeriesDto]; cancel: [] }>();
@@ -23,6 +25,10 @@ const draft = ref(emptySeriesDraft());
 const refusal = ref<string[]>([]);
 const busy = ref(false);
 const incomplete = computed(() => draftIncomplete(draft.value));
+const topicClass = computed({
+  get: () => draft.value.defaultTopicClass,
+  set: (value: string) => (draft.value = withField(draft.value, 'defaultTopicClass', value)),
+});
 
 function set(field: DraftField, event: Event) {
   draft.value = withField(draft.value, field, (event.target as HTMLInputElement).value);
@@ -88,6 +94,7 @@ async function create() {
         />
         <span class="font-mono text-xs text-ink-faint">{{ draft.accentColour }}</span>
       </label>
+      <TopicClassSelect v-model="topicClass" testid="new-series-topic-class" />
       <button
         type="submit"
         class="label-mono rounded-sm border border-concept/80 px-3 py-1 text-concept hover:bg-concept/10 disabled:opacity-50"

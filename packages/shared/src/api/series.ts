@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { TopicClassSchema } from '../spec/meta.ts';
 import { listOf } from './common.ts';
 
 export const SeriesDtoSchema = z.object({
@@ -9,6 +10,8 @@ export const SeriesDtoSchema = z.object({
   /** HUD display text. */
   label: z.string(),
   accentColour: z.string(),
+  /** The topic class its topics usually are (reference retrieval's class prior), or none. */
+  defaultTopicClass: TopicClassSchema.nullable(),
 });
 export type SeriesDto = z.infer<typeof SeriesDtoSchema>;
 
@@ -35,9 +38,10 @@ export const SeriesTagSchema = z
   );
 
 /**
- * `PUT /api/series/:id` (Phase 1D U7): name, HUD label and accent. The tag is the series' stable
- * slug (the CLI's `--series`, fixtures) and is not edited. The label is also checked against its
- * HUD cells in the default video theme (`hudIdentityProblems`): a 400 with its room.
+ * `PUT /api/series/:id` (Phase 1D U7): name, HUD label, accent and default topic class. The tag
+ * is the series' stable slug (the CLI's `--series`, fixtures) and is not edited. The label is
+ * also checked against its HUD cells in the default video theme (`hudIdentityProblems`): a 400
+ * with its room.
  */
 export const UpdateSeriesRequestSchema = z.strictObject({
   name: z.string().trim().min(1).max(60),
@@ -48,6 +52,12 @@ export const UpdateSeriesRequestSchema = z.strictObject({
     .max(40)
     .regex(/^[^\n·]*$/, 'One line, without "·" (the HUD puts one after the label)'),
   accentColour: HexColourSchema,
+  /**
+   * The class reference retrieval expects for the series' topics when the title names no class's
+   * example, and prefers on a tie (`expectedClass`). Null clears it; left out, an edit keeps it
+   * and a new series has none.
+   */
+  defaultTopicClass: TopicClassSchema.nullable().optional(),
 });
 export type UpdateSeriesRequest = z.infer<typeof UpdateSeriesRequestSchema>;
 

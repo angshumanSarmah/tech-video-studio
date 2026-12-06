@@ -37,7 +37,14 @@ import type { RunDetail } from '#core/services/runs.ts';
 /** DB rows -> wire shapes (`Date` -> ISO string, internal columns dropped). */
 
 export function toSeriesDto(s: Series): SeriesDto {
-  return { id: s.id, name: s.name, tag: s.tag, label: s.label, accentColour: s.accentColour };
+  return {
+    id: s.id,
+    name: s.name,
+    tag: s.tag,
+    label: s.label,
+    accentColour: s.accentColour,
+    defaultTopicClass: s.defaultTopicClass,
+  };
 }
 
 export function toTopicDto(t: Topic): TopicDto {

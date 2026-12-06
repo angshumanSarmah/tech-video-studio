@@ -4,14 +4,16 @@ import { onMounted, reactive, ref } from 'vue';
 import { errorMessage } from '#web/http/client.ts';
 import { getChannel, listSeries, saveChannelHandle, saveSeries } from '#web/http/settings.ts';
 import { refusalLines } from '#web/lib/api-errors.ts';
+import { topicClassOrNull } from '#web/lib/new-series.ts';
 import NewSeriesForm from './NewSeriesForm.vue';
+import TopicClassSelect from './TopicClassSelect.vue';
 
 /**
- * The channel handle and each series' name, HUD label and accent. Every video's HUD draws the
- * label and the handle, so the server refuses one that could be cut off, saying how much room
- * it has; the refusal shows under what was saved.
+ * The channel handle and each series' name, HUD label, accent and default topic class. Every
+ * video's HUD draws the label and the handle, so the server refuses one that could be cut off,
+ * saying how much room it has; the refusal shows under what was saved.
  */
-type SeriesForm = { name: string; label: string; accentColour: string };
+type SeriesForm = { name: string; label: string; accentColour: string; defaultTopicClass: string };
 
 const channel = ref<ChannelDto | null>(null);
 const handle = ref('');
@@ -34,10 +36,11 @@ onMounted(async () => {
   }
 });
 
-const pick = ({ name, label, accentColour }: SeriesDto): SeriesForm => ({
+const pick = ({ name, label, accentColour, defaultTopicClass }: SeriesDto): SeriesForm => ({
   name,
   label,
   accentColour,
+  defaultTopicClass: defaultTopicClass ?? '',
 });
 
 async function attempt(key: string, save: () => Promise<void>) {
@@ -65,7 +68,11 @@ function added(row: SeriesDto) {
 
 const saveOne = (row: SeriesDto) =>
   attempt(`series-${row.id}`, async () => {
-    const updated = await saveSeries(row.id, forms[row.id]!);
+    const form = forms[row.id]!;
+    const updated = await saveSeries(row.id, {
+      ...form,
+      defaultTopicClass: topicClassOrNull(form.defaultTopicClass),
+    });
     series.value = series.value.map((s) => (s.id === updated.id ? updated : s));
     forms[row.id] = pick(updated);
   });
@@ -130,6 +137,7 @@ const saveOne = (row: SeriesDto) =>
           />
           <span class="font-mono text-xs text-ink-faint">{{ forms[row.id]!.accentColour }}</span>
         </label>
+        <TopicClassSelect v-model="forms[row.id]!.defaultTopicClass" testid="series-topic-class" />
         <button
           type="button"
           class="label-mono rounded-sm border border-concept/80 px-3 py-1 text-concept hover:bg-concept/10"

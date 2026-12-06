@@ -104,6 +104,7 @@ function freezeDirect(
   const references = directorReferences(db, dataDir, {
     topicTitle: topic.title,
     seriesTag: series.tag,
+    seriesTopicClass: series.defaultTopicClass,
     notes: research.notes,
     ...(previous ? { previousTopicClass: previous.plan.meta.topicClass } : {}),
     memory,

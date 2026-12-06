@@ -29,6 +29,8 @@ describe('GET /api/series', () => {
       }),
       expect.objectContaining({ name: 'AI', tag: 'ai', label: 'AI' }),
     ]);
+    // The seeded AI series expects ai-ml topics; system design names no class.
+    expect(items.map((i) => i.defaultTopicClass)).toEqual([null, 'ai-ml']);
     expect(items[0]?.accentColour).toMatch(/^#[0-9A-F]{6}$/i);
   });
 });
@@ -46,6 +48,15 @@ function put(path: string, body: unknown): Promise<Response> {
 const ai = { name: 'AI', label: 'AI', accentColour: '#B07CFF' };
 
 describe('PUT /api/series/:id', () => {
+  it('keeps the default topic class when left out, sets it and clears it with null', async () => {
+    const classOf = async (body: unknown) =>
+      SeriesDtoSchema.parse(await (await put('/api/series/1', body)).json()).defaultTopicClass;
+    const sd = { name: 'System Design', label: 'SYSTEM DESIGN', accentColour: '#4F8CFF' };
+    expect(await classOf({ ...sd, defaultTopicClass: 'internals' })).toBe('internals');
+    expect(await classOf(sd)).toBe('internals');
+    expect(await classOf({ ...sd, defaultTopicClass: null })).toBeNull();
+  });
+
   it('saves name, label and accent, keeping the tag', async () => {
     const res = await put('/api/series/2', { ...ai, label: 'AI SYSTEMS', accentColour: '#22aa66' });
     expect(res.status).toBe(200);
@@ -114,6 +125,19 @@ describe('POST /api/series', () => {
     expect(res.status).toBe(201);
     expect(SeriesDtoSchema.parse(await res.json())).toMatchObject(webBasics);
     expect(await listedTags()).toEqual(['system-design', 'ai', 'web-basics']);
+  });
+
+  it('takes a default topic class, none when left out, and refuses an unknown one', async () => {
+    const created = SeriesDtoSchema.parse(await (await post('/api/series', webBasics)).json());
+    expect(created.defaultTopicClass).toBeNull();
+    const apps = { ...webBasics, tag: 'how-apps-work', defaultTopicClass: 'product-design' };
+    const res = await post('/api/series', apps);
+    expect(SeriesDtoSchema.parse(await res.json()).defaultTopicClass).toBe('product-design');
+    await expectApiError(
+      await post('/api/series', { ...webBasics, tag: 'x', defaultTopicClass: 'mechanism' }),
+      400,
+      'bad_request',
+    );
   });
 
   it('refuses a tag already in use with a 409', async () => {

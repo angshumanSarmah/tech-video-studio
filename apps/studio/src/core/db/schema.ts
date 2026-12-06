@@ -99,6 +99,8 @@ export const series = sqliteTable(
     /** Display text for the video HUD (e.g. `SYSTEM DESIGN`). */
     label: text('label').notNull(),
     accentColour: text('accent_colour').notNull(),
+    /** Reference retrieval's class prior for the series' topics (`expectedClass`), or none. */
+    defaultTopicClass: text('default_topic_class', { enum: TOPIC_CLASSES }),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex('series_tag_uq').on(t.tag), index('series_channel_idx').on(t.channelId)],

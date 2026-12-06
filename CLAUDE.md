@@ -1905,7 +1905,8 @@ jobId }`), `GET /:id` (record, breakdown, attachments, backlog rows), `PUT /:id`
 - **Retrieval** (`pickReferences`, shared `reference/retrieve.ts`, pure): the expected class
   (`expectedClass`: the previous plan's on a rerun, else the class whose `exampleTopics` the
   title is at least `CLASS_GUESS_SIMILARITY` (0.5) close to by `topicSimilarity`, ties to the
-  series' class, else the series', AI → ai-ml), the candidate devices (its `preferredDevices`
+  series' class, else the series': its `default_topic_class`, a series setting (the seeded AI
+  series: ai-ml; system-design: none), never a tag in code), the candidate devices (its `preferredDevices`
   plus what the notes support, counting only items not marked `off` the angle: an incident,
   failure modes, rejected alternatives, misconceptions, 3+ numbers), then `REFERENCE_SCORE` per reference: class +3 (secondary
   +1.5), +1 per shared device (at most 5), series +1, −2 for a hook or main pattern sequence
@@ -2020,14 +2021,16 @@ in config.json; the UI shows `apiKey: { set, source }` only. A save reaches runs
 it (their snapshot); machine settings when a process starts. `GET|PUT /api/pronunciations`
 (`pronunciationsState`, `savePronunciations`: validated, sorted, atomic). `GET|PUT /api/channel`
 (the handle, `@` + 3-30 of `[A-Za-z0-9._-]`, or null) and `PUT /api/series/:id` (name, label,
-accent `#rrggbb`; the tag stays): both checked by `hudIdentityProblems` (renderer
+accent `#rrggbb`, optional `defaultTopicClass`: a `TOPIC_CLASSES` id, null clears it, left out
+keeps it; reference retrieval's class prior, see "Reference library"; the tag stays): both checked by `hudIdentityProblems` (renderer
 `hud/identity-checks.ts`, pure: the card header's and the strip's bottom rows with SHEET 9/9
 and PART 6/6 at their widest, and the subject line, which must leave `MIN_TITLE_ROOM_CHARS`
 (30) for the title; bar themes the top bar) in the default video theme
 (`#core/services/channel-series.ts`): a 400 `text_truncated` issue with the room, nothing
 saved; a handle is checked with every series label. `POST /api/series`
 (`CreateSeriesRequestSchema`, `createSeries`; 201; Settings' New series, `NewSeriesForm`,
-`lib/new-series.ts`, and `studio series add`): the update's fields plus `tag`
+`lib/new-series.ts`, and `studio series add … [--topic-class <class>]`; both Settings forms
+pick the class with `TopicClassSelect`): the update's fields plus `tag`
 (`SeriesTagSchema`, a lowercase slug; in use: 409); the label checked as above, and the accent
 as entered must meet the default video theme's text contrast on its background
 (`accentProblems`: a 400 `accent_low_contrast` naming `accentFor`'s colour of the same hue,

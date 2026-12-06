@@ -24,9 +24,11 @@ describe('studio series', () => {
   it('creates a series, then lists it with the seeded ones', async () => {
     const io = fakeIo();
     const ctx = cliContext(t, io, 'tokenizer');
-    expect(await runCli([...add, '--accent', '#C2410C'], ctx)).toBe(EXIT.ok);
+    expect(
+      await runCli([...add, '--accent', '#C2410C', '--topic-class', 'product-design'], ctx),
+    ).toBe(EXIT.ok);
     expect(io.lines.at(-1)).toMatch(
-      /^Created series how-apps-work +How Apps Work · HUD "HOW APPS WORK" · accent #C2410C$/,
+      /^Created series how-apps-work +How Apps Work · HUD "HOW APPS WORK" · accent #C2410C · topic class product-design$/,
     );
     expect(await runCli(['series'], ctx)).toBe(EXIT.ok);
     expect(io.lines.slice(-3).map((l) => l.split(' ')[0])).toEqual([
@@ -34,6 +36,20 @@ describe('studio series', () => {
       'ai',
       'how-apps-work',
     ]);
+    expect(io.lines.slice(-3).map((l) => l.split('topic class ')[1])).toEqual([
+      'none',
+      'ai-ml',
+      'product-design',
+    ]);
+  });
+
+  it('refuses an unknown topic class by its flag', async () => {
+    const io = fakeIo();
+    const ctx = cliContext(t, io, 'tokenizer');
+    expect(await runCli([...add, '--accent', '#C2410C', '--topic-class', 'apps'], ctx)).toBe(
+      EXIT.usage,
+    );
+    expect(io.errors.join('\n')).toMatch(/--topic-class: /);
   });
 
   it('prints why a series is refused, and a run naming an unknown series', async () => {

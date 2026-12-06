@@ -28,8 +28,16 @@ const SERIES = [
     tag: 'system-design',
     label: 'SYSTEM DESIGN',
     accentColour: '#4F8CFF',
+    defaultTopicClass: null,
   },
-  { id: 2, name: 'AI', tag: 'ai', label: 'AI', accentColour: '#B07CFF' },
+  {
+    id: 2,
+    name: 'AI',
+    tag: 'ai',
+    label: 'AI',
+    accentColour: '#B07CFF',
+    defaultTopicClass: 'ai-ml',
+  },
 ];
 const TOPIC = {
   id: 9,

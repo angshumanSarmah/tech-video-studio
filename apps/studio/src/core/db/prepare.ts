@@ -32,6 +32,8 @@ export interface PrepareOptions {
    * `none` (a test on an older schema).
    */
   readonly assets?: 'all' | 'core' | 'none';
+  /** Seed the default series' topic classes (default true; false: a schema older than 0014). */
+  readonly seriesTopicClasses?: boolean;
 }
 
 /**
@@ -49,7 +51,7 @@ export function prepareDatabase(
   const db = openDatabase(dbPath);
   try {
     migrateDatabase(db, migrationsDir);
-    const seeded = seedDefaults(db);
+    const seeded = seedDefaults(db, { topicClasses: options.seriesTopicClasses ?? true });
     const which = options.assets ?? 'all';
     const assets =
       which === 'none'

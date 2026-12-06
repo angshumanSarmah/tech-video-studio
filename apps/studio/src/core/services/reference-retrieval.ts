@@ -45,6 +45,8 @@ export function referenceNamesToAvoid(db: Executor, dataDir: string): ReferenceN
 export interface DirectorReferenceRequest {
   readonly topicTitle: string;
   readonly seriesTag: string;
+  /** The series' default topic class, null for none. */
+  readonly seriesTopicClass: TopicClass | null;
   readonly notes?: ResearchNotes;
   readonly previousTopicClass?: TopicClass;
   readonly memory: DirectorMemory;
@@ -59,6 +61,7 @@ export function scoreReferences(
   return pickReferences({
     topicTitle: request.topicTitle,
     seriesTag: request.seriesTag,
+    ...(request.seriesTopicClass ? { seriesTopicClass: request.seriesTopicClass } : {}),
     ...(request.notes ? { notes: request.notes } : {}),
     ...(request.previousTopicClass ? { previousTopicClass: request.previousTopicClass } : {}),
     recent: {

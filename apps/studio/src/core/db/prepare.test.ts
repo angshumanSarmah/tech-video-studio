@@ -121,10 +121,11 @@ describe('migrations on a database with data', () => {
 
   it('rebuilds `sources` (0004) under a pinned source, keeping its rows and references', () => {
     const dataDir = join(root, 'data');
-    // Seed references need the newest schema, so none are seeded on the old one.
+    // Seed references and series topic classes need the newest schema: none on the old one.
     const { dbPath } = prepareDatabase(dataDir, migrationsUpTo(4), {
       ...noSeedReferences(),
       assets: 'none',
+      seriesTopicClasses: false,
     });
     db = openDatabase(dbPath);
     const topic = createTopic(db, { title: 'Write-ahead logs' });
@@ -136,7 +137,7 @@ describe('migrations on a database with data', () => {
           .run(topic.id, 'https://example.com/a').lastInsertRowid,
       ),
     };
-    const seriesId = db.select().from(series).all()[0]!.id;
+    const seriesId = db.select({ id: series.id }).from(series).all()[0]!.id;
     const runId = db.$client
       .prepare(
         "insert into runs (topic_id, series_id, settings, resolved_settings) values (?, ?, '{}', '{}')",
@@ -152,6 +153,13 @@ describe('migrations on a database with data', () => {
     db = openDatabase(dbPath);
     expect(db.select().from(sources).all()).toMatchObject([{ id: source.id, kind: 'url' }]);
     expect(db.select().from(runSources).all()).toHaveLength(1);
+    // 0014 gives the seeded AI series its class on an existing database.
+    expect(
+      db.select({ tag: series.tag, cls: series.defaultTopicClass }).from(series).all(),
+    ).toEqual([
+      { tag: 'system-design', cls: null },
+      { tag: 'ai', cls: 'ai-ml' },
+    ]);
     expect(db.$client.pragma('foreign_keys', { simple: true })).toBe(1);
     expect(() => db!.delete(sources).run()).toThrow(/FOREIGN KEY/);
     const pasted = createSource(db, {

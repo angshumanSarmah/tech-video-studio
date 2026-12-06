@@ -679,6 +679,11 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
       accent below the default video theme's text contrast (`accent_low_contrast`), but
       `PUT /api/series/:id` does not, and the seeded `system-design` (#4F8CFF, 2.85:1) and `ai`
       (#B07CFF, 2.60:1) accents pass only as `seriesAccent` adapts them. Decide whether to store
-      the adapted colours and check edits too (only when the accent changes). Reference records'
-      `series` and retrieval's `SERIES_CLASS` know only `ai` and `system-design`: a run in a new
-      series gets no series match and no class prior.
+      the adapted colours and check edits too (only when the accent changes).
+- [x] **Series: a new series' class prior in reference retrieval.** Done: a series has an
+      optional `default_topic_class` (migration 0014; the seeded AI series ai-ml), set on create
+      and edit (API, Settings, `studio series add --topic-class`); `expectedClass` reads it and
+      retrieval's hard-coded `SERIES_CLASS` is gone. The series match (+1) still compares a
+      reference record's `series` tags: a new series gets it once a record lists its tag (an
+      edit, `PUT /api/references/:id`); the analyst's schema description names only
+      `system-design` and `ai`.

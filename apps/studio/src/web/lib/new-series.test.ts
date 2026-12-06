@@ -5,6 +5,8 @@ import {
   labelFromName,
   seriesRequest,
   tagFromName,
+  TOPIC_CLASS_OPTIONS,
+  topicClassOrNull,
   withField,
 } from './new-series.ts';
 
@@ -33,5 +35,25 @@ describe('withField', () => {
     expect(draftIncomplete(emptySeriesDraft())).toBe(true);
     expect(draftIncomplete(withField(emptySeriesDraft(), 'name', 'AI Infra'))).toBe(false);
     expect(draftIncomplete(withField(emptySeriesDraft(), 'name', '!!'))).toBe(true);
+  });
+});
+
+describe('default topic class', () => {
+  it('sends none as null and a class as its id', () => {
+    const draft = withField(emptySeriesDraft(), 'name', 'Web Basics');
+    expect(seriesRequest(draft).defaultTopicClass).toBeNull();
+    const chosen = withField(draft, 'defaultTopicClass', 'internals');
+    expect(seriesRequest(chosen).defaultTopicClass).toBe('internals');
+    expect(topicClassOrNull('not-a-class')).toBeNull();
+  });
+
+  it('offers none, then every topic class', () => {
+    expect(TOPIC_CLASS_OPTIONS.map((o) => o.value)).toEqual([
+      '',
+      'product-design',
+      'internals',
+      'concept',
+      'ai-ml',
+    ]);
   });
 });

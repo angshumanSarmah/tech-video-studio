@@ -57,10 +57,16 @@ const noMemory: DirectorMemory = {
   pastTopics: [],
 };
 
+/** The seeded series' default topic class, as the Director's freeze reads it. */
+function seriesTopicClass(tag: string) {
+  return listSeries(t.db).find((s) => s.tag === tag)!.defaultTopicClass;
+}
+
 function pick(topic: keyof typeof TOPICS, memory = noMemory) {
   return scoreReferences(t.db, t.dataDir, {
     topicTitle: TOPICS[topic].title,
     seriesTag: TOPICS[topic].series,
+    seriesTopicClass: seriesTopicClass(TOPICS[topic].series),
     notes: fixtureNotes(topic),
     memory,
   });
@@ -134,6 +140,7 @@ describe('directorReferences', () => {
     const refs = directorReferences(t.db, t.dataDir, {
       topicTitle: TOPICS['rate-limiter'].title,
       seriesTag: 'system-design',
+      seriesTopicClass: null,
       notes: fixtureNotes('rate-limiter'),
       memory: noMemory,
     });
