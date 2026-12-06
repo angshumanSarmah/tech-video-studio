@@ -31,6 +31,9 @@ import {
   type DisagreementBlocks,
   type ExplanationLevel,
   RERUN_STEPS,
+  CreateSeriesRequestSchema,
+  type CreateSeriesRequest,
+  SeriesTagSchema,
   type FixField,
   type RegenerateTarget,
   type RerunStep,
@@ -42,8 +45,8 @@ import {
  * `UsageError` whose message says what is wrong, then the usage.
  */
 
-export const SERIES_TAGS = ['ai', 'system-design'] as const;
-export type SeriesTag = (typeof SERIES_TAGS)[number];
+/** A series' tag (`--series`): any lowercase slug; the command checks it names a series. */
+export type SeriesTag = string;
 
 /** `--text "<title>=<file or ->"`: pasted text from a file, or from stdin (`-`). */
 export interface TextSource {
@@ -268,8 +271,14 @@ export interface ExternalModeCommand {
   readonly dryRun?: string;
 }
 
+/** `studio series` (list) and `studio series add <tag> …` (a new series, checked as the API's). */
+export type SeriesCommand =
+  | { readonly kind: 'series'; readonly action: 'list' }
+  | { readonly kind: 'series'; readonly action: 'add'; readonly series: CreateSeriesRequest };
+
 export type Command =
   | { readonly kind: 'help' }
+  | SeriesCommand
   | EvalCommand
   | RunCommand
   | {
@@ -306,7 +315,7 @@ export type Command =
 
 export const USAGE = `Usage: pnpm studio <command> [options]
 
-  run "<topic>" --series ai|system-design [--source <url|file>]... [--text "<title>=<file|->"]...
+  run "<topic>" --series <tag> [--source <url|file>]... [--text "<title>=<file|->"]...
       [--angle <text>] [--level beginner|intermediate|expert] [--length <sec>] [--format full|card]
       [--cap <usd>] [--words-per-sec <n>] [--disagreements numbers|all|none] [--auto]
       [--auto-final] [--external ${EXTERNAL_STAGES.join(',')}] [--dry-run <dir>]
@@ -327,6 +336,10 @@ export const USAGE = `Usage: pnpm studio <command> [options]
         Follow a run again: a failed run goes on from its failed step, a paused one after --cap.
         --from reruns a step and everything after it; --only reruns one step and stops at the
         gate it feeds. Steps: ${RERUN_STEPS.join(', ')}.
+  series                  The series: tag, name, HUD label and accent. --series takes a tag.
+  series add <tag> --name "<name>" --label "<HUD LABEL>" --accent <#rrggbb>
+        A new series (tag: a lowercase slug). The label must fit the video HUD and the accent
+        must be readable on the default video theme; a refusal says how to fix it.
   status [<run>]          Recent runs, or one run with its gates, parts and the worker lock.
   cost <run>              The run's LLM cost per role (a multi-part video: every part).
   rules [--status <s>] [--scope <s>]      Style rules (statuses: ${MEMORY_RULE_STATUSES.join(', ')}).
@@ -343,7 +356,7 @@ export const USAGE = `Usage: pnpm studio <command> [options]
         default brand). Screenshots are kept for you, never sent to a model.
   references show <ref> [--json] · references edit <ref> [<record.json>] · references reanalyze <ref>
         <ref> is a slug or an id. edit opens $EDITOR on the record (or saves the file given).
-  references pick (--run <id> | --topic "<title>" --series ai|system-design)
+  references pick (--run <id> | --topic "<title>" --series <tag>)
         Which references the Director would be shown, every one scored with its reasons.
   assets [--status draft|approved|rejected] [--family <f>] [--q "<words>"]
         The asset library: id, family, status (drafts: queued, drafting, ready or failed).
@@ -378,7 +391,7 @@ export const USAGE = `Usage: pnpm studio <command> [options]
         Switch the stage the run is at (this step only) to the in-app agent (its job is queued)
         or to a chat model (the run waits for your answer); --label: the label imports default
         to. The run is followed.
-  render <spec.json> [--draft|--final] [--series ai|system-design] [--dry-run <dir>]
+  render <spec.json> [--draft|--final] [--series <tag>] [--dry-run <dir>]
         Render a saved spec (no LLM calls): the draft, or the final as well.
   eval preflight <batch.json>     Check an eval batch can run unattended: API key, a data dir
                                   of its own, a clean tree, the worker, TTS, every source.
@@ -415,6 +428,8 @@ export function parseCommand(argv: readonly string[]): Command {
       return parseResume(rest);
     case 'status':
       return parseStatus(rest);
+    case 'series':
+      return parseSeries(rest);
     case 'cost':
       return { kind: 'cost', runId: runIdOf(positionals(rest, 1, 'cost <run>')[0]) };
     case 'usage':
@@ -471,7 +486,7 @@ function parseRun(args: readonly string[]): RunCommand {
   });
   const [topic, ...extra] = found;
   if (!topic?.trim() || extra.length > 0) {
-    throw new UsageError('Expected: run "<topic>" --series ai|system-design (quote the topic).');
+    throw new UsageError('Expected: run "<topic>" --series <tag> (quote the topic).');
   }
   const sources = (values.source ?? []) as string[];
   const texts = ((values.text ?? []) as string[]).map(textSource);
@@ -481,7 +496,7 @@ function parseRun(args: readonly string[]): RunCommand {
   return {
     kind: 'run',
     topic: topic.trim(),
-    series: oneOf('--series', values.series, SERIES_TAGS, true),
+    series: seriesTag(values.series),
     sources,
     texts,
     ...optional('angle', text(values.angle)),
@@ -956,7 +971,7 @@ function pickFrom(
   values: Record<string, unknown>,
   rest: readonly string[],
 ): Extract<ReferencesCommand, { action: 'pick' }>['from'] {
-  const form = 'references pick (--run <id> | --topic "<title>" --series ai|system-design)';
+  const form = 'references pick (--run <id> | --topic "<title>" --series <tag>)';
   if (rest.length > 0) throw new UsageError(`Expected: ${form}`);
   if (values['run'] !== undefined) {
     if (values['topic'] !== undefined) throw new UsageError(`Expected: ${form}`);
@@ -964,7 +979,7 @@ function pickFrom(
   }
   const topic = text(values['topic']);
   if (!topic) throw new UsageError(`Expected: ${form}`);
-  return { topic, series: oneOf('--series', values['series'], SERIES_TAGS, true) };
+  return { topic, series: seriesTag(values['series']) };
 }
 
 /** `--avoid "[<kind>:]<name>"`: a brand unless it starts with a known kind. */
@@ -1100,6 +1115,44 @@ function externalLabel(value: string | undefined): string | undefined {
   return parsed.data;
 }
 
+/** `--series <tag>`: required, a lowercase slug (whether it exists is the command's check). */
+function seriesTag(value: unknown): SeriesTag {
+  const parsed = SeriesTagSchema.safeParse(value ?? '');
+  if (parsed.success && parsed.data) return parsed.data;
+  throw new UsageError(
+    '--series takes a series tag, a lowercase slug (pnpm studio series lists them).',
+  );
+}
+
+function parseSeries(args: readonly string[]): SeriesCommand {
+  const { values, positionals: found } = parse(args, {
+    name: { type: 'string' },
+    label: { type: 'string' },
+    accent: { type: 'string' },
+  });
+  const [sub = 'list', ...rest] = found;
+  const form = 'series add <tag> --name "<name>" --label "<HUD LABEL>" --accent <#rrggbb>';
+  if (sub === 'list') {
+    if (rest.length > 0 || Object.keys(values).length > 0) throw new UsageError('Expected: series');
+    return { kind: 'series', action: 'list' };
+  }
+  if (sub !== 'add') throw new UsageError(`Unknown series command "${sub}": list or add.`);
+  if (rest.length !== 1) throw new UsageError(`Expected: ${form}`);
+  const parsed = CreateSeriesRequestSchema.safeParse({
+    tag: rest[0],
+    name: values.name,
+    label: values.label,
+    accentColour: values.accent,
+  });
+  if (!parsed.success) {
+    const flag = (key: PropertyKey | undefined) =>
+      key === 'accentColour' ? '--accent' : key === 'tag' ? '<tag>' : `--${String(key)}`;
+    const lines = parsed.error.issues.map((i) => `${flag(i.path[0])}: ${i.message}`);
+    throw new UsageError(`${lines.join('\n')}\nExpected: ${form}`);
+  }
+  return { kind: 'series', action: 'add', series: parsed.data };
+}
+
 function parseRender(args: readonly string[]): Command {
   const { values, positionals: found } = parse(args, {
     draft: { type: 'boolean' },
@@ -1113,10 +1166,7 @@ function parseRender(args: readonly string[]): Command {
     kind: 'render',
     file: found[0]!,
     final: values.final === true,
-    series:
-      values.series === undefined
-        ? 'system-design'
-        : oneOf('--series', values.series, SERIES_TAGS, true),
+    series: values.series === undefined ? 'system-design' : seriesTag(values.series),
     ...optional('dryRun', text(values['dry-run'])),
   };
 }

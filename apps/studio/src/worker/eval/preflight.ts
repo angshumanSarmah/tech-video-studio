@@ -6,6 +6,7 @@ import { sourceQuality } from '@explainer-studio/shared';
 import type { AppConfig } from '#core/config.ts';
 import type { Db } from '#core/db/client.ts';
 import { listRuns } from '#core/db/repositories/runs.ts';
+import { listSeries } from '#core/db/repositories/series.ts';
 import type { Source } from '#core/db/repositories/sources.ts';
 import type { EvalBatch, EvalManifest } from '#core/eval/batch.ts';
 import type { GitState } from '#core/eval/git.ts';
@@ -71,6 +72,7 @@ export async function preflight(deps: PreflightDeps): Promise<PreflightResult> {
     dataDirCheck(deps),
     gitCheck(deps.git),
     lockCheck(deps.db),
+    seriesCheck(deps),
     await (deps.ttsCheck ?? ttsDoctor(deps.config.workspaceRoot))(),
     sourcesCheck(sources),
     ...budgetChecks(deps, sources),
@@ -113,6 +115,23 @@ export function gitCheck(git: GitState): PreflightCheck {
         ? `clean at ${git.head.slice(0, 12)} (untracked files ignored)`
         : `tracked files modified or staged: ${git.dirty.slice(0, 5).join(', ')}` +
           `${git.dirty.length > 5 ? ` and ${git.dirty.length - 5} more` : ''}; commit or stash them`,
+  };
+}
+
+/** Every topic's series exists in the data dir (a fresh eval dir has only the seeded ones). */
+export function seriesCheck(deps: Pick<PreflightDeps, 'db' | 'batch'>): PreflightCheck {
+  const known = new Set(listSeries(deps.db).map((s) => s.tag));
+  const missing = [...new Set(deps.batch.topics.map((t) => t.series))].filter(
+    (tag) => !known.has(tag),
+  );
+  return {
+    name: 'Series',
+    ok: missing.length === 0,
+    detail:
+      missing.length === 0
+        ? `${[...known].join(', ')}`
+        : `not in this data dir: ${missing.join(', ')}; create each with DATA_DIR=<this dir> ` +
+          'pnpm studio series add <tag> --name "<name>" --label "<HUD LABEL>" --accent <#rrggbb>',
   };
 }
 

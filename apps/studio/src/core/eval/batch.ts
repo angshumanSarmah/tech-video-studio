@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { SeriesTagSchema } from '@explainer-studio/shared';
 import { z } from 'zod';
 import { readDataJson, writeDataJson } from '#core/data-files.ts';
 
@@ -12,12 +13,11 @@ import { readDataJson, writeDataJson } from '#core/data-files.ts';
  * read it there.
  */
 
-export const EVAL_SERIES = ['ai', 'system-design'] as const;
-
 export const EvalTopicSchema = z.strictObject({
   title: z.string().trim().min(1),
   angle: z.string().trim().min(1),
-  series: z.enum(EVAL_SERIES),
+  /** A series tag; the preflight checks the data dir has it (`studio series add` creates one). */
+  series: SeriesTagSchema,
   /** Public pages, fetched by the run's ingest like any `--source`. */
   sources: z
     .array(z.url({ protocol: /^https?$/ }))

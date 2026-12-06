@@ -84,9 +84,14 @@ export function runSettings(cmd: RunCommand): RunSettingsInput {
 }
 
 export function seriesIdOf(ctx: CliContext, tag: SeriesTag): number {
-  const series = listSeries(ctx.db).find((s) => s.tag === tag);
-  if (!series) throw new CliError(`No series "${tag}" in the database (run pnpm db:migrate).`);
-  return series.id;
+  const all = listSeries(ctx.db);
+  const series = all.find((s) => s.tag === tag);
+  if (series) return series.id;
+  const known = all.map((s) => s.tag).join(', ') || 'none';
+  throw new CliError(
+    `No series "${tag}" in this data dir (series: ${known}). Create it with ` +
+      `pnpm studio series add ${tag} --name "<name>" --label "<HUD LABEL>" --accent <#rrggbb>.`,
+  );
 }
 
 export type ReadSource =

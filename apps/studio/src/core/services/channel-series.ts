@@ -1,15 +1,24 @@
-import type { UpdateChannelRequest, UpdateSeriesRequest } from '@explainer-studio/shared';
+import type {
+  CreateSeriesRequest,
+  UpdateChannelRequest,
+  UpdateSeriesRequest,
+} from '@explainer-studio/shared';
 import {
   hudIdentityProblems,
   type HudIdentity,
   type HudIdentityField,
 } from '@explainer-studio/renderer/catalog';
-import { getTheme } from '@explainer-studio/renderer/theme';
+import {
+  accentFor,
+  checkAccentContrast,
+  getTheme,
+  type Theme,
+} from '@explainer-studio/renderer/theme';
 import { eq } from 'drizzle-orm';
 import type { Db, Executor } from '../db/client.ts';
 import { getSeries, listSeries, type Series } from '../db/repositories/series.ts';
 import { channels, series } from '../db/schema.ts';
-import { InvalidEditError, NotFoundError } from '../errors.ts';
+import { ConflictError, InvalidEditError, NotFoundError } from '../errors.ts';
 
 /**
  * Settings' channel and series (Phase 1D U7). The series label and the channel handle are drawn
@@ -57,7 +66,46 @@ export function updateSeries(db: Db, id: number, input: UpdateSeriesRequest): Se
   });
 }
 
+/**
+ * A new series on the channel. Its label must fit the HUD as an edit's must, and its accent,
+ * drawn as entered, must meet the default video theme's text contrast (`accentProblems`); a tag
+ * already in use is a `ConflictError`.
+ */
+export function createSeries(db: Db, input: CreateSeriesRequest): Series {
+  return db.transaction((tx) => {
+    if (tx.select({ id: series.id }).from(series).where(eq(series.tag, input.tag)).get()) {
+      throw new ConflictError(`A series with the tag "${input.tag}" already exists.`);
+    }
+    const channel = getChannel(tx);
+    const identity = { seriesLabel: input.label, channelHandle: channel.handle };
+    refuse('The new series does not fit the video', [
+      ...identityIssues(identity, 'seriesLabel'),
+      ...accentProblems(getTheme(), input.accentColour),
+    ]);
+    return tx
+      .insert(series)
+      .values({ ...input, channelId: channel.id })
+      .returning()
+      .get();
+  });
+}
+
 type Issue = { path: string; message: string };
+
+/**
+ * `accent_low_contrast`: an accent that misses the theme's text minimum on its background. The
+ * renders would draw it adapted (`seriesAccent`), so the stored colour would never be the one
+ * seen; the message names the adapted colour, which passes.
+ */
+export function accentProblems(theme: Theme, accent: string): Issue[] {
+  const { ratio, minimum, ok } = checkAccentContrast(theme, accent);
+  if (ok) return [];
+  const message =
+    `accent_low_contrast: ${accent} is ${ratio.toFixed(2)}:1 on the ${theme.id} video ` +
+    `background, under the ${minimum}:1 text needs (the series label and the karaoke word are ` +
+    `drawn in it). ${accentFor(theme, accent)} keeps its hue and passes.`;
+  return [{ path: 'accentColour', message }];
+}
 
 /** The problems a save of `field` may cause, at that field's request path. */
 function identityIssues(identity: HudIdentity, field: HudIdentityField): Issue[] {

@@ -4,6 +4,7 @@ import { onMounted, reactive, ref } from 'vue';
 import { errorMessage } from '#web/http/client.ts';
 import { getChannel, listSeries, saveChannelHandle, saveSeries } from '#web/http/settings.ts';
 import { refusalLines } from '#web/lib/api-errors.ts';
+import NewSeriesForm from './NewSeriesForm.vue';
 
 /**
  * The channel handle and each series' name, HUD label and accent. Every video's HUD draws the
@@ -19,6 +20,7 @@ const forms = reactive<Record<number, SeriesForm>>({});
 const refusals = reactive<Record<string, string[]>>({});
 const saved = reactive<Record<string, boolean>>({});
 const loadError = ref<string | null>(null);
+const adding = ref(false);
 
 onMounted(async () => {
   try {
@@ -54,6 +56,12 @@ const saveHandle = () =>
     channel.value = await saveChannelHandle(handle.value.trim() || null);
     handle.value = channel.value.handle ?? '';
   });
+
+function added(row: SeriesDto) {
+  series.value = [...series.value, row];
+  forms[row.id] = pick(row);
+  adding.value = false;
+}
 
 const saveOne = (row: SeriesDto) =>
   attempt(`series-${row.id}`, async () => {
@@ -140,5 +148,16 @@ const saveOne = (row: SeriesDto) =>
         <li v-for="line in refusals[`series-${row.id}`]" :key="line">{{ line }}</li>
       </ul>
     </div>
+
+    <NewSeriesForm v-if="adding" @created="added" @cancel="adding = false" />
+    <button
+      v-else
+      type="button"
+      class="label-mono rounded-sm border border-concept/80 px-3 py-1 text-concept hover:bg-concept/10"
+      data-testid="new-series-open"
+      @click="adding = true"
+    >
+      New series
+    </button>
   </section>
 </template>

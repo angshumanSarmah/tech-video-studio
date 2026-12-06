@@ -98,6 +98,17 @@ describe('preflight', () => {
     );
   });
 
+  it('fails on a topic whose series the data dir lacks, naming it', async () => {
+    const topic = { ...batch.topics[0]!, series: 'web-basics' };
+    const result = await preflight(
+      deps({ batch: { ...batch, topics: [topic, batch.topics[0]!] } }),
+    );
+    expect(result.ok).toBe(false);
+    const check = result.checks.find((c) => c.name === 'Series');
+    expect(check).toMatchObject({ ok: false });
+    expect(check?.detail).toMatch(/^not in this data dir: web-basics; create each with /);
+  });
+
   it('refuses a data dir holding other runs, and accepts the batch’s own', async () => {
     const runId = seedRun();
     const refused = await preflight(deps());

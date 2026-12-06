@@ -1,4 +1,5 @@
 import {
+  CreateSeriesRequestSchema,
   IdParamSchema,
   UpdateChannelRequestSchema,
   UpdateSeriesRequestSchema,
@@ -10,16 +11,28 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import type { Db } from '#core/db/client.ts';
 import { listSeries } from '#core/db/repositories/series.ts';
-import { getChannel, updateChannel, updateSeries } from '#core/services/channel-series.ts';
+import {
+  createSeries,
+  getChannel,
+  updateChannel,
+  updateSeries,
+} from '#core/services/channel-series.ts';
 import { toSeriesDto } from '../dto.ts';
 import { validate } from '../validate.ts';
 
 const SeriesParamsSchema = z.object({ id: IdParamSchema });
 
-/** `GET /api/series`, `PUT /api/series/:id` (name, HUD label, accent; checked on the HUD). */
+/**
+ * `GET /api/series`, `POST /api/series` (a new series: tag, name, HUD label, accent; 201) and
+ * `PUT /api/series/:id` (name, HUD label, accent). Labels are checked on the HUD, a new accent
+ * for contrast.
+ */
 export function createSeriesRoute(db: Db) {
   return new Hono()
     .get('/', (c) => c.json<SeriesListResponse>({ items: listSeries(db).map(toSeriesDto) }))
+    .post('/', validate('json', CreateSeriesRequestSchema), (c) =>
+      c.json<SeriesDto>(toSeriesDto(createSeries(db, c.req.valid('json'))), 201),
+    )
     .put(
       '/:id',
       validate('param', SeriesParamsSchema),

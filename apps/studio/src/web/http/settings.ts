@@ -6,6 +6,7 @@ import {
   SettingsDtoSchema,
   TestVoiceResponseSchema,
   type ChannelDto,
+  type CreateSeriesRequest,
   type Pronunciations,
   type PronunciationsDto,
   type SeriesDto,
@@ -39,6 +40,11 @@ export function testVoice(body: TestVoiceRequest): Promise<TestVoiceResponse> {
 
 export async function listSeries(): Promise<SeriesDto[]> {
   return (await request('/series', SeriesListResponseSchema)).items;
+}
+
+/** A new series (201); a tag in use is a 409, a label or accent that does not fit a 400. */
+export function createSeries(body: CreateSeriesRequest): Promise<SeriesDto> {
+  return postJson('/series', SeriesDtoSchema, body);
 }
 
 export function saveSeries(id: number, body: UpdateSeriesRequest): Promise<SeriesDto> {

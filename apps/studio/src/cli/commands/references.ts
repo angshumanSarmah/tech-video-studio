@@ -33,6 +33,7 @@ import type { ReferencesCommand } from '../args.ts';
 import { CliError, EXIT, type CliContext } from '../context.ts';
 import { withWorker } from '../host.ts';
 import { waitForJob } from '../proposals.ts';
+import { seriesIdOf } from './run.ts';
 
 /** `studio references …` (P1C.11): the reference library through the same services as the API. */
 export async function referencesCommand(ctx: CliContext, cmd: ReferencesCommand): Promise<number> {
@@ -173,6 +174,7 @@ function pickFor(
   const { db } = ctx;
   const dataDir = ctx.config.dataDir;
   if ('topic' in from) {
+    seriesIdOf(ctx, from.series);
     const recent = recentUsage(db);
     return scoreReferences(db, dataDir, {
       topicTitle: from.topic,

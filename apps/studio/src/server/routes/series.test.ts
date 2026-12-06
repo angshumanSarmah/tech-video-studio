@@ -1,5 +1,6 @@
 import {
   ChannelDtoSchema,
+  NEW_SERIES_ACCENT,
   SeriesDtoSchema,
   SeriesListResponseSchema,
 } from '@explainer-studio/shared';
@@ -81,6 +82,84 @@ describe('PUT /api/series/:id', () => {
     );
     await expectApiError(await put('/api/series/2', { ...ai, label: 'A · B' }), 400, 'bad_request');
     await expectApiError(await put('/api/series/99', ai), 404, 'not_found');
+  });
+});
+
+function post(path: string, body: unknown): Promise<Response> {
+  return Promise.resolve(
+    s.app.request(path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    }),
+  );
+}
+
+const webBasics = {
+  tag: 'web-basics',
+  name: 'Web Basics',
+  label: 'WEB BASICS',
+  // The Settings form's default accent: it must pass the contrast check as entered.
+  accentColour: NEW_SERIES_ACCENT,
+};
+
+async function listedTags(): Promise<string[]> {
+  const res = await s.app.request('/api/series');
+  return SeriesListResponseSchema.parse(await res.json()).items.map((i) => i.tag);
+}
+
+describe('POST /api/series', () => {
+  it('creates a series on the channel, listed after the others', async () => {
+    const res = await post('/api/series', webBasics);
+    expect(res.status).toBe(201);
+    expect(SeriesDtoSchema.parse(await res.json())).toMatchObject(webBasics);
+    expect(await listedTags()).toEqual(['system-design', 'ai', 'web-basics']);
+  });
+
+  it('refuses a tag already in use with a 409', async () => {
+    expect((await post('/api/series', webBasics)).status).toBe(201);
+    const again = await expectApiError(
+      await post('/api/series', { ...webBasics, name: 'Other' }),
+      409,
+      'conflict',
+    );
+    expect(again.error.message).toContain('"web-basics"');
+    await expectApiError(await post('/api/series', { ...webBasics, tag: 'ai' }), 409, 'conflict');
+  });
+
+  it('refuses a label that would crowd the HUD and a low-contrast accent, creating nothing', async () => {
+    const body = await expectApiError(
+      await post('/api/series', {
+        ...webBasics,
+        label: 'DISTRIBUTED SYSTEMS AND DATABASES',
+        accentColour: '#4F8CFF',
+      }),
+      400,
+      'bad_request',
+    );
+    expect(body.error.issues?.map((i) => i.path)).toEqual(['label', 'accentColour']);
+    expect(body.error.issues?.[1]?.message).toMatch(
+      /^accent_low_contrast: #4F8CFF is \d\.\d\d:1 on the drafting-paper video background, under the 4\.5:1 .* #[0-9a-f]{6} keeps its hue and passes\.$/,
+    );
+    expect(await listedTags()).toEqual(['system-design', 'ai']);
+  });
+
+  it('refuses a tag that is not a lowercase slug', async () => {
+    for (const tag of ['Web-Basics', 'web basics', 'web--basics', '-web', '']) {
+      await expectApiError(await post('/api/series', { ...webBasics, tag }), 400, 'bad_request');
+    }
+  });
+
+  it('checks a new label beside the channel handle', async () => {
+    expect((await put('/api/channel', { handle: `@${'w'.repeat(20)}` })).status).toBe(200);
+    const label = 'WEB BASICS AND BROWSERS';
+    const body = await expectApiError(
+      await post('/api/series', { ...webBasics, label }),
+      400,
+      'bad_request',
+    );
+    expect(body.error.issues?.[0]).toMatchObject({ path: 'label' });
+    expect(body.error.issues?.[0]?.message).toMatch(/^text_truncated: /);
   });
 });
 

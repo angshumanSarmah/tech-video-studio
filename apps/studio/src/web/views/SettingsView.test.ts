@@ -131,6 +131,69 @@ describe('SettingsView', () => {
     );
   });
 
+  it('creates a series from the name, and shows a refused accent', async () => {
+    const created = {
+      id: 3,
+      name: 'Web Basics',
+      tag: 'web-basics',
+      label: 'WEB BASICS',
+      accentColour: '#0E7C66',
+    };
+    let posts = 0;
+    const fetchMock = routes({
+      'POST /api/series': () => {
+        posts += 1;
+        if (posts > 1) return Response.json(created, { status: 201 });
+        return Response.json(
+          {
+            error: {
+              code: 'bad_request',
+              message: 'The new series does not fit the video',
+              issues: [
+                {
+                  path: 'accentColour',
+                  message:
+                    'accent_low_contrast: #4f8cff is 2.85:1 … #2e69d8 keeps its hue and passes.',
+                },
+              ],
+            },
+          },
+          { status: 400 },
+        );
+      },
+    });
+    const wrapper = await mountSettings();
+    await wrapper.get('[data-testid="new-series-open"]').trigger('click');
+    const form = wrapper.get('[data-testid="new-series"]');
+    await form.get('[data-testid="new-series-name"]').setValue('Web Basics');
+    expect((form.get('[data-testid="new-series-tag"]').element as HTMLInputElement).value).toBe(
+      'web-basics',
+    );
+    expect((form.get('[data-testid="new-series-label"]').element as HTMLInputElement).value).toBe(
+      'WEB BASICS',
+    );
+    await form.get('[data-testid="new-series-accent"]').setValue('#4f8cff');
+    await form.trigger('submit');
+    await flushPromises();
+    expect(form.get('[data-testid="new-series-refusal"]').text()).toBe(
+      '#4f8cff is 2.85:1 … #2e69d8 keeps its hue and passes.',
+    );
+
+    await form.get('[data-testid="new-series-accent"]').setValue('#0e7c66');
+    await form.trigger('submit');
+    await flushPromises();
+    const sent = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST');
+    expect(sent).toHaveLength(2);
+    expect(JSON.parse(sent.at(-1)?.[1]?.body as string)).toEqual({
+      name: 'Web Basics',
+      tag: 'web-basics',
+      label: 'WEB BASICS',
+      accentColour: '#0e7c66',
+    });
+    expect(wrapper.find('[data-testid="new-series"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="series-web-basics"]').exists()).toBe(true);
+  });
+
   it('plays the test voice once its job is done', async () => {
     const fetchMock = routes({
       'POST /api/settings/test-voice': () =>

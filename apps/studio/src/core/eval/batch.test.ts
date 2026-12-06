@@ -44,7 +44,14 @@ describe('readBatchFile', () => {
     expect(hash).toMatch(/^[0-9a-f]{64}$/);
   });
 
-  it('refuses a bad series, a non-http source and a missing file', () => {
+  it('takes any series tag (the preflight checks it exists)', () => {
+    const path = join(scratch(), 'b.json');
+    const topics = [{ ...topic, series: 'web-basics' }];
+    writeFileSync(path, JSON.stringify({ id: 'b-1', description: '', costLimitUsd: 5, topics }));
+    expect(readBatchFile(path).batch.topics[0]?.series).toBe('web-basics');
+  });
+
+  it('refuses a series that is not a slug, a non-http source and a missing file', () => {
     const path = join(scratch(), 'b.json');
     writeFileSync(
       path,
@@ -52,7 +59,7 @@ describe('readBatchFile', () => {
         id: 'b-1',
         description: '',
         costLimitUsd: 5,
-        topics: [{ ...topic, series: 'cooking', sources: ['ftp://example.com/x'] }],
+        topics: [{ ...topic, series: 'Web Basics', sources: ['ftp://example.com/x'] }],
       }),
     );
     expect(() => readBatchFile(path)).toThrow(EvalBatchError);

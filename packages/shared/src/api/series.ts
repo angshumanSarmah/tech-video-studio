@@ -22,6 +22,19 @@ export const HexColourSchema = z
   .regex(/^#[0-9a-fA-F]{6}$/, 'Expected a colour as #rrggbb');
 
 /**
+ * A series' tag: its stable id (the CLI's `--series`, eval batch files, fixtures), a lowercase
+ * slug such as `system-design`. Unique; never edited once the series exists.
+ */
+export const SeriesTagSchema = z
+  .string()
+  .trim()
+  .max(40)
+  .regex(
+    /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+    'Expected a lowercase slug: letters, digits and single "-" between them (e.g. web-basics)',
+  );
+
+/**
  * `PUT /api/series/:id` (Phase 1D U7): name, HUD label and accent. The tag is the series' stable
  * slug (the CLI's `--series`, fixtures) and is not edited. The label is also checked against its
  * HUD cells in the default video theme (`hudIdentityProblems`): a 400 with its room.
@@ -37,6 +50,22 @@ export const UpdateSeriesRequestSchema = z.strictObject({
   accentColour: HexColourSchema,
 });
 export type UpdateSeriesRequest = z.infer<typeof UpdateSeriesRequestSchema>;
+
+/**
+ * The accent a new series starts with in the Settings form: readable on the default video
+ * theme's paper as entered (4.55:1), so it passes `POST /api/series`' contrast check.
+ */
+export const NEW_SERIES_ACCENT = '#0E7C66';
+
+/**
+ * `POST /api/series`: a new series on the channel. The label is checked as an edit's is; the
+ * accent, drawn as entered, must meet the default video theme's text contrast on its background
+ * (a 400 naming a colour of the same hue that does); a tag already in use is a 409.
+ */
+export const CreateSeriesRequestSchema = UpdateSeriesRequestSchema.extend({
+  tag: SeriesTagSchema,
+});
+export type CreateSeriesRequest = z.infer<typeof CreateSeriesRequestSchema>;
 
 /** The channel (one per app): its handle is drawn in every video's HUD. */
 export const ChannelDtoSchema = z.object({

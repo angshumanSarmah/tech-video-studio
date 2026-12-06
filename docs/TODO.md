@@ -675,3 +675,10 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
       as the plan's first beat: a failed revise of b5 is shown as "Beat b1 · narration". Pass
       `beatId` on the revise call and read a `$.script[0]` path under a named head as that beat
       (as `ANSWER_ITEM_PATH` does for the Generator's lists).
+- [ ] **Series accents: edits are not checked for contrast.** `POST /api/series` refuses an
+      accent below the default video theme's text contrast (`accent_low_contrast`), but
+      `PUT /api/series/:id` does not, and the seeded `system-design` (#4F8CFF, 2.85:1) and `ai`
+      (#B07CFF, 2.60:1) accents pass only as `seriesAccent` adapts them. Decide whether to store
+      the adapted colours and check edits too (only when the accent changes). Reference records'
+      `series` and retrieval's `SERIES_CLASS` know only `ai` and `system-design`: a run in a new
+      series gets no series match and no class prior.

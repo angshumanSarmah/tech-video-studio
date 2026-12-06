@@ -14,6 +14,7 @@ import { runCommand } from './commands/run.ts';
 import { costCommand, statusCommand } from './commands/status.ts';
 import { referencesCommand } from './commands/references.ts';
 import { rulesCommand } from './commands/rules.ts';
+import { seriesCommand } from './commands/series.ts';
 import { usageCommand } from './commands/usage.ts';
 import { CliError, EXIT, type CliContext } from './context.ts';
 import { EvalBatchError } from '#core/eval/batch.ts';
@@ -39,6 +40,8 @@ export async function runCli(argv: readonly string[], ctx: CliContext): Promise<
         return await resumeCommand(ctx, cmd);
       case 'status':
         return statusCommand(ctx, cmd.runId);
+      case 'series':
+        return seriesCommand(ctx, cmd);
       case 'cost':
         return costCommand(ctx, cmd.runId);
       case 'usage':

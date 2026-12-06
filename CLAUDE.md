@@ -2025,7 +2025,14 @@ accent `#rrggbb`; the tag stays): both checked by `hudIdentityProblems` (rendere
 and PART 6/6 at their widest, and the subject line, which must leave `MIN_TITLE_ROOM_CHARS`
 (30) for the title; bar themes the top bar) in the default video theme
 (`#core/services/channel-series.ts`): a 400 `text_truncated` issue with the room, nothing
-saved; a handle is checked with every series label. `POST /api/settings/test-voice`
+saved; a handle is checked with every series label. `POST /api/series`
+(`CreateSeriesRequestSchema`, `createSeries`; 201; Settings' New series, `NewSeriesForm`,
+`lib/new-series.ts`, and `studio series add`): the update's fields plus `tag`
+(`SeriesTagSchema`, a lowercase slug; in use: 409); the label checked as above, and the accent
+as entered must meet the default video theme's text contrast on its background
+(`accentProblems`: a 400 `accent_low_contrast` naming `accentFor`'s colour of the same hue,
+which passes; edits do not check it, and the seeded accents pass only adapted).
+`POST /api/settings/test-voice`
 (`TestVoiceRequestSchema`: an installed voice, `TTS_VOICE_IDS`, kept equal to
 `models.lock.json` by a test, and a speed; 202 `{ jobId, wavPath }`): a `test_voice` job (no
 run, `failsRun: false`, `jobs/test-voice.ts`) reads `TEST_VOICE_SENTENCE` through the
@@ -2153,7 +2160,8 @@ pnpm studio run "Consistent hashing" --series system-design --text "Our load tes
 pbpaste | pnpm studio run "Consistent hashing" --series system-design --text "Team notes=-"
 ```
 
-- **`run`** `"<topic>" --series ai|system-design` with any mix of `--source` and `--text`, and
+- **`run`** `"<topic>" --series <tag>` (any series in the data dir; `studio series` lists
+  them, `series add <tag> --name --label --accent` creates one) with any mix of `--source` and `--text`, and
   `--angle` (the topic notes), `--level`, `--length <sec>`, `--format full|card`, `--cap <usd>`,
   `--words-per-sec`, `--disagreements numbers|all|none` (`research.disagreementBlocks`), `--auto` (gates 1-3 approve themselves when nothing blocks), `--auto-final`
   (gate 4 too), `--external research,direct,script` (`settings.external.stages`), `--dry-run
@@ -2249,7 +2257,9 @@ DATA_DIR=data/eval/reliability-1 pnpm studio eval replay-generator reliability-1
 ```
 
 - **Batch file** (`apps/studio/eval/<id>.json`, `EvalBatchSchema` in `#core/eval/batch.ts`):
-  id, `costLimitUsd`, topics (title, angle, series, 1-5 http(s) sources).
+  id, `costLimitUsd`, topics (title, angle, series tag, 1-5 http(s) sources). The preflight
+  checks each series exists in the data dir (a fresh one has only the seeded `system-design`
+  and `ai`: `DATA_DIR=… pnpm studio series add …`).
 - **Its own data dir**, always: an eval export would otherwise become channel memory (the
   Director's recent videos, `topic_similar` for real topics), and a fresh dir makes batches
   comparable. The preflight refuses a data dir holding runs not in the batch's manifest.

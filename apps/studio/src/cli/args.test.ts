@@ -75,8 +75,8 @@ describe('parseCommand', () => {
       expect(() => parseCommand(argv)).toThrow(message);
     fails(['run', 'X', '--series', 'ai'], /at least one --source or --text/);
     fails(
-      ['run', 'X', '--series', 'web', '--source', 'a.md'],
-      /--series takes one of: ai, system-design/,
+      ['run', 'X', '--series', 'Web Basics', '--source', 'a.md'],
+      /--series takes a series tag, a lowercase slug/,
     );
     fails(['run', '--series', 'ai', '--source', 'a.md'], /quote the topic/);
     fails(
@@ -181,6 +181,42 @@ describe('parseCommand', () => {
       series: 'system-design',
     });
     expect(parseCommand([])).toEqual({ kind: 'help' });
+  });
+});
+
+describe('parseCommand: series', () => {
+  it('takes any slug as --series, and reads series and series add', () => {
+    const run = parseCommand(['run', 'X', '--series', 'web-basics', '--source', 'a.md']);
+    expect(run).toMatchObject({ kind: 'run', series: 'web-basics' });
+    expect(parseCommand(['series'])).toEqual({ kind: 'series', action: 'list' });
+    const argv = ['series', 'add', 'web-basics', '--name', 'Web Basics', '--label', 'WEB BASICS'];
+    expect(parseCommand([...argv, '--accent', '#0E7C66'])).toEqual({
+      kind: 'series',
+      action: 'add',
+      series: {
+        tag: 'web-basics',
+        name: 'Web Basics',
+        label: 'WEB BASICS',
+        accentColour: '#0E7C66',
+      },
+    });
+  });
+
+  it('refuses a bad tag, colour or label by flag, and a missing one', () => {
+    const fails = (argv: string[], message: RegExp) =>
+      expect(() => parseCommand(argv)).toThrow(message);
+    const add = ['series', 'add', 'web-basics', '--name', 'W', '--label', 'W'];
+    fails([...add, '--accent', 'teal'], /--accent: Expected a colour as #rrggbb/);
+    fails(
+      ['series', 'add', 'Web', '--name', 'W', '--label', 'W', '--accent', '#000000'],
+      /<tag>: /,
+    );
+    fails(
+      ['series', 'add', 'w', '--name', 'W', '--label', 'A · B', '--accent', '#000000'],
+      /--label: /,
+    );
+    fails(['series', 'add', '--name', 'W'], /Expected: series add <tag>/);
+    fails(['series', 'drop', 'w'], /Unknown series command "drop"/);
   });
 });
 
