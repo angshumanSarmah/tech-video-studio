@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import type { RunDto } from '@explainer-studio/shared';
-import { readableError } from '#web/lib/readable-error.ts';
+import { errorSummary } from '#web/lib/readable-error.ts';
 import { formatUsd, runActivity } from '#web/lib/run-list.ts';
 import StatusBadge from './StatusBadge.vue';
 import WatchExport from './WatchExport.vue';
 
 /**
  * One run in the runs list; a part is indented under its video and named by its number. Its
- * error shows only while it is failed (`lastError`), its paths named in words (raw in the tooltip).
+ * error shows only while it is failed (`lastError`), as a summary of at most two lines
+ * (`errorSummary`, the raw text in the tooltip) and "details": the run page, where the whole
+ * message stays. The row is the link there, so "details" is drawn as one inside it.
  * A run with an export has Watch beside the row (outside its link, so it never navigates).
  */
 defineProps<{ run: RunDto; isPart?: boolean }>();
@@ -42,13 +44,11 @@ const formatTime = (iso: string) =>
           />
           {{ run.series.label }}
         </span>
-        <span
-          v-if="run.lastError"
-          class="mt-1 block font-mono text-xs break-words whitespace-pre-line text-problem"
-          :title="run.lastError"
-          data-testid="run-error"
-        >
-          {{ readableError(run.lastError, run.beatIds) }}
+        <span v-if="run.lastError" class="mt-1 block font-mono text-xs" :title="run.lastError">
+          <span class="line-clamp-2 break-words text-problem" data-testid="run-error">{{
+            errorSummary(run.lastError, run.beatIds)
+          }}</span>
+          <span class="text-ink-muted underline" data-testid="run-error-details">details</span>
         </span>
       </span>
       <span><StatusBadge :status="run.status" data-testid="run-status" /></span>

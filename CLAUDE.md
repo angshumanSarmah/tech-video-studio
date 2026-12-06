@@ -1977,7 +1977,9 @@ the run's own `costUsd` and `exportId` (its export, else null: a multi-part pare
 past it, null; the timeline keeps it on the failed attempt); `beatIds` are the run's plan beat
 ids (`planBeatIds`, `#core/services/direction.ts`), on a run's detail always and in lists only
 with a `lastError`, so the web names an error's JSON paths (`readableError`,
-`web/lib/readable-error.ts`, over `findingLabel`: "Beat b2 · narration").
+`web/lib/readable-error.ts`, over `findingLabel`: "Beat b2 · narration"; a one-beat answer's
+`$.elements[1]` by the beat the Generator's failure names, `(beat <id>)` in its first line from
+`CallJsonRequest.beatId`: "beat4 · element 2").
 **Events** take `videoId` (a run or part: the root and every part, parts created later included,
 `EventFilter.videoRunId`); one of `runId`, `jobId`, `videoId` at most.
 **New run (Phase 1D U2):** `GET /api/settings` (`settingsView`: the app settings without
@@ -2354,7 +2356,9 @@ src/web/
       progress in place).
 - **Pages (Phase 1D, `docs/phase-1d-plan.md`).** `/` opens the Runs list (`RunsView`: sections
   needs you / in progress / finished, parts nested under their video, `lib/run-list.ts`; a row
-  shows an error only for a failed run); **no error shows a JSON path** (`readableError`: the
+  shows an error only for a failed run, as `errorSummary` (`lib/readable-error.ts`: at most two
+  lines, "Generator: beat4's board didn't fit (68% of the 75% needed); a tag wasn't a script
+  item") and "details", the run page, which keeps the whole message); **no error shows a JSON path** (`readableError`: the
   list, the run banner, the timeline, an earlier failed visit (`visit-error`), job logs, the
   final render); every nav page is built (U11 removed `PlaceholderView`);
   `/runs/:id/gates/:gate` is `GateView` (below); `/runs/:id` is `RunView` (below) with the

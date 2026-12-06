@@ -59,6 +59,11 @@ export interface CallJsonRequest<S extends z.ZodType> extends AnswerContract<S> 
    * made in parallel replay deterministically. Written to the prompt file; HTTP ignores it.
    */
   readonly replayKey?: string;
+  /**
+   * The one beat the answer is for (the Generator's), named in a failure's message: its answer
+   * paths (`$.elements[1]`) are that beat's, which the run's error then says in words.
+   */
+  readonly beatId?: string;
   /** Where normalizer fixes and repairs are reported (a job's `ctx.log`). */
   readonly log?: (level: LogLevel, message: string) => void;
 }
@@ -80,9 +85,11 @@ export class LlmOutputInvalidError extends Error {
     readonly issues: readonly OutputIssue[],
     readonly callIds: readonly number[],
     repairs: number = MAX_REPAIR_ATTEMPTS,
+    beatId?: string,
   ) {
+    const beat = beatId === undefined ? '' : ` (beat ${beatId})`;
     super(
-      `${role} output is still invalid after ${repairs} repair attempt${repairs === 1 ? '' : 's'}:\n` +
+      `${role} output is still invalid after ${repairs} repair attempt${repairs === 1 ? '' : 's'}${beat}:\n` +
         formatIssues(issues),
     );
   }
@@ -240,7 +247,13 @@ export function createLlmClient(deps: LlmClientDeps): LlmClient {
         }
         const repairs = repairsOf(request);
         if (attemptNo >= repairs) {
-          throw new LlmOutputInvalidError(request.role, outcome.issues, callIds, repairs);
+          throw new LlmOutputInvalidError(
+            request.role,
+            outcome.issues,
+            callIds,
+            repairs,
+            request.beatId,
+          );
         }
         request.log?.(
           'warn',

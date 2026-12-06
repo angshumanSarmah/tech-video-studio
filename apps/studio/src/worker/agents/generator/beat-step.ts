@@ -192,6 +192,7 @@ async function askBeat(
         stepId,
         check: c.layoutFallback ? recordingCheck(check, answers) : check,
         replayKey: input.beatId,
+        beatId: input.beatId,
         signal: c.signal,
         log: (level, message) => c.log(level, `Beat ${input.beatId}: ${message}`),
       }),

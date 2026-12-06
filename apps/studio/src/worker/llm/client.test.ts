@@ -325,6 +325,15 @@ describe('callJson: repair', () => {
     expect(listRunLlmCalls(t.db, runId).map((r) => r.attempt)).toEqual([0, 1, 2]);
   });
 
+  it("names the answer's beat in a failure, keeping the header's opening words", async () => {
+    const bad = () => completion('{"headline":1,"targetSec":60}');
+    const { llm: c } = httpClient([bad(), bad(), bad()]);
+    const error = (await call(c, { beatId: 'beat4' }).catch((e: unknown) => e)) as Error;
+    expect(error.message.split('\n')[0]).toBe(
+      `director output is still invalid after ${MAX_REPAIR_ATTEMPTS} repair attempts (beat beat4):`,
+    );
+  });
+
   it('keeps HTTP retries separate from repair attempts', async () => {
     const { llm: c, requests } = httpClient([
       jsonResponse({ error: 'busy' }, 429, { 'retry-after': '0' }),

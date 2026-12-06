@@ -75,7 +75,7 @@ describe('RunsView', () => {
     expect(wrapper.find('[data-testid="section-in-progress"]').exists()).toBe(false);
   });
 
-  it("shows a failed run's error with its paths named, and none on a run that moved on", async () => {
+  it("shows a failed run's error as a short summary with details, and none on a run that moved on", async () => {
     const error =
       'scriptwriter output is still invalid after 2 repair attempts:\n- $.script[1].narration: sentence 1 has 26 words.';
     stubFetch({
@@ -101,10 +101,14 @@ describe('RunsView', () => {
     const wrapper = await mountRuns();
 
     expect(rowOf(wrapper, 3).find('[data-testid="run-error"]').exists()).toBe(false);
-    const shown = rowOf(wrapper, 4).get('[data-testid="run-error"]');
-    expect(shown.text()).toContain('- Beat b2 · narration: sentence 1 has 26 words.');
-    expect(shown.text()).not.toContain('$.');
-    expect(shown.attributes('title')).toBe(error);
+    const row = rowOf(wrapper, 4);
+    const shown = row.get('[data-testid="run-error"]');
+    expect(shown.text()).toBe('Scriptwriter: a sentence ran long (26 words) in b2');
+    expect(shown.classes()).toContain('line-clamp-2');
+    expect(row.get('[title]').attributes('title')).toBe(error);
+    // "details" sits in the row, which links to the run page (the whole message).
+    expect(row.get('[data-testid="run-error-details"]').text()).toBe('details');
+    expect(row.attributes('href')).toBe('/runs/4');
   });
 
   it('shows an empty state without runs', async () => {

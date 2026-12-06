@@ -138,9 +138,11 @@ const plainError = computed(() =>
       <p class="min-w-0 flex-1 text-sm text-ink">
         Failed<template v-if="banner.error"
           >:
-          <span class="font-mono text-xs break-words text-problem" data-testid="banner-error">{{
-            banner.error
-          }}</span></template
+          <span
+            class="font-mono text-xs break-words whitespace-pre-line text-problem"
+            data-testid="banner-error"
+            >{{ banner.error }}</span
+          ></template
         >
       </p>
       <button

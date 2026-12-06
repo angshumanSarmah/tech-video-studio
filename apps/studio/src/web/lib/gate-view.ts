@@ -73,6 +73,14 @@ function words(key: string): string {
   return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }
 
+/**
+ * A beat as a reviewer names it: "Beat b2", "Beat 3" (by number), but an id that already says
+ * it is a beat bare ("beat4", never "Beat beat4").
+ */
+export function beatName(id: string | number): string {
+  return typeof id === 'string' && /^beat/i.test(id) ? id : `Beat ${id}`;
+}
+
 /** What part of a beat a path under it names: its board, a script field, a plan field. */
 function beatPart(list: string, rest: string): string | null {
   if (list === 'scenes') return 'board';
@@ -94,7 +102,7 @@ export function findingLabel(path: string, beats: BeatIndex = {}): string {
   if (BEAT_LISTS.has(key) && n !== null) {
     const part = beatPart(key, rest);
     const id = beats[key as keyof BeatIndex]?.[n];
-    return `Beat ${id ?? n + 1}${part ? ` · ${part}` : ''}`;
+    return `${beatName(id ?? n + 1)}${part ? ` · ${part}` : ''}`;
   }
   if (key === 'meta') {
     const field = /^\.([A-Za-z]+)/.exec(rest)?.[1];
