@@ -1,0 +1,127 @@
+{
+  "id": "topics-1",
+  "description": "Twelve channel topics across all four series (AI, How Apps Work, Web Basics, System Design), run unattended with every gate on auto and default settings: how the pipeline handles the apps people use daily, where the two new series land, and which defects recur outside the system-design topics the reliability batches measured.",
+  "costLimitUsd": 5,
+  "topics": [
+    {
+      "title": "How an LLM writes its answer",
+      "angle": "It predicts one token at a time, picking from probabilities",
+      "series": "ai",
+      "sources": [
+        "https://huggingface.co/learn/llm-course/en/chapter1/8",
+        "https://huggingface.co/blog/how-to-generate",
+        "https://huggingface.co/docs/transformers/llm_tutorial"
+      ]
+    },
+    {
+      "title": "How Uber matches you with a driver",
+      "angle": "Nearby drivers on a map grid, and why arrival time beats distance",
+      "series": "how-apps-work",
+      "sources": [
+        "https://www.uber.com/us/en/marketplace/matching/",
+        "https://www.uber.com/blog/h3/",
+        "https://www.uber.com/blog/deepeta-how-uber-predicts-arrival-times/"
+      ]
+    },
+    {
+      "title": "How WhatsApp delivers a message when you're offline",
+      "angle": "Store and forward, and what the ticks mean",
+      "series": "how-apps-work",
+      "sources": [
+        "https://highscalability.com/the-whatsapp-architecture-facebook-bought-for-19-billion/",
+        "https://engineering.fb.com/2021/07/14/security/whatsapp-multi-device/",
+        "https://developers.facebook.com/docs/whatsapp/cloud-api/guides/mark-message-as-read"
+      ]
+    },
+    {
+      "title": "How UPI moves money in seconds",
+      "angle": "The app, your bank and NPCI talking, and why it's instant",
+      "series": "how-apps-work",
+      "sources": [
+        "https://razorpay.com/learn/upi/",
+        "https://www.npci.org.in/uploads/UPI_Settlement_Process_256f73e1df.pdf",
+        "https://en.wikipedia.org/wiki/Unified_Payments_Interface"
+      ]
+    },
+    {
+      "title": "How Google Maps finds the fastest route",
+      "angle": "Roads as a graph, and live traffic changing the answer",
+      "series": "how-apps-work",
+      "sources": [
+        "https://blog.google/products-and-platforms/products/maps/google-maps-101-how-ai-helps-predict-traffic-and-determine-routes/",
+        "https://deepmind.google/blog/traffic-prediction-with-advanced-graph-neural-networks/",
+        "https://www.redblobgames.com/pathfinding/a-star/introduction.html"
+      ]
+    },
+    {
+      "title": "How ChatGPT remembers your conversation",
+      "angle": "The context window, and why long chats forget",
+      "series": "ai",
+      "sources": [
+        "https://platform.openai.com/docs/guides/conversation-state",
+        "https://platform.claude.com/docs/en/build-with-claude/context-windows",
+        "https://arxiv.org/pdf/2307.03172"
+      ]
+    },
+    {
+      "title": "How a food delivery app predicts when your order arrives",
+      "angle": "Prep, pickup and ride time added up, and why the estimate changes",
+      "series": "how-apps-work",
+      "sources": [
+        "https://www.infoq.com/articles/uber-eats-time-predictions/",
+        "https://www.uber.com/us/en/blog/uber-eats-trip-optimization/",
+        "https://arxiv.org/pdf/2503.15177"
+      ]
+    },
+    {
+      "title": "How Netflix decides what to show you",
+      "angle": "Similar viewers, and the cost of always recommending the familiar",
+      "series": "how-apps-work",
+      "sources": [
+        "https://help.netflix.com/en/node/100639",
+        "https://engineering.fb.com/2020/12/17/ml-applications/diversified-recommendations/",
+        "https://developers.google.com/machine-learning/recommendation/collaborative/basics"
+      ]
+    },
+    {
+      "title": "What happens when you type a URL and press Enter",
+      "angle": "DNS, connection, HTTPS, then the page",
+      "series": "web-basics",
+      "sources": [
+        "https://github.com/alex/what-happens-when",
+        "https://github.com/vasanthk/how-web-works",
+        "https://developer.mozilla.org/en-US/docs/Web/Performance/Guides/How_browsers_work"
+      ]
+    },
+    {
+      "title": "How a load balancer spreads traffic",
+      "angle": "One address in front, many servers behind, and what happens when one dies",
+      "series": "system-design",
+      "sources": [
+        "https://github.com/donnemartin/system-design-primer",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/userguide/how-elastic-load-balancing-works.html",
+        "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/target-group-health-checks.html"
+      ]
+    },
+    {
+      "title": "How sharding splits a database",
+      "angle": "Splitting rows by a key, and the queries that get harder",
+      "series": "system-design",
+      "sources": [
+        "https://github.com/donnemartin/system-design-primer",
+        "https://learn.microsoft.com/en-us/azure/architecture/patterns/sharding",
+        "https://www.notion.com/blog/sharding-postgres-at-notion"
+      ]
+    },
+    {
+      "title": "Why a system can't be fully consistent and always available",
+      "angle": "The CAP trade-off during a network split",
+      "series": "system-design",
+      "sources": [
+        "https://github.com/donnemartin/system-design-primer",
+        "https://martin.kleppmann.com/2015/05/11/please-stop-calling-databases-cp-or-ap.html",
+        "https://www.infoq.com/articles/cap-twelve-years-later-how-the-rules-have-changed/"
+      ]
+    }
+  ]
+}
