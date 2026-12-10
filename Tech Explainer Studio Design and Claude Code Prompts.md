@@ -1238,6 +1238,8 @@ and the run can continue with the rest.
 Acceptance: tests with saved HTML, markdown and PDF fixtures.
 ```
 
+**Source titles.** A source never keeps a bare title (a URL, one word, or only the site name). In order: the page's own title; a document id (RFC, PEP); the first heading (markdown `#`, a ruled Setext or reStructuredText heading); a GitHub repo's name; the page's first `<h1>` or last path segment added to a bare title ("Acme Cloud · Request matching"); the site name last. Every derived title is marked at G1, where it can be renamed.
+
 **P1C.3 Researcher agent**
 
 ```text
@@ -1819,13 +1821,15 @@ Phase 1 is done when all of these hold; phase 2 starts only after.
 - The HUD, headline and subtitle bands shrink to what they need (headline band by its real line count), giving the board more height, within the platforms' safe zones; reviewed on rendered frames before it ships.
 - Width-bound stacking stays deferred until a what-if shows it rescues beats.
 
-* [ ] Asset seeding pass done for the first topic batch (P1C.13) and its drafts reviewed.
-* [ ] Three real videos made end to end from the UI: one System Design, one AI, one internals topic.
-* [ ] Each passed the gate reviews with only small edits, no hand-rewritten scenes.
-* [ ] Watched back to back: no two share the same hook device, main pattern sequence or ending, and the Memory page confirms it.
-* [ ] Cost per video recorded (target under about $0.30) and final render time on the M5 noted.
-* [ ] Every fact and number in each video traces to a cited source in the research notes.
-* [ ] Backlog reviewed and the top missing primitives chosen for the next build round.
+**Reliability eval 3 (2026-12-05): 6 of 8 finished unattended, $0.18 per video, no blocking findings left on any finished video.** Both failures were the Generator writing a tag that is not one of the beat's script items word for word, which also kept the layout fallback from running. Decision: before the final check, a tag that nearly matches a script item is snapped to it, and a tag that matches none is removed (the Generator may add no tags of its own); the layout fallbacks then apply as usual. Next: the generalisation batch (topics-1, 12 new topics).
+
+- [ ] Asset seeding pass done for the first topic batch (P1C.13) and its drafts reviewed.
+- [ ] Three real videos made end to end from the UI: one System Design, one AI, one internals topic.
+- [ ] Each passed the gate reviews with only small edits, no hand-rewritten scenes.
+- [ ] Watched back to back: no two share the same hook device, main pattern sequence or ending, and the Memory page confirms it.
+- [ ] Cost per video recorded (target under about $0.30) and final render time on the M5 noted.
+- [ ] Every fact and number in each video traces to a cited source in the research notes.
+- [ ] Backlog reviewed and the top missing primitives chosen for the next build round.
 
 ## Phase 2 and 3
 
