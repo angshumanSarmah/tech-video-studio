@@ -702,3 +702,12 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
       if the format were settled before generation: either tell the Director the limit in its
       prompt (a design-doc change) or decide the format from the plan's layout modes and
       suggested patterns at the `spec` transition.
+- [ ] **Glossary entries carry no angle tag.** researcher@v4 tags facts, numbers, trade-offs,
+      rejected alternatives, misconceptions, failure modes and open questions `serves` /
+      `background` / `off` (`ANGLE_TAGGED_LISTS`), but not glossary entries, so nothing tells the
+      Director which terms the run's angle needs when it spends its term budget
+      (`NEW_TERM_LIMITS`, now counted on every term the video names: step (a) of
+      `docs/simpler-beginner-plan.md`). Tagging the glossary would let the budget prefer the
+      angle's terms and let `term_not_declared` say "off the angle" instead of only "not
+      introduced". Needs researcher@v5, `angleTagProblems` over the glossary, and a decision on
+      notes written before it (the field is optional, so older notes parse untagged).

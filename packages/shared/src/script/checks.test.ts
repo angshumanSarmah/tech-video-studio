@@ -297,6 +297,25 @@ describe('scriptProblems', () => {
     ]);
   });
 
+  it('flags a glossary term the plan never introduces, the topic’s own name aside', () => {
+    const out = output();
+    // "queue" (b1) is the topic's own name and "backlog" (b2) is the plan's new term; the
+    // drain rate is neither.
+    expect(codes(out)).toEqual([]);
+    out.script[2]!.narration = `Then two million requests pass the drain rate. ${words(6)}.`;
+    expect(codes(out)).toEqual(['term_not_declared $.script[2].narration']);
+    const problem = scriptProblems(out, ctx()).find((x) => x.code === 'term_not_declared');
+    expect(problem?.message).toBe(
+      'Beat "b3" names "drain rate", which no beat of the plan introduces. Say what it does in ' +
+        'plain words instead ("What drain rate means."), or leave it out: at the beginner level ' +
+        'the video names only the terms the plan introduces, each with its gloss.',
+    );
+    expect(codes(out, ctx({ level: 'intermediate' }))).toEqual([
+      'term_not_declared $.script[2].narration',
+    ]);
+    expect(codes(out, ctx({ level: 'expert' }))).toEqual([]);
+  });
+
   it('requires each stat card’s number to be said in its beat', () => {
     const out = output();
     out.script[1]!.narration = out.script[1]!.narration.replace('two point five', 'a few');

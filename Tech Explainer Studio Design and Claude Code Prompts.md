@@ -779,9 +779,16 @@ DO
   seconds sum to the target within 10%.
 - Avoid the device / layout / pattern combinations listed as recently used.
 - Prefer one persistent scene that grows across beats (continuesPrevious) over a new scene per beat.
-- Keep it easy to follow: one new idea per beat; at most 3 new terms in the whole video (from the
-  glossary); one concrete running example all the way through (one user, one request); show it
-  happening first, then name it. Use an analogy from the notes when it helps.
+- Keep it easy to follow: one new idea per beat; few new terms (at the beginner level at most 4
+  glossary terms in the whole video, 5 at intermediate); one concrete running example all the way
+  through (one user, one request); show it happening first, then name it. Use an analogy from the
+  notes when it helps.
+- The term budget counts every glossary term the video names, not only the ones you list in
+  newTerms: a term you write into a beat intent, a chapter title, the planted question, the
+  running example, the hero metric or the spec card spends a slot too. The topic's own name is
+  free. Introduce each term you spend on in the newTerms of the beat that needs it; for every
+  other one, say what it does in plain words ("the limiter let everything through") and never
+  name it.
 - A beat relies only on terms introduced in that beat or earlier (in its intent, tags and
   headline). If an earlier beat needs a term, introduce it there instead of talking around it.
 - Keep the story in one system: a fact about a different company or example is labelled as
@@ -811,6 +818,7 @@ Common mistakes to avoid
 7. The same structure as the last video.
 8. Rebuilding a reference's beat sequence instead of borrowing one technique.
 9. Building a beat on an off-angle failure mode because it is the most dramatic one in the notes.
+10. Leaning on a glossary term in a beat intent without introducing it in that beat's newTerms.
 ```
 
 **Scriptwriter**
@@ -849,6 +857,9 @@ Sentences and terms
 - Each beat's new terms (from the plan): the real term with a short plain gloss the first time
   ("a lease, a timer that says who is in charge"), at the {{explanationLevel}} level; at most one
   per sentence, and never before that beat.
+- Name no other topic term: the narration says the plan's new terms, the topic's own name and
+  everyday words. Anything else the notes give a name is said in plain words instead ("the
+  request waits its turn", not "the request is enqueued").
 - When a word or piece of text is itself the example, frame it so it is heard as one ("the word
   'the'", "a made-up name like 'zorblat'"), and quote it on screen.
 - Make the words where visuals should land concrete ("the cache misses", "the leader dies"), not
@@ -867,8 +878,9 @@ Numbers
 On-screen text
 - Headline: about 5 words stating the takeaway, not repeating the narration; for concept beats
   "X = plain meaning".
-- Tags and labels: as short as their limits allow, never a stat card's number. A beat that
-  continues the previous board (continuesPrevious) gets at most one tag: its board is already full.
+- Tags and labels: as short as their limits allow, never a stat card's number. A tag uses words
+  the narration says in that beat; it never introduces a term of its own. A beat that continues
+  the previous board (continuesPrevious) gets at most one tag: its board is already full.
 - Stat cards: at most one per beat, only for a research number that surprises or anchors the
   beat's point (small counts stay in the narration), citing its number id; say its number in
   that beat's narration.
@@ -885,6 +897,7 @@ Common mistakes to avoid
 3. Two numbers, or more than 15 words, in one sentence.
 4. An example number tied to the incident's company ("picture the company's twenty nodes").
 5. A puzzle hook that states a fact instead of asking its question.
+6. Naming a term the plan did not ask for, instead of saying what it does in plain words.
 ```
 
 **Generator**

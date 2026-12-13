@@ -61,6 +61,7 @@ export function planCheckDeps(s: PlanCheckSources): PlanCheckDeps {
     recentCombos: input.memory.recent.combos,
     ...(input.memory.recent.structures ? { recentStructures: input.memory.recent.structures } : {}),
     series: { name: s.series.name, label: s.series.label },
+    topicTitle: input.topic.title,
     sourceNames: bareSourceNames(s.sources),
     sources: s.sources,
     ...(s.references?.length ? { references: s.references } : {}),

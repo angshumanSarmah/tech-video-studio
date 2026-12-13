@@ -1,4 +1,4 @@
-import { foldTerm } from '../director/checks.ts';
+import { foldTerm } from '../text/phrase.ts';
 import type { DirectorPlan } from '../director/plan.ts';
 import type { ResearchNotes } from '../research/notes.ts';
 import type { BeatScript } from '../spec/script.ts';

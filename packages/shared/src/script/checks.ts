@@ -1,7 +1,7 @@
 import type { ExplanationLevel } from '../config/video.ts';
 import { notesTextOf, referenceReuseProblems } from '../reference/originality.ts';
 import { toJsonPath } from '../spec/validate.ts';
-import { MAX_NUMBERS_PER_BEAT } from '../director/checks.ts';
+import { MAX_NUMBERS_PER_BEAT, NEW_TERM_LIMITS } from '../director/checks.ts';
 import { bareSourceMessage, isBareSourceLine } from '../research/source-names.ts';
 import type { DirectorPlan } from '../director/plan.ts';
 import { narrationSentences, narrationWords } from '../spec/narration.ts';
@@ -31,10 +31,10 @@ import {
   statCardProblems,
   tagProblems,
 } from './screen-checks.ts';
-import { mainTermOf, mentionsTerm, namesMainTerm } from './terms.ts';
+import { mainTermOf, mentionsTerm, namesMainTerm, topicOwnTerms } from './terms.ts';
 import { EXAMPLE_MARKERS, hasExampleMarker } from './example-markers.ts';
 import { incidentNames } from './incident-names.ts';
-import { containsPhrase } from '../text/phrase.ts';
+import { containsPhrase, foldTerm } from '../text/phrase.ts';
 import { visualWords } from './visual-words.ts';
 import { droppedConditions, droppedConditionText } from '../curator/conditions.ts';
 import { exampleNumberIds, incidentSourceIds } from '../director/systems.ts';
@@ -114,6 +114,7 @@ export function scriptProblems(output: ScriptToCheck, ctx: ScriptCheckContext): 
     ...repeatedHeadlineProblems(output),
     ...hookProblems(output, ctx),
     ...newTermProblems(output, ctx.plan),
+    ...undeclaredTermProblems(output, ctx),
     ...topicProblems(output, ctx),
     ...exampleLabelProblems(output, ctx),
     ...exampleTiedProblems(output, ctx),
@@ -473,6 +474,37 @@ function newTermProblems(output: ScriptToCheck, plan: DirectorPlan): ScriptProbl
           : []),
       ];
     });
+  });
+}
+
+/**
+ * The narration names only the terms the plan introduces: a glossary term no beat's `newTerms`
+ * asks for, the topic's own name aside (`topicOwnTerms`), is said in plain words instead, so
+ * every term the viewer hears comes with its gloss and counts against the video's term budget
+ * (the simpler-beginner plan, step a). Only where the level has a budget (`NEW_TERM_LIMITS`):
+ * an expert video may use the field's own words.
+ */
+function undeclaredTermProblems(output: ScriptToCheck, ctx: ScriptCheckContext): ScriptProblem[] {
+  const limit = NEW_TERM_LIMITS[ctx.level];
+  if (!Number.isFinite(limit)) return [];
+  const terms = ctx.notes.glossary.map((g) => g.term);
+  const declared = new Set(ctx.plan.story.beats.flatMap((b) => b.newTerms.map(foldTerm)));
+  const free = new Set(topicOwnTerms(ctx.plan.meta.title, ctx.topicTitle, terms).map(foldTerm));
+  return ctx.notes.glossary.flatMap(({ term, plainMeaning }) => {
+    const folded = foldTerm(term);
+    if (declared.has(folded) || free.has(folded)) return [];
+    const i = output.script.findIndex((beat) => mentionsTerm(beat.narration, term));
+    if (i < 0) return [];
+    return [
+      problem(
+        ['script', i, 'narration'],
+        'term_not_declared',
+        `Beat "${output.script[i]!.beatId}" names "${term}", which no beat of the plan ` +
+          `introduces. Say what it does in plain words instead ("${plainMeaning}"), or leave it ` +
+          `out: at the ${ctx.level} level the video names only the terms the plan introduces, ` +
+          'each with its gloss.',
+      ),
+    ];
   });
 }
 

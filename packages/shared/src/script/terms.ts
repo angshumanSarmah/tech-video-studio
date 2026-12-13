@@ -1,4 +1,4 @@
-import { foldTerm } from '../director/checks.ts';
+import { foldTerm } from '../text/phrase.ts';
 
 /**
  * Matching glossary terms in narration and titles, and finding the topic's main term. A term
@@ -214,4 +214,25 @@ export function topicSubjectOf(topicTitle: string, glossary: readonly string[] =
 /** The subject alone (`topicSubjectOf`). */
 export function topicSubject(topicTitle: string, glossary: readonly string[] = []): string {
   return topicSubjectOf(topicTitle, glossary).term;
+}
+
+/**
+ * The topic's own name: the terms a video may say without spending its term budget, and that it
+ * need not introduce as new. The video is about them, and at the beginner level the opening
+ * beats must say the main one (`topic_not_defined`), so the budget cannot also forbid it. Both
+ * the main term (`mainTermOf`, from the video title) and the topic title's subject
+ * (`topicSubjectOf`), which differ when the video title names a narrower glossary term than the
+ * topic does ("How an LLM tokenizer works" → "tokenizer"; a video titled around "token" → both).
+ * Pure.
+ */
+export function topicOwnTerms(
+  title: string,
+  topicTitle: string,
+  glossary: readonly string[],
+): string[] {
+  const terms = [
+    mainTermOf(title, topicTitle, glossary).term,
+    topicSubjectOf(topicTitle, glossary).term,
+  ];
+  return [...new Map(terms.map((t) => [foldTerm(t), t])).values()];
 }

@@ -28,6 +28,8 @@ export const SCRIPT_PROBLEM_CODES = [
   'hook_number_missing',
   'new_term_missing',
   'new_term_too_early',
+  // A glossary term the narration names that no beat of the plan introduces.
+  'term_not_declared',
   'topic_not_defined',
   // The topic title gave no short main term: advisory, never a phrase to say word for word.
   'topic_term_unclear',

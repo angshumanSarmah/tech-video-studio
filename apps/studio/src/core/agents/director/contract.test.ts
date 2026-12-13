@@ -61,7 +61,9 @@ describe('director check on reliability-1 answers that failed falsely', () => {
       story: { beats: { intent: string }[] };
     };
     expect(plan.story.beats[6]!.intent).toMatch(/^A 3-line spec card/);
-    expect(issuesOf(queues)).toEqual([]);
+    // The structural count is gone; the term budget (the simpler-beginner plan, step a) now
+    // counts the two terms this plan's intents lean on without introducing them.
+    expect(issuesOf(queues)).toEqual(['too_many_new_terms at $.story.beats']);
   });
 
   it('run 7: whole-video devices (question_chapters, the ending kind) need no beat', () => {

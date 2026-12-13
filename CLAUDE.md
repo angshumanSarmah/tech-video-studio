@@ -1036,8 +1036,13 @@ seriesNumber })` makes the spec; with parts its `targetLengthSec` is the parts' 
   hook number) once whatever its value lists ("one, one and three" is one number), plus the
   research numbers its intent states that no cited id holds (`numberIndex` /
   `researchNumberOf`, `script/note-values.ts`; dates aside) (`too_many_numbers_in_beat`; both limits are hinted in `factIds`' schema description); new terms match the glossary case-insensitively
-  (`unknown_term`), at most 1 per beat and `NEW_TERM_LIMITS` distinct per level (3 / 5 / no
-  limit); no beat's intent, source line, chapter title or question (from the chapter's first
+  (`unknown_term`), at most 1 per beat and, per level, `NEW_TERM_LIMITS` (4 / 5 / no limit)
+  **terms the video names** (`too_many_new_terms`, `termBudgetProblems`, the simpler-beginner
+  plan step (a), `docs/simpler-beginner-plan.md`): the terms its beats introduce plus the
+  glossary terms its prose only leans on (`proseFields`, `mentionsTerm`), the topic's own name
+  free (`topicOwnTerms`, shared `script/terms.ts`: the video title's main term and the topic
+  title's subject, which `topic_not_defined` makes the script say); the message names the
+  introduced terms by beat and where the others are named; no beat's intent, source line, chapter title or question (from the chapter's first
   beat) or hero metric (from the first beat) names a later beat's new term (`term_before_intro`;
   one system per story (`director/systems.ts`): in a plan with a `real_incident` beat, the
   incident's sources are those its incident beats cite, and a beat citing a research number
@@ -1145,7 +1150,10 @@ researchStepId)`, not the newest research), the run's level and pace (`resolvedS
   `new_term_too_early` (`mentionsTerm`, `script/terms.ts`: any of the term's forms, `termForms`: a term written
   "multiplexing / event loop" or "round trip (RTT)" is named by either side (a slash inside a word,
   "I/O", is not a split); whole words, any case, each word
-  singular or with `s|es|ed|ing`), `topic_not_defined` (beginner: the first
+  singular or with `s|es|ed|ing`), `term_not_declared` (a narration names a glossary term no
+  beat introduces, the topic's own name aside, `topicOwnTerms`; the message quotes the term's
+  `plainMeaning` to paraphrase with; only where the level has a term budget, so never at
+  expert: the plan's budget and this check together bound what the viewer hears), `topic_not_defined` (beginner: the first
   `TOPIC_DEFINED_BY_BEAT` (2) beats of each video name `mainTerm` (`namesMainTerm`: also by its
   abbreviation or what the abbreviation stands for, "content delivery network" for "CDN", or a
   term of two words or more by its head noun, "a queue" for "message queues", "read replica" for

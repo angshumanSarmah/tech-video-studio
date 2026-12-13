@@ -8,6 +8,11 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+/** Case and spacing do not matter when a text names a glossary term. */
+export function foldTerm(term: string): string {
+  return term.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
 export interface PhraseOptions {
   /** Also match a plain plural: the phrase with an "s" on its last word ("tokens"). */
   readonly plural?: boolean;

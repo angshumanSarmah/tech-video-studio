@@ -174,7 +174,7 @@ export const StoryBeatSchema = z.strictObject({
     .array(z.string().trim().min(1))
     .default([])
     .describe(
-      'Glossary terms (exactly as the research glossary writes them) this beat introduces: at most one per beat.',
+      "Glossary terms (exactly as the research glossary writes them) this beat introduces: at most one per beat. Every glossary term the plan names, here or in its prose, spends one of the video's term slots; the topic's own name is free.",
     ),
   /**
    * Source line for a beat that shows a real incident or a sourced number; the Scriptwriter

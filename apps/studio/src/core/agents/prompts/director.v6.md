@@ -32,9 +32,16 @@ DO
   seconds sum to the target within 10%.
 - Avoid the device / layout / pattern combinations listed as recently used.
 - Prefer one persistent scene that grows across beats (continuesPrevious) over a new scene per beat.
-- Keep it easy to follow: one new idea per beat; at most 3 new terms in the whole video (from the
-  glossary); one concrete running example all the way through (one user, one request); show it
-  happening first, then name it. Use an analogy from the notes when it helps.
+- Keep it easy to follow: one new idea per beat; few new terms (at the beginner level at most 4
+  glossary terms in the whole video, 5 at intermediate); one concrete running example all the way
+  through (one user, one request); show it happening first, then name it. Use an analogy from the
+  notes when it helps.
+- The term budget counts every glossary term the video names, not only the ones you list in
+  newTerms: a term you write into a beat intent, a chapter title, the planted question, the
+  running example, the hero metric or the spec card spends a slot too. The topic's own name is
+  free. Introduce each term you spend on in the newTerms of the beat that needs it; for every
+  other one, say what it does in plain words ("the limiter let everything through") and never
+  name it.
 - A beat relies only on terms introduced in that beat or earlier (in its intent, tags and
   headline). If an earlier beat needs a term, introduce it there instead of talking around it.
 - Keep the story in one system: a fact about a different company or example is labelled as
@@ -64,3 +71,4 @@ Common mistakes to avoid
 7. The same structure as the last video.
 8. Rebuilding a reference's beat sequence instead of borrowing one technique.
 9. Building a beat on an off-angle failure mode because it is the most dramatic one in the notes.
+10. Leaning on a glossary term in a beat intent without introducing it in that beat's newTerms.

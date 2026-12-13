@@ -4,8 +4,9 @@ import type { ResearchNotes } from '../research/notes.ts';
 import type { PartRef } from '../spec/meta.ts';
 import { normalizeNumber, quantityTokens } from '../research/numbers.ts';
 import { bareSourceMessage, isBareSourceLine } from '../research/source-names.ts';
-import { containsPhrase } from '../text/phrase.ts';
+import { containsPhrase, foldTerm } from '../text/phrase.ts';
 import { numberIndex, numberValueKeys, researchNumberOf } from '../script/note-values.ts';
+import { mentionsTerm, topicOwnTerms } from '../script/terms.ts';
 import { numberKey, numberMentions } from '../script/number-mentions.ts';
 import { TARGET_LENGTH_TOLERANCE } from '../spec/integrity/warnings.ts';
 import { toJsonPath } from '../spec/validate.ts';
@@ -140,11 +141,19 @@ export interface DirectorCheckContext {
    * reference's names, examples or title, unless the notes use the name too.
    */
   readonly references?: readonly ReferenceNames[];
+  /**
+   * The run's topic title: with the video title it gives the topic's own name, which the term
+   * budget does not count (`topicOwnTerms`). The video title stands in when it is absent.
+   */
+  readonly topicTitle?: string;
 }
 
-/** Distinct new glossary terms a whole video (or plan) may introduce, per explanation level. */
+/**
+ * Glossary terms a whole video (or one part) may name, per explanation level: the ones its beats
+ * introduce and the ones its prose only leans on, its own name aside (`termBudgetProblems`).
+ */
 export const NEW_TERM_LIMITS: Readonly<Record<ExplanationLevel, number>> = {
-  beginner: 3,
+  beginner: 4,
   intermediate: 5,
   expert: Number.POSITIVE_INFINITY,
 };
@@ -412,11 +421,6 @@ function numberCountProblems(
   });
 }
 
-/** Case and spacing do not matter when a beat names a glossary term. */
-export function foldTerm(term: string): string {
-  return term.trim().replace(/\s+/g, ' ').toLowerCase();
-}
-
 function newTermProblems(plan: DirectorPlan, ctx: DirectorCheckContext): DirectorProblem[] {
   const glossary = new Map(ctx.notes.glossary.map((g) => [foldTerm(g.term), g.term]));
   const problems: DirectorProblem[] = [];
@@ -447,25 +451,72 @@ function newTermProblems(plan: DirectorPlan, ctx: DirectorCheckContext): Directo
       );
     });
   });
+  return [...problems, ...termBudgetProblems(plan, ctx, glossary, introduced)];
+}
+
+/** Where the plan's prose names a term, in the Director's words (for the budget's message). */
+function proseLabel(plan: DirectorPlan, path: Path): string {
+  const [, kind, index, field] = path;
+  if (kind === 'beats') return `beat "${plan.story.beats[Number(index)]!.id}"'s intent`;
+  if (kind === 'chapters') return `a chapter ${String(field)}`;
+  if (kind === 'plantedQuestion') return 'the planted question';
+  if (kind === 'rejectedAlternative') return 'the rejected alternative';
+  if (kind === 'runningExample') return 'the running example';
+  if (kind === 'heroMetric') return 'the hero metric';
+  if (kind === 'ending') return 'the spec card';
+  return 'the plan';
+}
+
+/**
+ * The term budget: the video spends one of its `NEW_TERM_LIMITS` slots on every glossary term it
+ * names, whether a beat introduces it (`newTerms`) or the plan's prose only leans on it. Counting
+ * the introduced ones alone measured bookkeeping, not what the viewer hears: a plan that leans on
+ * six terms in its intents produces a six-term script (the simpler-beginner plan, step a). The
+ * topic's own name (`topicOwnTerms`) is free: the video is about it, and at the beginner level
+ * the opening beats must say it (`topic_not_defined`).
+ */
+function termBudgetProblems(
+  plan: DirectorPlan,
+  ctx: DirectorCheckContext,
+  glossary: ReadonlyMap<string, string>,
+  introduced: ReadonlySet<string>,
+): DirectorProblem[] {
   const level = ctx.video.explanationLevel;
   const limit = NEW_TERM_LIMITS[level];
-  if (introduced.size > limit) {
-    const byBeat = plan.story.beats
-      .filter((b) => b.newTerms.length > 0)
-      .map((b) => `${b.id}: ${b.newTerms.map((t) => `"${t}"`).join(', ')}`)
-      .join('; ');
-    problems.push(
-      problem(
-        ['story', 'beats'],
-        'too_many_new_terms',
-        `The beats introduce ${introduced.size} distinct terms (${byBeat}); at the ${level} ` +
-          `level the video introduces at most ${limit}: keep the ${limit} the story depends on; ` +
-          'describe the others in plain words without naming them (e.g. "the limiter let ' +
-          'everything through").',
-      ),
-    );
+  if (!Number.isFinite(limit)) return [];
+  const terms = [...glossary.values()];
+  const free = new Set(
+    topicOwnTerms(plan.meta.title, ctx.topicTitle ?? plan.meta.title, terms).map(foldTerm),
+  );
+  const named = new Map<string, string>();
+  for (const [path, text] of proseFields(plan)) {
+    for (const [folded, term] of glossary) {
+      if (introduced.has(folded) || free.has(folded) || named.has(folded)) continue;
+      if (mentionsTerm(text, term)) named.set(folded, `"${term}" in ${proseLabel(plan, path)}`);
+    }
   }
-  return problems;
+  const spent = [...introduced].filter((t) => !free.has(t)).length + named.size;
+  if (spent <= limit) return [];
+  const byBeat = plan.story.beats
+    .filter((b) => b.newTerms.length > 0)
+    .map((b) => `${b.id}: ${b.newTerms.map((t) => `"${t}"`).join(', ')}`)
+    .join('; ');
+  const ours = terms.filter((t) => free.has(foldTerm(t)));
+  return [
+    problem(
+      ['story', 'beats'],
+      'too_many_new_terms',
+      `The video names ${spent} terms (introduced ${byBeat || 'none'}` +
+        (named.size > 0
+          ? `; named without being introduced: ${[...named.values()].join('; ')}`
+          : '') +
+        `); at the ${level} level a video names at most ${limit}` +
+        (ours.length > 0 ? ` beyond its own name ("${ours.join('", "')}")` : '') +
+        `: keep the ${limit} the story depends on, introduce each in the newTerms of its beat, ` +
+        'and describe the others in plain words without naming them (e.g. "the limiter let ' +
+        'everything through").',
+    ),
+  ];
 }
 
 /** The plan's texts a beat shows or acts on, by the first beat they appear in. */

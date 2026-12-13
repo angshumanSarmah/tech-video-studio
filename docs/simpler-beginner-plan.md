@@ -81,6 +81,45 @@ a term budget (beginner and intermediate): an expert video may use the field's w
 free; introduce what you spend on, talk around the rest) and `scriptwriter@v9` (name no term the
 plan did not ask for; the tag line for step (c)).
 
+### Measured on topics-1's saved steps
+
+The real checks, run on each run's saved plan (its input and check context) and saved script:
+
+| Run | Topic                           | Plan               | Script                                            |
+| --- | ------------------------------- | ------------------ | ------------------------------------------------- |
+| 1   | How an LLM writes its answer    | ok                 | **fails**: "Prefill" (b3), "Greedy search" (b5)   |
+| 3   | WhatsApp when you're offline    | ok                 | ok                                                |
+| 6   | How ChatGPT remembers a chat    | ok                 | ok                                                |
+| 7   | A food app's ETA                | ok                 | **fails**: "Dispatch" (b3)                        |
+| 8   | What Netflix shows you          | ok                 | ok                                                |
+| 9   | Typing a URL and pressing Enter | **fails**: 5 terms | ok                                                |
+| 10  | A load balancer                 | ok                 | **fails**: "Fail-open" (b6), "Active-active" (b7) |
+| 11  | Sharding a database             | ok                 | ok                                                |
+| 12  | The CAP trade-off               | ok                 | ok                                                |
+
+Runs 2, 4 and 5 stopped before their plan or script. One plan of ten and three scripts of eight
+now fail; every finding is a term a beginner would have heard without a gloss. The plan finding
+reads:
+
+> The video names 5 terms (introduced beat-2: "DNS lookup"; beat-5: "TCP three-way handshake";
+> beat-6: "TLS handshake"; named without being introduced: "CA (Certificate Authority)" in beat
+> "beat-6"'s intent; "Symmetric key" in beat "beat-6"'s intent); at the beginner level a video
+> names at most 4: keep the 4 the story depends on, introduce each in the newTerms of its beat,
+> and describe the others in plain words without naming them (e.g. "the limiter let everything
+> through").
+
+and a script finding:
+
+> Beat "b3_prefill" names "Prefill", which no beat of the plan introduces. Say what it does in
+> plain words instead ("The first inference phase that processes the prompt all at once to build
+> context."), or leave it out: at the beginner level the video names only the terms the plan
+> introduces, each with its gloss.
+
+The saved answers the contract tests keep are flagged the same way: reliability-1 run 2's plan
+(`too_many_new_terms`: "producer", "consumer / worker" in its intents), run 2's and run 6's
+scripts ("dead-letter queue", "streaming replication", "synchronous replication") and topics-1
+run 2's script ("Routing engine").
+
 ### What to watch in the next batch
 
 `term_not_declared` is repaired and blocking with no fallback, like every other script rule. A

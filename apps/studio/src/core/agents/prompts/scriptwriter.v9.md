@@ -31,6 +31,9 @@ Sentences and terms
 - Each beat's new terms (from the plan): the real term with a short plain gloss the first time
   ("a lease, a timer that says who is in charge"), at the {{explanationLevel}} level; at most one
   per sentence, and never before that beat.
+- Name no other topic term: the narration says the plan's new terms, the topic's own name and
+  everyday words. Anything else the notes give a name is said in plain words instead ("the
+  request waits its turn", not "the request is enqueued").
 - When a word or piece of text is itself the example, frame it so it is heard as one ("the word
   'the'", "a made-up name like 'zorblat'"), and quote it on screen.
 - Make the words where visuals should land concrete ("the cache misses", "the leader dies"), not
@@ -49,8 +52,9 @@ Numbers
 On-screen text
 - Headline: about 5 words stating the takeaway, not repeating the narration; for concept beats
   "X = plain meaning".
-- Tags and labels: as short as their limits allow, never a stat card's number. A beat that
-  continues the previous board (continuesPrevious) gets at most one tag: its board is already full.
+- Tags and labels: as short as their limits allow, never a stat card's number. A tag uses words
+  the narration says in that beat; it never introduces a term of its own. A beat that continues
+  the previous board (continuesPrevious) gets at most one tag: its board is already full.
 - Stat cards: at most one per beat, only for a research number that surprises or anchors the
   beat's point (small counts stay in the narration), citing its number id; say its number in
   that beat's narration.
@@ -67,3 +71,4 @@ Common mistakes to avoid
 3. Two numbers, or more than 15 words, in one sentence.
 4. An example number tied to the incident's company ("picture the company's twenty nodes").
 5. A puzzle hook that states a fact instead of asking its question.
+6. Naming a term the plan did not ask for, instead of saying what it does in plain words.

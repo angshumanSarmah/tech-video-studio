@@ -5,13 +5,13 @@
     "attach": false
   },
   "direct": {
-    "chars": 102433,
-    "estTokens": 29267,
+    "chars": 103177,
+    "estTokens": 29480,
     "attach": true
   },
   "script": {
-    "chars": 52074,
-    "estTokens": 14879,
+    "chars": 52499,
+    "estTokens": 15000,
     "attach": false
   }
 }

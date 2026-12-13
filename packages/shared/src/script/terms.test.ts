@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { mainTerm, mentionsTerm, namesMainTerm, termForms, topicSubject } from './terms.ts';
+import {
+  mainTerm,
+  mentionsTerm,
+  namesMainTerm,
+  termForms,
+  topicOwnTerms,
+  topicSubject,
+} from './terms.ts';
 
 describe('mentionsTerm', () => {
   it('finds terms in any case, plural, singular or inflected, across hyphens', () => {
@@ -98,5 +105,33 @@ describe('namesMainTerm', () => {
     expect(namesMainTerm(run6, 'database replicas')).toBe(true);
     expect(namesMainTerm('Messages wait their turn.', 'message queues')).toBe(false);
     expect(namesMainTerm('It works on one machine.', 'Redis')).toBe(false);
+  });
+});
+
+describe('topicOwnTerms', () => {
+  const GLOSSARY = ['token', 'tokenizer', 'vocabulary'];
+
+  it('gives the video title’s main term and the topic title’s subject', () => {
+    // The fixture topic: the video title names "token", the topic names "tokenizer"; both are
+    // the topic's own name, so neither spends a term budget slot.
+    expect(
+      topicOwnTerms(
+        'How a model reads your prompt in tokens',
+        'How an LLM tokenizer works',
+        GLOSSARY,
+      ),
+    ).toEqual(['token', 'tokenizer']);
+  });
+
+  it('gives one term when the title and the topic agree', () => {
+    expect(topicOwnTerms('Why rate limiters fail open', 'Rate limiters', ['rate limiter'])).toEqual(
+      ['rate limiter'],
+    );
+  });
+
+  it('falls back to the topic’s subject when the title names no glossary term', () => {
+    expect(topicOwnTerms('A burst, and what gives way', 'Why queues shed load', GLOSSARY)).toEqual([
+      'queues shed load',
+    ]);
   });
 });

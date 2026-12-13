@@ -151,6 +151,28 @@ function ctx(patch: Partial<DirectorCheckContext> = {}): DirectorCheckContext {
   };
 }
 
+/** The notes with two more glossary terms, so a plan can go over the budget. */
+function wider(patch: Partial<VideoSettings> = {}): DirectorCheckContext {
+  const glossary = [
+    'Queue',
+    'Drain rate',
+    'Backlog',
+    'Shedding',
+    'Head-of-line blocking',
+    'Jitter',
+  ];
+  return ctx({
+    notes: notes({
+      glossary: glossary.map((term) => ({
+        term,
+        plainMeaning: `What ${term} means.`,
+        sourceChunkIds: C,
+      })),
+    }),
+    video: video(patch),
+  });
+}
+
 function problemsAfter(mutate: (p: DirectorPlan) => void, context = ctx()) {
   const p = plan();
   mutate(p);
@@ -408,25 +430,49 @@ describe('directorPlanProblems', () => {
       ).toEqual([['$.story.beats[3].newTerms', 'too_many_new_terms_in_beat']]);
     });
 
-    it('caps distinct new terms by explanation level', () => {
-      const four = (p: DirectorPlan) => {
+    it('counts the terms a video names, the topic’s own name aside', () => {
+      // "Queue" is the topic's own name (the glossary term the title names), so it is free: the
+      // five terms these beats introduce spend four slots.
+      const five = (p: DirectorPlan) => {
+        p.story.beats[0]!.newTerms = ['QUEUE'];
+        p.story.beats[1]!.newTerms = ['Head-of-line blocking'];
         p.story.beats[3]!.newTerms = ['Shedding'];
         p.story.beats[4]!.newTerms = ['Drain rate'];
-        p.story.beats[0]!.newTerms = ['QUEUE']; // a repeat counts once
       };
-      expect(problemsAfter(four)).toEqual([['$.story.beats', 'too_many_new_terms']]);
-      const p = plan();
-      four(p);
-      const message = directorPlanProblems(p, ctx()).find((x) => x.code === 'too_many_new_terms');
-      expect(message?.message).toBe(
-        'The beats introduce 4 distinct terms (hook: "QUEUE"; break: "queue"; queue: ' +
-          '"Backlog"; shed: "Shedding"; end: "Drain rate"); at the beginner level the ' +
-          'video introduces at most 3: keep the 3 the story depends on; describe the others in ' +
-          'plain words without naming them (e.g. "the limiter let everything through").',
-      );
+      expect(problemsAfter(five, wider())).toEqual([]);
       expect(
-        problemsAfter(four, ctx({ video: video({ explanationLevel: 'intermediate' }) })),
-      ).toEqual([]);
+        problemsAfter((p) => {
+          five(p);
+          p.story.beats[0]!.newTerms = ['Jitter']; // not the topic's own name: five spent
+        }, wider()),
+      ).toEqual([['$.story.beats', 'too_many_new_terms']]);
+    });
+
+    it('counts a glossary term the plan’s prose only leans on', () => {
+      const leans = (p: DirectorPlan) => {
+        p.story.beats[0]!.newTerms = ['QUEUE'];
+        p.story.beats[3]!.newTerms = ['Shedding'];
+        p.story.beats[4]!.newTerms = ['Drain rate'];
+        p.story.beats[3]!.intent = 'A full queue sheds, and head-of-line blocking spreads';
+        p.story.runningExample = 'One checkout request waits behind a burst of jitter.';
+      };
+      // Backlog, Shedding and Drain rate introduced, plus two the prose names: five.
+      const problems = problemsAfter(leans, wider());
+      expect(problems).toEqual([['$.story.beats', 'too_many_new_terms']]);
+      const p = plan();
+      leans(p);
+      const message = directorPlanProblems(p, wider()).find((x) => x.code === 'too_many_new_terms');
+      expect(message?.message).toBe(
+        'The video names 5 terms (introduced hook: "QUEUE"; break: "queue"; queue: "Backlog"; ' +
+          'shed: "Shedding"; end: "Drain rate"; named without being introduced: ' +
+          '"Head-of-line blocking" in beat "shed"\'s intent; "Jitter" in the running example); ' +
+          'at the beginner level a video names at most 4 beyond its own name ("Queue"): keep ' +
+          'the 4 the story depends on, introduce each in the newTerms of its beat, and describe ' +
+          'the others in plain words without naming them (e.g. "the limiter let everything ' +
+          'through").',
+      );
+      expect(problemsAfter(leans, wider({ explanationLevel: 'intermediate' }))).toEqual([]);
+      expect(problemsAfter(leans, wider({ explanationLevel: 'expert' }))).toEqual([]);
     });
 
     it('needs a running example at beginner only', () => {

@@ -190,6 +190,7 @@ function storyWarnings(spec: RenderableVideoSpec, ctx: CuratorCheckContext): Spe
   const planned = directorPlanProblems(plan, {
     notes,
     video,
+    topicTitle: ctx.topicTitle,
     ...(ctx.lengthOverrideSec !== undefined ? { lengthOverrideSec: ctx.lengthOverrideSec } : {}),
     recentCombos: ctx.recent.combos,
     ...(ctx.recent.structures ? { recentStructures: ctx.recent.structures } : {}),
