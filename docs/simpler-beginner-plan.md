@@ -1,0 +1,89 @@
+# Simpler beginner videos
+
+A plan in four steps to make a beginner video sound like one explanation a newcomer follows the
+first time, instead of a tour of a topic's vocabulary. Written after the `topics-1` batch
+(`docs/eval/2026-12-12.md`), which is the evidence for every step below.
+
+## What topics-1 showed
+
+Twelve channel topics, every gate on auto, default settings (`explanationLevel: beginner`):
+
+- `above_level` (review): 6 findings on #6, #9 and #11 — the most common clarity finding in the
+  batch, and advisory, so nothing ever repaired it.
+- `term_before_shown` 2 (#12), `topic_term_unclear` 2 (#3, #9), `readability_low` 4 (#8, #11, #12).
+- #2 failed at `script` because the plan asked for a term ("H3") its narration would not say.
+
+The term budget (`NEW_TERM_LIMITS`, beginner 3) was counted on the terms a plan **declares**
+(`beats[].newTerms`). Nothing counted the terms a plan leans on without declaring them, so a
+beginner video could name five or six glossary terms and still pass: the budget measured
+bookkeeping, not what the viewer hears. Measured on the batch's saved plans and scripts, every
+video but #3 and #11 named at least one glossary term no beat introduced.
+
+## The four steps
+
+- **(a) The term budget counts every term the video names, declared or not** — built, see below.
+- **(b) `above_level` is repaired, not only badged.** The Curator's first repair round takes the
+  advisory `above_level` issues on a beat as a request, and the request says the beat may drop a
+  sentence or a term to pay for the gloss (a gloss costs words, so without that line the
+  Scriptwriter trades a gloss against its word budget and loses). It stays advisory at the gate.
+- **(c) `tag_not_spoken`.** A tag whose words the beat's narration never says is a term the
+  viewer reads but never hears. Advisory at the gates and repaired by the Scriptwriter. The
+  prompt line is already in `scriptwriter@v9`: "A tag uses words the narration says in that
+  beat; it never introduces a term of its own."
+- **(d) `exampleValues`.** A beginner video often needs a made-up value to make a mechanism
+  concrete, and today every number must come from the notes. The Director may mark a beat's
+  invented example values. Invented words and ids are fine; an invented **number** only on a beat
+  marked `exampleNumbers`, where code draws the EXAMPLE stamp, and never stated as a fact about a
+  real product or company (a number about the real system comes from research). The Director
+  wording says so and code enforces what it can.
+
+## Decisions
+
+1. **Budget 4, counted on the union of declared and named terms**, with a new check
+   `term_not_declared`. Step (a).
+2. **`above_level`:** repaired in round 1, advisory at the gate; the repair request says the beat
+   may drop a sentence or a term to pay for the gloss. Step (b).
+3. **`exampleValues`:** invented words and ids are fine; invented numbers only on
+   `exampleNumbers` beats, shown with the EXAMPLE stamp, never stated as a fact about a real
+   product or company. In the Director wording, enforced in code where code can. Step (d).
+4. **Glossary angle tags** (the Researcher tagging glossary entries `serves` / `background` /
+   `off`, so a plan can prefer the terms its angle needs): logged in `docs/TODO.md`, not planned
+   here.
+5. **`tag_not_spoken`:** advisory and repaired. Step (c).
+
+## Step (a), as built
+
+**The budget.** `NEW_TERM_LIMITS` at beginner is 4 (intermediate 5, expert none). It counts a
+video's **term set**: the glossary terms its beats declare in `newTerms` **and** the glossary
+terms its own text names without declaring them, minus the topic's own name. One more slot than
+before, because what used to slip through now counts.
+
+- **The topic's own name is free** (`topicOwnTerms`: the main term, `mainTermOf`, and the topic
+  title's subject, `topicSubjectOf`). The video is about it and `topic_not_defined` requires the
+  opening beats to say it, so it cannot also be a term the video may not spend.
+- **At the Director** (`too_many_new_terms`, blocking at G2, advisory at G3/G4 as a plan rule)
+  "names" means the plan's prose: beat intents, the planted question, the rejected alternative,
+  chapter titles and questions, the running example, the hero metric and the spec card
+  (`proseFields`, the same set the plan's number check reads). A beat intent is an instruction to
+  the Scriptwriter, not viewer text, but it is what the narration is written from: a plan that
+  leans on six terms in its intents produces a six-term script. The message names the declared
+  terms by beat and the named-but-not-introduced ones with where they are, so the repair is
+  either "introduce it on its beat" or "say what it does in plain words".
+- **At the Scriptwriter** the budget needs no second check: `term_not_declared` keeps the
+  narration inside the plan's declared set, and the plan's set is already capped.
+
+**`term_not_declared`** (script code, owner scriptwriter, at `$.script[i].narration`, repaired
+and blocking): a beat's narration names a glossary term that no beat of the plan introduces. The
+message quotes the glossary's `plainMeaning` to paraphrase with. Raised only where the level has
+a term budget (beginner and intermediate): an expert video may use the field's words.
+
+**Prompts.** `director@v6` (the budget counts every term the video names; the topic's own name is
+free; introduce what you spend on, talk around the rest) and `scriptwriter@v9` (name no term the
+plan did not ask for; the tag line for step (c)).
+
+### What to watch in the next batch
+
+`term_not_declared` is repaired and blocking with no fallback, like every other script rule. A
+glossary entry that is also an everyday word ("feature", "dispatch") can make it hard to satisfy:
+if a run fails at `script` on it, the fix is the same shape as `term_dropped` — code declares the
+term on the beat that names it on the last attempt and records a fallback — not a weaker check.
