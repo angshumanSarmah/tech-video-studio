@@ -1,0 +1,77 @@
+{
+  "directStepId": 20,
+  "researchStepId": 19,
+  "explanationLevel": "beginner",
+  "wordsPerSec": 2.56,
+  "pauses": {
+    "beatGapSec": 0,
+    "landingSec": 0
+  },
+  "budgets": [
+    {
+      "beatId": "beat-1",
+      "targetSec": 8,
+      "narrationSec": 8,
+      "words": 20,
+      "min": 17,
+      "max": 24
+    },
+    {
+      "beatId": "beat-2",
+      "targetSec": 10,
+      "narrationSec": 10,
+      "words": 26,
+      "min": 22,
+      "max": 29
+    },
+    {
+      "beatId": "beat-3",
+      "targetSec": 8,
+      "narrationSec": 8,
+      "words": 20,
+      "min": 17,
+      "max": 24
+    },
+    {
+      "beatId": "beat-4",
+      "targetSec": 10,
+      "narrationSec": 10,
+      "words": 26,
+      "min": 22,
+      "max": 29
+    },
+    {
+      "beatId": "beat-5",
+      "targetSec": 10,
+      "narrationSec": 10,
+      "words": 26,
+      "min": 22,
+      "max": 29
+    },
+    {
+      "beatId": "beat-6",
+      "targetSec": 12,
+      "narrationSec": 12,
+      "words": 31,
+      "min": 26,
+      "max": 35
+    },
+    {
+      "beatId": "beat-7",
+      "targetSec": 10,
+      "narrationSec": 10,
+      "words": 26,
+      "min": 22,
+      "max": 29
+    },
+    {
+      "beatId": "beat-8",
+      "targetSec": 10,
+      "narrationSec": 10,
+      "words": 26,
+      "min": 22,
+      "max": 29
+    }
+  ],
+  "styleRules": []
+}

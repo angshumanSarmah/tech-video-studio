@@ -1,6 +1,8 @@
+import { cardBoardOverflow, CARD_MAX_BOARD_UNITS } from '@explainer-studio/renderer/catalog';
 import {
   assembleScriptedSpec,
   partPlan,
+  validateRenderableVideoSpec,
   validateVideoSpec,
   type PipelineStepId,
   type StepRequests,
@@ -170,6 +172,8 @@ function seriesNumber(direction: RunDirection, run: Run): number {
  * requests (P1C.12) to `asset_requests` (ids its boards still use and the library lacks); a new
  * id gets a draft and a `draft_asset` job when the run's `assets.autoDraft` is on (at most
  * `MAX_AUTO_DRAFTS_PER_VIDEO` a video). The draft is never approved here, or by any auto gate.
+ * Then a card format no one will review is demoted when the boards are too full for the window
+ * (`demoteCardFormat`).
  */
 function boardBacklog(ctx: EffectContext, then: PipelineStepId): PipelineStepId {
   const latest = getLatestSpecVersion(ctx.tx, ctx.run.id);
@@ -184,8 +188,43 @@ function boardBacklog(ctx: EffectContext, then: PipelineStepId): PipelineStepId 
       const message = `Asset ${assetId} requested: the Asset drafter draws it (job ${job.id}); nothing is approved without you.`;
       appendEvent(ctx.tx, { runId: ctx.run.id, type: 'log', payload: { level: 'info', message } });
     }
+    demoteCardFormat(ctx, spec);
   }
   return then;
+}
+
+/**
+ * The card format only reads well with a nearly empty board, and in an `--auto` run nobody sees
+ * the boards before they are rendered: with the scenes gate on auto, a card format the Director
+ * recommended is demoted to `full` once the boards exist and any of them holds more than
+ * `CARD_MAX_BOARD_UNITS` things at once (`cardBoardOverflow`, counted as `board_too_busy` counts
+ * them). A format the run itself set is the person's choice and is never overridden, and a run
+ * whose gates wait keeps the card: gate 3 shows the stills. Saved as the next version (which
+ * `retime` and `curate` then read) with a `warn` log line; the full stage is larger than the
+ * card window, so the boards only gain room. Idempotent: the demoted spec is not card any more.
+ */
+function demoteCardFormat(ctx: EffectContext, spec: VideoSpec): void {
+  if (spec.meta.format !== 'card' || ctx.run.settings.format !== undefined) return;
+  if (!ctx.run.settings.autoApprove.scenes) return;
+  const result = validateRenderableVideoSpec(spec);
+  if (!result.ok) return;
+  const over = cardBoardOverflow(result.spec);
+  if (over.length === 0) return;
+  const beats = over.map((b) => `${b.beatId} (${b.count})`).join(', ');
+  const note =
+    `Card format demoted to full: ${beats} hold more than ${CARD_MAX_BOARD_UNITS} things at ` +
+    'once, which the card window cannot show, and the scenes gate is on auto.';
+  saveSpecVersionIn(ctx.tx, ctx.dataDir, {
+    runId: ctx.run.id,
+    spec: { ...spec, meta: { ...spec.meta, format: 'full' } },
+    createdBy: 'agent',
+    note,
+  });
+  appendEvent(ctx.tx, {
+    runId: ctx.run.id,
+    type: 'log',
+    payload: { level: 'warn', message: note },
+  });
 }
 
 function approvedAssetIds(tx: Executor): Set<string> {

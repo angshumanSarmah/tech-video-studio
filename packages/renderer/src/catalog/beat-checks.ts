@@ -44,6 +44,14 @@ import { settledSec } from './settled.ts';
  */
 export const MAX_BOARD_UNITS = 7;
 
+/**
+ * Things a card-format board may hold at once: its 16:9 window is a fraction of the full stage,
+ * so three. Not a check (a person may keep a fuller card board): code demotes an `--auto` run to
+ * the full format when a board holds more, since nobody will review the boards
+ * (`cardBoardOverflow`).
+ */
+export const CARD_MAX_BOARD_UNITS = 3;
+
 /** Unrelated changes (events with no target in common) one word may carry. */
 export const MAX_UNRELATED_CHANGES_PER_WORD = 2;
 
@@ -369,16 +377,40 @@ function eventsUnderEndingCard(ctx: Ctx, scene: BeatScene, i: number): SpecError
   });
 }
 
-/** Too busy a board, and a highlight on everything: both count what is on screen. */
-function boardChecks(ctx: Ctx, scene: BeatScene, i: number): SpecError[] {
+/** What a beat's board shows at once at its settled moment (undefined: no board to count). */
+function shownAtSettled(ctx: Ctx, scene: BeatScene): { board: Board; count: number } | undefined {
   const board = boardAt(ctx, scene);
-  if (!board) return [];
+  if (!board) return undefined;
   const beat = timingOf(ctx, scene.beatId);
   const end = sceneEndSec(ctx.timing, scene.beatId);
   const start = beat?.startSec ?? 0;
   const settled = settledSec(board.items.flatMap((item) => beatEvents(item, start, end)));
   const at = Math.min(settled ?? end, end - 1 / FPS);
-  const shown = board.countAt(at);
+  return { board, count: board.countAt(at).count };
+}
+
+/**
+ * Beats whose board shows more than `CARD_MAX_BOARD_UNITS` things at once, counted exactly as
+ * `board_too_busy` counts them. Pure; the orchestrator reads it to keep an auto run out of the
+ * card format, where the window is too small for a fuller board.
+ */
+export function cardBoardOverflow(
+  spec: RenderableVideoSpec,
+  { registries = DEFAULT_REGISTRIES, theme = getTheme() }: BeatCheckOptions = {},
+): { beatId: string; count: number }[] {
+  const ctx: Ctx = { spec, timing: effectiveTiming(spec), registries, theme };
+  return spec.scenes.flatMap((scene) => {
+    const shown = shownAtSettled(ctx, scene);
+    if (!shown || shown.count <= CARD_MAX_BOARD_UNITS) return [];
+    return [{ beatId: scene.beatId, count: shown.count }];
+  });
+}
+
+/** Too busy a board, and a highlight on everything: both count what is on screen. */
+function boardChecks(ctx: Ctx, scene: BeatScene, i: number): SpecError[] {
+  const shown = shownAtSettled(ctx, scene);
+  if (!shown) return [];
+  const board = shown.board;
   const busy =
     shown.count > MAX_BOARD_UNITS
       ? [

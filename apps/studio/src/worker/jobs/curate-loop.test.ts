@@ -174,7 +174,7 @@ function narrationIssue(
 const RETOLD = 'Thirty-one percent of checkouts failed.';
 
 describe('curate: the repair loop', () => {
-  it("repairs beat7's retold hook number in one round and comes out clean", async () => {
+  it("repairs beat7's over-budget retold hook line in one round and comes out clean", async () => {
     const seeded = untimed((s) => editNarration(s, 'beat7', 'Checkouts started failing.', RETOLD));
     const fixed = seeded.script[6]!.narration.replace(RETOLD, 'Checkouts failed.');
     const repaired = untimed((s) =>
@@ -186,11 +186,9 @@ describe('curate: the repair loop', () => {
       [beatWith('beat7', fixed)],
     );
     expect(report.rounds).toHaveLength(1);
-    // Untimed, so the word budget is checked too: blocking for the Scriptwriter, so here as well.
-    expect(report.rounds[0]?.blockingBefore).toEqual([
-      'beat7:hook_number_repeated',
-      'beat7:narration_over_budget',
-    ]);
+    // The retold hook number is advisory (a callback may be deliberate); untimed, so the word
+    // budget is checked too, and that blocks, which is what sends beat7 to the Scriptwriter.
+    expect(report.rounds[0]?.blockingBefore).toEqual(['beat7:narration_over_budget']);
     expect(report.rounds[0]?.blockingAfter).toEqual([]);
     expect(report.rounds[0]?.repair.beats).toEqual([
       expect.objectContaining({ beatId: 'beat7', script: 'revised', board: 'remapped' }),
@@ -301,11 +299,19 @@ describe('curate: scoped after a gate regenerate', () => {
     expect(calls('scriptwriter') + calls('generator')).toBe(0);
     expect(report.stop).toBe('nothing_repairable');
     expect(report.blocking).toBe(true);
+    // The retold hook number is advisory; the word budget it broke blocks (the spec is untimed).
+    expect(report.badges).toContainEqual(
+      expect.objectContaining({
+        beatId: 'beat7',
+        code: 'narration_over_budget',
+        severity: 'blocking',
+      }),
+    );
     expect(report.badges).toContainEqual(
       expect.objectContaining({
         beatId: 'beat7',
         code: 'hook_number_repeated',
-        severity: 'blocking',
+        severity: 'advisory',
       }),
     );
   });

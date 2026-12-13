@@ -1,6 +1,8 @@
 import {
   bareSourceNames,
   DirectorPlanSchema,
+  missingPlanTerms,
+  termDropFallbacks,
   ResearchNotesSchema,
   ScriptwriterInputSchema,
   ScriptwriterOutputSchema,
@@ -65,7 +67,10 @@ export interface ScriptPromptContext {
 
 /**
  * The Scriptwriter's stage (P1C.6): the run's latest plan and the notes it was made from in,
- * each beat's narration and on-screen text out, checked by `scriptwriterCheck`.
+ * each beat's narration and on-screen text out, checked by `scriptwriterCheck`. On the last
+ * attempt a planned new term the narration never names is soft, and `settle` records it as a
+ * `term_dropped` fallback (the spec assembly leaves it out of the story) instead of failing the
+ * run (topics-1 run 2).
  */
 export const scriptContract: StageContract<
   ScriptwriterInput,
@@ -125,6 +130,11 @@ export const scriptContract: StageContract<
       },
       hud: { seriesLabel: series.label, channelHandle: context.channelHandle },
     });
+  },
+
+  settle(output, { context }) {
+    // The script is saved as written; `assembleScriptedSpec` drops the terms from the story.
+    return { output, fallbacks: termDropFallbacks(missingPlanTerms(context.plan, output.script)) };
   },
 };
 

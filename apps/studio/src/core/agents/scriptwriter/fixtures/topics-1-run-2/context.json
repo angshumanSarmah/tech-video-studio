@@ -1,0 +1,864 @@
+{
+  "runId": 2,
+  "series": {
+    "tag": "how-apps-work",
+    "label": "HOW APPS WORK"
+  },
+  "topicTitle": "How Uber matches you with a driver",
+  "plan": {
+    "meta": {
+      "title": "Why closest isn't quickest",
+      "topicClass": "product-design",
+      "format": "full",
+      "targetLengthSec": 78
+    },
+    "story": {
+      "devices": ["question_chapters", "versus_split", "spec_card_ending"],
+      "hook": {
+        "kind": "puzzle"
+      },
+      "runningExample": "A rider at a downtown corner requests a ride while three drivers are near enough to show on the map.",
+      "chapters": [
+        {
+          "id": "nearby",
+          "title": "Who's nearby?",
+          "question": "Who's nearby?"
+        },
+        {
+          "id": "wait",
+          "title": "Why wait?",
+          "question": "Why wait?"
+        },
+        {
+          "id": "eta",
+          "title": "Who gets the pickup?",
+          "question": "Who gets the pickup?"
+        }
+      ],
+      "beats": [
+        {
+          "id": "beat-1",
+          "chapterId": "nearby",
+          "intent": "A rider at a downtown corner requests a ride while nearby drivers appear on a map, but why does the app wait instead of assigning the nearest driver?",
+          "targetSec": 8,
+          "factIds": ["fact-4", "fact-5"],
+          "continuesPrevious": false,
+          "layoutMode": "map",
+          "suggestedPatternIds": [],
+          "exampleNumbers": false,
+          "newTerms": []
+        },
+        {
+          "id": "beat-2",
+          "chapterId": "nearby",
+          "intent": "A tidy hexagon grid drops over the same map and puts each vehicle and the rider into one small cell, so nearby candidates can be found without scanning the whole city.",
+          "targetSec": 10,
+          "factIds": ["fact-10", "fact-11", "fact-19"],
+          "continuesPrevious": true,
+          "suggestedPatternIds": [],
+          "exampleNumbers": false,
+          "newTerms": ["H3"]
+        },
+        {
+          "id": "beat-3",
+          "chapterId": "nearby",
+          "intent": "A lookup from the rider's cell lights up the six surrounding cells and returns the drivers inside; no full-city scan.",
+          "targetSec": 8,
+          "factIds": ["fact-16", "fact-19"],
+          "continuesPrevious": true,
+          "suggestedPatternIds": [],
+          "exampleNumbers": false,
+          "newTerms": []
+        },
+        {
+          "id": "beat-4",
+          "chapterId": "wait",
+          "intent": "The old instant-closest rule is put side by side with waiting a few seconds: one rider gets a close driver while another faces a long wait; grouping the riders and drivers evens it out.",
+          "device": "versus_split",
+          "targetSec": 10,
+          "factIds": ["fact-4", "fact-5"],
+          "continuesPrevious": false,
+          "layoutMode": "versus_split",
+          "suggestedPatternIds": ["versus_split"],
+          "exampleNumbers": false,
+          "newTerms": []
+        },
+        {
+          "id": "beat-5",
+          "chapterId": "wait",
+          "intent": "A batch window collects two nearby requests and the available drivers, then pairs them so the average wait shrinks, not just the first rider's wait.",
+          "targetSec": 10,
+          "factIds": ["fact-3", "fact-5", "fact-6"],
+          "continuesPrevious": false,
+          "layoutMode": "map",
+          "suggestedPatternIds": [],
+          "exampleNumbers": false,
+          "newTerms": ["Batched matching"]
+        },
+        {
+          "id": "beat-6",
+          "chapterId": "eta",
+          "intent": "Candidates around the rider are ranked by predicted arrival time; the nearest driver is crossed out because a river makes the drive longer, and a farther driver wins.",
+          "targetSec": 12,
+          "factIds": ["fact-2", "fact-7", "fact-8"],
+          "continuesPrevious": false,
+          "layoutMode": "hub_spoke",
+          "suggestedPatternIds": ["pick_by_rule"],
+          "exampleNumbers": false,
+          "newTerms": ["ETA"]
+        },
+        {
+          "id": "beat-7",
+          "chapterId": "eta",
+          "intent": "The predicted ETA is a two-step fix: a road graph sums segment times, then an ML correction subtracts the error using live traffic and history.",
+          "targetSec": 10,
+          "factIds": ["fact-21", "fact-22", "fact-23"],
+          "continuesPrevious": false,
+          "layoutMode": "two_column",
+          "suggestedPatternIds": [],
+          "exampleNumbers": false,
+          "newTerms": []
+        },
+        {
+          "id": "beat-8",
+          "chapterId": "eta",
+          "intent": "The design is summarised in three lines: hex cells for nearby, batching for average wait, ETA for arrival time.",
+          "device": "spec_card_ending",
+          "targetSec": 10,
+          "factIds": ["fact-20"],
+          "continuesPrevious": false,
+          "layoutMode": "stacked_list",
+          "suggestedPatternIds": [],
+          "exampleNumbers": false,
+          "newTerms": []
+        }
+      ],
+      "plantedQuestion": {
+        "text": "Why does Uber wait a few seconds instead of matching you to the nearest driver?",
+        "beatId": "beat-1",
+        "payoffBeatId": "beat-6"
+      },
+      "rejectedAlternative": {
+        "beatId": "beat-4",
+        "summary": "Matching each rider immediately to the closest available driver.",
+        "chosenBeatId": "beat-5"
+      },
+      "ending": {
+        "kind": "spec_card_ending",
+        "cta": "Share this with someone who still thinks closest equals fastest.",
+        "specCard": {
+          "lines": [
+            "Hex grid H3 buckets locations",
+            "Batch few seconds for average wait",
+            "Match by predicted ETA, not distance"
+          ]
+        }
+      },
+      "missingPrimitiveRequests": []
+    }
+  },
+  "notes": {
+    "mechanism": {
+      "summary": "Uber's matching system handles a ride request by looking at nearby available drivers and the request together, often in a batch, then pairing them to reduce average wait. It uses a hexagonal spatial grid (H3) to bucket driver and rider locations into cells, so nearby candidates can be found efficiently. It ranks candidates by predicted arrival time rather than straight-line distance alone, because city layout, traffic and geography change real travel time. The ETA comes from a routing engine's road-graph estimate, refined by a machine-learning post-processing model.",
+      "sourceChunkIds": [
+        "source-4#chunk-1",
+        "source-4#chunk-2",
+        "source-5#chunk-1",
+        "source-5#chunk-2",
+        "source-6#chunk-1",
+        "source-6#chunk-2"
+      ],
+      "steps": [
+        {
+          "text": "A rider requests a trip; the platform must quickly determine which driver to offer it to.",
+          "sourceChunkIds": ["source-4#chunk-2"]
+        },
+        {
+          "text": "It reviews nearby available drivers, trip type, local city conditions, distance, vehicle type and special requirements such as airport queues.",
+          "sourceChunkIds": ["source-4#chunk-2"]
+        },
+        {
+          "text": "It buckets driver and rider locations into H3 hexagonal cells, so nearby candidates can be found by cell and neighbor lookups.",
+          "sourceChunkIds": ["source-5#chunk-2", "source-5#chunk-7"]
+        },
+        {
+          "text": "Instead of matching instantly to the closest driver, it can wait a few seconds so a batch of requests and drivers accumulates.",
+          "sourceChunkIds": ["source-4#chunk-1"]
+        },
+        {
+          "text": "It evaluates nearby drivers and riders in that batch and pairs them to reduce the average wait for everyone.",
+          "sourceChunkIds": ["source-4#chunk-1"]
+        },
+        {
+          "text": "For each candidate it uses predicted arrival time, not straight-line distance alone, because city layout, traffic and geography change real travel time.",
+          "sourceChunkIds": ["source-4#chunk-1", "source-4#chunk-2"]
+        },
+        {
+          "text": "A routing engine first predicts ETA by finding a path through a road graph and summing segment traversal times.",
+          "sourceChunkIds": ["source-6#chunk-1", "source-6#chunk-2"]
+        },
+        {
+          "text": "A machine-learning post-processing model then corrects that routing ETA using historical and real-time features such as origin, destination, time and traffic.",
+          "sourceChunkIds": ["source-6#chunk-2", "source-6#chunk-3"]
+        },
+        {
+          "text": "The platform uses the refined ETA for matching, pickup estimates and fares.",
+          "sourceChunkIds": ["source-6#chunk-1"]
+        }
+      ]
+    },
+    "plainSummary": "Uber puts the map into small cells shaped like six-sided tiles. It stores nearby drivers and riders in those cells. When you ask, it compares many nearby drivers together. It waits briefly to group requests and drivers, cutting average waits. It ranks drivers by predicted arrival time, not distance alone.",
+    "analogies": [
+      {
+        "analogy": "A hospital triage desk groups patients and available doctors for a brief moment, then assigns the doctor who can reach each patient soonest, not the one standing nearest.",
+        "matches": "The brief grouping matches batched matching; choosing by time-to-patient matches Uber ranking by ETA rather than straight-line distance.",
+        "breaksDown": "Doctors do not move across city traffic, patients do not choose among offers, and the desk has no pricing or driver-earnings trade-off."
+      },
+      {
+        "analogy": "A courier hub sorts packages into neighborhood bins, then waits a moment to group deliveries before choosing routes.",
+        "matches": "The bins match H3 grid cells and the grouping matches a matching batch; route choice matches ETA prediction.",
+        "breaksDown": "Packages do not move on their own or accept jobs, and the hub does not face real-time traffic or driver incentives."
+      }
+    ],
+    "glossary": [
+      {
+        "term": "Batched matching",
+        "plainMeaning": "Evaluating nearby riders and drivers together in a batch before pairing them, instead of matching each request instantly.",
+        "sourceChunkIds": ["source-4#chunk-1"]
+      },
+      {
+        "term": "H3",
+        "plainMeaning": "Uber's grid system that indexes locations into hexagonal, hierarchical cells.",
+        "sourceChunkIds": ["source-5#chunk-1", "source-5#chunk-4"]
+      },
+      {
+        "term": "Grid cell",
+        "plainMeaning": "A small area of the map, here a hexagon, that holds location events.",
+        "sourceChunkIds": ["source-5#chunk-2"]
+      },
+      {
+        "term": "Resolution",
+        "plainMeaning": "How coarse or fine an H3 grid is; finer resolutions have smaller cells.",
+        "sourceChunkIds": ["source-5#chunk-6", "source-5#chunk-7"]
+      },
+      {
+        "term": "kRing",
+        "plainMeaning": "An H3 function that returns grid cells within a given grid distance of an origin cell.",
+        "sourceChunkIds": ["source-5#chunk-7"]
+      },
+      {
+        "term": "Quantization error",
+        "plainMeaning": "Error from snapping a moving point to a fixed grid cell.",
+        "sourceChunkIds": ["source-5#chunk-3"]
+      },
+      {
+        "term": "ETA",
+        "plainMeaning": "Predicted arrival time, used for fares, pickup estimates and matching.",
+        "sourceChunkIds": ["source-6#chunk-1"]
+      },
+      {
+        "term": "Routing engine",
+        "plainMeaning": "System that finds a path through the road network and sums segment travel times to estimate an ETA.",
+        "sourceChunkIds": ["source-6#chunk-1"]
+      },
+      {
+        "term": "ETA post-processing",
+        "plainMeaning": "An ML model that corrects the routing engine's ETA using real-world signals.",
+        "sourceChunkIds": ["source-6#chunk-2"]
+      },
+      {
+        "term": "Mean absolute error (MAE)",
+        "plainMeaning": "Average size of prediction errors; DeepETA uses it as an accuracy measure.",
+        "sourceChunkIds": ["source-6#chunk-2", "source-6#chunk-3"]
+      },
+      {
+        "term": "Feature hashing",
+        "plainMeaning": "Mapping many grid cells or categories into a smaller fixed range using a hash function.",
+        "sourceChunkIds": ["source-6#chunk-6", "source-6#chunk-7"]
+      },
+      {
+        "term": "Self-attention",
+        "plainMeaning": "A model operation where each feature is reweighted by looking at every other feature.",
+        "sourceChunkIds": ["source-6#chunk-4"]
+      }
+    ],
+    "facts": [
+      {
+        "id": "fact-1",
+        "statement": "Uber says its matching algorithms are built to match riders and drivers quickly and reliably.",
+        "sourceChunkIds": ["source-4#chunk-1"],
+        "confidence": "medium",
+        "angle": "serves"
+      },
+      {
+        "id": "fact-2",
+        "statement": "Uber says matching goes beyond asking who is closest and accounts for real-world factors such as traffic, city layouts and geography.",
+        "sourceChunkIds": ["source-4#chunk-1"],
+        "confidence": "medium",
+        "angle": "serves"
+      },
+      {
+        "id": "fact-3",
+        "statement": "In batched matching, Uber evaluates nearby drivers and riders in one batch and pairs them with the aim of reducing average wait time for everyone.",
+        "sourceChunkIds": ["source-4#chunk-1"],
+        "confidence": "medium",
+        "angle": "serves"
+      },
+      {
+        "id": "fact-4",
+        "statement": "In the early days, a rider was immediately matched with the closest available driver; this worked for most riders but sometimes led to long wait times for others, which added up across a city.",
+        "sourceChunkIds": ["source-4#chunk-1"],
+        "confidence": "medium",
+        "angle": "serves"
+      },
+      {
+        "id": "fact-5",
+        "statement": "Uber says waiting just a few seconds after a request lets a batch of potential rider-driver matches accumulate, producing better matches and shorter collective wait time.",
+        "sourceChunkIds": ["source-4#chunk-1"],
+        "confidence": "medium",
+        "angle": "serves"
+      },
+      {
+        "id": "fact-6",
+        "statement": "Uber's matching system reviews available drivers in the area, the type of trip, local city conditions, distance to the rider, product or vehicle type, and special requirements such as airport queues.",
+        "sourceChunkIds": ["source-4#chunk-2"],
+        "confidence": "medium",
+        "angle": "serves"
+      },
+      {
+        "id": "fact-7",
+        "statement": "Uber says location is the most important element in matching, and it depends on city layout, traffic patterns and geographic features.",
+        "sourceChunkIds": ["source-4#chunk-2"],
+        "confidence": "medium",
+        "angle": "serves"
+      },
+      {
+        "id": "fact-8",
+        "statement": "Uber says AI is essential for translating distance as the crow flies into real time and distance, because closest does not always mean quickest.",
+        "sourceChunkIds": ["source-4#chunk-2"],
+        "confidence": "medium",
+        "angle": "serves"
+      },
+      {
+        "id": "fact-9",
+        "statement": "Some matching features described by Uber do not apply or are not available in all US markets or outside the US, and Uber may test functionality and pricing not described.",
+        "sourceChunkIds": ["source-4#chunk-3"],
+        "confidence": "medium",
+        "angle": "off"
+      },
+      {
+        "id": "fact-10",
+        "statement": "Uber developed H3 as its grid system for efficiently optimizing ride pricing and dispatch and for visualizing and exploring spatial data; H3 uses hexagonal, hierarchical indexes.",
+        "sourceChunkIds": ["source-5#chunk-1"],
+        "confidence": "high",
+        "angle": "serves"
+      },
+      {
+        "id": "fact-11",
+        "statement": "Uber says analysis at the exact location where an event happens is difficult and expensive, while analysis on areas such as neighborhoods is more practical.",
+        "sourceChunkIds": ["source-5#chunk-2"],
+        "confidence": "high",
+        "angle": "serves"
+      },
+      {
+        "id": "fact-12",
+        "statement": "Uber buckets events into hexagonal areas called cells and calculates surge pricing by measuring supply and demand in hexagons in each city.",
+        "sourceChunkIds": ["source-5#chunk-2"],
+        "confidence": "high",
+        "angle": "background"
+      },
+      {
+        "id": "fact-13",
+        "statement": "Hexagons were chosen because people in a city are often in motion and hexagons minimize the quantization error introduced when users move through a city, and because hexagons allow radiuses to be approximated easily.",
+        "sourceChunkIds": ["source-5#chunk-3"],
+        "confidence": "high",
+        "angle": "serves"
+      },
+      {
+        "id": "fact-14",
+        "statement": "Uber rejected postal-code-style polygonal zones because their unusual shapes and sizes are not helpful and they change for reasons unrelated to the analysis; operations-drawn zones need frequent updating and often have arbitrary edges.",
+        "sourceChunkIds": ["source-5#chunk-3"],
+        "confidence": "high",
+        "angle": "serves"
+      },
+      {
+        "id": "fact-15",
+        "statement": "H3 lays out 122 base cells over the Earth, ten cells per face, and introduces twelve pentagons at icosahedron vertices because hexagons alone cannot tile the icosahedron.",
+        "sourceChunkIds": ["source-5#chunk-5"],
+        "confidence": "high",
+        "angle": "background"
+      },
+      {
+        "id": "fact-16",
+        "statement": "Hexagons have the same center-to-neighbor distance in every direction, unlike squares or triangles, which simplifies analysis and smoothing over gradients.",
+        "sourceChunkIds": ["source-5#chunk-5"],
+        "confidence": "high",
+        "angle": "serves"
+      },
+      {
+        "id": "fact-17",
+        "statement": "H3 supports sixteen resolutions; each finer resolution has cells with one seventh the area of the coarser resolution, and finer cells are only approximately contained in a parent cell.",
+        "sourceChunkIds": ["source-5#chunk-6"],
+        "confidence": "high",
+        "angle": "background"
+      },
+      {
+        "id": "fact-18",
+        "statement": "H3 child identifiers can be truncated to find an ancestor cell at a coarser resolution for efficient indexing; approximate containment causes a fixed amount of shape distortion during truncation, while cell boundaries are exact when indexing at a specific resolution.",
+        "sourceChunkIds": ["source-5#chunk-6"],
+        "confidence": "high",
+        "angle": "background"
+      },
+      {
+        "id": "fact-19",
+        "statement": "geoToH3 takes latitude, longitude and resolution between 0 and 15, with 0 coarsest and 15 finest, and returns a 64-bit H3 index; kRing returns grid cells within grid distance k of an origin index.",
+        "sourceChunkIds": ["source-5#chunk-7"],
+        "confidence": "high",
+        "angle": "serves"
+      },
+      {
+        "id": "fact-20",
+        "statement": "DeepETA's ETAs are used to calculate fares, estimate pickup times, match riders to drivers and plan deliveries.",
+        "sourceChunkIds": ["source-6#chunk-1"],
+        "confidence": "high",
+        "angle": "serves"
+      },
+      {
+        "id": "fact-21",
+        "statement": "Traditional routing engines divide the road network into road segments represented by weighted graph edges, use shortest-path algorithms to find a best path and add the weights to derive an ETA.",
+        "sourceChunkIds": ["source-6#chunk-1"],
+        "confidence": "high",
+        "angle": "background"
+      },
+      {
+        "id": "fact-22",
+        "statement": "Uber says a road graph is only a model and cannot perfectly capture conditions on the ground, and the chosen route may be unknown; ML trained on historical and real-time signals refines ETAs.",
+        "sourceChunkIds": ["source-6#chunk-1"],
+        "confidence": "high",
+        "angle": "serves"
+      },
+      {
+        "id": "fact-23",
+        "statement": "DeepETA uses ETA post-processing: a routing engine predicts an ETA as a sum of segment traversal times, and an ML model predicts the residual between that routing ETA and observed outcomes.",
+        "sourceChunkIds": ["source-6#chunk-2"],
+        "confidence": "high",
+        "angle": "serves"
+      },
+      {
+        "id": "fact-24",
+        "statement": "The DeepETA post-processing model is the highest QPS model at Uber and must be fast so it does not add too much latency to an ETA request while improving mean absolute error.",
+        "sourceChunkIds": ["source-6#chunk-3"],
+        "confidence": "high",
+        "angle": "background"
+      },
+      {
+        "id": "fact-25",
+        "statement": "In DeepETA's complexity example with 40 features of 8 dimensions, the original transformer's K2d is 12,800 while the linear transformer's Kd2 is 2,560, and the linear transformer is faster when K is greater than d.",
+        "sourceChunkIds": ["source-6#chunk-8"],
+        "confidence": "high",
+        "angle": "off"
+      },
+      {
+        "id": "fact-26",
+        "statement": "DeepETA has hundreds of millions of parameters, but a prediction touches roughly 0.25% of them because most parameters are in embedding lookup tables.",
+        "sourceChunkIds": ["source-6#chunk-8"],
+        "confidence": "high",
+        "angle": "off"
+      }
+    ],
+    "numbers": [
+      {
+        "id": "num-1",
+        "value": "122",
+        "unit": "base cells",
+        "context": "H3 base cells laid over the Earth.",
+        "sourceChunkId": "source-5#chunk-5",
+        "angle": "background"
+      },
+      {
+        "id": "num-2",
+        "value": "ten",
+        "unit": "cells per face",
+        "context": "H3 base cells per icosahedron face.",
+        "sourceChunkId": "source-5#chunk-5",
+        "angle": "background"
+      },
+      {
+        "id": "num-3",
+        "value": "twelve",
+        "unit": "pentagons",
+        "context": "Pentagons introduced at icosahedron vertices in H3 because hexagons alone cannot tile it.",
+        "sourceChunkId": "source-5#chunk-5",
+        "angle": "background"
+      },
+      {
+        "id": "num-4",
+        "value": "sixteen",
+        "unit": "resolutions",
+        "context": "Number of resolutions H3 supports.",
+        "sourceChunkId": "source-5#chunk-6",
+        "angle": "background"
+      },
+      {
+        "id": "num-5",
+        "value": "one seventh",
+        "unit": "area",
+        "context": "Each finer H3 resolution has cells with this fraction of the coarser cell area.",
+        "sourceChunkId": "source-5#chunk-6",
+        "angle": "background"
+      },
+      {
+        "id": "num-6",
+        "value": "0",
+        "unit": "resolution",
+        "context": "Coarsest H3 resolution accepted by geoToH3.",
+        "sourceChunkId": "source-5#chunk-7",
+        "angle": "serves"
+      },
+      {
+        "id": "num-7",
+        "value": "15",
+        "unit": "resolution",
+        "context": "Finest H3 resolution accepted by geoToH3.",
+        "sourceChunkId": "source-5#chunk-7",
+        "angle": "serves"
+      },
+      {
+        "id": "num-8",
+        "value": "64-bit",
+        "unit": "H3 index",
+        "context": "H3 index returned by geoToH3, identifying a grid cell.",
+        "sourceChunkId": "source-5#chunk-7",
+        "angle": "serves"
+      },
+      {
+        "id": "num-9",
+        "value": "40",
+        "unit": "features",
+        "context": "Example K inputs in DeepETA's transformer complexity comparison.",
+        "sourceChunkId": "source-6#chunk-8",
+        "angle": "off"
+      },
+      {
+        "id": "num-10",
+        "value": "8",
+        "unit": "dimensions",
+        "context": "Example feature dimension d in DeepETA's transformer complexity comparison.",
+        "sourceChunkId": "source-6#chunk-8",
+        "angle": "off"
+      },
+      {
+        "id": "num-11",
+        "value": "12,800",
+        "unit": "operations",
+        "context": "Original transformer K2d with K=40, d=8 in DeepETA's example.",
+        "sourceChunkId": "source-6#chunk-8",
+        "angle": "off"
+      },
+      {
+        "id": "num-12",
+        "value": "2,560",
+        "unit": "operations",
+        "context": "Linear transformer Kd2 with K=40, d=8 in DeepETA's example.",
+        "sourceChunkId": "source-6#chunk-8",
+        "angle": "off"
+      },
+      {
+        "id": "num-13",
+        "value": "0.25%",
+        "unit": "parameters touched per prediction",
+        "context": "Rough fraction of DeepETA's hundreds of millions of parameters touched by a prediction.",
+        "sourceChunkId": "source-6#chunk-8",
+        "angle": "off"
+      }
+    ],
+    "tradeOffs": [
+      {
+        "choice": "Batched matching instead of immediate closest-driver matching",
+        "gains": "Can pair nearby drivers and riders together, improving matches and shortening average wait across the city.",
+        "costs": "Adds a short wait after the request so a batch can accumulate.",
+        "sourceChunkIds": ["source-4#chunk-1"],
+        "angle": "serves"
+      },
+      {
+        "choice": "Hexagonal H3 grid instead of postal-code or operations-drawn polygon zones",
+        "gains": "Comparable cell shapes and sizes across cities, stable boundaries, easy radius approximation and efficient neighbor lookup.",
+        "costs": "Does not align with streets or neighborhoods, and clustering cells is needed to represent them.",
+        "sourceChunkIds": ["source-5#chunk-3", "source-5#chunk-5", "source-5#chunk-7"],
+        "angle": "serves"
+      },
+      {
+        "choice": "ETA post-processing ML on top of the routing engine, not only routing-engine ETAs",
+        "gains": "Can correct the road-graph estimate with historical and real-time signals, and is easier to update than the routing engine.",
+        "costs": "Adds a very high-QPS model that must meet strict latency while improving error.",
+        "sourceChunkIds": ["source-6#chunk-2", "source-6#chunk-3"],
+        "angle": "serves"
+      },
+      {
+        "choice": "Multiple feature hashing for geospatial embeddings instead of exact indexing",
+        "gains": "Saves space and keeps latency low while giving the best accuracy in DeepETA's tests.",
+        "costs": "Hash collisions can lose information; single feature hashing was the same or slightly worse than exact indexing.",
+        "sourceChunkIds": ["source-6#chunk-6", "source-6#chunk-7"],
+        "angle": "background"
+      }
+    ],
+    "rejectedAlternatives": [
+      {
+        "alternative": "Matching each rider immediately to the closest available driver",
+        "reason": "It worked for most riders but sometimes caused long waits for others, which added up across a city.",
+        "sourceChunkIds": ["source-4#chunk-1"],
+        "angle": "serves"
+      },
+      {
+        "alternative": "Postal-code polygon zones or operations-drawn zones for spatial analysis",
+        "reason": "Polygons have unusual shapes and sizes and change for unrelated reasons; operations zones need frequent updates and have arbitrary edges.",
+        "sourceChunkIds": ["source-5#chunk-3"],
+        "angle": "serves"
+      },
+      {
+        "alternative": "Mercator projection with a square grid",
+        "reason": "Mercator has significant size distortion, and squares have multiple neighbor types requiring multiple sets of coefficients.",
+        "sourceChunkIds": ["source-5#chunk-4"],
+        "angle": "background"
+      },
+      {
+        "alternative": "Original transformer self-attention for online ETA serving",
+        "reason": "It was too slow for real-time serving because it computes a K by K attention matrix with quadratic complexity.",
+        "sourceChunkIds": ["source-6#chunk-7"],
+        "angle": "background"
+      }
+    ],
+    "misconceptions": [
+      {
+        "belief": "Matching simply assigns the closest available driver to each request.",
+        "correction": "Uber says closest does not always mean quickest; matching weighs ETA, traffic, city layout, trip type and special requirements, and batches requests.",
+        "sourceChunkIds": ["source-4#chunk-1", "source-4#chunk-2"],
+        "angle": "serves"
+      },
+      {
+        "belief": "A ride request is matched instantly, request by request.",
+        "correction": "Batched matching can wait a few seconds to collect a batch of possible matches and reduce average wait for everyone.",
+        "sourceChunkIds": ["source-4#chunk-1"],
+        "angle": "serves"
+      },
+      {
+        "belief": "A useful map grid must follow neighborhoods or postal-code boundaries.",
+        "correction": "Uber rejected those zones; H3 uses stable hexagonal cells that do not align with streets but can be clustered into neighborhoods.",
+        "sourceChunkIds": ["source-5#chunk-3"],
+        "angle": "background"
+      },
+      {
+        "belief": "Hexagons tile perfectly at every zoom level.",
+        "correction": "Hexagons cannot tile the icosahedron alone, so H3 adds pentagons; finer cells are only approximately contained in a parent.",
+        "sourceChunkIds": ["source-5#chunk-5", "source-5#chunk-6"],
+        "angle": "background"
+      },
+      {
+        "belief": "The routing engine's shortest-path ETA is the final ETA.",
+        "correction": "DeepETA is an ML post-processing model that predicts the residual between the routing ETA and observed outcomes using historical and real-time signals.",
+        "sourceChunkIds": ["source-6#chunk-1", "source-6#chunk-2"],
+        "angle": "serves"
+      }
+    ],
+    "failureModes": [
+      {
+        "kind": "failure_mode",
+        "description": "Immediate closest-driver matching can leave some riders waiting much longer even when it works for most riders; across a whole city those longer waits add up.",
+        "sourceChunkIds": ["source-4#chunk-1"],
+        "angle": "serves"
+      },
+      {
+        "kind": "edge_case",
+        "description": "A road graph cannot perfectly capture conditions on the ground, and the route a rider or driver will choose may be unknown, so routing-engine ETAs can be wrong.",
+        "sourceChunkIds": ["source-6#chunk-1"],
+        "angle": "serves"
+      },
+      {
+        "kind": "edge_case",
+        "description": "Feature hashing can lose information through hash collisions; single feature hashing was the same or slightly worse in accuracy than exact indexing depending on grid resolution.",
+        "sourceChunkIds": ["source-6#chunk-7"],
+        "angle": "background"
+      },
+      {
+        "kind": "edge_case",
+        "description": "H3's child cells are only approximately contained in a parent, so truncating a cell identifier produces a fixed amount of shape distortion; boundaries are exact only when indexing at a specific resolution.",
+        "sourceChunkIds": ["source-5#chunk-6"],
+        "angle": "background"
+      },
+      {
+        "kind": "edge_case",
+        "description": "H3 cannot tile the icosahedron with hexagons alone, so it introduces pentagons at vertices; Uber positions these vertices in water to avoid pentagons surfacing in its work.",
+        "sourceChunkIds": ["source-5#chunk-5"],
+        "angle": "background"
+      },
+      {
+        "kind": "edge_case",
+        "description": "Some matching features are not available in all markets, so behavior can differ by location.",
+        "sourceChunkIds": ["source-4#chunk-3"],
+        "angle": "off"
+      }
+    ],
+    "hooks": [
+      {
+        "situation": "Your dispatch service must find nearby drivers without scanning every cell; H3 turns a latitude and longitude into a 64-bit cell id and kRing returns cells within grid distance k.",
+        "sourceChunkIds": ["source-5#chunk-7"]
+      },
+      {
+        "situation": "Your ETA service must answer in real time, but self-attention builds a K by K matrix; with 40 features of 8 dimensions the original transformer's work is 12,800 versus 2,560 for a linear transformer.",
+        "sourceChunkIds": ["source-6#chunk-8"]
+      },
+      {
+        "situation": "Your geospatial index has to store a city at fine resolution; H3 supports sixteen resolutions and each finer level has one seventh the area, so cell counts grow as you zoom.",
+        "sourceChunkIds": ["source-5#chunk-6"]
+      }
+    ],
+    "openQuestions": [
+      {
+        "question": "What exact batch window does Uber use before matching, and how is it tuned by city or demand?",
+        "reason": "not_covered",
+        "sourceChunkIds": ["source-4#chunk-1"],
+        "angle": "serves"
+      },
+      {
+        "question": "What objective function does batched matching optimize beyond reducing average wait time, and how are driver earnings or acceptance rates weighted?",
+        "reason": "not_covered",
+        "sourceChunkIds": ["source-4#chunk-1", "source-4#chunk-2"],
+        "angle": "serves"
+      },
+      {
+        "question": "How are driver locations updated and how often are H3 cells refreshed for dispatch?",
+        "reason": "not_covered",
+        "sourceChunkIds": ["source-5#chunk-1", "source-5#chunk-2", "source-5#chunk-7"],
+        "angle": "serves"
+      },
+      {
+        "question": "How does the matching system handle driver rejection or re-offering after the first offer?",
+        "reason": "not_covered",
+        "sourceChunkIds": ["source-4#chunk-2"],
+        "angle": "background"
+      },
+      {
+        "question": "What exact latency budget in milliseconds must DeepETA meet, and how does it vary by market?",
+        "reason": "not_covered",
+        "sourceChunkIds": ["source-6#chunk-2"],
+        "angle": "background"
+      },
+      {
+        "question": "What MAE improvement did DeepETA achieve over XGBoost in production?",
+        "reason": "not_covered",
+        "sourceChunkIds": ["source-6#chunk-2", "source-6#chunk-11"],
+        "angle": "background"
+      },
+      {
+        "question": "How does H3 handle pentagons in dispatch queries, beyond placing icosahedron vertices in water?",
+        "reason": "not_covered",
+        "sourceChunkIds": ["source-5#chunk-5"],
+        "angle": "background"
+      },
+      {
+        "question": "How does DeepETA choose which grid resolutions to use for origin and destination embeddings?",
+        "reason": "not_covered",
+        "sourceChunkIds": ["source-6#chunk-6"],
+        "angle": "off"
+      }
+    ]
+  },
+  "sources": [
+    {
+      "sourceId": 4,
+      "title": "Uber · Matching",
+      "origin": "https://www.uber.com/us/en/marketplace/matching/"
+    },
+    {
+      "sourceId": 5,
+      "title": "H3: Uber’s Hexagonal Hierarchical Spatial Index",
+      "origin": "https://www.uber.com/blog/h3/"
+    },
+    {
+      "sourceId": 6,
+      "title": "DeepETA: How Uber Predicts Arrival Times Using Deep Learning",
+      "origin": "https://www.uber.com/blog/deepeta-how-uber-predicts-arrival-times/"
+    }
+  ],
+  "channelHandle": null,
+  "references": [
+    {
+      "slug": "database-failover-split-brain",
+      "names": [
+        {
+          "text": "seconds of glitch, a day of degradation",
+          "kind": "phrase"
+        },
+        {
+          "text": "DevMonk",
+          "kind": "brand"
+        }
+      ]
+    },
+    {
+      "slug": "food-delivery-eta",
+      "names": [
+        {
+          "text": "Zomato",
+          "kind": "brand"
+        },
+        {
+          "text": "DevMonk",
+          "kind": "brand"
+        }
+      ]
+    },
+    {
+      "slug": "live-score-fanout",
+      "names": [
+        {
+          "text": "Cricbuzz",
+          "kind": "brand"
+        },
+        {
+          "text": "DevMonk",
+          "kind": "brand"
+        }
+      ]
+    },
+    {
+      "slug": "quick-commerce-dark-store",
+      "names": [
+        {
+          "text": "Flipkart Minutes",
+          "kind": "brand"
+        },
+        {
+          "text": "DevMonk",
+          "kind": "brand"
+        }
+      ]
+    },
+    {
+      "slug": "ride-hailing-demand-heatmap",
+      "names": [
+        {
+          "text": "Uber",
+          "kind": "brand"
+        },
+        {
+          "text": "DevMonk",
+          "kind": "brand"
+        }
+      ]
+    },
+    {
+      "slug": "seat-booking-contention",
+      "names": [
+        {
+          "text": "BookMyShow",
+          "kind": "brand"
+        },
+        {
+          "text": "DevMonk",
+          "kind": "brand"
+        }
+      ]
+    }
+  ]
+}

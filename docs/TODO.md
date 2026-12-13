@@ -687,3 +687,18 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
       reference record's `series` tags: a new series gets it once a record lists its tag (an
       edit, `PUT /api/references/:id`); the analyst's schema description names only
       `system-design` and `ai`.
+- [ ] **A dropped planned term is not shown at a gate.** The Scriptwriter's `term_dropped`
+      fallback (topics-1 run 2) is written beside its step, logged as a `warn` and counted in the
+      eval report, but no gate shows it: G1 is the only gate that reads a step's fallbacks
+      (`fallbackWarnings`, `gate-checks.ts`), and the script step has no gate of its own. G3
+      reviews the spec the drop lands in, so the natural place is an advisory badge there (a
+      `term_dropped` badge, like `boardFallbackBadges`), which needs the drop on the spec or a
+      read of the script step's fallbacks from the gate.
+- [ ] **Card format is demoted only after the boards are drawn.** `demoteCardFormat`
+      (`board_backlog`) switches an `--auto` run's card format to full once a board holds more
+      than `CARD_MAX_BOARD_UNITS` things, so the Generator drew those boards for the smaller
+      window (its BOARD section said `card`, and a pattern's `formatRule` may have narrowed what
+      it could use). Nothing is wasted (the full stage is larger), but the boards would be better
+      if the format were settled before generation: either tell the Director the limit in its
+      prompt (a design-doc change) or decide the format from the plan's layout modes and
+      suggested patterns at the `spec` transition.

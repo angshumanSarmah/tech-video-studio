@@ -1,4 +1,5 @@
 import { VIDEO_LENGTH_LIMITS_SEC } from '../config/video.ts';
+import { withoutMissingTerms } from '../script/drop-terms.ts';
 import type { BeatScriptInput } from '../spec/script.ts';
 import { VIDEO_SPEC_SCHEMA_VERSION, type VideoSpecInput } from '../spec/shape.ts';
 import type { PartRef, VideoFormat } from '../spec/meta.ts';
@@ -50,14 +51,16 @@ export function specFromPlan(plan: DirectorPlan, ctx: PlanSpecContext): VideoSpe
 /**
  * The plan and the Scriptwriter's script as one spec: the run's spec before TTS (P1C.9 saves it
  * as version 1). The script must cover the plan's beats in order; `validateVideoSpec` reports
- * where it does not.
+ * where it does not. A planned new term the script never names is left out of the story
+ * (`withoutMissingTerms`): the Scriptwriter's last attempt may drop one instead of failing the
+ * run, so the spec only ever claims terms its narration introduces.
  */
 export function assembleScriptedSpec(
   plan: DirectorPlan,
   script: readonly BeatScriptInput[],
   ctx: PlanSpecContext,
 ): VideoSpecInput {
-  return { ...specFromPlan(plan, ctx), script: [...script] };
+  return { ...specFromPlan(withoutMissingTerms(plan, script), ctx), script: [...script] };
 }
 
 /** The single video's target, else the sum of the parts' (or of the beats'), within the limits. */

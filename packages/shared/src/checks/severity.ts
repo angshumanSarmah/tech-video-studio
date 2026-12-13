@@ -49,11 +49,14 @@ export const VALIDITY_CHECK_CODES = [
 
 /**
  * Repaired by the agent that raises them, advisory at the gates: board craft the Generator is
- * held to but the renderer draws acceptably anyway, and `off_angle` (the Director must fix it, a
- * person may keep a context beat).
+ * held to but the renderer draws acceptably anyway, `off_angle` (the Director must fix it, a
+ * person may keep a context beat) and `hook_number_repeated` (a person may keep a callback).
  */
 export const REPAIRED_ADVISORY_CHECK_CODES = [
   'off_angle',
+  // A hook number said again later: usually a deliberate callback (topics-1 runs 10 and 11), so
+  // the Curator badges it instead of blocking; the Scriptwriter still repairs one it raises.
+  'hook_number_repeated',
   // Spec and registry.
   'transition_on_continuing_beat',
   'scan_too_short',
@@ -84,10 +87,12 @@ export const ADVISORY_CHECK_CODES = [
   'sources_many',
   'source_thin',
   'angle_not_covered',
-  // Fallbacks: a research number dropped on the Researcher's last attempt; a board split onto a
+  // Fallbacks: a research number dropped on the Researcher's last attempt, a planned new term
+  // dropped on the Scriptwriter's; a board split onto a
   // fresh board or kept with layout issues after the Generator's last repair (G3 badges); a
   // tag on its last answer snapped to the script's text or removed (reliability-3).
   'number_dropped',
+  'term_dropped',
   'board_split',
   'board_kept_best',
   'board_kept_earlier',
@@ -125,7 +130,6 @@ export const RENDERER_BLOCKING_CHECK_CODES = [
   'source_missing_on_screen',
   'beat_over_target',
   'video_out_of_range',
-  'hook_number_repeated',
   // A bracket over parts that the layout can only draw over its whole target.
   'bracket_spans_other_parts',
   // A tag pinned to an element that hosts no pins (a stat card): it reads as a property of it.

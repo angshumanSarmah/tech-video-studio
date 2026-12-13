@@ -75,7 +75,7 @@ describe('curatorCodeChecks on seeded rate limiter faults', () => {
     return found;
   };
 
-  it("hook_number_repeated: beat7 says the hook's thirty-one percent again", () => {
+  it("hook_number_repeated: beat7 says the hook's thirty-one percent again (advisory)", () => {
     const spec = seeded((s) => {
       // An earlier recording's last line; untimed, as the narration no longer matches the audio.
       delete s.timing;
@@ -85,8 +85,9 @@ describe('curatorCodeChecks on seeded rate limiter faults', () => {
         'Thirty-one percent of checkouts failed.',
       );
     });
+    // Advisory at G3 and G4: a hook number said again is usually a deliberate callback.
     expect(summary(checks('rate-limiter', spec))).toContain(
-      'blocking scriptwriter $.script[6].narration hook_number_repeated',
+      'advisory scriptwriter $.script[6].narration hook_number_repeated',
     );
   });
 

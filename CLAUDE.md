@@ -141,9 +141,12 @@ come from `EnvSchema`.
   `unknown_layout_mode`, `events_under_ending_card`, `pin_unresolved`) are repaired and
   blocking everywhere. Repaired, advisory at the gates (`REPAIRED_ADVISORY_CHECK_CODES`): the
   Generator's board craft (crowded boards, a line crossing a card, a draw cut short, focus and
-  motion nudges, cross-board variety: the post-pass retries on these) and `off_angle`. Neither
+  motion nudges, cross-board variety: the post-pass retries on these), `off_angle` and
+  `hook_number_repeated` (a hook number said again later is usually a deliberate callback, so
+  G3 and G4 badge it; the repair loop leaves it alone). Neither
   (`ADVISORY_CHECK_CODES`): `key_element_too_small`, `unknown_asset`, `subtitle_word_too_wide`,
   judgement calls (`hook_repeated`, `narration_describes_visuals`, `topic_term_unclear`),
+  the fallbacks (`number_dropped`, `term_dropped`, the board and tag ones),
   research-gate notices and the Curator's own advisory checks. Everything else is repaired and
   blocking: every other plan and script rule, research problems, unreadable or hidden text,
   numbers and script items not as written, missing attribution, originality, length over
@@ -158,7 +161,15 @@ come from `EnvSchema`.
   `timing_too_long`. Prompts state only the configured range (`settings.video`), never the cap.
 - `meta.format` is `full` (default) or `card` (title header, 16:9 diagram window, headline,
   subtitles). The Director recommends it (`plan.meta.format`); a run's `settings.format` wins.
-  The LLM `meta` spec part (`llmJsonSchema('meta')`) leaves it out.
+  The LLM `meta` spec part (`llmJsonSchema('meta')`) leaves it out. **A card format nobody
+  reviews is demoted** once the boards exist (`demoteCardFormat`, the `board_backlog`
+  transition): with the run's scenes gate on auto and no `settings.format` of its own, a spec
+  whose boards hold more than `CARD_MAX_BOARD_UNITS` (3) things at once
+  (`cardBoardOverflow`, renderer `catalog/beat-checks.ts`, counted as `board_too_busy` counts
+  them) is saved again as `full`, with the beats and counts in the version's note and a `warn`
+  log line; `retime` and `curate` then read it. A format the run set is the person's choice and
+  a run whose gates wait keeps the card (G3 shows the stills). Tests:
+  `orchestrator/effects.test.ts`, renderer `beat-checks.test.ts`.
 - `meta.part` (`PartRefSchema`: `{ index, count }`, optional) marks a part run's spec as part n
   of N of a multi-part video. Code sets it (the `spec` transition, from `runs.part_index` and
   `part_count`); the LLM `meta` part leaves it out. The title block shows it (PART n/N) and the
@@ -962,7 +973,8 @@ stepId?, aliases?, check?, signal?, log? })`** is the only way to call a model (
   `repairs.fallbacks`, totals `fallbacks`, a line under Repairs and a compare row). The
   Generator's board fallbacks (`board_split`, `board_kept_best`) and tag fixes (`tag_snapped`,
   `tag_removed`) are written the same way by the `generate` job (see "Generator") and by a
-  repair (with `board_kept_earlier`; see "Repairs").
+  repair (with `board_kept_earlier`; see "Repairs"). The Scriptwriter's `term_dropped` is
+  written the same way by its own `settle` (see "Scriptwriter").
 - **Source token budget** (`settings.research.sourceTokenBudget`, default 60,000 estimated
   tokens at 4 characters each; `select-chunks.ts`, pure): above it, each source gets a max-min
   fair share, keeps its first `KEEP_FIRST_CHUNKS` (2) chunks even past its share (so the budget
@@ -1168,6 +1180,17 @@ researchStepId)`, not the newest research), the run's level and pace (`resolvedS
   schema (LaTeX via `latexProblem`), keeping only issues under `$.script`. An answer that fails
   only the output schema's limits is still checked against the spec's looser Script layer, so
   one repair covers both (the primitive checks then wait).
+- **An unnamed planned term on the last attempt** (a fallback; shared `script/drop-terms.ts`,
+  pure): a term the plan asks a beat to introduce (`newTerms`) that its narration never names
+  makes `new_term_missing` soft on the last attempt, and the rest is checked on the plan without
+  it (`withoutMissingTerms`, each beat judged on its own, so a term the script does name on
+  another beat stays there and one no beat names leaves every list). `settle`
+  (`termDropFallbacks`) records a `term_dropped` fallback per drop, naming the term and whether
+  any beat introduces it, and the script is saved as written: `assembleScriptedSpec` leaves the
+  dropped terms out of the story, so the Curator's term checks never re-raise them. Imports are
+  judged as a first attempt, so they never drop; a repair at the Curator (`reviseCheck`) does
+  not either. Tests: `scriptwriter/contract.test.ts` on topics-1 run 2's saved input, context
+  and three answers ("H3"), and shared `script/drop-terms.test.ts`.
 - **Numbers by value** (`numberMentions`, `script/number-mentions.ts`): digits (grouping commas,
   `10k`, `2M`, `2 million`) and spoken numbers ("ten thousand", "two point one", "twenty-four",
   "a hundred", pairs as years or codes: "twenty twenty-five", "four twenty-nine"; a decimal with

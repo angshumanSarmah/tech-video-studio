@@ -9,6 +9,11 @@ import { z } from 'zod';
 export const FALLBACK_CODES = [
   /** A research number whose cited chunk never stated its value, dropped on the last attempt. */
   'number_dropped',
+  /**
+   * A term the plan asked a beat to introduce that the narration never named, dropped from the
+   * beat on the Scriptwriter's last attempt (topics-1 run 2).
+   */
+  'term_dropped',
   /** A continuing beat's board that did not fit its board, moved onto a fresh board by code. */
   'board_split',
   /** A board still too crowded to read after the Generator's last repair, kept as it was. */

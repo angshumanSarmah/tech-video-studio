@@ -1,5 +1,6 @@
 export * from './checks.ts';
 export * from './context.ts';
+export * from './drop-terms.ts';
 export * from './example-markers.ts';
 export * from './incident-names.ts';
 export * from './input.ts';

@@ -9,6 +9,7 @@ import {
 } from '@explainer-studio/renderer/catalog';
 import { getTheme } from '@explainer-studio/renderer/theme';
 import {
+  missingPlanTerms,
   repairsOn,
   scriptProblems,
   ScriptLayerSchema,
@@ -23,8 +24,11 @@ import {
   type SpecError,
   type VideoSpec,
   previewSpec,
+  withoutMissingTerms,
+  type DroppedTerm,
 } from '@explainer-studio/shared';
 import { z } from 'zod';
+import type { CheckAttempt } from '../answer.ts';
 import type { OutputIssue } from '../types.ts';
 
 export interface ScriptwriterCheckDeps extends ScriptCheckContext {
@@ -42,22 +46,58 @@ export interface ScriptwriterCheckDeps extends ScriptCheckContext {
  * on-screen item against the props schema of the primitive that shows it (`tag`, `stat_card`,
  * `formula_card`, `command_bubble`). Only issues in the script count: the plan passed gate 2.
  * Codes the one table does not repair on (`repairsOn`) are soft. Paths point into the
- * answer (`$.script[i]...`).
+ * answer (`$.script[i]...`). On the last attempt (`attempt.final`, no repair follows) a planned
+ * new term the narration never names is soft and the rest is checked on the plan without it, as
+ * `settle` saves it (a `term_dropped` fallback).
  */
-export function scriptwriterCheck(deps: ScriptwriterCheckDeps): (value: unknown) => OutputIssue[] {
-  return (value) => {
+export function scriptwriterCheck(
+  deps: ScriptwriterCheckDeps,
+): (value: unknown, attempt?: CheckAttempt) => OutputIssue[] {
+  return (value, attempt) => {
     const strict = ScriptwriterOutputSchema.safeParse(value);
     const output = strict.success ? strict.data : lenientScript(value);
     if (!output) return [];
-    const spec = assembleScriptedSpec(deps.plan, output.script, deps.spec);
-    const result = withRegistryChecks(validateVideoSpec(spec), spec);
+    const dropped = attempt?.final ? missingPlanTerms(deps.plan, output.script) : [];
+    const checked = dropped.length === 0 ? deps : withPlan(deps, output);
     return [
-      ...scriptProblems(output, deps),
-      ...[...result.errors, ...result.warnings].filter(inScript),
-      ...(result.ok ? renderedTextIssues(result.spec, deps.hud) : []),
-      ...(strict.success ? output.script.flatMap(onScreenIssues) : []),
-    ].map(toOutputIssue);
+      ...droppedTermIssues(dropped, output),
+      ...issuesFor(checked, output, strict.success).map(toOutputIssue),
+    ];
   };
+}
+
+/** The deps with the plan's unnamed new terms dropped (the last attempt). */
+function withPlan(deps: ScriptwriterCheckDeps, output: ScriptToCheck): ScriptwriterCheckDeps {
+  return { ...deps, plan: withoutMissingTerms(deps.plan, output.script) };
+}
+
+/** Every check on one plan: the script's own, the spec's, the drawn text's, the primitives'. */
+function issuesFor(
+  deps: ScriptwriterCheckDeps,
+  output: ScriptToCheck,
+  strict: boolean,
+): SpecError[] {
+  const spec = assembleScriptedSpec(deps.plan, output.script, deps.spec);
+  const result = withRegistryChecks(validateVideoSpec(spec), spec);
+  return [
+    ...scriptProblems(output, deps),
+    ...[...result.errors, ...result.warnings].filter(inScript),
+    ...(result.ok ? renderedTextIssues(result.spec, deps.hud) : []),
+    ...(strict ? output.script.flatMap(onScreenIssues) : []),
+  ];
+}
+
+/** Each dropped term as a soft `new_term_missing` on the beat that was to introduce it. */
+function droppedTermIssues(dropped: readonly DroppedTerm[], output: ScriptToCheck): OutputIssue[] {
+  return dropped.map((d) => {
+    const i = output.script.findIndex((beat) => beat.beatId === d.beatId);
+    return {
+      path: toJsonPath(['script', Math.max(i, 0), 'narration']),
+      code: 'new_term_missing',
+      message: `"${d.term}" is never named here: dropped from the beat (term_dropped).`,
+      soft: true,
+    };
+  });
 }
 
 /** Lenient: a script layer the spec accepts, even past the output schema's text limits. */

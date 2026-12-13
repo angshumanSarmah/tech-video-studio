@@ -4,6 +4,7 @@ import {
   goldenFixtures,
   goldenRateLimiterSpec,
   patternBoardSpecs,
+  primitivesBoardSpec,
   withFormat,
 } from '../../fixtures/index.ts';
 import { analyse } from '../layout/analyse.ts';
@@ -13,6 +14,8 @@ import { beatWorld, sceneChain } from '../scene/beat-world.ts';
 import { getTheme } from '../theme/index.ts';
 import {
   beatCheckWarnings,
+  CARD_MAX_BOARD_UNITS,
+  cardBoardOverflow,
   MAX_BOARD_UNITS,
   MAX_UNRELATED_CHANGES_PER_WORD,
 } from './beat-checks.ts';
@@ -258,6 +261,23 @@ describe('board_too_busy', () => {
       ...specs.flatMap((spec) => spec.scenes.map((s) => shownAtSettle(spec, s.beatId))),
     );
     expect(busiest).toBe(MAX_BOARD_UNITS);
+  });
+});
+
+describe('cardBoardOverflow', () => {
+  it(`lists the beats whose board shows more than ${CARD_MAX_BOARD_UNITS} things, with the count`, () => {
+    const spec = goldenRateLimiterSpec;
+    const over = cardBoardOverflow(spec);
+    expect(over).toEqual(
+      spec.scenes
+        .map((s) => ({ beatId: s.beatId, count: shownAtSettle(spec, s.beatId) }))
+        .filter((b) => b.count > CARD_MAX_BOARD_UNITS),
+    );
+    expect(over.length).toBeGreaterThan(0);
+  });
+
+  it('lists nothing for a board of three things or fewer', () => {
+    expect(cardBoardOverflow(primitivesBoardSpec)).toEqual([]);
   });
 });
 
