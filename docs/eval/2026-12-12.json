@@ -1,0 +1,1648 @@
+{
+  "batchId": "topics-1",
+  "generatedAt": "2026-12-12T04:35:52.515Z",
+  "gitHead": "ba8a53e8bf5f3a99559bdbe669e54ff601e5ea05",
+  "promptVersions": {
+    "preamble": 1,
+    "researcher": 4,
+    "director": 5,
+    "scriptwriter": 8,
+    "generator": 3,
+    "curator": 4,
+    "analyst": 2,
+    "reference": 1,
+    "asset": 1,
+    "metadata": 1
+  },
+  "dataDir": "data/eval/topics-1",
+  "startedAt": "2026-12-10T02:54:23.083Z",
+  "finishedAt": "2026-12-10T06:27:37.712Z",
+  "stoppedEarly": null,
+  "costLimitUsd": 5,
+  "videos": [
+    {
+      "index": 1,
+      "title": "How an LLM writes its answer",
+      "series": "AI",
+      "runIds": [1],
+      "parts": 0,
+      "outcome": {
+        "finished": true,
+        "status": "done",
+        "step": "done",
+        "reason": null,
+        "alone": true
+      },
+      "human": [],
+      "gaps": {
+        "probes": null,
+        "generate": null,
+        "curate": null,
+        "length": null
+      },
+      "gatesAutoApproved": 4,
+      "repairs": {
+        "llmRetries": {
+          "director": 1,
+          "scriptwriter": 1,
+          "generator": 5,
+          "curator": 2
+        },
+        "llmRetryCodes": {
+          "director": {
+            "term_before_intro": 1
+          },
+          "scriptwriter": {
+            "narration_over_budget": 1
+          },
+          "generator": {
+            "element_without_enter": 1,
+            "text_too_small": 4
+          },
+          "curator": {
+            "evidence_missing": 1,
+            "field_not_owned": 1,
+            "category_not_in_pass": 1
+          }
+        },
+        "llmGaveUp": {},
+        "generatorRetried": 0,
+        "iconSwaps": 0,
+        "curateRounds": 1,
+        "curateStops": ["clean"],
+        "repairRequests": {
+          "scriptwriter": 1
+        },
+        "scriptsRevised": 1,
+        "boardsRemapped": 0,
+        "boardsRedrawn": 1,
+        "beatsRestored": 0,
+        "regenerates": 0,
+        "fallbacks": {}
+      },
+      "findings": {
+        "code": {
+          "focus_colour_off_focus": {
+            "blocking": 0,
+            "advisory": 1
+          }
+        },
+        "review": {
+          "visual_distracts": {
+            "blocking": 0,
+            "advisory": 1
+          },
+          "missing_trade_off": {
+            "blocking": 0,
+            "advisory": 1
+          }
+        },
+        "droppedUnverified": 0
+      },
+      "u8": {
+        "visualContradicts": {
+          "blocking": 0,
+          "advisory": 0,
+          "quotingNumber": 0
+        },
+        "labelOverlaps": [],
+        "standInBoards": [],
+        "boards": 8,
+        "boardsNamingExample": 2,
+        "thinBeats": [
+          "b5_greedy_fail: tag: greedy search; callout: Better path behind a lower score",
+          "b6_sampling: tag: random sampling",
+          "b8_end: tag: one token"
+        ],
+        "fill": {
+          "beats": 8,
+          "meanOfFrame": 0.3985111813452544,
+          "minOfFrame": 0.09565527646387219,
+          "maxOfFrame": 0.55,
+          "meanOfBoard": 0.7245657842640989,
+          "boardOfFrame": 0.5499999999999999
+        }
+      },
+      "variety": {},
+      "costByRole": {
+        "researcher": 0.036095987999999996,
+        "director": 0.07833733600000001,
+        "scriptwriter": 0.023593919999999997,
+        "generator": 0.13652154000000002,
+        "curator": 0.031087091999999997,
+        "metadata": 0.0008827439999999999
+      },
+      "costUsd": 0.30651861999999996,
+      "stageSec": {
+        "ingest": 1.702,
+        "research": 109.85,
+        "direct": 211.179,
+        "script": 49.668,
+        "tts": 11.165,
+        "generate": 392.868,
+        "curate": 181.716,
+        "render_stills": 6.526,
+        "render_draft": 26.759,
+        "render_final": 39.97
+      },
+      "wallSec": 1032.49,
+      "length": {
+        "exportSec": 77.067,
+        "targetSec": 81,
+        "minSec": 45,
+        "maxSec": 150,
+        "overTarget": -0.048555555555555685,
+        "inRange": true
+      }
+    },
+    {
+      "index": 2,
+      "title": "How Uber matches you with a driver",
+      "series": "How Apps Work",
+      "runIds": [2],
+      "parts": 0,
+      "outcome": {
+        "finished": false,
+        "status": "failed",
+        "step": "script",
+        "reason": "scriptwriter output is still invalid after 2 repair attempts:\n- $.script[1].narration: Beat \"beat-2\" introduces \"H3\" but its narration never names it. Name it with its plain meaning, the first time the video uses it.\n- $.script[0].narration: (advisory) The topic \"How Uber matches you with a driver\" has no short main term to check for (no glossary term in it, and its subject is longer than a few words), so this is advisory: make sure \"beat-1\" or \"beat-2\" say in one plain sentence what the video is about, in your own words.",
+        "alone": false
+      },
+      "human": [
+        {
+          "kind": "failure",
+          "runId": 2,
+          "step": "script",
+          "reasons": [
+            "scriptwriter output is still invalid after 2 repair attempts:\n- $.script[1].narration: Beat \"beat-2\" introduces \"H3\" but its narration never names it. Name it with its plain meaning, the first time the video uses it.\n- $.script[0].narration: (advisory) The topic \"How Uber matches you with a driver\" has no short main term to check for (no glossary term in it, and its subject is longer than a few words), so this is advisory: make sure \"beat-1\" or \"beat-2\" say in one plain sentence what the video is about, in your own words."
+          ]
+        }
+      ],
+      "gaps": {
+        "probes": "stopped at script",
+        "generate": "stopped at script",
+        "curate": "stopped at script",
+        "length": "stopped at script"
+      },
+      "gatesAutoApproved": 2,
+      "repairs": {
+        "llmRetries": {
+          "scriptwriter": 2
+        },
+        "llmRetryCodes": {
+          "scriptwriter": {
+            "digits_in_narration": 1,
+            "number_not_in_notes": 1,
+            "new_term_missing": 1
+          }
+        },
+        "llmGaveUp": {
+          "scriptwriter": 1
+        },
+        "generatorRetried": 0,
+        "iconSwaps": 0,
+        "curateRounds": 0,
+        "curateStops": [],
+        "repairRequests": {},
+        "scriptsRevised": 0,
+        "boardsRemapped": 0,
+        "boardsRedrawn": 0,
+        "beatsRestored": 0,
+        "regenerates": 0,
+        "fallbacks": {}
+      },
+      "findings": {
+        "code": {},
+        "review": {},
+        "droppedUnverified": 0
+      },
+      "u8": {
+        "visualContradicts": {
+          "blocking": 0,
+          "advisory": 0,
+          "quotingNumber": 0
+        },
+        "labelOverlaps": [],
+        "standInBoards": [],
+        "boards": 0,
+        "boardsNamingExample": 0,
+        "thinBeats": [],
+        "fill": null
+      },
+      "variety": {
+        "topic_term_unclear": 3
+      },
+      "costByRole": {
+        "researcher": 0.041706288,
+        "director": 0.067681064,
+        "scriptwriter": 0.016179216
+      },
+      "costUsd": 0.125566568,
+      "stageSec": {
+        "ingest": 1.551,
+        "research": 121.827,
+        "direct": 203.382,
+        "script": 40.416
+      },
+      "wallSec": 368.23,
+      "length": {
+        "exportSec": null,
+        "targetSec": null,
+        "minSec": 45,
+        "maxSec": 150,
+        "overTarget": null,
+        "inRange": null
+      }
+    },
+    {
+      "index": 3,
+      "title": "How WhatsApp delivers a message when you're offline",
+      "series": "How Apps Work",
+      "runIds": [3],
+      "parts": 0,
+      "outcome": {
+        "finished": false,
+        "status": "awaiting_review",
+        "step": "gate_scenes",
+        "reason": "b1: text_too_small_on_screen · b2: text_too_small_on_screen · b3: text_too_small_on_screen",
+        "alone": false
+      },
+      "human": [
+        {
+          "kind": "gate",
+          "runId": 3,
+          "step": "gate_scenes",
+          "reasons": [
+            "b1: text_too_small_on_screen",
+            "b2: text_too_small_on_screen",
+            "b3: text_too_small_on_screen"
+          ]
+        }
+      ],
+      "gaps": {
+        "probes": null,
+        "generate": null,
+        "curate": null,
+        "length": "stopped at gate_scenes"
+      },
+      "gatesAutoApproved": 2,
+      "repairs": {
+        "llmRetries": {
+          "scriptwriter": 2,
+          "generator": 13,
+          "curator": 1
+        },
+        "llmRetryCodes": {
+          "scriptwriter": {
+            "numbers_per_sentence": 1,
+            "headline_not_concept": 1,
+            "claim_drops_condition": 1,
+            "hook_number_missing": 1
+          },
+          "generator": {
+            "text_too_small": 13,
+            "text_covered": 1
+          },
+          "curator": {
+            "too_big": 1,
+            "category_not_in_pass": 1,
+            "claim_drops_condition": 1
+          }
+        },
+        "llmGaveUp": {
+          "generator": 5
+        },
+        "generatorRetried": 1,
+        "iconSwaps": 0,
+        "curateRounds": 2,
+        "curateStops": ["no_progress"],
+        "repairRequests": {
+          "generator": 6,
+          "scriptwriter": 1
+        },
+        "scriptsRevised": 1,
+        "boardsRemapped": 0,
+        "boardsRedrawn": 4,
+        "beatsRestored": 0,
+        "regenerates": 0,
+        "fallbacks": {
+          "repair:board_kept_best": 1,
+          "repair:board_kept_earlier": 3
+        }
+      },
+      "findings": {
+        "code": {
+          "text_too_small_on_screen": {
+            "blocking": 3,
+            "advisory": 0
+          },
+          "focus_colour_off_focus": {
+            "blocking": 0,
+            "advisory": 1
+          },
+          "topic_term_unclear": {
+            "blocking": 0,
+            "advisory": 1
+          }
+        },
+        "review": {},
+        "droppedUnverified": 0
+      },
+      "u8": {
+        "visualContradicts": {
+          "blocking": 0,
+          "advisory": 0,
+          "quotingNumber": 0
+        },
+        "labelOverlaps": ["b4: \"report\" over server"],
+        "standInBoards": [],
+        "boards": 6,
+        "boardsNamingExample": 2,
+        "thinBeats": ["b2: tag: secure socket", "b3: tag: in memory"],
+        "fill": {
+          "beats": 6,
+          "meanOfFrame": 0.13770579683702822,
+          "minOfFrame": 0.07788761189320491,
+          "maxOfFrame": 0.2138159898477157,
+          "meanOfBoard": 0.6099411664515816,
+          "boardOfFrame": 0.22213541666666667
+        }
+      },
+      "variety": {
+        "topic_term_unclear": 3
+      },
+      "costByRole": {
+        "researcher": 0.038174688000000005,
+        "director": 0.048356264,
+        "scriptwriter": 0.021398004,
+        "generator": 0.30039289199999997,
+        "curator": 0.074660256
+      },
+      "costUsd": 0.48298210399999997,
+      "stageSec": {
+        "ingest": 1.577,
+        "research": 114.482,
+        "direct": 129.18,
+        "script": 22.505,
+        "tts": 9.636999999999999,
+        "generate": 447.31,
+        "curate": 989.107,
+        "render_stills": 3.715
+      },
+      "wallSec": 1718.593,
+      "length": {
+        "exportSec": null,
+        "targetSec": 64,
+        "minSec": 45,
+        "maxSec": 150,
+        "overTarget": null,
+        "inRange": null
+      }
+    },
+    {
+      "index": 4,
+      "title": "How UPI moves money in seconds",
+      "series": "How Apps Work",
+      "runIds": [4],
+      "parts": 0,
+      "outcome": {
+        "finished": false,
+        "status": "awaiting_review",
+        "step": "gate_research",
+        "reason": "sources_disagree at $.openQuestions[4]: The sources disagree: How long the UPI PIN is: the payment flow says a six-digit code, while the setup steps and FAQ say four to six digits. (source-10#chunk-4, source-10#chunk-12, source-10#chunk-22). It involves num-6 = six, num-21 = 4 to 6. Decide which side the video takes (edit the notes or leave a note), then approve.",
+        "alone": false
+      },
+      "human": [
+        {
+          "kind": "gate",
+          "runId": 4,
+          "step": "gate_research",
+          "reasons": [
+            "sources_disagree at $.openQuestions[4]: The sources disagree: How long the UPI PIN is: the payment flow says a six-digit code, while the setup steps and FAQ say four to six digits. (source-10#chunk-4, source-10#chunk-12, source-10#chunk-22). It involves num-6 = six, num-21 = 4 to 6. Decide which side the video takes (edit the notes or leave a note), then approve."
+          ]
+        }
+      ],
+      "gaps": {
+        "probes": "stopped at gate_research",
+        "generate": "stopped at gate_research",
+        "curate": "stopped at gate_research",
+        "length": "stopped at gate_research"
+      },
+      "gatesAutoApproved": 0,
+      "repairs": {
+        "llmRetries": {},
+        "llmRetryCodes": {},
+        "llmGaveUp": {},
+        "generatorRetried": 0,
+        "iconSwaps": 0,
+        "curateRounds": 0,
+        "curateStops": [],
+        "repairRequests": {},
+        "scriptsRevised": 0,
+        "boardsRemapped": 0,
+        "boardsRedrawn": 0,
+        "beatsRestored": 0,
+        "regenerates": 0,
+        "fallbacks": {}
+      },
+      "findings": {
+        "code": {},
+        "review": {},
+        "droppedUnverified": 0
+      },
+      "u8": {
+        "visualContradicts": {
+          "blocking": 0,
+          "advisory": 0,
+          "quotingNumber": 0
+        },
+        "labelOverlaps": [],
+        "standInBoards": [],
+        "boards": 0,
+        "boardsNamingExample": 0,
+        "thinBeats": [],
+        "fill": null
+      },
+      "variety": {},
+      "costByRole": {
+        "researcher": 0.041430888
+      },
+      "costUsd": 0.041430888,
+      "stageSec": {
+        "ingest": 1.422,
+        "research": 96.594
+      },
+      "wallSec": 99.056,
+      "length": {
+        "exportSec": null,
+        "targetSec": null,
+        "minSec": 45,
+        "maxSec": 150,
+        "overTarget": null,
+        "inRange": null
+      }
+    },
+    {
+      "index": 5,
+      "title": "How Google Maps finds the fastest route",
+      "series": "How Apps Work",
+      "runIds": [5],
+      "parts": 0,
+      "outcome": {
+        "finished": false,
+        "status": "awaiting_review",
+        "step": "gate_research",
+        "reason": "sources_disagree at $.openQuestions[4]: The sources disagree: One DeepMind post reports improving real-time ETA accuracy 'by up to 50%' across several cities, while another passage reports reducing inaccuracies 'sometimes by more than 50%' in cities like Taichung; the sources do not say whether these measure the same quantity. (source-14#chunk-1, source-14#chunk-2). It involves num-11 = 50, num-13 = 50. Decide which side the video takes (edit the notes or leave a note), then approve.",
+        "alone": false
+      },
+      "human": [
+        {
+          "kind": "gate",
+          "runId": 5,
+          "step": "gate_research",
+          "reasons": [
+            "sources_disagree at $.openQuestions[4]: The sources disagree: One DeepMind post reports improving real-time ETA accuracy 'by up to 50%' across several cities, while another passage reports reducing inaccuracies 'sometimes by more than 50%' in cities like Taichung; the sources do not say whether these measure the same quantity. (source-14#chunk-1, source-14#chunk-2). It involves num-11 = 50, num-13 = 50. Decide which side the video takes (edit the notes or leave a note), then approve."
+          ]
+        }
+      ],
+      "gaps": {
+        "probes": "stopped at gate_research",
+        "generate": "stopped at gate_research",
+        "curate": "stopped at gate_research",
+        "length": "stopped at gate_research"
+      },
+      "gatesAutoApproved": 0,
+      "repairs": {
+        "llmRetries": {},
+        "llmRetryCodes": {},
+        "llmGaveUp": {},
+        "generatorRetried": 0,
+        "iconSwaps": 0,
+        "curateRounds": 0,
+        "curateStops": [],
+        "repairRequests": {},
+        "scriptsRevised": 0,
+        "boardsRemapped": 0,
+        "boardsRedrawn": 0,
+        "beatsRestored": 0,
+        "regenerates": 0,
+        "fallbacks": {}
+      },
+      "findings": {
+        "code": {},
+        "review": {},
+        "droppedUnverified": 0
+      },
+      "u8": {
+        "visualContradicts": {
+          "blocking": 0,
+          "advisory": 0,
+          "quotingNumber": 0
+        },
+        "labelOverlaps": [],
+        "standInBoards": [],
+        "boards": 0,
+        "boardsNamingExample": 0,
+        "thinBeats": [],
+        "fill": null
+      },
+      "variety": {},
+      "costByRole": {
+        "researcher": 0.030223187999999998
+      },
+      "costUsd": 0.030223187999999998,
+      "stageSec": {
+        "ingest": 3.294,
+        "research": 86.536
+      },
+      "wallSec": 90.857,
+      "length": {
+        "exportSec": null,
+        "targetSec": null,
+        "minSec": 45,
+        "maxSec": 150,
+        "overTarget": null,
+        "inRange": null
+      }
+    },
+    {
+      "index": 6,
+      "title": "How ChatGPT remembers your conversation",
+      "series": "AI",
+      "runIds": [6],
+      "parts": 0,
+      "outcome": {
+        "finished": false,
+        "status": "awaiting_review",
+        "step": "gate_scenes",
+        "reason": "ending-spec-callback: unsupported_claim · rejected-bigger-window: unsupported_claim",
+        "alone": false
+      },
+      "human": [
+        {
+          "kind": "gate",
+          "runId": 6,
+          "step": "gate_scenes",
+          "reasons": [
+            "ending-spec-callback: unsupported_claim",
+            "rejected-bigger-window: unsupported_claim"
+          ]
+        }
+      ],
+      "gaps": {
+        "probes": null,
+        "generate": null,
+        "curate": null,
+        "length": "stopped at gate_scenes"
+      },
+      "gatesAutoApproved": 2,
+      "repairs": {
+        "llmRetries": {
+          "researcher": 1,
+          "scriptwriter": 5,
+          "generator": 7,
+          "curator": 3
+        },
+        "llmRetryCodes": {
+          "researcher": {
+            "unsourced_number": 1
+          },
+          "scriptwriter": {
+            "number_not_in_notes": 4,
+            "claim_drops_condition": 2,
+            "digits_in_narration": 2,
+            "numbers_per_beat": 2,
+            "sentence_too_long": 1,
+            "numbers_per_sentence": 2
+          },
+          "generator": {
+            "text_too_small": 4,
+            "unsupported_action": 1,
+            "unrecognized_keys": 1,
+            "pin_host_refused": 1,
+            "script_text_changed": 1,
+            "script_text_missing": 1
+          },
+          "curator": {
+            "category_not_in_pass": 1,
+            "claim_drops_condition": 2,
+            "quote_not_found": 1,
+            "evidence_missing": 1
+          }
+        },
+        "llmGaveUp": {},
+        "generatorRetried": 0,
+        "iconSwaps": 1,
+        "curateRounds": 2,
+        "curateStops": ["no_progress"],
+        "repairRequests": {
+          "scriptwriter": 4,
+          "generator": 1
+        },
+        "scriptsRevised": 4,
+        "boardsRemapped": 0,
+        "boardsRedrawn": 7,
+        "beatsRestored": 0,
+        "regenerates": 0,
+        "fallbacks": {}
+      },
+      "findings": {
+        "code": {
+          "focus_colour_off_focus": {
+            "blocking": 0,
+            "advisory": 1
+          }
+        },
+        "review": {
+          "above_level": {
+            "blocking": 0,
+            "advisory": 2
+          },
+          "unsupported_claim": {
+            "blocking": 2,
+            "advisory": 0
+          }
+        },
+        "droppedUnverified": 0
+      },
+      "u8": {
+        "visualContradicts": {
+          "blocking": 0,
+          "advisory": 0,
+          "quotingNumber": 0
+        },
+        "labelOverlaps": [],
+        "standInBoards": [],
+        "boards": 7,
+        "boardsNamingExample": 5,
+        "thinBeats": [],
+        "fill": {
+          "beats": 7,
+          "meanOfFrame": 0.3105895418427055,
+          "minOfFrame": 0.09975548562680725,
+          "maxOfFrame": 0.5244791666666668,
+          "meanOfBoard": 0.5885697773346527,
+          "boardOfFrame": 0.5323660714285714
+        }
+      },
+      "variety": {
+        "topic_term_unclear": 2
+      },
+      "costByRole": {
+        "researcher": 0.05064537599999999,
+        "director": 0.062661104,
+        "scriptwriter": 0.047710428,
+        "generator": 0.206863302,
+        "curator": 0.064781442
+      },
+      "costUsd": 0.432661652,
+      "stageSec": {
+        "ingest": 1.265,
+        "research": 101.711,
+        "direct": 165.394,
+        "script": 70.707,
+        "tts": 10.967,
+        "generate": 228.514,
+        "curate": 1122.102,
+        "render_stills": 4.125
+      },
+      "wallSec": 1705.873,
+      "length": {
+        "exportSec": null,
+        "targetSec": 72,
+        "minSec": 45,
+        "maxSec": 150,
+        "overTarget": null,
+        "inRange": null
+      }
+    },
+    {
+      "index": 7,
+      "title": "How a food delivery app predicts when your order arrives",
+      "series": "How Apps Work",
+      "runIds": [7],
+      "parts": 0,
+      "outcome": {
+        "finished": true,
+        "status": "done",
+        "step": "done",
+        "reason": null,
+        "alone": true
+      },
+      "human": [],
+      "gaps": {
+        "probes": null,
+        "generate": null,
+        "curate": null,
+        "length": null
+      },
+      "gatesAutoApproved": 4,
+      "repairs": {
+        "llmRetries": {
+          "director": 1,
+          "scriptwriter": 1,
+          "generator": 5
+        },
+        "llmRetryCodes": {
+          "director": {
+            "hook_not_question": 1
+          },
+          "scriptwriter": {
+            "headline_not_concept": 1
+          },
+          "generator": {
+            "text_too_small": 3,
+            "unsupported_action": 1,
+            "pin_host_refused": 1,
+            "element_without_enter": 1
+          }
+        },
+        "llmGaveUp": {},
+        "generatorRetried": 0,
+        "iconSwaps": 2,
+        "curateRounds": 1,
+        "curateStops": ["clean"],
+        "repairRequests": {
+          "scriptwriter": 1,
+          "generator": 1
+        },
+        "scriptsRevised": 1,
+        "boardsRemapped": 0,
+        "boardsRedrawn": 2,
+        "beatsRestored": 0,
+        "regenerates": 0,
+        "fallbacks": {}
+      },
+      "findings": {
+        "code": {},
+        "review": {
+          "missing_trade_off": {
+            "blocking": 0,
+            "advisory": 2
+          }
+        },
+        "droppedUnverified": 0
+      },
+      "u8": {
+        "visualContradicts": {
+          "blocking": 0,
+          "advisory": 0,
+          "quotingNumber": 0
+        },
+        "labelOverlaps": [],
+        "standInBoards": [],
+        "boards": 8,
+        "boardsNamingExample": 6,
+        "thinBeats": [],
+        "fill": {
+          "beats": 8,
+          "meanOfFrame": 0.35580076250460746,
+          "minOfFrame": 0.23031249999999998,
+          "maxOfFrame": 0.51141875,
+          "meanOfBoard": 0.662930613498458,
+          "boardOfFrame": 0.5350911458333333
+        }
+      },
+      "variety": {},
+      "costByRole": {
+        "researcher": 0.021848843999999996,
+        "director": 0.041203536,
+        "scriptwriter": 0.014424966,
+        "generator": 0.090609798,
+        "curator": 0.057022362,
+        "metadata": 0.0006942719999999999
+      },
+      "costUsd": 0.225803778,
+      "stageSec": {
+        "ingest": 3.736,
+        "research": 132.542,
+        "direct": 165.166,
+        "script": 71.523,
+        "tts": 13.007000000000001,
+        "generate": 255.982,
+        "curate": 539.346,
+        "render_stills": 4.539,
+        "render_draft": 32.016,
+        "render_final": 50.516
+      },
+      "wallSec": 1269.456,
+      "length": {
+        "exportSec": 95.867,
+        "targetSec": 95,
+        "minSec": 45,
+        "maxSec": 150,
+        "overTarget": 0.009126315789473649,
+        "inRange": true
+      }
+    },
+    {
+      "index": 8,
+      "title": "How Netflix decides what to show you",
+      "series": "How Apps Work",
+      "runIds": [8],
+      "parts": 0,
+      "outcome": {
+        "finished": true,
+        "status": "done",
+        "step": "done",
+        "reason": null,
+        "alone": true
+      },
+      "human": [],
+      "gaps": {
+        "probes": null,
+        "generate": null,
+        "curate": null,
+        "length": null
+      },
+      "gatesAutoApproved": 4,
+      "repairs": {
+        "llmRetries": {
+          "scriptwriter": 2,
+          "generator": 2,
+          "curator": 1
+        },
+        "llmRetryCodes": {
+          "scriptwriter": {
+            "headline_not_concept": 1,
+            "topic_not_defined": 1,
+            "sentence_too_long": 1,
+            "numbers_per_sentence": 1
+          },
+          "generator": {
+            "text_too_small": 2,
+            "overlap": 1
+          },
+          "curator": {
+            "quote_not_found": 1
+          }
+        },
+        "llmGaveUp": {
+          "generator": 1
+        },
+        "generatorRetried": 0,
+        "iconSwaps": 0,
+        "curateRounds": 0,
+        "curateStops": ["clean"],
+        "repairRequests": {},
+        "scriptsRevised": 0,
+        "boardsRemapped": 0,
+        "boardsRedrawn": 0,
+        "beatsRestored": 0,
+        "regenerates": 0,
+        "fallbacks": {
+          "generate:board_split": 1
+        }
+      },
+      "findings": {
+        "code": {
+          "readability_low": {
+            "blocking": 0,
+            "advisory": 2
+          }
+        },
+        "review": {
+          "visual_contradicts": {
+            "blocking": 0,
+            "advisory": 1
+          }
+        },
+        "droppedUnverified": 0
+      },
+      "u8": {
+        "visualContradicts": {
+          "blocking": 0,
+          "advisory": 1,
+          "quotingNumber": 0
+        },
+        "labelOverlaps": [],
+        "standInBoards": ["b6: A, B, A, B, A, B"],
+        "boards": 8,
+        "boardsNamingExample": 3,
+        "thinBeats": ["b8: tag: Still Friday night"],
+        "fill": {
+          "beats": 8,
+          "meanOfFrame": 0.39730069487890407,
+          "minOfFrame": 0.17802185621242483,
+          "maxOfFrame": 0.5265625,
+          "meanOfBoard": 0.7559101575339826,
+          "boardOfFrame": 0.5255208333333333
+        }
+      },
+      "variety": {},
+      "costByRole": {
+        "researcher": 0.013207344000000001,
+        "director": 0.038923192,
+        "scriptwriter": 0.010187694,
+        "generator": 0.06930800399999999,
+        "curator": 0.010948974,
+        "metadata": 0.00042667199999999996,
+        "asset": 0.0128802
+      },
+      "costUsd": 0.15588208,
+      "stageSec": {
+        "ingest": 4.863,
+        "research": 80.608,
+        "direct": 172.867,
+        "script": 53.459,
+        "tts": 11.817,
+        "generate": 348.868,
+        "curate": 57.74,
+        "render_stills": 4.474,
+        "render_draft": 29.03,
+        "render_final": 44.564
+      },
+      "wallSec": 899.216,
+      "length": {
+        "exportSec": 85.7,
+        "targetSec": 82,
+        "minSec": 45,
+        "maxSec": 150,
+        "overTarget": 0.045121951219512235,
+        "inRange": true
+      }
+    },
+    {
+      "index": 9,
+      "title": "What happens when you type a URL and press Enter",
+      "series": "Web Basics",
+      "runIds": [9],
+      "parts": 0,
+      "outcome": {
+        "finished": true,
+        "status": "done",
+        "step": "done",
+        "reason": null,
+        "alone": true
+      },
+      "human": [],
+      "gaps": {
+        "probes": null,
+        "generate": null,
+        "curate": null,
+        "length": null
+      },
+      "gatesAutoApproved": 4,
+      "repairs": {
+        "llmRetries": {
+          "researcher": 1,
+          "director": 1,
+          "scriptwriter": 2,
+          "generator": 8,
+          "curator": 1
+        },
+        "llmRetryCodes": {
+          "researcher": {
+            "too_big": 1
+          },
+          "director": {
+            "term_before_intro": 1,
+            "number_not_in_notes": 1
+          },
+          "scriptwriter": {
+            "headline_not_concept": 1,
+            "new_term_missing": 1
+          },
+          "generator": {
+            "pin_unresolved": 1,
+            "script_text_changed": 1,
+            "text_too_small": 6
+          },
+          "curator": {
+            "claim_drops_condition": 1
+          }
+        },
+        "llmGaveUp": {
+          "generator": 1
+        },
+        "generatorRetried": 0,
+        "iconSwaps": 1,
+        "curateRounds": 1,
+        "curateStops": ["clean"],
+        "repairRequests": {
+          "scriptwriter": 3,
+          "generator": 2
+        },
+        "scriptsRevised": 3,
+        "boardsRemapped": 1,
+        "boardsRedrawn": 3,
+        "beatsRestored": 0,
+        "regenerates": 0,
+        "fallbacks": {
+          "generate:board_split": 1
+        }
+      },
+      "findings": {
+        "code": {
+          "focus_colour_off_focus": {
+            "blocking": 0,
+            "advisory": 2
+          },
+          "topic_term_unclear": {
+            "blocking": 0,
+            "advisory": 1
+          },
+          "narration_describes_visuals": {
+            "blocking": 0,
+            "advisory": 1
+          }
+        },
+        "review": {
+          "above_level": {
+            "blocking": 0,
+            "advisory": 3
+          },
+          "small_stat_card": {
+            "blocking": 0,
+            "advisory": 2
+          }
+        },
+        "droppedUnverified": 0
+      },
+      "u8": {
+        "visualContradicts": {
+          "blocking": 0,
+          "advisory": 0,
+          "quotingNumber": 0
+        },
+        "labelOverlaps": [],
+        "standInBoards": [],
+        "boards": 10,
+        "boardsNamingExample": 6,
+        "thinBeats": ["beat-9: tag: Layout then paint"],
+        "fill": {
+          "beats": 10,
+          "meanOfFrame": 0.4164100643356676,
+          "minOfFrame": 0.17915022923552612,
+          "maxOfFrame": 0.55,
+          "meanOfBoard": 0.7783415359841386,
+          "boardOfFrame": 0.5331770833333332
+        }
+      },
+      "variety": {
+        "topic_term_unclear": 2
+      },
+      "costByRole": {
+        "researcher": 0.027873546,
+        "director": 0.055979572,
+        "scriptwriter": 0.030832188,
+        "generator": 0.13991281199999997,
+        "curator": 0.031440816,
+        "metadata": 0.000588822
+      },
+      "costUsd": 0.2866277559999999,
+      "stageSec": {
+        "ingest": 1.381,
+        "research": 137.318,
+        "direct": 230.979,
+        "script": 91.833,
+        "tts": 12.802000000000001,
+        "generate": 381.784,
+        "curate": 505.665,
+        "render_stills": 5.599,
+        "render_draft": 32.599,
+        "render_final": 49.18
+      },
+      "wallSec": 1450.235,
+      "length": {
+        "exportSec": 93.6,
+        "targetSec": 90,
+        "minSec": 45,
+        "maxSec": 150,
+        "overTarget": 0.040000000000000036,
+        "inRange": true
+      }
+    },
+    {
+      "index": 10,
+      "title": "How a load balancer spreads traffic",
+      "series": "System Design",
+      "runIds": [10],
+      "parts": 0,
+      "outcome": {
+        "finished": false,
+        "status": "awaiting_review",
+        "step": "gate_scenes",
+        "reason": "b4: hook_number_repeated · b1: visual_contradicts",
+        "alone": false
+      },
+      "human": [
+        {
+          "kind": "gate",
+          "runId": 10,
+          "step": "gate_scenes",
+          "reasons": ["b4: hook_number_repeated", "b1: visual_contradicts"]
+        }
+      ],
+      "gaps": {
+        "probes": null,
+        "generate": null,
+        "curate": null,
+        "length": "stopped at gate_scenes"
+      },
+      "gatesAutoApproved": 2,
+      "repairs": {
+        "llmRetries": {
+          "researcher": 1,
+          "generator": 8,
+          "curator": 3,
+          "scriptwriter": 4
+        },
+        "llmRetryCodes": {
+          "researcher": {
+            "too_big": 1
+          },
+          "generator": {
+            "element_without_enter": 1,
+            "text_covered": 5,
+            "pin_unresolved": 1,
+            "text_too_small": 1
+          },
+          "curator": {
+            "category_not_in_pass": 1,
+            "evidence_missing": 1,
+            "quote_not_found": 1
+          },
+          "scriptwriter": {
+            "stat_card_not_spoken": 2,
+            "repair_scope": 2
+          }
+        },
+        "llmGaveUp": {},
+        "generatorRetried": 0,
+        "iconSwaps": 0,
+        "curateRounds": 2,
+        "curateStops": ["max_rounds"],
+        "repairRequests": {
+          "scriptwriter": 4,
+          "generator": 5
+        },
+        "scriptsRevised": 4,
+        "boardsRemapped": 2,
+        "boardsRedrawn": 7,
+        "beatsRestored": 0,
+        "regenerates": 0,
+        "fallbacks": {}
+      },
+      "findings": {
+        "code": {
+          "focus_colour_off_focus": {
+            "blocking": 0,
+            "advisory": 2
+          },
+          "hook_number_repeated": {
+            "blocking": 1,
+            "advisory": 0
+          }
+        },
+        "review": {
+          "missing_trade_off": {
+            "blocking": 0,
+            "advisory": 1
+          },
+          "visual_contradicts": {
+            "blocking": 1,
+            "advisory": 0
+          }
+        },
+        "droppedUnverified": 0
+      },
+      "u8": {
+        "visualContradicts": {
+          "blocking": 1,
+          "advisory": 0,
+          "quotingNumber": 0
+        },
+        "labelOverlaps": [],
+        "standInBoards": [],
+        "boards": 8,
+        "boardsNamingExample": 5,
+        "thinBeats": ["b5: counter: checks; tag: Back in rotation", "b8: tag: Order goes through"],
+        "fill": {
+          "beats": 8,
+          "meanOfFrame": 0.4159305399339789,
+          "minOfFrame": 0.2813541666666666,
+          "maxOfFrame": 0.5265625,
+          "meanOfBoard": 0.7793518346736475,
+          "boardOfFrame": 0.5353515624999999
+        }
+      },
+      "variety": {},
+      "costByRole": {
+        "researcher": 0.032621621999999996,
+        "director": 0.035521552,
+        "scriptwriter": 0.025229081999999996,
+        "generator": 0.11994103799999997,
+        "curator": 0.06524192399999999
+      },
+      "costUsd": 0.27855521799999994,
+      "stageSec": {
+        "ingest": 1.57,
+        "research": 165.175,
+        "direct": 166.534,
+        "script": 83.319,
+        "tts": 10.785,
+        "generate": 184.561,
+        "curate": 1232.025,
+        "render_stills": 4.37
+      },
+      "wallSec": 1849.42,
+      "length": {
+        "exportSec": null,
+        "targetSec": 75,
+        "minSec": 45,
+        "maxSec": 150,
+        "overTarget": null,
+        "inRange": null
+      }
+    },
+    {
+      "index": 11,
+      "title": "How sharding splits a database",
+      "series": "System Design",
+      "runIds": [11],
+      "parts": 0,
+      "outcome": {
+        "finished": false,
+        "status": "awaiting_review",
+        "step": "gate_scenes",
+        "reason": "beat-7: hook_number_repeated",
+        "alone": false
+      },
+      "human": [
+        {
+          "kind": "gate",
+          "runId": 11,
+          "step": "gate_scenes",
+          "reasons": ["beat-7: hook_number_repeated"]
+        }
+      ],
+      "gaps": {
+        "probes": null,
+        "generate": null,
+        "curate": null,
+        "length": "stopped at gate_scenes"
+      },
+      "gatesAutoApproved": 2,
+      "repairs": {
+        "llmRetries": {
+          "researcher": 1,
+          "scriptwriter": 5,
+          "generator": 10,
+          "curator": 2
+        },
+        "llmRetryCodes": {
+          "researcher": {
+            "too_big": 1
+          },
+          "scriptwriter": {
+            "sentence_too_long": 1,
+            "numbers_per_sentence": 1,
+            "claim_drops_condition": 1,
+            "stat_card_not_spoken": 2,
+            "repair_scope": 2
+          },
+          "generator": {
+            "pin_host_refused": 2,
+            "text_too_small": 5,
+            "overlap": 1,
+            "text_covered": 2,
+            "element_without_enter": 1,
+            "events_share_word": 1
+          },
+          "curator": {
+            "category_not_in_pass": 1,
+            "too_big": 1,
+            "quote_not_found": 1
+          }
+        },
+        "llmGaveUp": {
+          "generator": 2
+        },
+        "generatorRetried": 1,
+        "iconSwaps": 0,
+        "curateRounds": 2,
+        "curateStops": ["max_rounds"],
+        "repairRequests": {
+          "scriptwriter": 3,
+          "generator": 2
+        },
+        "scriptsRevised": 3,
+        "boardsRemapped": 0,
+        "boardsRedrawn": 7,
+        "beatsRestored": 0,
+        "regenerates": 0,
+        "fallbacks": {
+          "repair:board_split": 1
+        }
+      },
+      "findings": {
+        "code": {
+          "focus_colour_off_focus": {
+            "blocking": 0,
+            "advisory": 1
+          },
+          "hook_number_repeated": {
+            "blocking": 1,
+            "advisory": 0
+          },
+          "readability_low": {
+            "blocking": 0,
+            "advisory": 1
+          }
+        },
+        "review": {
+          "missing_trade_off": {
+            "blocking": 0,
+            "advisory": 1
+          },
+          "above_level": {
+            "blocking": 0,
+            "advisory": 1
+          },
+          "visual_distracts": {
+            "blocking": 0,
+            "advisory": 2
+          }
+        },
+        "droppedUnverified": 0
+      },
+      "u8": {
+        "visualContradicts": {
+          "blocking": 0,
+          "advisory": 0,
+          "quotingNumber": 0
+        },
+        "labelOverlaps": [],
+        "standInBoards": [],
+        "boards": 8,
+        "boardsNamingExample": 2,
+        "thinBeats": [],
+        "fill": {
+          "beats": 8,
+          "meanOfFrame": 0.39559870511563094,
+          "minOfFrame": 0.14581582927239117,
+          "maxOfFrame": 0.55,
+          "meanOfBoard": 0.7464537453579777,
+          "boardOfFrame": 0.5319010416666666
+        }
+      },
+      "variety": {},
+      "costByRole": {
+        "researcher": 0.028110689999999994,
+        "director": 0.037883692,
+        "scriptwriter": 0.02899692,
+        "generator": 0.183611106,
+        "curator": 0.09154404
+      },
+      "costUsd": 0.3701464479999999,
+      "stageSec": {
+        "ingest": 2.356,
+        "research": 191.072,
+        "direct": 217.257,
+        "script": 71.48,
+        "tts": 11.733,
+        "generate": 338.196,
+        "curate": 738.442,
+        "render_stills": 4.397
+      },
+      "wallSec": 1576.023,
+      "length": {
+        "exportSec": null,
+        "targetSec": 79,
+        "minSec": 45,
+        "maxSec": 150,
+        "overTarget": null,
+        "inRange": null
+      }
+    },
+    {
+      "index": 12,
+      "title": "Why a system can't be fully consistent and always available",
+      "series": "System Design",
+      "runIds": [12],
+      "parts": 0,
+      "outcome": {
+        "finished": true,
+        "status": "done",
+        "step": "done",
+        "reason": null,
+        "alone": true
+      },
+      "human": [],
+      "gaps": {
+        "probes": null,
+        "generate": null,
+        "curate": null,
+        "length": null
+      },
+      "gatesAutoApproved": 4,
+      "repairs": {
+        "llmRetries": {
+          "researcher": 1,
+          "director": 1,
+          "scriptwriter": 1,
+          "generator": 4,
+          "metadata": 1
+        },
+        "llmRetryCodes": {
+          "researcher": {
+            "too_big": 1,
+            "unrecognized_keys": 1
+          },
+          "director": {
+            "cta_has_series_label": 1
+          },
+          "scriptwriter": {
+            "sentence_too_long": 1
+          },
+          "generator": {
+            "text_too_small": 4,
+            "overlap": 1,
+            "script_text_changed": 1,
+            "pin_unresolved": 1
+          },
+          "metadata": {
+            "source_missing": 1
+          }
+        },
+        "llmGaveUp": {},
+        "generatorRetried": 0,
+        "iconSwaps": 0,
+        "curateRounds": 0,
+        "curateStops": ["clean"],
+        "repairRequests": {},
+        "scriptsRevised": 0,
+        "boardsRemapped": 0,
+        "boardsRedrawn": 0,
+        "beatsRestored": 0,
+        "regenerates": 0,
+        "fallbacks": {}
+      },
+      "findings": {
+        "code": {
+          "readability_low": {
+            "blocking": 0,
+            "advisory": 1
+          }
+        },
+        "review": {
+          "term_before_shown": {
+            "blocking": 0,
+            "advisory": 2
+          }
+        },
+        "droppedUnverified": 0
+      },
+      "u8": {
+        "visualContradicts": {
+          "blocking": 0,
+          "advisory": 0,
+          "quotingNumber": 0
+        },
+        "labelOverlaps": [],
+        "standInBoards": [],
+        "boards": 7,
+        "boardsNamingExample": 3,
+        "thinBeats": ["partition: tag: Link broken"],
+        "fill": {
+          "beats": 7,
+          "meanOfFrame": 0.18521066284318552,
+          "minOfFrame": 0.10571966753022449,
+          "maxOfFrame": 0.23385416666666667,
+          "meanOfBoard": 0.791992144006495,
+          "boardOfFrame": 0.23385416666666667
+        }
+      },
+      "variety": {},
+      "costByRole": {
+        "researcher": 0.0615675,
+        "director": 0.080078064,
+        "scriptwriter": 0.010328412,
+        "generator": 0.074869536,
+        "curator": 0.030638400000000003,
+        "metadata": 0.001427628
+      },
+      "costUsd": 0.25890954000000005,
+      "stageSec": {
+        "ingest": 3.977,
+        "research": 143.937,
+        "direct": 217.811,
+        "script": 24.244,
+        "tts": 10.459,
+        "generate": 156.16,
+        "curate": 104.761,
+        "render_stills": 4.001,
+        "render_draft": 23.865,
+        "render_final": 38.439
+      },
+      "wallSec": 728.755,
+      "length": {
+        "exportSec": 69.267,
+        "targetSec": 68,
+        "minSec": 45,
+        "maxSec": 150,
+        "overTarget": 0.01863235294117649,
+        "inRange": true
+      }
+    }
+  ],
+  "totals": {
+    "videos": 12,
+    "finished": 5,
+    "finishedAlone": 5,
+    "humanStops": 7,
+    "stopsByKind": {
+      "failure": 1,
+      "gate_scenes": 4,
+      "gate_research": 2
+    },
+    "costUsd": 2.9953078399999993,
+    "costByRole": {
+      "researcher": 0.42350596200000007,
+      "director": 0.5466253759999999,
+      "scriptwriter": 0.22888083,
+      "generator": 1.3220300280000001,
+      "curator": 0.45736530599999997,
+      "metadata": 0.0040201379999999995,
+      "asset": 0.0128802
+    },
+    "llmRetries": {
+      "director": 4,
+      "scriptwriter": 25,
+      "generator": 62,
+      "curator": 13,
+      "researcher": 5,
+      "metadata": 1
+    },
+    "llmGaveUp": {
+      "scriptwriter": 1,
+      "generator": 9
+    },
+    "curateRounds": 11,
+    "fallbacks": {
+      "repair:board_kept_best": 1,
+      "repair:board_kept_earlier": 3,
+      "generate:board_split": 2,
+      "repair:board_split": 1
+    },
+    "findingsBlocking": {
+      "focus_colour_off_focus": 0,
+      "visual_distracts": 0,
+      "missing_trade_off": 0,
+      "text_too_small_on_screen": 3,
+      "topic_term_unclear": 0,
+      "above_level": 0,
+      "unsupported_claim": 2,
+      "readability_low": 0,
+      "visual_contradicts": 1,
+      "narration_describes_visuals": 0,
+      "small_stat_card": 0,
+      "hook_number_repeated": 2,
+      "term_before_shown": 0
+    },
+    "findingsAdvisory": {
+      "focus_colour_off_focus": 8,
+      "visual_distracts": 3,
+      "missing_trade_off": 5,
+      "text_too_small_on_screen": 0,
+      "topic_term_unclear": 2,
+      "above_level": 6,
+      "unsupported_claim": 0,
+      "readability_low": 4,
+      "visual_contradicts": 1,
+      "narration_describes_visuals": 1,
+      "small_stat_card": 2,
+      "hook_number_repeated": 0,
+      "term_before_shown": 2
+    },
+    "u8": {
+      "visualContradicts": 2,
+      "visualContradictsBlocking": 1,
+      "labelOverlaps": 1,
+      "standInBoards": 1,
+      "thinBeats": 10,
+      "boards": 70,
+      "boardsNamingExample": 34,
+      "meanFillOfFrame": 0.33478421662632907
+    },
+    "varietyVideos": {
+      "topic_term_unclear": 4
+    },
+    "meanStageSec": {
+      "ingest": 2.3911666666666664,
+      "research": 123.471,
+      "direct": 187.9749,
+      "script": 57.9154,
+      "tts": 11.374666666666666,
+      "generate": 303.80477777777776,
+      "curate": 607.8782222222222,
+      "render_stills": 4.638444444444444,
+      "render_draft": 28.8538,
+      "render_final": 44.5338
+    },
+    "meanWallSec": 1065.6836666666666,
+    "meanOverTarget": 0.012865012878921344,
+    "inRange": 5
+  }
+}
