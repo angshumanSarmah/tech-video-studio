@@ -53,6 +53,31 @@ export interface ProbeFacts {
   readonly thin: readonly ThinBeat[];
 }
 
+/**
+ * The beginner-clarity measures on the run's latest spec (`beginnerClarity`, step c of the
+ * simpler-beginner plan). Report only. Each list holds the offending items so the report can
+ * name them.
+ */
+export interface ClarityFacts {
+  readonly level: string;
+  /** The level's term budget (`NEW_TERM_LIMITS`); null at expert, which has none. */
+  readonly termLimit: number | null;
+  /** Glossary terms the video's beats introduce, its own name aside. */
+  readonly termsIntroduced: readonly string[];
+  /** Terms a narration names that no beat introduces, `<term> (<beat>)`. */
+  readonly termsNotDeclared: readonly string[];
+  /** Glossary terms the ending card names that the video never introduced. */
+  readonly endingCardTerms: readonly string[];
+  /** Tags the beat's narration never speaks, `<beat>: "<tag>" (<words missing>)`. */
+  readonly tagsNotSpoken: readonly string[];
+  /** Beats the plan marks as showing example numbers. */
+  readonly exampleNumberBeats: readonly string[];
+  readonly boards: number;
+  readonly boardsShowingExample: number;
+  /** Which rule counted them: the plan's literals (step d), else the running-example proxy. */
+  readonly exampleSource: 'exampleValues' | 'mentionsExample';
+}
+
 export interface RunFacts {
   readonly id: number;
   /** A part's place (1-based); null for a single video or a multi-part video's parent. */
@@ -88,6 +113,9 @@ export interface RunFacts {
   readonly probes: ProbeFacts | null;
   /** Why `probes` is null (no spec yet, no boards or timing yet, layout failed); null when measured. */
   readonly probeGap: string | null;
+  readonly clarity: ClarityFacts | null;
+  /** Why `clarity` is null (no spec or script yet, no research glossary); null when measured. */
+  readonly clarityGap: string | null;
 }
 
 export interface VideoFacts {

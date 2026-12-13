@@ -1857,6 +1857,14 @@ measurements are in `docs/simpler-beginner-plan.md`):
   instead of only badged, and its request says how to pay for the gloss: cut a sentence, or drop
   the word itself and say what it does in plain words, keeping the terms the plan asks the beat
   to introduce. Its severity is unchanged, so it stays advisory at every gate.
+- The eval report measures beginner clarity, so the next batch can be set beside this one on what
+  these changes are for: terms introduced, terms named but never introduced, `above_level`, a
+  concrete example on screen, unexplained ending-card terms and tags the narration never says.
+  Report only. On topics-1: 23 terms over 9 videos (none at the limit of 4), 5 undeclared, 6
+  `above_level`, 34 of 70 boards showing an example, no unexplained ending-card term — and **50
+  tags drawing a word the beat never says**, about 5 a video, more vocabulary read without being
+  heard than everything else measured together. That is what the tag check is for, and why it
+  comes after a look at the boards those tags sit on.
 
 - [ ] Asset seeding pass done for the first topic batch (P1C.13) and its drafts reviewed.
 - [ ] Three real videos made end to end from the UI: one System Design, one AI, one internals topic.

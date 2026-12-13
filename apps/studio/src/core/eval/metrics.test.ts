@@ -1,6 +1,6 @@
 import type { CuratorReport } from '@explainer-studio/shared';
 import { describe, expect, it } from 'vitest';
-import type { RunFacts, VideoFacts } from './facts.ts';
+import type { ClarityFacts, RunFacts, VideoFacts } from './facts.ts';
 import { batchTotals, humanStops, issueCodes, videoMetrics } from './metrics.ts';
 
 const AUTO = { research: true, beat_sheet: true, scenes: true, draft: true };
@@ -31,6 +31,24 @@ function run(over: Partial<RunFacts> = {}): RunFacts {
     beats: [],
     probes: null,
     probeGap: null,
+    clarity: null,
+    clarityGap: null,
+    ...over,
+  };
+}
+
+function clarityFacts(over: Partial<ClarityFacts> = {}): ClarityFacts {
+  return {
+    level: 'beginner',
+    termLimit: 4,
+    termsIntroduced: ['token bucket'],
+    termsNotDeclared: [],
+    endingCardTerms: [],
+    tagsNotSpoken: [],
+    exampleNumberBeats: [],
+    boards: 3,
+    boardsShowingExample: 1,
+    exampleSource: 'mentionsExample',
     ...over,
   };
 }
@@ -199,8 +217,22 @@ describe('videoMetrics', () => {
         { beatId: 'b2', label: 'link', text: 'next', over: [{ key: 'card', share: 0.3 }] },
       ],
       texts: [
-        { beatId: 'b1', texts: 3, placeholders: [], mentionsExample: true, standIn: false },
-        { beatId: 'b2', texts: 4, placeholders: ['A', 'B'], mentionsExample: false, standIn: true },
+        {
+          beatId: 'b1',
+          texts: 3,
+          placeholders: [],
+          mentionsExample: true,
+          showsExample: false,
+          standIn: false,
+        },
+        {
+          beatId: 'b2',
+          texts: 4,
+          placeholders: ['A', 'B'],
+          mentionsExample: false,
+          showsExample: false,
+          standIn: true,
+        },
       ],
       thin: [{ beatId: 'b3', adds: ['tag: More'] }],
     },
@@ -321,6 +353,7 @@ describe('gaps', () => {
       generate: 'stopped at research',
       curate: 'stopped at research',
       length: 'stopped at research',
+      clarity: 'stopped at research',
     });
     expect(m.u8.fill).toBeNull();
     expect(m.length).toMatchObject({ exportSec: null, targetSec: null, inRange: null });
@@ -336,6 +369,7 @@ describe('gaps', () => {
           curate: [report({})],
           generate: [{ beats: [], iconSwaps: [] } as unknown as RunFacts['generate'][number]],
           probes: { specVersion: 4, fill: [], overlaps: [], texts: [], thin: [] },
+          clarity: clarityFacts(),
         }),
       ]),
     );
@@ -344,6 +378,7 @@ describe('gaps', () => {
       generate: null,
       curate: null,
       length: 'stopped at gate_scenes',
+      clarity: null,
     });
   });
 
@@ -354,6 +389,7 @@ describe('gaps', () => {
       generate: 'no generate output',
       curate: 'no curate report',
       length: null,
+      clarity: 'not measured',
     });
   });
 });
@@ -397,5 +433,64 @@ describe('batchTotals', () => {
     expect(one.repairs.fallbacks).toEqual({ 'research:number_dropped': 2 });
     expect(none.repairs.fallbacks).toEqual({});
     expect(batchTotals([one, none]).fallbacks).toEqual({ 'research:number_dropped': 2 });
+  });
+
+  it('adds the clarity measures over the videos it measured, and skips the rest', () => {
+    const measured = videoMetrics(
+      video([
+        run({
+          clarity: clarityFacts({
+            termsNotDeclared: ['Prefill (b3)', 'Greedy search (b5)'],
+            endingCardTerms: ['backpressure'],
+            tagsNotSpoken: ['b2: "Fail open" (Fail, open)'],
+          }),
+          curate: [
+            report({
+              review: {
+                issues: [
+                  { beatId: 'b3', category: 'above_level', severity: 'advisory' },
+                  { beatId: 'b4', category: 'above_level', severity: 'blocking' },
+                  { beatId: 'b4', category: 'clarity', severity: 'advisory' },
+                ],
+                dropped: [],
+              },
+            } as unknown as Partial<CuratorReport>),
+          ],
+        }),
+      ]),
+    );
+    const stopped = videoMetrics(
+      video([run({ id: 2, status: 'failed', clarity: null })], {
+        index: 2,
+      }),
+    );
+    expect(measured.clarity).toMatchObject({
+      level: 'beginner',
+      termLimit: 4,
+      termsIntroduced: ['token bucket'],
+      termsNotDeclared: ['Prefill (b3)', 'Greedy search (b5)'],
+      aboveLevel: { blocking: 1, advisory: 1 },
+      boards: 3,
+      boardsShowingExample: 1,
+      exampleSource: 'mentionsExample',
+    });
+    expect(stopped.gaps.clarity).toBe('stopped at done');
+    expect(batchTotals([measured, stopped]).clarity).toEqual({
+      videos: 1,
+      termsIntroduced: 1,
+      termsNotDeclared: 2,
+      aboveLevel: 2,
+      aboveLevelBlocking: 1,
+      boards: 3,
+      boardsShowingExample: 1,
+      videosShowingExample: 1,
+      endingCardTerms: 1,
+      tagsNotSpoken: 1,
+    });
+  });
+
+  it('has no clarity totals when no video was measured', () => {
+    const none = videoMetrics(video([run({ status: 'failed', clarity: null })]));
+    expect(batchTotals([none]).clarity).toBeNull();
   });
 });

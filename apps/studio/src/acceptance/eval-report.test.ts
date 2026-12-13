@@ -99,8 +99,15 @@ describe('eval report', () => {
       generate: 'stopped at gate_research',
       curate: 'stopped at gate_research',
       length: 'stopped at gate_research',
+      clarity: 'stopped at gate_research',
     });
-    expect(first?.gaps).toEqual({ probes: null, generate: null, curate: null, length: null });
+    expect(first?.gaps).toEqual({
+      probes: null,
+      generate: null,
+      curate: null,
+      length: null,
+      clarity: null,
+    });
     expect(report.totals).toMatchObject({
       videos: 2,
       finished: 1,
@@ -127,6 +134,7 @@ describe('eval report', () => {
       generate: 'stopped at research',
       curate: 'stopped at research',
       length: 'stopped at research',
+      clarity: 'stopped at research',
     });
     expect(video.length).toMatchObject({ exportSec: null, targetSec: null });
     expect(video.human.map((s) => [s.kind, s.step])).toEqual([['failure', 'research']]);
@@ -154,8 +162,11 @@ describe('eval report', () => {
       generate: 'stopped at generate',
       curate: 'stopped at generate',
       length: 'stopped at generate',
+      // The spec has a script, so its terms and tags are measured even with no board drawn.
+      clarity: null,
     });
     expect(video.u8).toMatchObject({ fill: null, boards: 0 });
+    expect(video.clarity).toMatchObject({ level: 'beginner', termLimit: 4, boards: 0 });
     expect(video.length.targetSec).toBeGreaterThan(0);
 
     const md = renderReport(reportOfRuns([runId]));

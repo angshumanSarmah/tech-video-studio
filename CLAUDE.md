@@ -2365,18 +2365,36 @@ DATA_DIR=data/eval/reliability-1 pnpm studio eval replay-generator reliability-1
   opens the UI on the eval data dir. Measured: finished and finished with no stop that needed a
   person (a gate that waited, with its blocking lines; a pause; a failure); check retries by
   agent and the codes behind them, calls that gave up, the Curator's rounds and repairs, the
-  Generator's post-pass; final findings by code and severity; the U8 items; variety codes;
+  Generator's post-pass; final findings by code and severity; the U8 items; the beginner-clarity
+  measures (below); variety codes;
   cost per role (run-less calls counted with the video running then); job time per type;
   export length against target and range.
   What a video never reached (it failed, waits or is paused first) reads
-  `n/a (stopped at <step>)` (`VideoMetrics.gaps`: probes, generate, curate, length); the
+  `n/a (stopped at <step>)` (`VideoMetrics.gaps`: probes, generate, curate, length, clarity); the
   collector reads a run with no spec, or one without boards or timing, without throwing
-  (`specProbes`: the U8 probes or why not, `RunFacts.probeGap`).
+  (`specProbes`: the U8 probes or why not, `RunFacts.probeGap`; `clarityOf`: the clarity measures
+  or why not, `RunFacts.clarityGap`).
+- **Beginner clarity** (`#core/eval/clarity.ts`, `beginnerClarity`, pure, report only: nothing in
+  the pipeline reads it; the simpler-beginner plan step c), on the run's latest spec with a
+  script and its research glossary (the video's, read from its root run, so a part uses the same
+  one): the glossary terms its beats introduce against `NEW_TERM_LIMITS` (`termSpend`, the
+  topic's own name free), the terms a narration names that no beat introduces
+  (`undeclaredScriptTerms`, empty at expert, which has no budget), `above_level` from the last
+  curate report, how many boards show a concrete example, the glossary terms the ending card
+  (`specCard.lines`, `cta`) names that the video never introduced, the beats marked
+  `exampleNumbers`, and the tags with a content word the beat's narration never says
+  (`mentionsTerm`; grammar words and bare digits are free, since narration carries no digits).
+  Boards are counted by the plan's `exampleValues` literals drawn word for word
+  (`exampleLiterals`, `BoardText.showsExample`) when any beat carries them, else by the
+  `mentionsExample` proxy (`Clarity.exampleSource` says which), so step (d) needs no report
+  change. Totals are `EvalTotalsSchema.clarity`, nullable with a default, so `--compare` still
+  reads a report from before them (its column is n/a).
 - **U8 checks** (renderer `catalog/eval-probes.ts`, pure, report only: nothing in the pipeline
   reads them), on the run's latest spec at each beat's key frame: `labelOverlaps` (a connector's
   label, placed as `Connector.tsx` draws it (`connectorLabelRect`, the rect `text_covered` checks),
   or a pinned element over a present solid other than its host, past `LABEL_OVERLAP_MIN_SHARE`), `boardTexts` (Generator texts that name a slot,
-  `standIn` from `STAND_IN_MIN_TEXTS`, and whether any names the running example),
+  `standIn` from `STAND_IN_MIN_TEXTS`, whether any names the running example and whether any
+  draws an `exampleLiterals` value),
   `thinContinuingBeats` (continuing beats that only add pinned elements) and `boardFill`
   (content height under the camera over the board frame and the canvas). Tests: U8 run 4's v5
   boards (`fixtures/eval/label-over-card.json`, boards only) and the golden fixtures (no
@@ -2398,7 +2416,8 @@ DATA_DIR=data/eval/reliability-1 pnpm studio eval replay-generator reliability-1
   `allBandsGutter48`), probes for the board room that clears the layout codes (`extraH`,
   `gutter`, `head2`) and `fresh` (a continuing beat redrawn on a new board,
   `fresh-board.ts`, `carriedIds` as the split); none by default, `all` for every one.
-- **Tests:** `core/eval/*.test.ts`, `worker/eval/preflight.test.ts`, `cli/args.test.ts`,
+- **Tests:** `core/eval/*.test.ts` (`clarity.test.ts`: one measure at a time on a hand-built
+  spec), `worker/eval/preflight.test.ts`, `cli/args.test.ts`,
   `worker/eval/generator-replay/summary.test.ts`, `cli/commands/replay-generator.test.ts` (the
   rate limiter's Generator job in a dry run, one beat failing once, replayed with its recorded
   codes) and `acceptance/eval-report.test.ts` (the tokenizer to its export and a run stopped at

@@ -39,6 +39,7 @@ export function renderReport(report: EvalReport, previous?: EvalReportFile): str
     repairsSection(report),
     findingsSection(report.videos),
     u8Section(report),
+    claritySection(report),
     varietySection(report.videos),
     costSection(report),
     timeSection(report),
@@ -298,6 +299,63 @@ function u8Section(r: EvalReport): string {
   ].join('\n');
 }
 
+/**
+ * The beginner-clarity section (the simpler-beginner plan, step c): one row per video, then the
+ * items behind the counts. Report only, measured on each run's latest spec.
+ */
+function claritySection(r: EvalReport): string {
+  const t = r.totals.clarity;
+  const rows = r.videos.map((v) => {
+    const c = v.clarity;
+    if (v.gaps.clarity !== null) {
+      return [String(v.index), na(v.gaps.clarity), 'n/a', 'n/a', 'n/a', 'n/a', 'n/a'];
+    }
+    return [
+      String(v.index),
+      `${c.termsIntroduced.length}${c.termLimit === null ? '' : ` / ${c.termLimit}`}`,
+      String(c.termsNotDeclared.length),
+      String(c.aboveLevel.blocking + c.aboveLevel.advisory),
+      `${c.boardsShowingExample} / ${c.boards}`,
+      String(c.endingCardTerms.length),
+      String(c.tagsNotSpoken.length),
+    ];
+  });
+  const detail = (label: string, pick: (v: VideoMetrics) => readonly string[]) => {
+    const lines = r.videos.flatMap((v) => pick(v).map((item) => `  - #${v.index}: ${cell(item)}`));
+    return lines.length > 0 ? [`- **${label}:**`, ...lines] : [`- **${label}:** none.`];
+  };
+  const source =
+    r.videos.find((v) => v.gaps.clarity === null)?.clarity.exampleSource ?? 'mentionsExample';
+  return [
+    '## Beginner clarity',
+    '',
+    'How much vocabulary each finished video asks the viewer to carry, and whether it makes the ' +
+      "mechanism concrete. Measured on each run's latest spec and its research glossary.",
+    '',
+    ...notMeasured(r.videos, (v) => v.gaps.clarity, 'Not measured').map((l) => `- ${l}`),
+    `- Terms introduced: ${t?.termsIntroduced ?? 0} over ${t?.videos ?? 0} video(s); named but never introduced: ${t?.termsNotDeclared ?? 0}.`,
+    `- **above_level:** ${t?.aboveLevel ?? 0} (${t?.aboveLevelBlocking ?? 0} blocking).`,
+    `- **Concrete example on screen:** ${t?.boardsShowingExample ?? 0} of ${t?.boards ?? 0} boards, in ${t?.videosShowingExample ?? 0} of ${t?.videos ?? 0} video(s), counted by \`${source}\`.`,
+    '',
+    table(
+      [
+        '#',
+        'Terms',
+        'Not declared',
+        'above_level',
+        'Example boards',
+        'Ending terms',
+        'Tags unsaid',
+      ],
+      rows,
+    ),
+    '',
+    ...detail('Named but never introduced', (v) => v.clarity.termsNotDeclared),
+    ...detail('Ending-card terms the video never explained', (v) => v.clarity.endingCardTerms),
+    ...detail('Tags the narration never says', (v) => v.clarity.tagsNotSpoken),
+  ].join('\n');
+}
+
 function varietySection(videos: readonly VideoMetrics[]): string {
   const codes = [...new Set(videos.flatMap((v) => Object.keys(v.variety)))].sort();
   const rows = codes.map((code) => [
@@ -395,6 +453,28 @@ function compareSection(prev: EvalReportFile, r: EvalReport): string {
         row('Stand-in boards', a.u8.standInBoards, b.u8.standInBoards),
         row('Thin continuing beats', a.u8.thinBeats, b.u8.thinBeats),
         row('Mean fill of frame', a.u8.meanFillOfFrame, b.u8.meanFillOfFrame, (n) => pct(n)),
+        row(
+          'Terms introduced',
+          a.clarity?.termsIntroduced ?? null,
+          b.clarity?.termsIntroduced ?? null,
+        ),
+        row(
+          'Terms named, never introduced',
+          a.clarity?.termsNotDeclared ?? null,
+          b.clarity?.termsNotDeclared ?? null,
+        ),
+        row('above_level', a.clarity?.aboveLevel ?? null, b.clarity?.aboveLevel ?? null),
+        row(
+          'Boards showing an example',
+          a.clarity?.boardsShowingExample ?? null,
+          b.clarity?.boardsShowingExample ?? null,
+        ),
+        row(
+          'Unexplained ending-card terms',
+          a.clarity?.endingCardTerms ?? null,
+          b.clarity?.endingCardTerms ?? null,
+        ),
+        row('Tags not spoken', a.clarity?.tagsNotSpoken ?? null, b.clarity?.tagsNotSpoken ?? null),
         row('Mean over target', a.meanOverTarget, b.meanOverTarget, (n) => pct(n, true)),
         ...codes.map((c) =>
           row(`Blocking ${c}`, a.findingsBlocking[c] ?? 0, b.findingsBlocking[c] ?? 0),
@@ -414,6 +494,7 @@ function methodSection(): string {
     '- Every run went through `studio run --auto --auto-final` with default settings; a gate that waits, a pause or a failure counts as a stop that needed a person, and the batch moved on.',
     '- The U8 rows are heuristics on each run\'s latest spec at each beat\'s key frame (`catalog/eval-probes.ts`): label boxes against cards from the layout (not pixels); stand-ins are board texts that name a slot (single letters, "row", "item 2"); thin beats are continuing beats that only add pinned notes; fill is the content\'s height under the camera.',
     '- Asset drafter calls belong to no run; each is counted with the video that was running when it was made.',
+    "- The beginner-clarity rows are measures on each run's latest spec and its research glossary (`core/eval/clarity.ts`), report only: terms its beats introduce against the level's budget; terms a narration names that no beat introduces (`undeclaredScriptTerms`, empty at the expert level, which has no budget); glossary terms the ending card names that the video never introduced; tags with a content word the beat's narration never says (the `tag_not_spoken` check, counted before it exists). Boards showing an example count the plan's `exampleValues` literals drawn word for word, falling back to a board text sharing a word with the running example until that field exists.",
   ].join('\n');
 }
 

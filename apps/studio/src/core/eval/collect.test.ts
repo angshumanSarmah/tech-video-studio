@@ -2,10 +2,10 @@ import { effectiveTiming, validateVideoSpec, type VideoSpec } from '@explainer-s
 import { DEFAULT_REGISTRIES } from '@explainer-studio/renderer/catalog';
 import { goldenFixtures } from '@explainer-studio/renderer/fixtures';
 import { describe, expect, it } from 'vitest';
-import { specProbes, type LatestSpec } from './collect.ts';
+import { clarityOf, specProbes, type LatestSpec } from './collect.ts';
 
 /**
- * The U8 probes on whatever spec a run stopped with: a run can stop before it has a spec, with
+ * The U8 probes and the clarity measures on whatever spec a run stopped with: a run can stop before it has a spec, with
  * one from before the Generator (no `scenes`) or TTS (no `timing`), or with one that does not
  * validate. Each is a reason, never a crash (reliability-1's report died on the first).
  */
@@ -62,5 +62,41 @@ describe('specProbes', () => {
     );
     expect(specProbes(at(noTiming), DEFAULT_REGISTRIES).gap).toBe('spec v2: no timing yet');
     expect(specProbes(at(planOnly), DEFAULT_REGISTRIES).gap).toBe('spec v2: no script yet');
+  });
+});
+
+describe('clarityOf', () => {
+  const run = {
+    glossary: [{ term: 'token bucket', plainMeaning: 'A refilling allowance.' }],
+    topicTitle: 'How a rate limiter works',
+    level: 'beginner' as const,
+  };
+
+  it('measures a spec with a script, with no board counted when there are none', () => {
+    const measured = clarityOf(at(without(timed(), 'scenes')), null, run);
+    expect(measured.gap).toBeNull();
+    expect(measured.clarity?.boards).toBe(0);
+    expect(measured.clarity?.exampleSource).toBe('mentionsExample');
+  });
+
+  it('counts the boards the U8 probe measured when it has them', () => {
+    const probes = specProbes(at(timed()), DEFAULT_REGISTRIES).probes;
+    const measured = clarityOf(at(timed()), probes, run);
+    expect(measured.clarity?.boards).toBe(golden.story.beats.length);
+  });
+
+  it('gives the reason for no spec, an unreadable one, or one from before the script', () => {
+    expect(clarityOf(undefined, null, run)).toEqual({ clarity: null, gap: 'no spec yet' });
+    expect(
+      clarityOf({ kind: 'unreadable', version: 3, reason: 'spec v3 does not validate' }, null, run),
+    ).toEqual({ clarity: null, gap: 'spec v3 does not validate' });
+    const planOnly = without(timed(), 'script', 'scenes', 'timing');
+    expect(clarityOf(at(planOnly), null, run).gap).toBe('spec v2: no script yet');
+  });
+
+  it('needs a research glossary to judge the terms against', () => {
+    expect(clarityOf(at(timed()), null, { ...run, glossary: undefined }).gap).toBe(
+      'no research glossary',
+    );
   });
 });

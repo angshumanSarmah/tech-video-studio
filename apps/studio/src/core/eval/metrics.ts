@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { CallFact, RunFacts, VideoFacts } from './facts.ts';
+import type { CallFact, ClarityFacts, RunFacts, VideoFacts } from './facts.ts';
 
 /**
  * The eval report's numbers, as pure functions of the facts (`facts.ts`): per video, then
@@ -27,6 +27,27 @@ export interface HumanStop {
   readonly runId: number;
   readonly step: string;
   readonly reasons: readonly string[];
+}
+
+/**
+ * The beginner-clarity measures of one video (the simpler-beginner plan, step c), summed over its
+ * runs: what it introduces, what it names without introducing, how it reads above its level,
+ * whether a board shows a concrete example, what its ending card leaves unexplained and which
+ * tags it never speaks. Report only.
+ */
+export interface Clarity {
+  /** The level and term budget the video ran at; null when nothing was measured. */
+  readonly level: string | null;
+  readonly termLimit: number | null;
+  readonly termsIntroduced: readonly string[];
+  readonly termsNotDeclared: readonly string[];
+  readonly aboveLevel: { readonly blocking: number; readonly advisory: number };
+  readonly boards: number;
+  readonly boardsShowingExample: number;
+  readonly exampleSource: ClarityFacts['exampleSource'];
+  readonly exampleNumberBeats: readonly string[];
+  readonly endingCardTerms: readonly string[];
+  readonly tagsNotSpoken: readonly string[];
 }
 
 export interface Fill {
@@ -68,6 +89,8 @@ export interface VideoMetrics {
     readonly curate: string | null;
     /** The export's length (`length.exportSec`, `overTarget`, `inRange`). */
     readonly length: string | null;
+    /** The beginner-clarity measures (`clarity`). */
+    readonly clarity: string | null;
   };
   readonly gatesAutoApproved: number;
   readonly repairs: {
@@ -104,6 +127,7 @@ export interface VideoMetrics {
     readonly thinBeats: readonly string[];
     readonly fill: Fill | null;
   };
+  readonly clarity: Clarity;
   readonly variety: Counts;
   readonly costByRole: Counts;
   readonly costUsd: number;
@@ -141,6 +165,7 @@ export function videoMetrics(video: VideoFacts): VideoMetrics {
     repairs: repairsOf(runs),
     findings: findingsOf(runs),
     u8: u8Of(runs),
+    clarity: clarityOf(runs),
     variety: varietyOf(runs),
     costByRole: sumBy(
       calls,
@@ -179,6 +204,10 @@ function gapsOf(
       'no curate report',
     ),
     length: gap(length.exportSec !== null, 'no export recorded'),
+    clarity: gap(
+      runs.some((r) => r.clarity !== null),
+      runs.find((r) => r.clarityGap !== null)?.clarityGap ?? 'not measured',
+    ),
   };
 }
 
@@ -404,6 +433,39 @@ function fillOf(
   };
 }
 
+// ── Beginner clarity ─────────────────────────────────────────────────────────────────────────
+
+/**
+ * The video's clarity measures: its parts' lists joined (each part names its own beats), and
+ * `above_level` read from the same last curate reports the findings table uses, so the report can
+ * show the batch's commonest clarity finding beside what it is about.
+ */
+function clarityOf(runs: readonly RunFacts[]): Clarity {
+  const facts = runs.flatMap((r) => (r.clarity ? [r.clarity] : []));
+  const above = lastReports(runs).flatMap((r) =>
+    (r.review?.issues ?? []).filter((i) => i.category === 'above_level'),
+  );
+  const list = (pick: (c: ClarityFacts) => readonly string[]) => facts.flatMap(pick);
+  return {
+    level: facts[0]?.level ?? null,
+    termLimit: facts[0]?.termLimit ?? null,
+    termsIntroduced: list((c) => c.termsIntroduced),
+    termsNotDeclared: list((c) => c.termsNotDeclared),
+    aboveLevel: {
+      blocking: above.filter((i) => i.severity === 'blocking').length,
+      advisory: above.filter((i) => i.severity !== 'blocking').length,
+    },
+    boards: sum(facts.map((c) => c.boards)),
+    boardsShowingExample: sum(facts.map((c) => c.boardsShowingExample)),
+    exampleSource: facts.some((c) => c.exampleSource === 'exampleValues')
+      ? 'exampleValues'
+      : 'mentionsExample',
+    exampleNumberBeats: list((c) => c.exampleNumberBeats),
+    endingCardTerms: list((c) => c.endingCardTerms),
+    tagsNotSpoken: list((c) => c.tagsNotSpoken),
+  };
+}
+
 // ── Variety, cost, time, length ──────────────────────────────────────────────────────────────
 
 /** How often each variety code came up: in agents' check rounds, at the gates, in the curation. */
@@ -487,6 +549,25 @@ export const EvalTotalsSchema = z.object({
     boardsNamingExample: z.number(),
     meanFillOfFrame: z.number().nullable(),
   }),
+  /**
+   * The beginner-clarity totals (step c; absent in reports from before them, so `--compare`
+   * still reads an older JSON and shows its column as n/a).
+   */
+  clarity: z
+    .object({
+      videos: z.number(),
+      termsIntroduced: z.number(),
+      termsNotDeclared: z.number(),
+      aboveLevel: z.number(),
+      aboveLevelBlocking: z.number(),
+      boards: z.number(),
+      boardsShowingExample: z.number(),
+      videosShowingExample: z.number(),
+      endingCardTerms: z.number(),
+      tagsNotSpoken: z.number(),
+    })
+    .nullable()
+    .default(null),
   varietyVideos: z.record(z.string(), z.number()),
   meanStageSec: z.record(z.string(), z.number()),
   meanWallSec: z.number(),
@@ -529,6 +610,7 @@ export function batchTotals(videos: readonly VideoMetrics[]): EvalTotals {
       boardsNamingExample: sum(videos.map((v) => v.u8.boardsNamingExample)),
       meanFillOfFrame: fills.length > 0 ? mean(fills) : null,
     },
+    clarity: clarityTotals(videos),
     varietyVideos: countBy(
       videos.flatMap((v) => Object.keys(v.variety)),
       (code) => code,
@@ -537,6 +619,31 @@ export function batchTotals(videos: readonly VideoMetrics[]): EvalTotals {
     meanWallSec: videos.length > 0 ? mean(videos.map((v) => v.wallSec)) : 0,
     meanOverTarget: overs.length > 0 ? mean(overs) : null,
     inRange: videos.filter((v) => v.length.inRange === true).length,
+  };
+}
+
+/**
+ * The batch's clarity totals, over the videos that were measured (`gaps.clarity`): the counts the
+ * compare table reads, each the sum of the videos' lists. Null when none was measured.
+ */
+function clarityTotals(videos: readonly VideoMetrics[]): EvalTotals['clarity'] {
+  const measured = videos.filter((v) => v.gaps.clarity === null);
+  if (measured.length === 0) return null;
+  const count = (pick: (v: VideoMetrics) => readonly unknown[]) =>
+    sum(measured.map((v) => pick(v).length));
+  return {
+    videos: measured.length,
+    termsIntroduced: count((v) => v.clarity.termsIntroduced),
+    termsNotDeclared: count((v) => v.clarity.termsNotDeclared),
+    aboveLevel: sum(
+      measured.map((v) => v.clarity.aboveLevel.blocking + v.clarity.aboveLevel.advisory),
+    ),
+    aboveLevelBlocking: sum(measured.map((v) => v.clarity.aboveLevel.blocking)),
+    boards: sum(measured.map((v) => v.clarity.boards)),
+    boardsShowingExample: sum(measured.map((v) => v.clarity.boardsShowingExample)),
+    videosShowingExample: measured.filter((v) => v.clarity.boardsShowingExample > 0).length,
+    endingCardTerms: count((v) => v.clarity.endingCardTerms),
+    tagsNotSpoken: count((v) => v.clarity.tagsNotSpoken),
   };
 }
 

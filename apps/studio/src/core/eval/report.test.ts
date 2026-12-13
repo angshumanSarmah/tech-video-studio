@@ -28,6 +28,8 @@ const base: RunFacts = {
   beats: [],
   probes: null,
   probeGap: null,
+  clarity: null,
+  clarityGap: null,
 };
 
 function reportOf(runs: RunFacts[][]): EvalReport {
@@ -111,6 +113,61 @@ describe('renderReport', () => {
     };
     delete json.totals.fallbacks;
     expect(EvalReportFileSchema.parse(json).totals.fallbacks).toEqual({});
+  });
+});
+
+describe('renderReport: beginner clarity', () => {
+  const clear: RunFacts = {
+    ...base,
+    clarity: {
+      level: 'beginner',
+      termLimit: 4,
+      termsIntroduced: ['token bucket', 'leaky bucket'],
+      termsNotDeclared: ['Prefill (b3)'],
+      endingCardTerms: ['backpressure'],
+      tagsNotSpoken: ['b2: "Fail open" (Fail, open)'],
+      exampleNumberBeats: ['b4'],
+      boards: 4,
+      boardsShowingExample: 2,
+      exampleSource: 'mentionsExample',
+    },
+  };
+  const md = renderReport(reportOf([[clear]]));
+
+  it('counts the terms, the example boards and how they were counted', () => {
+    expect(md).toContain('## Beginner clarity');
+    expect(md).toContain('Terms introduced: 2 over 1 video(s); named but never introduced: 1.');
+    expect(md).toContain(
+      '**Concrete example on screen:** 2 of 4 boards, in 1 of 1 video(s), counted by `mentionsExample`.',
+    );
+    expect(md).toContain('| 1 | 2 / 4 | 1 | 0 | 2 / 4 | 1 | 1 |');
+  });
+
+  it('names the items behind the counts', () => {
+    expect(md).toContain('- **Named but never introduced:**\n  - #1: Prefill (b3)');
+    expect(md).toContain('- #1: backpressure');
+    expect(md).toContain('- #1: b2: "Fail open" (Fail, open)');
+  });
+
+  it('shows n/a with the reason for a video that stopped before its script', () => {
+    const stopped = renderReport(
+      reportOf([[{ ...base, status: 'failed', pipelineStep: 'script', clarity: null }]]),
+    );
+    expect(stopped).toContain('Not measured: #1 n/a (stopped at script)');
+    expect(stopped).toContain('| 1 | n/a (stopped at script) | n/a | n/a | n/a | n/a | n/a |');
+  });
+
+  it('compares the clarity rows, n/a against a report from before them', () => {
+    const before = JSON.parse(JSON.stringify(reportOf([[clear]]))) as {
+      totals: Record<string, unknown>;
+    };
+    delete before.totals.clarity;
+    const previous = EvalReportFileSchema.parse(before);
+    expect(previous.totals.clarity).toBeNull();
+    const compared = renderReport(reportOf([[clear]]), previous);
+    expect(compared).toContain('| Terms named, never introduced | n/a | 1 |  |');
+    expect(compared).toContain('| above_level | n/a | 0 |  |');
+    expect(compared).toContain('| Tags not spoken | n/a | 1 |  |');
   });
 });
 

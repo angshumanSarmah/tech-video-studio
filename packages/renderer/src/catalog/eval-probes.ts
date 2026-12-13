@@ -1,4 +1,5 @@
 import {
+  containsPhrase,
   effectiveTiming,
   type EffectiveTiming,
   type RenderableVideoSpec,
@@ -275,9 +276,34 @@ export type BoardText = {
   placeholders: string[];
   /** A text shares a word or number with the video's running example. */
   mentionsExample: boolean;
+  /**
+   * A text draws one of the plan's example literals word for word (`exampleLiterals`). Always
+   * false while no beat carries them; `mentionsExample` is the proxy to read instead.
+   */
+  showsExample: boolean;
   /** `placeholders.length >= STAND_IN_MIN_TEXTS`. */
   standIn: boolean;
 };
+
+/**
+ * The concrete values the plan marks for its beats to show (`story.beats[].exampleValues`),
+ * deduped, in beat order. That field is the simpler-beginner plan's step (d) and is not in the
+ * story schema yet, so this reads it tolerantly and gives nothing until it is: a report counting
+ * boards by it falls back to `mentionsExample` meanwhile and needs no change when it lands.
+ */
+export function exampleLiterals(spec: Spec): string[] {
+  const seen = new Map<string, string>();
+  for (const beat of spec.story.beats) {
+    for (const value of beatExampleValues(beat)) seen.set(value.toLowerCase(), value);
+  }
+  return [...seen.values()];
+}
+
+function beatExampleValues(beat: unknown): string[] {
+  const value = (beat as { exampleValues?: unknown }).exampleValues;
+  if (!Array.isArray(value)) return [];
+  return value.filter((v): v is string => typeof v === 'string' && v.trim() !== '');
+}
 
 /**
  * Generic stand-ins (U8: an index drawn as `"a": "row"` and leaves as A-F while the running
@@ -286,6 +312,7 @@ export type BoardText = {
  */
 export function boardTexts(spec: Spec, registries: Registries = DEFAULT_REGISTRIES): BoardText[] {
   const example = exampleWords(spec.story.runningExample ?? '');
+  const literals = exampleLiterals(spec);
   return spec.scenes.map((scene) => {
     const texts = generatorTexts(scene, registries);
     const placeholders = texts.filter((t) => PLACEHOLDER.test(t.trim()));
@@ -294,6 +321,7 @@ export function boardTexts(spec: Spec, registries: Registries = DEFAULT_REGISTRI
       texts: texts.length,
       placeholders,
       mentionsExample: texts.some((t) => words(t).some((w) => example.has(w))),
+      showsExample: texts.some((t) => literals.some((literal) => containsPhrase(t, literal))),
       standIn: placeholders.length >= STAND_IN_MIN_TEXTS,
     };
   });

@@ -5,12 +5,14 @@ import {
   RepairOutputSchema,
   validateVideoSpec,
   type RenderableVideoSpec,
+  type ExplanationLevel,
   type Stage,
   type VideoSpec,
 } from '@explainer-studio/shared';
 import {
   boardFill,
   boardTexts,
+  exampleLiterals,
   labelOverlaps,
   thinContinuingBeats,
   type Registries,
@@ -31,8 +33,11 @@ import { getLatestSpecVersion } from '#core/db/repositories/spec-versions.ts';
 import { llmCalls } from '#core/db/schema.ts';
 import { runFallbacks } from '#core/services/fallbacks.ts';
 import { readGate } from '#core/services/gates.ts';
+import { latestResearch } from '#core/services/research-notes.ts';
+import { beginnerClarity } from './clarity.ts';
 import type {
   CallFact,
+  ClarityFacts,
   GateEventFact,
   JobFact,
   ProbeFacts,
@@ -61,8 +66,10 @@ export function collectVideoFacts(
   const root = getRunSummary(db, rootRunId);
   if (!root) throw new Error(`Run ${rootRunId} not found.`);
   const registries = options.registries ?? approvedRegistries(db, dataDir);
+  // A part has no research step of its own: the glossary is the video's, read from its root run.
+  const glossary = researchGlossary(db, dataDir, rootRunId);
   const runs = [root, ...listPartSummaries(db, rootRunId)].map((run) =>
-    runFacts(db, dataDir, run, registries),
+    runFacts(db, dataDir, run, registries, glossary),
   );
   const lastMs = Math.max(
     root.createdAt.getTime(),
@@ -79,10 +86,21 @@ export function collectVideoFacts(
   };
 }
 
-function runFacts(db: Db, dataDir: string, run: RunSummary, registries: Registries): RunFacts {
+function runFacts(
+  db: Db,
+  dataDir: string,
+  run: RunSummary,
+  registries: Registries,
+  glossary: Glossary | undefined,
+): RunFacts {
   const events = listRunEventsOfTypes(db, run.id, ['run_status', 'gate', 'job_status', 'log']);
   const spec = latestSpec(db, dataDir, run.id);
   const measured = specProbes(spec, registries);
+  const clear = clarityOf(spec, measured.probes, {
+    glossary,
+    topicTitle: run.topicTitle,
+    level: run.resolvedSettings.video.explanationLevel,
+  });
   const exportRow = listRunExports(db, run.id)[0];
   return {
     id: run.id,
@@ -119,6 +137,8 @@ function runFacts(db: Db, dataDir: string, run: RunSummary, registries: Registri
     beats: spec?.kind === 'spec' ? beatSpans(spec.spec) : [],
     probes: measured.probes,
     probeGap: measured.gap,
+    clarity: clear.clarity,
+    clarityGap: clear.gap,
   };
 }
 
@@ -302,6 +322,53 @@ export function specProbes(
       gap: `spec v${latest.version}: layout failed (${(error as Error).message})`,
     };
   }
+}
+
+type Glossary = readonly { readonly term: string; readonly plainMeaning: string }[];
+
+/** The video's research glossary, from its newest finished research step; none before it. */
+function researchGlossary(db: Db, dataDir: string, runId: number): Glossary | undefined {
+  try {
+    return latestResearch(db, dataDir, runId)?.notes.glossary;
+  } catch {
+    return undefined;
+  }
+}
+
+/** What `beginnerClarity` needs from the run, apart from the spec and the boards. */
+interface ClarityRun {
+  readonly glossary: Glossary | undefined;
+  readonly topicTitle: string;
+  readonly level: ExplanationLevel;
+}
+
+/**
+ * The beginner-clarity measures on the run's latest spec, or why there are none (`gap`): no spec,
+ * one from before the Scriptwriter, one that does not validate, or no research glossary to judge
+ * its terms against. The boards come from the U8 probes, so a spec with none is still measured
+ * (its terms and tags), with no board counted.
+ */
+export function clarityOf(
+  latest: LatestSpec | undefined,
+  probes: ProbeFacts | null,
+  run: ClarityRun,
+): { readonly clarity: ClarityFacts | null; readonly gap: string | null } {
+  if (!latest) return { clarity: null, gap: 'no spec yet' };
+  if (latest.kind === 'unreadable') return { clarity: null, gap: latest.reason };
+  if (!latest.spec.script) {
+    return { clarity: null, gap: `spec v${latest.version}: no script yet` };
+  }
+  if (!run.glossary) return { clarity: null, gap: 'no research glossary' };
+  return {
+    clarity: beginnerClarity(latest.spec, {
+      glossary: run.glossary,
+      topicTitle: run.topicTitle,
+      level: run.level,
+      boards: probes?.texts ?? [],
+      exampleLiterals: exampleLiterals(latest.spec as Parameters<typeof exampleLiterals>[0]),
+    }),
+    gap: null,
+  };
 }
 
 function runlessCalls(db: Db, fromMs: number, toMs: number): CallFact[] {

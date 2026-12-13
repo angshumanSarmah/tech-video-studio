@@ -6,6 +6,7 @@ import { getTheme } from '../theme/index.ts';
 import {
   boardFill,
   boardTexts,
+  exampleLiterals,
   labelOverlaps,
   presentAt,
   thinContinuingBeats,
@@ -114,6 +115,38 @@ describe('boardTexts', () => {
       { id: 't2', primitive: 'tag', props: { text: 'B' } },
     ];
     expect(boardTexts(parsed(spec))[0]?.standIn).toBe(false);
+  });
+
+  it('shows no example while no beat marks one, whatever the boards draw', () => {
+    const spec = parsed(fixtureSpec());
+    expect(exampleLiterals(spec)).toEqual([]);
+    expect(boardTexts(spec).some((t) => t.showsExample)).toBe(false);
+  });
+
+  it("reads the plan's example literals and the boards that draw them (step d's field)", () => {
+    const spec = fixtureSpec() as Record<string, unknown> & {
+      scenes: { elements?: unknown[] }[];
+      story: Record<string, unknown>;
+    };
+    spec.scenes[0]!.elements = [
+      ...(spec.scenes[0]!.elements ?? []),
+      { id: 'cell', primitive: 'node_card', props: { title: '120 requests', subtitle: 'BLR-DEL' } },
+    ];
+    // `exampleValues` is not in the story schema yet, so the field is added after validation.
+    const valid = parsed(spec);
+    const withValues = {
+      ...valid,
+      story: {
+        ...valid.story,
+        beats: valid.story.beats.map((beat, i) =>
+          i === 0 ? { ...beat, exampleValues: ['120 requests', 'BLR-DEL', ' '] } : beat,
+        ),
+      },
+    } as RenderableVideoSpec;
+    expect(exampleLiterals(withValues)).toEqual(['120 requests', 'BLR-DEL']);
+    const texts = boardTexts(withValues);
+    expect(texts[0]?.showsExample).toBe(true);
+    expect(texts.slice(1).some((t) => t.showsExample)).toBe(false);
   });
 });
 
