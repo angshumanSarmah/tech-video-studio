@@ -1838,6 +1838,22 @@ Phase 1 is done when all of these hold; phase 2 starts only after.
 
 **Reliability eval 3 (2026-12-05): 6 of 8 finished unattended, $0.18 per video, no blocking findings left on any finished video.** Both failures were the Generator writing a tag that is not one of the beat's script items word for word, which also kept the layout fallback from running. Decision: before the final check, a tag that nearly matches a script item is snapped to it, and a tag that matches none is removed (the Generator may add no tags of its own); the layout fallbacks then apply as usual. Next: the generalisation batch (topics-1, 12 new topics).
 
+**Topics eval 1 (2026-12-12, topics-1: 12 new topics): 10 of 12 finished, $0.12 per video; the
+videos that finished were correct but harder to follow than a beginner needs.** The counting was
+the fault: a video's term budget counted only the terms a beat declared, so a plan could lean on
+six more in its intents and the script would name them all. Decisions (the steps and their
+measurements are in `docs/simpler-beginner-plan.md`):
+
+- The term budget counts every glossary term the video names, declared or only leaned on in the
+  plan's prose; the topic's own name is free. Beginner 4, intermediate 5, expert unlimited.
+- The Scriptwriter may name no glossary term its plan does not introduce (`term_not_declared`):
+  it says what the term does in plain words instead.
+- No single term fails a run either: on the last attempt a term the narration names that no beat
+  introduces is declared in code on the beat that names it while the budget has room
+  (`term_declared`), and left as it is when the budget is full (`term_over_budget`), both
+  recorded as fallbacks. The beat then wants a concept headline, which the Curator asks for at
+  gate 3.
+
 - [ ] Asset seeding pass done for the first topic batch (P1C.13) and its drafts reviewed.
 - [ ] Three real videos made end to end from the UI: one System Design, one AI, one internals topic.
 - [ ] Each passed the gate reviews with only small edits, no hand-rewritten scenes.

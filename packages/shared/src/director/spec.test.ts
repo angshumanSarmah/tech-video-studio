@@ -45,6 +45,29 @@ describe('assembleScriptedSpec', () => {
     expect(result.errors.map((e) => e.code)).toContain('missing_beat');
   });
 
+  it('declares a term the narration names that no beat introduces, with `terms`', () => {
+    const terms = {
+      glossary: [
+        { term: 'back pressure', plainMeaning: 'Slowing the sender down.' },
+        { term: 'queues', plainMeaning: 'A line of waiting work.' },
+      ],
+      topicTitle: 'Why queues shed load',
+      level: 'beginner' as const,
+    };
+    const named = [
+      script[0]!,
+      { ...script[1]!, narration: 'A full queue turns requests away: that is back pressure.' },
+    ];
+    // Without the context the story is the plan's, so the spec claims no term.
+    expect(assembleScriptedSpec(plan(), named, ctx).story.beats.map((b) => b.newTerms)).toEqual([
+      [],
+      [],
+    ]);
+    const spec = assembleScriptedSpec(plan(), named, ctx, terms);
+    expect(spec.story.beats.map((b) => b.newTerms)).toEqual([[], ['back pressure']]);
+    expect(validateVideoSpec(spec).errors).toEqual([]);
+  });
+
   it('copies the script, so later edits to the input do not reach the spec', () => {
     const input = [...script];
     const spec = assembleScriptedSpec(plan(), input, ctx);

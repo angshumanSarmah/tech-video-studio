@@ -424,7 +424,6 @@ function numberCountProblems(
 function newTermProblems(plan: DirectorPlan, ctx: DirectorCheckContext): DirectorProblem[] {
   const glossary = new Map(ctx.notes.glossary.map((g) => [foldTerm(g.term), g.term]));
   const problems: DirectorProblem[] = [];
-  const introduced = new Set<string>();
   plan.story.beats.forEach((beat, i) => {
     if (beat.newTerms.length > 1) {
       problems.push(
@@ -437,10 +436,7 @@ function newTermProblems(plan: DirectorPlan, ctx: DirectorCheckContext): Directo
     }
     beat.newTerms.forEach((term, j) => {
       const folded = foldTerm(term);
-      if (glossary.has(folded)) {
-        introduced.add(folded);
-        return;
-      }
+      if (glossary.has(folded)) return;
       problems.push(
         problem(
           ['story', 'beats', i, 'newTerms', j],
@@ -451,7 +447,7 @@ function newTermProblems(plan: DirectorPlan, ctx: DirectorCheckContext): Directo
       );
     });
   });
-  return [...problems, ...termBudgetProblems(plan, ctx, glossary, introduced)];
+  return [...problems, ...termBudgetProblems(plan, ctx, [...glossary.values()])];
 }
 
 /** Where the plan's prose names a term, in the Director's words (for the budget's message). */
@@ -467,26 +463,43 @@ function proseLabel(plan: DirectorPlan, path: Path): string {
   return 'the plan';
 }
 
+/** What the term budget counts on a plan (`termSpend`): the simpler-beginner plan, step (a). */
+export interface TermSpend {
+  /** The level's limit (`NEW_TERM_LIMITS`), `Infinity` at the expert level. */
+  readonly limit: number;
+  /** The folded terms the video names for free: the topic's own name (`topicOwnTerms`). */
+  readonly free: ReadonlySet<string>;
+  /** The folded glossary terms a beat introduces, the free ones aside. */
+  readonly introduced: ReadonlySet<string>;
+  /** Folded term -> where the plan's prose names it, for terms no beat introduces. */
+  readonly named: ReadonlyMap<string, string>;
+  /** The slots the plan spends: `introduced` and `named` together. */
+  readonly spent: number;
+}
+
+/** What `termSpend` reads: the research glossary's terms, the topic's title and the level. */
+export interface TermSpendContext {
+  readonly glossary: readonly string[];
+  readonly topicTitle: string;
+  readonly level: ExplanationLevel;
+}
+
 /**
- * The term budget: the video spends one of its `NEW_TERM_LIMITS` slots on every glossary term it
- * names, whether a beat introduces it (`newTerms`) or the plan's prose only leans on it. Counting
- * the introduced ones alone measured bookkeeping, not what the viewer hears: a plan that leans on
- * six terms in its intents produces a six-term script (the simpler-beginner plan, step a). The
- * topic's own name (`topicOwnTerms`) is free: the video is about it, and at the beginner level
- * the opening beats must say it (`topic_not_defined`).
+ * The term budget's count (pure): the video spends one of its `NEW_TERM_LIMITS` slots on every
+ * glossary term it names, whether a beat introduces it (`newTerms`) or the plan's prose only
+ * leans on it. Counting the introduced ones alone measured bookkeeping, not what the viewer
+ * hears: a plan that leans on six terms in its intents produces a six-term script (the
+ * simpler-beginner plan, step a). The topic's own name (`topicOwnTerms`) is free: the video is
+ * about it, and at the beginner level the opening beats must say it (`topic_not_defined`). The
+ * Scriptwriter's term fallbacks read the same count (`undeclaredScriptTerms`).
  */
-function termBudgetProblems(
-  plan: DirectorPlan,
-  ctx: DirectorCheckContext,
-  glossary: ReadonlyMap<string, string>,
-  introduced: ReadonlySet<string>,
-): DirectorProblem[] {
-  const level = ctx.video.explanationLevel;
-  const limit = NEW_TERM_LIMITS[level];
-  if (!Number.isFinite(limit)) return [];
-  const terms = [...glossary.values()];
-  const free = new Set(
-    topicOwnTerms(plan.meta.title, ctx.topicTitle ?? plan.meta.title, terms).map(foldTerm),
+export function termSpend(plan: DirectorPlan, ctx: TermSpendContext): TermSpend {
+  const glossary = new Map(ctx.glossary.map((term) => [foldTerm(term), term]));
+  const free = new Set(topicOwnTerms(plan.meta.title, ctx.topicTitle, ctx.glossary).map(foldTerm));
+  const introduced = new Set(
+    plan.story.beats
+      .flatMap((beat) => beat.newTerms.map(foldTerm))
+      .filter((folded) => glossary.has(folded) && !free.has(folded)),
   );
   const named = new Map<string, string>();
   for (const [path, text] of proseFields(plan)) {
@@ -495,20 +508,41 @@ function termBudgetProblems(
       if (mentionsTerm(text, term)) named.set(folded, `"${term}" in ${proseLabel(plan, path)}`);
     }
   }
-  const spent = [...introduced].filter((t) => !free.has(t)).length + named.size;
-  if (spent <= limit) return [];
+  return {
+    limit: NEW_TERM_LIMITS[ctx.level],
+    free,
+    introduced,
+    named,
+    spent: introduced.size + named.size,
+  };
+}
+
+/** The budget's problem when a plan names more terms than its level allows (`termSpend`). */
+function termBudgetProblems(
+  plan: DirectorPlan,
+  ctx: DirectorCheckContext,
+  terms: readonly string[],
+): DirectorProblem[] {
+  const level = ctx.video.explanationLevel;
+  const spend = termSpend(plan, {
+    glossary: terms,
+    topicTitle: ctx.topicTitle ?? plan.meta.title,
+    level,
+  });
+  const { limit, spent } = spend;
+  if (!Number.isFinite(limit) || spent <= limit) return [];
   const byBeat = plan.story.beats
     .filter((b) => b.newTerms.length > 0)
     .map((b) => `${b.id}: ${b.newTerms.map((t) => `"${t}"`).join(', ')}`)
     .join('; ');
-  const ours = terms.filter((t) => free.has(foldTerm(t)));
+  const ours = terms.filter((t) => spend.free.has(foldTerm(t)));
   return [
     problem(
       ['story', 'beats'],
       'too_many_new_terms',
       `The video names ${spent} terms (introduced ${byBeat || 'none'}` +
-        (named.size > 0
-          ? `; named without being introduced: ${[...named.values()].join('; ')}`
+        (spend.named.size > 0
+          ? `; named without being introduced: ${[...spend.named.values()].join('; ')}`
           : '') +
         `); at the ${level} level a video names at most ${limit}` +
         (ours.length > 0 ? ` beyond its own name ("${ours.join('", "')}")` : '') +

@@ -1,4 +1,5 @@
 import { VIDEO_LENGTH_LIMITS_SEC } from '../config/video.ts';
+import { withDeclaredTerms, type DeclareTermsContext } from '../script/declare-terms.ts';
 import { withoutMissingTerms } from '../script/drop-terms.ts';
 import type { BeatScriptInput } from '../spec/script.ts';
 import { VIDEO_SPEC_SCHEMA_VERSION, type VideoSpecInput } from '../spec/shape.ts';
@@ -53,14 +54,21 @@ export function specFromPlan(plan: DirectorPlan, ctx: PlanSpecContext): VideoSpe
  * as version 1). The script must cover the plan's beats in order; `validateVideoSpec` reports
  * where it does not. A planned new term the script never names is left out of the story
  * (`withoutMissingTerms`): the Scriptwriter's last attempt may drop one instead of failing the
- * run, so the spec only ever claims terms its narration introduces.
+ * run, so the spec only ever claims terms its narration introduces. With `terms` (the run's
+ * glossary, topic title and level), a term the narration names that no beat introduces is
+ * declared on that beat while the budget has room (`withDeclaredTerms`, the other half of the
+ * same fallback), so the spec also introduces every term the viewer hears. Both are no-ops on a
+ * script that matches its plan.
  */
 export function assembleScriptedSpec(
   plan: DirectorPlan,
   script: readonly BeatScriptInput[],
   ctx: PlanSpecContext,
+  terms?: DeclareTermsContext,
 ): VideoSpecInput {
-  return { ...specFromPlan(withoutMissingTerms(plan, script), ctx), script: [...script] };
+  const dropped = withoutMissingTerms(plan, script);
+  const settled = terms ? withDeclaredTerms(dropped, script, terms) : dropped;
+  return { ...specFromPlan(settled, ctx), script: [...script] };
 }
 
 /** The single video's target, else the sum of the parts' (or of the beats'), within the limits. */

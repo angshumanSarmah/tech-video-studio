@@ -38,6 +38,9 @@ export interface ScriptwriterCheckDeps extends ScriptCheckContext {
   readonly hud: HudContext;
 }
 
+/** On the last attempt code settles these itself (`settle`), so they never fail the step. */
+const SETTLED_ON_FINAL = new Set(['term_not_declared']);
+
 /**
  * Everything the Scriptwriter's answer must pass beyond its schema, as one `callJson` check: the
  * script's own checks (`scriptProblems`), the plan plus script as a spec (`validateVideoSpec` with
@@ -48,7 +51,11 @@ export interface ScriptwriterCheckDeps extends ScriptCheckContext {
  * Codes the one table does not repair on (`repairsOn`) are soft. Paths point into the
  * answer (`$.script[i]...`). On the last attempt (`attempt.final`, no repair follows) a planned
  * new term the narration never names is soft and the rest is checked on the plan without it, as
- * `settle` saves it (a `term_dropped` fallback).
+ * `settle` saves it (a `term_dropped` fallback), and so is a glossary term the narration names
+ * that no beat introduces (`term_not_declared`), which the spec assembly declares on that beat
+ * while the term budget has room (`term_declared`, else `term_over_budget`). The plan is not
+ * re-checked with it declared: the beat then wants a concept headline, which the Curator asks
+ * for at gate 3 rather than the run failing here.
  */
 export function scriptwriterCheck(
   deps: ScriptwriterCheckDeps,
@@ -61,7 +68,13 @@ export function scriptwriterCheck(
     const checked = dropped.length === 0 ? deps : withPlan(deps, output);
     return [
       ...droppedTermIssues(dropped, output),
-      ...issuesFor(checked, output, strict.success).map(toOutputIssue),
+      ...issuesFor(checked, output, strict.success)
+        .map(toOutputIssue)
+        .map((issue) =>
+          attempt?.final && SETTLED_ON_FINAL.has(issue.code ?? '')
+            ? { ...issue, soft: true }
+            : issue,
+        ),
     ];
   };
 }

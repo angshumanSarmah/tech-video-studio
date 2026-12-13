@@ -149,7 +149,8 @@ come from `EnvSchema`.
   G3 and G4 badge it; the repair loop leaves it alone). Neither
   (`ADVISORY_CHECK_CODES`): `key_element_too_small`, `unknown_asset`, `subtitle_word_too_wide`,
   judgement calls (`hook_repeated`, `narration_describes_visuals`, `topic_term_unclear`),
-  the fallbacks (`number_dropped`, `term_dropped`, the board and tag ones),
+  the fallbacks (`number_dropped`, `term_dropped`, `term_declared`, `term_over_budget`, the
+  board and tag ones),
   research-gate notices and the Curator's own advisory checks. Everything else is repaired and
   blocking: every other plan and script rule, research problems, unreadable or hidden text,
   numbers and script items not as written, missing attribution, originality, length over
@@ -976,8 +977,9 @@ stepId?, aliases?, check?, signal?, log? })`** is the only way to call a model (
   `repairs.fallbacks`, totals `fallbacks`, a line under Repairs and a compare row). The
   Generator's board fallbacks (`board_split`, `board_kept_best`) and tag fixes (`tag_snapped`,
   `tag_removed`) are written the same way by the `generate` job (see "Generator") and by a
-  repair (with `board_kept_earlier`; see "Repairs"). The Scriptwriter's `term_dropped` is
-  written the same way by its own `settle` (see "Scriptwriter").
+  repair (with `board_kept_earlier`; see "Repairs"). The Scriptwriter's `term_dropped`,
+  `term_declared` and `term_over_budget` are written the same way by its own `settle` (see
+  "Scriptwriter").
 - **Source token budget** (`settings.research.sourceTokenBudget`, default 60,000 estimated
   tokens at 4 characters each; `select-chunks.ts`, pure): above it, each source gets a max-min
   fair share, keeps its first `KEEP_FIRST_CHUNKS` (2) chunks even past its share (so the budget
@@ -1202,6 +1204,26 @@ researchStepId)`, not the newest research), the run's level and pace (`resolvedS
   judged as a first attempt, so they never drop; a repair at the Curator (`reviseCheck`) does
   not either. Tests: `scriptwriter/contract.test.ts` on topics-1 run 2's saved input, context
   and three answers ("H3"), and shared `script/drop-terms.test.ts`.
+- **An undeclared term on the last attempt** (the other half of the same fallback; shared
+  `script/declare-terms.ts`, pure, the simpler-beginner plan step (a)): `term_not_declared` is
+  soft on the last attempt (`SETTLED_ON_FINAL`, `scriptwriterCheck`), and code settles it after
+  the call. `undeclaredScriptTerms(plan, script, { glossary, topicTitle, level })` lists every
+  glossary term a narration names that no beat introduces, in the order the video says them,
+  each `declared` while the video's term budget has room: the count starts from what the plan
+  already spends (`termSpend`, the Director's budget: the terms its beats introduce and the ones
+  its prose only leans on, the topic's own name free), counting a term the script names once.
+  `settle` (`termDeclareFallbacks`) records a `term_declared` fallback per declared term (its
+  path in the beat's `newTerms`) and `term_over_budget` for the rest (the narration that names
+  it), and the `spec` transition passes the same context to `assembleScriptedSpec`
+  (`termContext`, `effects.ts`: the glossary of the research step the Scriptwriter read, the
+  topic's title, the run's level), which declares them (`withDeclaredTerms`) after dropping the
+  unnamed ones, so the spec introduces every term the viewer hears. The plan is not re-checked
+  with the term declared: the beat then wants a concept headline ("<term> = <plain meaning>"),
+  which the Curator asks for at gate 3 (`headline_not_concept`) rather than the step failing.
+  Nothing is declared at the expert level (no budget). Tests:
+  shared `script/declare-terms.test.ts` and `director/spec.test.ts`,
+  `scriptwriter/contract.test.ts` (topics-1 run 2's last answer: "Routing engine" declared on
+  beat-7 with 3 of 4 slots spent, and left over budget when its prose fills the fourth).
 - **Numbers by value** (`numberMentions`, `script/number-mentions.ts`): digits (grouping commas,
   `10k`, `2M`, `2 million`) and spoken numbers ("ten thousand", "two point one", "twenty-four",
   "a hundred", pairs as years or codes: "twenty twenty-five", "four twenty-nine"; a decimal with

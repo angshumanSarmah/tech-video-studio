@@ -2,7 +2,10 @@ import {
   bareSourceNames,
   DirectorPlanSchema,
   missingPlanTerms,
+  termDeclareFallbacks,
   termDropFallbacks,
+  undeclaredScriptTerms,
+  withoutMissingTerms,
   ResearchNotesSchema,
   ScriptwriterInputSchema,
   ScriptwriterOutputSchema,
@@ -70,7 +73,9 @@ export interface ScriptPromptContext {
  * each beat's narration and on-screen text out, checked by `scriptwriterCheck`. On the last
  * attempt a planned new term the narration never names is soft, and `settle` records it as a
  * `term_dropped` fallback (the spec assembly leaves it out of the story) instead of failing the
- * run (topics-1 run 2).
+ * run (topics-1 run 2); so is a glossary term the narration names that no beat introduces, which
+ * the spec assembly declares on that beat while the term budget has room (`term_declared`, else
+ * `term_over_budget`).
  */
 export const scriptContract: StageContract<
   ScriptwriterInput,
@@ -132,9 +137,23 @@ export const scriptContract: StageContract<
     });
   },
 
-  settle(output, { context }) {
-    // The script is saved as written; `assembleScriptedSpec` drops the terms from the story.
-    return { output, fallbacks: termDropFallbacks(missingPlanTerms(context.plan, output.script)) };
+  settle(output, { input, context }) {
+    // The script is saved as written; `assembleScriptedSpec` drops the terms the narration never
+    // names from the story and declares the ones it names that no beat introduces.
+    const dropped = missingPlanTerms(context.plan, output.script);
+    const declared = undeclaredScriptTerms(
+      withoutMissingTerms(context.plan, output.script),
+      output.script,
+      {
+        glossary: context.notes.glossary,
+        topicTitle: context.topicTitle,
+        level: input.explanationLevel,
+      },
+    );
+    return {
+      output,
+      fallbacks: [...termDropFallbacks(dropped), ...termDeclareFallbacks(declared)],
+    };
   },
 };
 

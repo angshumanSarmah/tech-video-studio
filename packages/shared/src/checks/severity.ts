@@ -88,11 +88,14 @@ export const ADVISORY_CHECK_CODES = [
   'source_thin',
   'angle_not_covered',
   // Fallbacks: a research number dropped on the Researcher's last attempt, a planned new term
-  // dropped on the Scriptwriter's; a board split onto a
+  // dropped on the Scriptwriter's and an undeclared one its narration names declared by code (or
+  // left over budget, the simpler-beginner plan, step a); a board split onto a
   // fresh board or kept with layout issues after the Generator's last repair (G3 badges); a
   // tag on its last answer snapped to the script's text or removed (reliability-3).
   'number_dropped',
   'term_dropped',
+  'term_declared',
+  'term_over_budget',
   'board_split',
   'board_kept_best',
   'board_kept_earlier',

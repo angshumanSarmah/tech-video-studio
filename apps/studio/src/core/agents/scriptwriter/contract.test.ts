@@ -1,4 +1,10 @@
-import { missingPlanTerms, withoutMissingTerms } from '@explainer-studio/shared';
+import {
+  missingPlanTerms,
+  undeclaredScriptTerms,
+  withDeclaredTerms,
+  withoutMissingTerms,
+  type DirectorPlan,
+} from '@explainer-studio/shared';
 import { describe, expect, it } from 'vitest';
 import { blockingIssues, evaluateAnswer } from '../answer.ts';
 import { answerContract } from '../stage-contract.ts';
@@ -89,8 +95,9 @@ describe('scriptwriter check on reliability-1 answers that failed falsely', () =
  * it out of the narration altogether, so the run failed at `script` on `new_term_missing`. Its
  * saved input, check context and all three answers: "H3" is now dropped from the beat as a
  * `term_dropped` fallback, and every answer names "Routing engine", a glossary term no beat
- * introduces, which the term budget blocks (the simpler-beginner plan, step a) — this script,
- * written against scriptwriter@v8, would fail on it.
+ * introduces (the term budget, the simpler-beginner plan, step a) — which the last attempt
+ * settles as a `term_declared` fallback, since the plan spends 3 of its 4 slots, so this script,
+ * written against scriptwriter@v8, still finishes its step.
  */
 const run2 = {
   input: scriptContract.inputSchema.parse(run2Input),
@@ -129,39 +136,88 @@ describe('scriptwriter check on run 2 (topics-1)', () => {
     expect(codes(first, true)).toEqual([
       'digits_in_narration',
       'number_not_in_notes',
-      'term_not_declared',
+      '~term_not_declared',
       '~topic_term_unclear',
     ]);
   });
 
-  it('drops "H3" on the last attempt, and blocks on the term no beat introduces', () => {
+  it('passes the last attempt: both terms are left to code, neither blocking', () => {
     const outcome = attempt(last, true);
-    expect(outcome.ok).toBe(false);
-    const issues = outcome.ok ? [] : outcome.issues;
+    expect(outcome.ok).toBe(true);
+    const issues = run2Contract.check!(scriptOf(last), { final: true });
     expect(issues[0]).toEqual({
       path: '$.script[1].narration',
       code: 'new_term_missing',
       message: '"H3" is never named here: dropped from the beat (term_dropped).',
       soft: true,
     });
-    const blocking = blockingIssues(issues);
-    expect(blocking.map((i) => `${i.code} ${i.path}`)).toEqual([
-      'term_not_declared $.script[6].narration',
-    ]);
-    expect(blocking[0]?.message).toContain('names "Routing engine"');
+    expect(blockingIssues(issues)).toEqual([]);
+    const undeclared = issues.find((i) => i.code === 'term_not_declared');
+    expect(undeclared?.path).toBe('$.script[6].narration');
+    expect(undeclared?.soft).toBe(true);
+    expect(undeclared?.message).toContain('names "Routing engine"');
   });
 
-  it('settles the last attempt with a term_dropped fallback and the script as written', () => {
+  it('settles the last attempt with the term dropped, the term declared, the script as written', () => {
     const answer = scriptOf(last);
     const settled = scriptContract.settle!(answer, run2);
     expect(settled.output).toEqual(answer);
-    expect(settled.fallbacks).toHaveLength(1);
-    expect(settled.fallbacks[0]).toMatchObject({
-      code: 'term_dropped',
-      path: '$.story.beats[1].newTerms[0]',
-    });
+    expect(settled.fallbacks.map((f) => `${f.code} ${f.path}`)).toEqual([
+      'term_dropped $.story.beats[1].newTerms[0]',
+      'term_declared $.story.beats[6].newTerms[0]',
+    ]);
     expect(settled.fallbacks[0]?.message).toContain('"H3"');
     expect(settled.fallbacks[0]?.message).toContain('does not introduce it at all');
+    expect(settled.fallbacks[1]?.message).toContain('"Routing engine"');
+    expect(settled.fallbacks[1]?.message).toContain('code introduced it on that beat');
+  });
+
+  it('declares "Routing engine" on the beat that names it: the plan spends 3 of its 4 slots', () => {
+    const { script } = scriptOf(last);
+    const plan = withoutMissingTerms(run2.context.plan, script);
+    const terms = {
+      glossary: run2.context.notes.glossary,
+      topicTitle: run2.context.topicTitle,
+      level: run2.input.explanationLevel,
+    };
+    expect(undeclaredScriptTerms(plan, script, terms)).toMatchObject([
+      { beatId: 'beat-7', term: 'Routing engine', declared: true, limit: 4 },
+    ]);
+    const declared = withDeclaredTerms(plan, script, terms);
+    expect(declared.story.beats.map((b) => b.newTerms)).toEqual(
+      plan.story.beats.map((b) => (b.id === 'beat-7' ? ['Routing engine'] : b.newTerms)),
+    );
+  });
+
+  it('leaves it undeclared when the plan already spends every slot', () => {
+    const { script } = scriptOf(last);
+    const plan = withoutMissingTerms(run2.context.plan, script);
+    // A running example naming "Grid cell" fills the budget: batched matching and ETA introduced,
+    // H3 in the spec card, grid cell in the prose.
+    const full: DirectorPlan = {
+      ...plan,
+      story: { ...plan.story, runningExample: 'One grid cell of a city at rush hour.' },
+    };
+    const terms = {
+      glossary: run2.context.notes.glossary,
+      topicTitle: run2.context.topicTitle,
+      level: run2.input.explanationLevel,
+    };
+    const found = undeclaredScriptTerms(full, script, terms);
+    expect(found).toMatchObject([
+      { beatId: 'beat-7', term: 'Routing engine', declared: false, path: '$.script[6].narration' },
+    ]);
+    expect(withDeclaredTerms(full, script, terms)).toBe(full);
+    const fallbacks = scriptContract.settle!(scriptOf(last), {
+      input: run2.input,
+      context: { ...run2.context, plan: full },
+    }).fallbacks;
+    // The plan here is already the dropped one, so "H3" is gone and only the term is left.
+    expect(fallbacks.map((f) => `${f.code} ${f.path}`)).toEqual([
+      'term_over_budget $.script[6].narration',
+    ]);
+    expect(fallbacks[0]?.message).toContain('already names its 4 terms');
+    expect(fallbacks[0]?.message).toContain('asking for plain words');
   });
 
   it('takes the term off the beat it was planned on and leaves every other term', () => {

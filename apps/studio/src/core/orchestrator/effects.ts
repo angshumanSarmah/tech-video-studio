@@ -4,6 +4,7 @@ import {
   partPlan,
   validateRenderableVideoSpec,
   validateVideoSpec,
+  type DeclareTermsContext,
   type PipelineStepId,
   type StepRequests,
   type VideoSpec,
@@ -28,7 +29,8 @@ import { getLatestSpecVersion } from '../db/repositories/spec-versions.ts';
 import { queueRequestedDrafts } from '../services/asset-drafts.ts';
 import { latestDirection, type RunDirection } from '../services/direction.ts';
 import { partRefOf } from '../services/parts.ts';
-import { latestScript } from '../services/script.ts';
+import { researchOfStep } from '../services/research-notes.ts';
+import { latestScript, type RunScript } from '../services/script.ts';
 import { saveSpecVersionIn } from '../services/spec-versions.ts';
 import { OrchestratorStateError } from './snapshot.ts';
 
@@ -125,13 +127,18 @@ function spec(ctx: EffectContext, then: PipelineStepId): PipelineStepId {
   const series = getSeries(tx, run.seriesId);
   if (!series) throw new OrchestratorStateError(`Run ${run.id} has no series.`);
   const assembled = validateVideoSpec(
-    assembleScriptedSpec(direction.plan, script.output.script, {
-      id: `run-${run.id}`,
-      series: series.tag,
-      seriesNumber: seriesNumber(direction, run),
-      ...(run.settings.format ? { formatOverride: run.settings.format } : {}),
-      ...partField(run),
-    }),
+    assembleScriptedSpec(
+      direction.plan,
+      script.output.script,
+      {
+        id: `run-${run.id}`,
+        series: series.tag,
+        seriesNumber: seriesNumber(direction, run),
+        ...(run.settings.format ? { formatOverride: run.settings.format } : {}),
+        ...partField(run),
+      },
+      termContext(ctx, direction, script),
+    ),
   );
   if (!assembled.ok) {
     const issues = assembled.errors.map((e) => `${e.path}: ${e.message}`).join('; ');
@@ -143,6 +150,27 @@ function spec(ctx: EffectContext, then: PipelineStepId): PipelineStepId {
     ...specAuthorOf(script.step),
   });
   return then;
+}
+
+/**
+ * What the script's term fallbacks read (the simpler-beginner plan, step a): the glossary of the
+ * research step the Scriptwriter read, the topic's title and the run's level, so a glossary term
+ * its narration names that no beat introduces is declared on that beat while the term budget has
+ * room (`assembleScriptedSpec`). Its own `settle` recorded the fallbacks from the same values.
+ * Without those notes (its research step gone or unfinished) the plan's terms are left as they are.
+ */
+function termContext(
+  { tx, dataDir, run }: EffectContext,
+  direction: RunDirection,
+  script: RunScript,
+): DeclareTermsContext | undefined {
+  const research = researchOfStep(tx, dataDir, script.input.researchStepId);
+  if (!research) return undefined;
+  return {
+    glossary: research.notes.glossary,
+    topicTitle: direction.input.topic.title,
+    level: run.resolvedSettings.video.explanationLevel,
+  };
 }
 
 /**

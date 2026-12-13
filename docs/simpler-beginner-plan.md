@@ -120,9 +120,38 @@ The saved answers the contract tests keep are flagged the same way: reliability-
 scripts ("dead-letter queue", "streaming replication", "synchronous replication") and topics-1
 run 2's script ("Routing engine").
 
+### The term fallback (step (a), second half)
+
+`term_not_declared` is repaired and blocking while a repair can still follow, and settled by code
+on the last attempt, so no single term fails a run (`script/declare-terms.ts`, pure):
+
+- On the Scriptwriter's last attempt the finding is soft. Code then lists every glossary term a
+  narration names that no beat introduces, in the order the video says them
+  (`undeclaredScriptTerms`), and counts them against the video's budget, starting from what the
+  plan already spends (`termSpend`: introduced plus prose-named, the topic's own name free).
+- While the budget has room the term is **declared** on the beat that first names it: the spec
+  assembly adds it to that beat's `newTerms` (`withDeclaredTerms`, after the unnamed terms are
+  dropped), so the video introduces what the viewer hears. Recorded as a `term_declared`
+  fallback.
+- Once the budget is full nothing is declared: the term is left as it is, recorded as a
+  `term_over_budget` fallback naming the beat, the term's plain meaning and the limit. Code
+  cannot pay for a slot the video does not have; a person regenerates the beat's narration.
+- A declared term is the plan's from then on, so the Curator asks that beat for a concept
+  headline ("<term> = <plain meaning>") and for the term to be shown in time — both repairable
+  at gate 3. The plan is deliberately not re-checked with the term declared at the script step:
+  that would turn the fallback back into a failure.
+- Both codes are advisory in the one table and counted in the eval report, like `term_dropped`.
+
+Measured on topics-1 run 2's last answer (the run that failed at `script`): "H3" is dropped
+(`term_dropped`) and "Routing engine" is declared on beat-7 (`term_declared`), since the plan
+spends 3 of its 4 slots — the answer now finishes its step. With the plan's running example
+naming a fourth term, the same answer gives `term_over_budget` instead and the plan is left
+untouched.
+
 ### What to watch in the next batch
 
-`term_not_declared` is repaired and blocking with no fallback, like every other script rule. A
-glossary entry that is also an everyday word ("feature", "dispatch") can make it hard to satisfy:
-if a run fails at `script` on it, the fix is the same shape as `term_dropped` — code declares the
-term on the beat that names it on the last attempt and records a fallback — not a weaker check.
+How often `term_over_budget` fires: a video that names a term it has no slot for is still harder
+to follow than it should be, and the fallback only records it. If it is common, the fix belongs
+in the Director (fewer terms in its prose) or in the Scriptwriter's prompt, not in a weaker
+budget. A glossary entry that is also an everyday word ("feature", "dispatch") is the likeliest
+cause of a term nobody meant to name.

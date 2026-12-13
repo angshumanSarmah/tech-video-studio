@@ -14,6 +14,16 @@ export const FALLBACK_CODES = [
    * beat on the Scriptwriter's last attempt (topics-1 run 2).
    */
   'term_dropped',
+  /**
+   * A glossary term the narration named that no beat introduced, declared by code on the beat
+   * that names it because the video's term budget had room (topics-1 run 2).
+   */
+  'term_declared',
+  /**
+   * The same, with the budget full: the term was left undeclared, so the video names a term it
+   * never introduces (a person regenerates the beat's narration).
+   */
+  'term_over_budget',
   /** A continuing beat's board that did not fit its board, moved onto a fresh board by code. */
   'board_split',
   /** A board still too crowded to read after the Generator's last repair, kept as it was. */
