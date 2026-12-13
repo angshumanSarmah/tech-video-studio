@@ -1,7 +1,9 @@
 import {
+  categoryFixNote,
   FIELD_OWNERS,
   isCrossBeatScriptCode,
   REPAIRABLE_OWNERS,
+  repairsWhenAdvisory,
   reviewBadgeMessage,
   type CodeIssue,
   type CuratorIssue,
@@ -20,7 +22,9 @@ import { beatOfPath } from './input.ts';
  * agent, the blocking set a round is judged by, how a scoped second-round review merges with the
  * first, and the badges gate 3 shows. A blocking issue is repairable when the Scriptwriter or the
  * Generator owns it and it sits on a beat; the rest (the Director's, the Researcher's, the whole
- * video's) go to the gate as they are.
+ * video's) go to the gate as they are. In the first round an advisory review issue of a category
+ * marked `repairAdvisory` (`above_level`) is sent too, with its `fixNote` (the simpler-beginner
+ * plan, step b); its severity never changes, so it stays advisory at the gates.
  */
 
 type Repairable = 'scriptwriter' | 'generator';
@@ -39,11 +43,21 @@ function scriptField(path: string): FixField {
 const quotesOf = (evidence: readonly Evidence[]) =>
   evidence.flatMap((e) => ('quote' in e && e.quote ? [e.quote] : []));
 
-/** One request per beat and owner, from every repairable blocking issue. */
+/** Which issues a round sends: the advisory ones of `repairAdvisory` categories only in round 1. */
+export interface RepairRoundOptions {
+  readonly advisory?: boolean;
+}
+
+/**
+ * One request per beat and owner, from every repairable blocking issue, and with `advisory` from
+ * every repairable advisory review issue whose category is repaired anyway
+ * (`repairsWhenAdvisory`).
+ */
 export function repairRequests(
   spec: RenderableVideoSpec,
   code: readonly CodeIssue[],
   review: readonly CuratorIssue[],
+  { advisory = false }: RepairRoundOptions = {},
 ): RepairRequest[] {
   const byKey = new Map<string, RepairRequest>();
   const add = (
@@ -67,15 +81,18 @@ export function repairRequests(
     add(beatId, issue.owner, fields, { code: issue.code, message: issue.message });
   }
   for (const issue of review) {
-    if (issue.severity !== 'blocking' || !isRepairable(issue.owner)) continue;
+    if (!isRepairable(issue.owner)) continue;
+    const sent = issue.severity === 'blocking' || (advisory && repairsWhenAdvisory(issue.category));
+    if (!sent) continue;
     const owner = issue.owner;
     const own = issue.fields.filter((f) => FIELD_OWNERS[f] === owner);
     const fields: FixField[] =
       own.length > 0 ? own : owner === 'generator' ? ['board'] : ['narration'];
     const quotes = quotesOf(issue.evidence);
+    const note = categoryFixNote(issue.category);
     add(issue.beatId, owner, fields, {
       code: issue.category,
-      message: `${issue.problem} Fix: ${issue.fix}`,
+      message: `${issue.problem} Fix: ${issue.fix}${note ? ` ${note}` : ''}`,
       ...(quotes.length > 0 ? { quotes } : {}),
     });
   }

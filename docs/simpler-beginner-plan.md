@@ -22,7 +22,7 @@ video but #3 and #11 named at least one glossary term no beat introduced.
 ## The four steps
 
 - **(a) The term budget counts every term the video names, declared or not** — built, see below.
-- **(b) `above_level` is repaired, not only badged.** The Curator's first repair round takes the
+- **(b) `above_level` is repaired, not only badged** — built, see below. The Curator's first repair round takes the
   advisory `above_level` issues on a beat as a request, and the request says the beat may drop a
   sentence or a term to pay for the gloss (a gloss costs words, so without that line the
   Scriptwriter trades a gloss against its word budget and loses). It stays advisory at the gate.
@@ -155,3 +155,41 @@ to follow than it should be, and the fallback only records it. If it is common, 
 in the Director (fewer terms in its prose) or in the Scriptwriter's prompt, not in a weaker
 budget. A glossary entry that is also an everyday word ("feature", "dispatch") is the likeliest
 cause of a term nobody meant to name.
+
+## Step (b), as built
+
+`above_level` was the batch's commonest clarity finding and the only one nobody ever acted on: at
+the beginner level its cap is blocking, but the cap only lowers a severity, so an issue the
+Curator itself marked advisory stayed advisory and the repair loop skipped it. It is now repaired
+in the first round whatever its severity, and still advisory at the gates.
+
+- **The rule is data, not a special case.** `CategoryRule` (shared `curator/review.ts`) gained
+  `repairAdvisory` and `fixNote`; only `above_level` sets them. `repairsWhenAdvisory(category)`
+  and `categoryFixNote(category)` read them, so another category joins by a table entry.
+- **Round 1 only** (`repairRequests(..., { advisory: round === 1 })`, `jobs/curate.ts`): the
+  first round sends every repairable blocking issue as before, plus the advisory issues of a
+  `repairAdvisory` category. Round 2 is for what still blocks, so a gloss the Scriptwriter
+  declined once is not asked for again.
+- **The request says how to pay for the gloss** (`ABOVE_LEVEL_FIX_NOTE`, appended to the issue's
+  problem-and-fix line): "A gloss costs words: to stay inside the word budget, cut a sentence, or
+  drop the word itself and say what it does in plain words. Keep the terms the plan asks this
+  beat to introduce." Without the first half the Scriptwriter trades the gloss against its word
+  budget and loses (`narration_over_budget`); the last sentence is there because dropping a
+  planned term is not on offer — `reviseCheck` would reject the revision with
+  `new_term_missing`.
+- **Severity is untouched**, so `blockingKeys` still ignores it: a round that fixes only an
+  advisory finding ends `clean`, and one that does not ends `clean` too (nothing blocks), with
+  the finding left as an advisory badge at gates 3 and 4. Keep-best still reverts a gloss that
+  brings a blocking issue with it.
+- **Every other advisory finding is unchanged**: `small_stat_card` and the rest are badge-only,
+  and a round with nothing but those makes no call at all (`curate-loop.test.ts`).
+
+### The rate-limiter round fixture
+
+The recorded Curator round the dry-run pipeline tests replay (`curateRound('rate-limiter')`) ran
+out of Scriptwriter answers once round 1 began asking for the gloss on its beat5, so it was
+re-recorded live (`curate-round:fixture --topic rate-limiter --record`, $0.075): 5 Curator, 4
+Scriptwriter and 3 Generator answers, up from 7 / 2 / 4. The run passes gate 3 in one round with
+`stop: clean` and nothing blocking, leaving the two advisory badges it had before
+(`hook_number_repeated` and `readability_low` on beat7). The tokenizer round needed no change:
+its advisory `above_level` on b7 merges into a Scriptwriter request that round already made.

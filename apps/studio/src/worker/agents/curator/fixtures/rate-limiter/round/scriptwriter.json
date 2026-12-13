@@ -1,38 +1,74 @@
 [
   {
-    "content": "{\"script\":[{\"beatId\":\"beat1\",\"narration\":\"In March, Larkspur Pay checkout broke for forty-seven minutes. A rate limiter, a gate per request, let thirty-one percent fail.\",\"headline\":{\"text\":\"Rate limiter = may you go now?\",\"semantic\":\"concept\"},\"tags\":[\"checkout failing\",\"too much traffic\"],\"statCards\":[{\"value\":\"31%\",\"label\":\"Checkouts that failed\",\"sourceRef\":\"num-15\"}],\"source\":\"Post-incident report: checkout errors on 14 March 2025\"}]}",
+    "content": "{\"script\":[{\"beatId\":\"beat1\",\"narration\":\"In March twenty twenty-five, Larkspur Pay checkout failed for forty-seven minutes. Its rate limiter, the request gate, let thirty-one percent fail.\",\"headline\":{\"text\":\"Rate limiter = may you go now?\",\"semantic\":\"concept\"},\"tags\":[\"checkout failing\",\"too much traffic\"],\"statCards\":[{\"value\":\"31%\",\"label\":\"Checkouts that failed\",\"sourceRef\":\"num-15\"}],\"source\":\"Post-incident report: checkout errors on 14 March 2025\"}]}",
     "servedModel": "deepseek-flash",
     "finishReason": "stop",
     "usage": {
-      "prompt_tokens": 13571,
-      "completion_tokens": 3424,
-      "prompt_cache_hit_tokens": 13437,
-      "prompt_cache_miss_tokens": 134,
+      "prompt_tokens": 13730,
+      "completion_tokens": 2618,
+      "prompt_cache_hit_tokens": 256,
+      "prompt_cache_miss_tokens": 13474,
       "prompt_tokens_details": {
-        "cached_tokens": 13437
+        "cached_tokens": 256
       },
       "completion_tokens_details": {
-        "reasoning_tokens": 3302
+        "reasoning_tokens": 2494
       },
-      "total_tokens": 16995
+      "total_tokens": 16348
     }
   },
   {
-    "content": "{\"script\":[{\"beatId\":\"beat7\",\"narration\":\"So requests went through uncounted, and each of the forty checkout instances enforced the limit alone. Traffic hit the payment provider at roughly forty times its contract. Checkouts failed.\",\"headline\":{\"text\":\"Each instance enforces its own limit\",\"semantic\":\"problem\"},\"tags\":[\"uncounted traffic\",\"local limits\"],\"statCards\":[],\"source\":\"Larkspur Pay platform team incident report, 14 Mar 2025\"}]}",
+    "content": "{\"script\":[{\"beatId\":\"beat7\",\"narration\":\"So the limiter let requests through uncounted. Forty checkout instances enforced the limit alone. Traffic hit the payment provider at roughly forty times its contract. Thirty-one percent of checkouts failed.\",\"headline\":{\"text\":\"Each instance enforces its own limit\",\"semantic\":\"problem\"},\"tags\":[\"uncounted traffic\",\"local limits\"],\"statCards\":[],\"source\":\"Larkspur Pay platform team incident report, 14 Mar 2025\"}]}",
     "servedModel": "deepseek-flash",
     "finishReason": "stop",
     "usage": {
-      "prompt_tokens": 13565,
-      "completion_tokens": 1608,
-      "prompt_cache_hit_tokens": 12160,
-      "prompt_cache_miss_tokens": 1405,
+      "prompt_tokens": 13726,
+      "completion_tokens": 7067,
+      "prompt_cache_hit_tokens": 2560,
+      "prompt_cache_miss_tokens": 11166,
       "prompt_tokens_details": {
-        "cached_tokens": 12160
+        "cached_tokens": 2560
       },
       "completion_tokens_details": {
-        "reasoning_tokens": 1503
+        "reasoning_tokens": 6959
       },
-      "total_tokens": 15173
+      "total_tokens": 20793
+    }
+  },
+  {
+    "content": "{\"script\": [{\"beatId\": \"beat5\", \"narration\": \"But the check crosses the network. What if the store gets slow? A typical round trip is zero point four milliseconds. The slowest one percent takes two point one.\", \"headline\": {\"text\": \"Every check crosses the network\", \"semantic\": \"problem\"}, \"tags\": [\"network round trip\", \"slow store\"], \"statCards\": [], \"source\": \"A field guide to token-bucket rate limiting\"}]}",
+    "servedModel": "deepseek-flash",
+    "finishReason": "stop",
+    "usage": {
+      "prompt_tokens": 13789,
+      "completion_tokens": 1821,
+      "prompt_cache_hit_tokens": 2560,
+      "prompt_cache_miss_tokens": 11229,
+      "prompt_tokens_details": {
+        "cached_tokens": 2560
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 1715
+      },
+      "total_tokens": 15610
+    }
+  },
+  {
+    "content": "{\"script\":[{\"beatId\":\"beat5\",\"narration\":\"But the check crosses the network. What if the store gets slow? A typical round trip is zero point four milliseconds. The slow requests take two point one milliseconds.\",\"headline\":{\"text\":\"Every check crosses the network\",\"semantic\":\"problem\"},\"tags\":[\"network round trip\",\"slow store\"],\"statCards\":[],\"source\":\"A field guide to token-bucket rate limiting\"}]}",
+    "servedModel": "deepseek-flash",
+    "finishReason": "stop",
+    "usage": {
+      "prompt_tokens": 14019,
+      "completion_tokens": 458,
+      "prompt_cache_hit_tokens": 13696,
+      "prompt_cache_miss_tokens": 323,
+      "prompt_tokens_details": {
+        "cached_tokens": 13696
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 363
+      },
+      "total_tokens": 14477
     }
   }
 ]

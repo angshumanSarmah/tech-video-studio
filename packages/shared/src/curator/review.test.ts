@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { ResearchNotesSchema, type ResearchNotes } from '../research/notes.ts';
 import {
+  ABOVE_LEVEL_FIX_NOTE,
   CATEGORY_RULES,
   capSeverity,
+  categoryFixNote,
   CuratorReviewSchema,
+  repairsWhenAdvisory,
   REVIEW_CATEGORIES,
   type CuratorIssue,
 } from './review.ts';
@@ -268,5 +271,29 @@ describe('capSeverity', () => {
     });
     expect(capSeverity(level, 'beginner').severity).toBe('blocking');
     expect(capSeverity(level, 'intermediate').severity).toBe('advisory');
+  });
+});
+
+describe('repairsWhenAdvisory', () => {
+  it('repairs only above_level when advisory, and only it carries a fix note', () => {
+    expect(REVIEW_CATEGORIES.filter(repairsWhenAdvisory)).toEqual(['above_level']);
+    expect(REVIEW_CATEGORIES.filter((c) => categoryFixNote(c) !== undefined)).toEqual([
+      'above_level',
+    ]);
+    expect(categoryFixNote('above_level')).toBe(ABOVE_LEVEL_FIX_NOTE);
+  });
+
+  it('offers words to pay for the gloss, but not the terms the plan asked for', () => {
+    expect(ABOVE_LEVEL_FIX_NOTE).toContain('word budget');
+    expect(ABOVE_LEVEL_FIX_NOTE).toContain('cut a sentence');
+    expect(ABOVE_LEVEL_FIX_NOTE).toContain('Keep the terms the plan asks this beat to introduce');
+  });
+
+  it('is only about the repair: above_level keeps its severity cap', () => {
+    expect(CATEGORY_RULES.above_level.cap).toEqual({
+      beginner: 'blocking',
+      intermediate: 'advisory',
+      expert: 'advisory',
+    });
   });
 });

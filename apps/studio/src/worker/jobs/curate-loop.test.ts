@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+  ABOVE_LEVEL_FIX_NOTE,
   SettingsSchema,
   type CuratorIssue,
   type RenderableVideoSpec,
@@ -153,16 +154,17 @@ async function curateScoped(
   return { report, first: first.report, calls: run.calls, prompts };
 }
 
-/** A blocking narration issue on a beat, quoting it. */
+/** A narration issue on a beat, quoting it; blocking unless a severity is given. */
 function narrationIssue(
   beatId: string,
   category: CuratorIssue['category'],
   quote: string,
+  severity: CuratorIssue['severity'] = 'blocking',
 ): CuratorIssue {
   return {
     beatId,
     category,
-    severity: 'blocking',
+    severity,
     owner: 'scriptwriter',
     fields: ['narration'],
     evidence: [{ kind: 'narration', quote }],
@@ -283,6 +285,103 @@ describe('curate: the repair loop', () => {
     expect(report.review?.issues.map((i) => i.evidence)).toEqual([
       [{ kind: 'narration', quote: 'a pile of passes' }],
     ]);
+  });
+});
+
+/**
+ * The simpler-beginner plan, step (b): `above_level` was the commonest clarity finding in
+ * topics-1 and always advisory, so nothing ever repaired it. The first round now sends it like a
+ * blocking issue, with the note that a gloss may be paid for in words; it stays advisory at the
+ * gate, and round 2 is for what still blocks.
+ */
+describe('curate: an advisory above_level', () => {
+  const PHRASE = 'a pile of passes';
+  const GLOSSED = 'a stack of passes';
+
+  const glossRound = (issues: CuratorIssue[], previous: { id: string; status: string }[]) => {
+    const n0 = untimed();
+    const n1 = untimed((s) => editNarration(s, 'beat2', PHRASE, GLOSSED));
+    return {
+      n0,
+      n1,
+      curator: [
+        ...reviewOf(n0, [narrationIssue('beat2', 'above_level', PHRASE, 'advisory')]),
+        ...reviewOf(n1, issues, previous),
+      ],
+      scriptwriter: [beatWith('beat2', n1.script[1]!.narration)],
+    };
+  };
+
+  it('is repaired in the first round, with the words to pay for the gloss', async () => {
+    const round = glossRound([], [{ id: 'issue-1', status: 'fixed' }]);
+    const { report, calls } = await curate(round.n0, round.curator, round.scriptwriter);
+    expect(report.rounds).toHaveLength(1);
+    expect(report.rounds[0]?.blockingBefore).toEqual([]);
+    expect(report.rounds[0]?.requests).toEqual([
+      {
+        beatId: 'beat2',
+        owner: 'scriptwriter',
+        fields: ['narration'],
+        issues: [
+          {
+            code: 'above_level',
+            message: `<example-problem> Fix: <example-fix> ${ABOVE_LEVEL_FIX_NOTE}`,
+            quotes: [PHRASE],
+          },
+        ],
+      },
+    ]);
+    expect(report.rounds[0]?.repair.beats).toEqual([
+      expect.objectContaining({ beatId: 'beat2', script: 'revised' }),
+    ]);
+    expect(calls('scriptwriter')).toBe(1);
+    expect(report.stop).toBe('clean');
+    expect(report.blocking).toBe(false);
+    expect(report.final.version).toBeGreaterThan(report.version);
+  });
+
+  it('is asked once: unfixed, it stays an advisory badge and no second round runs', async () => {
+    const round = glossRound(
+      [narrationIssue('beat2', 'above_level', GLOSSED, 'advisory')],
+      [{ id: 'issue-1', status: 'not_fixed' }],
+    );
+    const { report, calls } = await curate(round.n0, round.curator, round.scriptwriter);
+    expect(report.rounds).toHaveLength(1);
+    expect(calls('scriptwriter')).toBe(1);
+    expect(report.stop).toBe('clean');
+    expect(report.blocking).toBe(false);
+    expect(report.badges).toContainEqual(
+      expect.objectContaining({
+        beatId: 'beat2',
+        source: 'review',
+        code: 'above_level',
+        severity: 'advisory',
+        owner: 'scriptwriter',
+        needsPlanChange: false,
+      }),
+    );
+  });
+
+  it('leaves every other advisory finding to the gate: a small stat card is not repaired', async () => {
+    const spec = untimed();
+    const card: CuratorIssue = {
+      beatId: 'beat1',
+      category: 'small_stat_card',
+      severity: 'advisory',
+      owner: 'scriptwriter',
+      fields: ['stat_cards'],
+      evidence: [{ kind: 'stat_card', quote: '31%' }],
+      problem: '<example-problem>',
+      fix: '<example-fix>',
+    };
+    const { report, calls } = await curate(spec, reviewOf(spec, [card]));
+    expect(report.rounds).toEqual([]);
+    expect(calls('scriptwriter')).toBe(0);
+    expect(report.stop).toBe('clean');
+    expect(report.badges).toContainEqual(
+      expect.objectContaining({ code: 'small_stat_card', severity: 'advisory' }),
+    );
+    expect(report.final.version).toBe(report.version);
   });
 });
 

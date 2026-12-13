@@ -111,7 +111,8 @@ type Ctx = JobContext<z.output<typeof PayloadSchema>>;
 /**
  * The Curator (P1C.8): code checks and the two-pass review of the pinned spec version (the
  * re-timed spec after the Generator), then the repair loop. Each round sends every repairable
- * blocking issue (the Scriptwriter's or the Generator's, on a beat) to `repairBeats`, runs the
+ * blocking issue (the Scriptwriter's or the Generator's, on a beat), and in the first round the
+ * advisory ones of a category repaired anyway (`above_level`), to `repairBeats`, runs the
  * code checks on the repaired version and a scoped review (new issues only on the beats the round
  * changed; issues on the others carry over), puts back a beat that came out with more blocking
  * issues than it had (keep-best, `keepBest`), and stops when nothing blocking is left, when
@@ -259,9 +260,11 @@ async function curateLoop(
   if (!job.valid)
     ctx.log('warn', 'The spec has validation errors: no review until they are fixed.');
   for (let round = 1; job.valid && ctx.payload.repair && round <= MAX_REPAIR_ROUNDS; round += 1) {
-    const requests = repairRequests(now.spec, now.code, now.issues).filter(
-      (r) => !badgeOnly.has(r.beatId) && (!scope || scope.changed.has(r.beatId)),
-    );
+    // Round 1 also repairs the advisory findings whose category is repaired anyway
+    // (`above_level`, the simpler-beginner plan step b); round 2 is for what still blocks.
+    const requests = repairRequests(now.spec, now.code, now.issues, {
+      advisory: round === 1,
+    }).filter((r) => !badgeOnly.has(r.beatId) && (!scope || scope.changed.has(r.beatId)));
     const before = blockingKeys(now.spec, now.code, now.issues);
     if (requests.length === 0) {
       stop = before.length > 0 ? 'nothing_repairable' : 'clean';

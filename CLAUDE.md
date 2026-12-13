@@ -1651,7 +1651,11 @@ beginner|intermediate|expert] [--record]` runs the Scriptwriter live (the others
 - **Repair loop** (in the job; pure parts in `agents/curator/loop.ts`): at most
   `MAX_REPAIR_ROUNDS` (2) rounds, each: `repairRequests` (one request per beat and owner from
   every blocking issue the Scriptwriter or the Generator owns on a beat: a code issue's fields
-  from its path, `board` for the Generator; a review issue's own fields, its quotes kept) →
+  from its path, `board` for the Generator; a review issue's own fields, its quotes kept, and in
+  round 1 the advisory review issues whose category is repaired anyway (`repairsWhenAdvisory`:
+  `above_level`, the simpler-beginner plan step b) with its `fixNote` appended
+  (`categoryFixNote`, `ABOVE_LEVEL_FIX_NOTE`: how to pay for the gloss, since a gloss costs
+  words; the severity is untouched, so it stays advisory at the gates) →
   `repairBeats` → the code checks on the repaired version → a scoped review (second round:
   `previous` = the standing issues numbered `issue-<n>`, `changedBeatIds` = beats whose script
   was revised or board not kept) merged by `mergeRoundReview` (issues on unchanged beats carry

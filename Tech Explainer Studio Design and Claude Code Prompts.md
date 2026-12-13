@@ -1853,6 +1853,10 @@ measurements are in `docs/simpler-beginner-plan.md`):
   (`term_declared`), and left as it is when the budget is full (`term_over_budget`), both
   recorded as fallbacks. The beat then wants a concept headline, which the Curator asks for at
   gate 3.
+- `above_level`, the batch's commonest clarity finding, is repaired in the Curator's first round
+  instead of only badged, and its request says how to pay for the gloss: cut a sentence, or drop
+  the word itself and say what it does in plain words, keeping the terms the plan asks the beat
+  to introduce. Its severity is unchanged, so it stays advisory at every gate.
 
 - [ ] Asset seeding pass done for the first topic batch (P1C.13) and its drafts reviewed.
 - [ ] Three real videos made end to end from the UI: one System Design, one AI, one internals topic.

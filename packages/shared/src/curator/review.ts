@@ -228,6 +228,16 @@ export const SHOWN_KINDS: readonly EvidenceKind[] = [
   'label',
 ];
 
+/**
+ * What the repair request adds to an issue of this category: how the agent may pay for the fix.
+ * A gloss costs words, and without this line the Scriptwriter trades the gloss against its word
+ * budget and loses (the simpler-beginner plan, step b). Dropping a term the plan asks the beat to
+ * introduce is not on offer: `reviseCheck` would reject the revision (`new_term_missing`).
+ */
+export const ABOVE_LEVEL_FIX_NOTE =
+  'A gloss costs words: to stay inside the word budget, cut a sentence, or drop the word itself ' +
+  'and say what it does in plain words. Keep the terms the plan asks this beat to introduce.';
+
 export type CategoryRule = {
   /** Who may own an issue of this category. */
   owners: readonly CuratorOwner[];
@@ -237,6 +247,14 @@ export type CategoryRule = {
   needs: readonly EvidenceKind[];
   /** At least this many `label` evidence items, on different elements. */
   distinctLabels?: number;
+  /**
+   * Sent to its agent in the repair loop's first round even when advisory (the simpler-beginner
+   * plan, step b): a clarity finding nobody ever repaired was the commonest thing wrong with a
+   * beginner video in topics-1. The severity is unchanged, so it stays advisory at the gates.
+   */
+  repairAdvisory?: boolean;
+  /** Added to the issue's message in a repair request (`ABOVE_LEVEL_FIX_NOTE`). */
+  fixNote?: string;
 };
 
 export const CATEGORY_RULES: Readonly<Record<ReviewCategory, CategoryRule>> = {
@@ -273,11 +291,26 @@ export const CATEGORY_RULES: Readonly<Record<ReviewCategory, CategoryRule>> = {
     owners: ['scriptwriter'],
     cap: BEGINNER_BLOCKING,
     needs: ['narration', 'headline', 'tag'],
+    repairAdvisory: true,
+    fixNote: ABOVE_LEVEL_FIX_NOTE,
   },
   hook_retold: { owners: ['scriptwriter'], cap: ALWAYS_BLOCKING, needs: ['narration'] },
   small_stat_card: { owners: ['scriptwriter'], cap: ALWAYS_ADVISORY, needs: ['stat_card'] },
   missing_trade_off: { owners: ['director'], cap: ALWAYS_ADVISORY, needs: ['note', 'fact'] },
 };
+
+/**
+ * Whether an advisory issue of this category is still repaired (its first round only;
+ * `CategoryRule.repairAdvisory`). Every other advisory issue goes to the gate as a badge.
+ */
+export function repairsWhenAdvisory(category: ReviewCategory): boolean {
+  return CATEGORY_RULES[category].repairAdvisory === true;
+}
+
+/** What a repair request adds to this category's issues, if anything (`CategoryRule.fixNote`). */
+export function categoryFixNote(category: ReviewCategory): string | undefined {
+  return CATEGORY_RULES[category].fixNote;
+}
 
 /** The issue with its severity capped for its category and the run's level. */
 export function capSeverity(issue: CuratorIssue, level: ExplanationLevel): CuratorIssue {
