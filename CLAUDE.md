@@ -10,7 +10,10 @@ The LLM writes story and structure only. A fixed renderer, a growing library of 
 patterns, and a layout engine produce every pixel.
 
 Full design and the build plan (prompt IDs such as P0.3 and P1A.3) live in
-`Tech Explainer Studio Design and Claude Code Prompts.md`.
+`Tech Explainer Studio Design and Claude Code Prompts.md`, **the master design doc** (the shared
+online copy is archived at rev 248). Edit it directly: when a change needs design-doc wording (a
+prompt, a decision, a requirement), write it there in the same commit, keeping its existing style
+and structure. Prompt files must still match it word for word (`verbatim.test.ts`).
 
 ## Pipeline
 

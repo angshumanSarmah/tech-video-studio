@@ -2,6 +2,8 @@
 
 Nov 18, 2026 · @Angshu
 
+> **This file is the master design doc.** The shared online copy was archived at rev 248 and is no longer updated.
+
 ## Locked decisions
 
 This is a rebuild: the previous app produced monotonous videos (the same 3–4 boxes and arrows every time). The new design makes the LLM write story and structure only; a fixed renderer, a growing primitive library and a layout engine produce the visuals.
