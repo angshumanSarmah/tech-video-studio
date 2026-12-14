@@ -819,6 +819,39 @@ describe('directorPlanProblems', () => {
       ).toEqual([['$.story.ending.cta', 'cta_missing']]);
     });
 
+    it('warns about a glossary term the card names that no beat introduced', () => {
+      // "Shedding" is in the glossary and no beat introduces it: the card is read after the last
+      // gloss, so the viewer meets the word with nothing to go on.
+      const found = problemsAfter((p) => {
+        p.story.ending.specCard!.lines[1] = 'Shedding keeps the rest fast';
+      });
+      expect(found).toEqual([['$.story.ending.specCard.lines[1]', 'ending_term_not_introduced']]);
+    });
+
+    it('says nothing about a term a beat introduces, or the topic’s own name', () => {
+      // "Backlog" is introduced on beat "queue"; "Queue" is the topic's own name (free).
+      expect(
+        problemsAfter((p) => {
+          p.story.ending.specCard!.lines[0] = 'Backlog absorbs the burst';
+          p.story.ending.specCard!.lines[1] = 'One queue, one drain';
+          p.story.ending.cta = 'Share this with a queue builder';
+        }),
+      ).toEqual([]);
+    });
+
+    it('reports a term once, at the first line that names it, and reads the cta too', () => {
+      expect(
+        problemsAfter((p) => {
+          p.story.ending.specCard!.lines[1] = 'Shedding first';
+          p.story.ending.specCard!.lines[2] = 'Then shedding again';
+          p.story.ending.cta = 'Tell a friend about drain rate';
+        }),
+      ).toEqual([
+        ['$.story.ending.specCard.lines[1]', 'ending_term_not_introduced'],
+        ['$.story.ending.cta', 'ending_term_not_introduced'],
+      ]);
+    });
+
     it('never closes the video (or the last part) on a cliffhanger', () => {
       expect(problemsAfter((p) => (p.story.ending.kind = 'cliffhanger_ending'))).toEqual([
         ['$.story.ending.kind', 'ending_kind'],

@@ -187,6 +187,53 @@ describe('repairBeats', () => {
     ]);
   });
 
+  it('writes a reworded tag onto the board in place: no Generator call, narration untouched', async () => {
+    // Step (e) of the simpler-beginner plan: beat1 draws "too much traffic" and never says
+    // "traffic", and the fix is a tag in the words its narration already has.
+    const { runId, specVersionId } = await fixtureRun();
+    const before = savedSpec(specVersionId);
+    const beat = recordedScript('rate-limiter').script[0]!;
+    const result = await repair(
+      {
+        scriptwriter: [
+          answer({ script: [{ ...beat, tags: ['checkout failing', 'requests fail'] }] }),
+        ],
+      },
+      runId,
+      specVersionId,
+      [
+        {
+          beatId: 'beat1',
+          owner: 'scriptwriter',
+          fields: ['tags', 'narration'],
+          issues: [{ code: 'tag_not_spoken', message: '<example-message>' }],
+        },
+      ],
+    );
+    expect(result.beats).toEqual([
+      expect.objectContaining({ beatId: 'beat1', script: 'revised', board: 'remapped' }),
+    ]);
+    expect(roleCalls(runId, 'generator')).toBe(0);
+    const after = savedSpec(result.specVersionId);
+    expect(after.script[0]?.tags).toEqual(['checkout failing', 'requests fail']);
+    // The tag is drawn as written, on the host and in the place the board already gave it.
+    const tags = (spec: RenderableVideoSpec) =>
+      spec.scenes[0]!.elements.filter((e) => e.primitive === 'tag');
+    expect(tags(after).map((e) => e.props['text'])).toEqual(['checkout failing', 'requests fail']);
+    expect(tags(after).map((e) => JSON.stringify({ ...e, props: {} }))).toEqual(
+      tags(before).map((e) => JSON.stringify({ ...e, props: {} })),
+    );
+    expect(after.scenes[0]?.events).toEqual(before.scenes[0]?.events);
+    // The narration did not change, so nothing was synthesised again.
+    expect(after.script[0]?.narration).toBe(before.script[0]?.narration);
+    expect(tts.calls.filter((text) => !before.script.some((s) => s.narration === text))).toEqual(
+      [],
+    );
+    for (const other of before.story.beats.slice(1)) {
+      expect(beatParts(after, other.id)).toBe(beatParts(before, other.id));
+    }
+  });
+
   it('redraws a beat that lost an anchored word, then the later beat its new board broke', async () => {
     const { runId, specVersionId } = await fixtureRun();
     const before = savedSpec(specVersionId);

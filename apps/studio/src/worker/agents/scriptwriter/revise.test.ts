@@ -30,12 +30,21 @@ const req: ReviseRequest = {
 };
 const recorded = recordedScript('rate-limiter').script[0]!;
 const trimmed = recorded.narration.replace('In March twenty twenty-five, Larkspur', 'Larkspur');
-const codes = (value: unknown) =>
-  reviseCheck(deps, script, req)(value).map((i) => `${i.path} ${i.code}`);
+const issuesOf = (value: unknown) => reviseCheck(deps, script, req)(value);
+const codes = (value: unknown) => issuesOf(value).map((i) => `${i.path} ${i.code}`);
+/**
+ * The issues that would make a repair turn. Beat1's recorded tag "too much traffic" is a soft
+ * `tag_not_spoken` (its narration never says "traffic"): the Curator asks for it once in round 1,
+ * the Scriptwriter's own check never repairs on it.
+ */
+const hard = (value: unknown) =>
+  issuesOf(value)
+    .filter((i) => !i.soft)
+    .map((i) => `${i.path} ${i.code}`);
 
 describe('reviseCheck', () => {
   it('passes a revision of the allowed field that every Scriptwriter check accepts', () => {
-    expect(codes({ script: [{ ...recorded, narration: trimmed }] })).toEqual([]);
+    expect(hard({ script: [{ ...recorded, narration: trimmed }] })).toEqual([]);
   });
 
   it('rejects a change outside the allowed fields (repair_scope)', () => {
@@ -44,7 +53,7 @@ describe('reviseCheck', () => {
       narration: trimmed,
       tags: ['checkout down', 'too much traffic'],
     };
-    expect(codes({ script: [retagged] })).toEqual(['$.script[0].tags repair_scope']);
+    expect(hard({ script: [retagged] })).toEqual(['$.script[0].tags repair_scope']);
   });
 
   it("runs the Scriptwriter's checks on the beat, with paths into the one-beat answer", () => {
@@ -54,8 +63,9 @@ describe('reviseCheck', () => {
 
   it('marks narration that describes the picture advisory (soft): never a repair turn', () => {
     const visual = { ...recorded, narration: trimmed.replace(/\.$/, ', shown in red.') };
-    const issues = reviseCheck(deps, script, req)({ script: [visual] });
+    const issues = issuesOf({ script: [visual] });
     expect(issues).toEqual([
+      expect.objectContaining({ path: '$.script[0].tags[1]', code: 'tag_not_spoken', soft: true }),
       expect.objectContaining({
         path: '$.script[0].narration',
         code: 'narration_describes_visuals',

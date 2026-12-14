@@ -62,8 +62,12 @@ describe('director check on reliability-1 answers that failed falsely', () => {
     };
     expect(plan.story.beats[6]!.intent).toMatch(/^A 3-line spec card/);
     // The structural count is gone; the term budget (the simpler-beginner plan, step a) now
-    // counts the two terms this plan's intents lean on without introducing them.
-    expect(issuesOf(queues)).toEqual(['too_many_new_terms at $.story.beats']);
+    // counts the two terms this plan's intents lean on without introducing them, and step (e)
+    // reads the first spec-card line as a term the video never introduces (advisory either way).
+    expect(issuesOf(queues)).toEqual([
+      'too_many_new_terms at $.story.beats',
+      'ending_term_not_introduced at $.story.ending.specCard.lines[0]',
+    ]);
   });
 
   it('run 7: whole-video devices (question_chapters, the ending kind) need no beat', () => {

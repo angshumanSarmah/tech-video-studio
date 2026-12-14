@@ -1857,6 +1857,17 @@ measurements are in `docs/simpler-beginner-plan.md`):
   instead of only badged, and its request says how to pay for the gloss: cut a sentence, or drop
   the word itself and say what it does in plain words, keeping the terms the plan asks the beat
   to introduce. Its severity is unchanged, so it stays advisory at every gate.
+- A tag whose words the beat's narration never says is a term the viewer reads and never hears,
+  and it was the batch's largest source of unheard vocabulary: 46 tags over 9 videos, more than
+  the terms, the ending card and `above_level` together (`tag_not_spoken`, beginner only).
+  Advisory everywhere, never the agent's own repair, and asked for once in the Curator's first
+  round like `above_level`; the request says to reword the tag in the words the narration already
+  says, or to say the tag's word with a plain gloss and cut a sentence to pay for it, and never
+  just to drop the tag. A revision that only rewords a tag is put on the board by code, with no
+  Generator call, when the tag's host and position do not change.
+- A glossary term on the ending card that no beat introduced is read after the last gloss with
+  nothing to go on (`ending_term_not_introduced`): advisory at gate 2 and badged later, in
+  nobody's repair table, with the term's plain meaning in the message to say it plainly instead.
 - The eval report measures beginner clarity, so the next batch can be set beside this one on what
   these changes are for: terms introduced, terms named but never introduced, `above_level`, a
   concrete example on screen, unexplained ending-card terms and tags the narration never says.

@@ -17,7 +17,8 @@ import { SPEC_WARNING_CODES } from '../spec/integrity/issue.ts';
  *   stops auto-approve (and goes to the Curator's repair loop when its owner can repair it);
  *   `advisory` is a warning or a badge. At G3 and G4 a plan rule is advisory whatever this
  *   column says: the beat sheet decided it (`laterGateSeverity`).
- * Validity codes (`VALIDITY_CHECK_CODES`: the spec renders broken) are blocking everywhere.
+ * Validity codes (`VALIDITY_CHECK_CODES`: the spec renders broken) are blocking everywhere, and
+ * `ADVISORY_ROUND_1_CODES` are advisory everywhere but still repaired once by the Curator.
  * Validation errors are always blocking and need no entry. A code not in the table is repaired
  * and blocking (a test keeps the table complete, so that never happens by accident).
  */
@@ -81,7 +82,10 @@ export const REPAIRED_ADVISORY_CHECK_CODES = [
   'label_term_too_early',
 ] as const;
 
-/** Never retried, advisory at the gates: judgement calls and what reads well enough. */
+/**
+ * Never retried by the agent that raises them, advisory at the gates: judgement calls and what
+ * reads well enough. A few are still asked for once by the Curator (`ADVISORY_ROUND_1_CODES`).
+ */
 export const ADVISORY_CHECK_CODES = [
   // Research gate: shown at the top of G1, never stopping it.
   'sources_many',
@@ -105,6 +109,12 @@ export const ADVISORY_CHECK_CODES = [
   'hook_repeated',
   'narration_describes_visuals',
   'topic_term_unclear',
+  // A tag the beat's narration never says: advisory at the gates, and the Scriptwriter never
+  // fails its own answer on one (50 over 9 videos on topics-1), but the Curator's first round
+  // asks for it (`ADVISORY_ROUND_1_CODES`; the simpler-beginner plan, step e).
+  'tag_not_spoken',
+  // A glossary term the ending card names that no beat introduced: a guardrail, never repaired.
+  'ending_term_not_introduced',
   // Drawn as a placeholder (the final refuses it on its own).
   'unknown_asset',
   // Small but readable: at least the theme's icon at the readable board scale.
@@ -152,6 +162,16 @@ export const LEVEL_CHECK_CODES: Readonly<
 > = {
   term_shown_late: { beginner: 'blocking', intermediate: 'advisory', expert: 'advisory' },
 };
+
+/**
+ * Advisory code findings the Curator's **first** repair round asks their owner to fix anyway are
+ * `ADVISORY_ROUND_1_REPAIRS` (`curator/repair.ts`, which also says what fields such a fix may
+ * change): the code-side twin of a review category's `CategoryRule.repairAdvisory` (the
+ * simpler-beginner plan, step e). Their severity is untouched, so `blockingKeys` ignores them: a
+ * round that fixes only one of these still ends `clean`, and one that declines leaves it as a
+ * gate badge. Round 2 is for what still blocks, so a tag the Scriptwriter declined once is not
+ * asked for again.
+ */
 
 /**
  * Codes a run setting rates per finding, outside this table: `sources_disagree` blocks or warns

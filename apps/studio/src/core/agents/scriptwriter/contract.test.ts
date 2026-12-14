@@ -116,6 +116,13 @@ function codes(content: string, final: boolean) {
   return issues.map((i) => `${i.soft ? '~' : ''}${i.code}`);
 }
 
+/**
+ * The codes but the tag guardrail (the simpler-beginner plan, step e), which every answer of this
+ * run raises on eight tags: soft, so it is never the reason for a repair turn (its own test).
+ */
+const codesButTags = (content: string, final: boolean) =>
+  codes(content, final).filter((c) => c !== '~tag_not_spoken');
+
 /** An answer as the model sent it (the recorded answers are plain JSON). */
 function scriptOf(content: string) {
   return scriptContract.schema.parse(JSON.parse(content));
@@ -124,7 +131,7 @@ function scriptOf(content: string) {
 describe('scriptwriter check on run 2 (topics-1)', () => {
   it('fails the repairs on the unnamed term while a repair can still follow', () => {
     for (const content of [firstRepair, last]) {
-      expect(codes(content, false)).toEqual([
+      expect(codesButTags(content, false)).toEqual([
         'new_term_missing',
         'term_not_declared',
         '~topic_term_unclear',
@@ -133,12 +140,16 @@ describe('scriptwriter check on run 2 (topics-1)', () => {
   });
 
   it('keeps the first answer failing: it named the term, but in digits', () => {
-    expect(codes(first, true)).toEqual([
+    expect(codesButTags(first, true)).toEqual([
       'digits_in_narration',
       'number_not_in_notes',
       '~term_not_declared',
       '~topic_term_unclear',
     ]);
+  });
+
+  it('never repairs the tags it never speaks: eight soft findings (step e)', () => {
+    expect(codes(last, false).filter((c) => c === '~tag_not_spoken')).toHaveLength(8);
   });
 
   it('passes the last attempt: both terms are left to code, neither blocking', () => {

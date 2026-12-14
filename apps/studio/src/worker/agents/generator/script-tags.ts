@@ -1,4 +1,4 @@
-import type { GeneratorOutput, TagFix } from '@explainer-studio/shared';
+import { sameTagText, type GeneratorOutput, type TagFix } from '@explainer-studio/shared';
 
 /**
  * What code fixes in the tags of the Generator's last answer, before its final check
@@ -55,7 +55,7 @@ export function settleScriptTags(
     return found;
   };
   const exact = new Set(
-    tags.filter((t) => take(sameTag, t.text) !== undefined).map((t) => t.index),
+    tags.filter((t) => take(sameTagText, t.text) !== undefined).map((t) => t.index),
   );
   const snapped = new Map<number, string>();
   const removed = new Map<number, string>();
@@ -97,11 +97,6 @@ function applyFixes(
   const focus = board.focus.filter((id) => !gone.has(id));
   return { board: { ...board, elements, events, focus }, fixes };
 }
-
-const spaced = (text: string) => text.trim().replace(/\s+/g, ' ').toLowerCase();
-
-/** The check's own match (`screen-checks.ts`): a tag is drawn in upper case. */
-export const sameTag = (written: string, script: string) => spaced(written) === spaced(script);
 
 /** Lower-case words, punctuation as a break ("fail-open" is "fail open"). */
 const words = (text: string) =>

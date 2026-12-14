@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { DirectorPlanSchema, type DirectorPlan } from '../director/plan.ts';
 import { ResearchNotesSchema, type ResearchNotes } from '../research/notes.ts';
 import { scriptProblems, sentences, wordBudgets } from './checks.ts';
-import { repairsOn } from '../checks/severity.ts';
+import { gateSeverity, repairsOn } from '../checks/severity.ts';
+import { repairsCodeWhenAdvisory, advisoryRepairFields } from '../curator/repair.ts';
 import type { ScriptCheckContext } from './context.ts';
 import { EXAMPLE_MARKERS } from './example-markers.ts';
 import { headlineWords } from './screen-checks.ts';
@@ -338,8 +339,12 @@ describe('scriptProblems', () => {
 
   it('flags a tag that repeats its beat’s stat card number', () => {
     const out = output();
+    // "MS" is also a word the narration never says ("milliseconds"): the two checks are separate.
     out.script[1]!.tags = ['WAIT 2.5 MS', 'BACKLOG'];
-    expect(codes(out)).toEqual(['tag_repeats_stat_card $.script[1].tags[0]']);
+    expect(codes(out)).toEqual([
+      'tag_repeats_stat_card $.script[1].tags[0]',
+      'tag_not_spoken $.script[1].tags[0]',
+    ]);
   });
 
   it('allows one tag on a beat that continues the previous board, and flags a second', () => {
@@ -374,6 +379,60 @@ describe('scriptProblems', () => {
     const out = output();
     out.script[1]!.headline = { text: 'Backlogs = requests in line', semantic: 'concept' };
     expect(codes(out)).toEqual([]);
+  });
+
+  describe('tag_not_spoken', () => {
+    it('flags a tag whose content words the beat never says, with both fixes', () => {
+      const out = output();
+      out.script[1]!.tags = ['Browser cache'];
+      expect(codes(out)).toEqual(['tag_not_spoken $.script[1].tags[0]']);
+      const [problem] = scriptProblems(out, ctx());
+      expect(problem!.message).toContain('"Browser", "cache"');
+      expect(problem!.message).toContain('Reword the tag');
+      expect(problem!.message).toContain("say the tag's word in the narration");
+      expect(problem!.message).toContain('Do not just drop the tag');
+    });
+
+    it('is advisory and never retried by the Scriptwriter, but repaired in the first round', () => {
+      expect(gateSeverity('tag_not_spoken', 'beginner')).toBe('advisory');
+      expect(repairsOn('tag_not_spoken')).toBe(false);
+      expect(repairsCodeWhenAdvisory('tag_not_spoken')).toBe(true);
+      // Both fixes are open: the tag's own words, or the narration that pays for a gloss.
+      expect(advisoryRepairFields('tag_not_spoken')).toEqual(['tags', 'narration']);
+    });
+
+    it('counts a word the narration says in another form as spoken', () => {
+      const out = output();
+      // b2 says "The waiting requests form a backlog": case, plural and inflection all match.
+      out.script[1]!.tags = ['Backlog of requests', 'Waits'];
+      expect(codes(out)).toEqual([]);
+    });
+
+    it('asks nothing of grammar words or numbers, which narration never writes in digits', () => {
+      const out = output();
+      out.script[1]!.tags = ['Up to 500 in the backlog'];
+      expect(codes(out)).toEqual([]);
+      // A number is a number whatever its form: narration says "five hundred", not "500".
+      out.script[0]!.tags = ['500 in one queue'];
+      expect(codes(out)).toEqual([]);
+    });
+
+    it('flags only the words that are missing, tag by tag', () => {
+      const out = output();
+      out.script[0]!.tags = ['Burst', 'Shed load'];
+      expect(codes(out)).toEqual(['tag_not_spoken $.script[0].tags[1]']);
+      expect(scriptProblems(out, ctx())[0]!.message).toContain('"Shed load"');
+    });
+
+    it("is a beginner rule: an expert video may label its board in the field's words", () => {
+      const out = output();
+      out.script[1]!.tags = ['Browser cache'];
+      for (const level of ['intermediate', 'expert'] as const) {
+        expect(codes(out, ctx({ level })).filter((c) => c.startsWith('tag_not_spoken'))).toEqual(
+          [],
+        );
+      }
+    });
   });
 
   describe('headline_repeated', () => {

@@ -32,18 +32,17 @@ video but #3 and #11 named at least one glossary term no beat introduced.
   narration never says. Report only; nothing in the pipeline reads them. Measuring comes before
   the next change, so the next batch can be compared with topics-1 on the things these steps are
   meant to fix.
+- **(e) `tag_not_spoken`** — built, see below; **built before (d)**, since step (c) measured it as
+  the largest source of unheard vocabulary and the matcher was already written. A tag whose words
+  the beat's narration never says is a term the viewer reads but never hears. Advisory at the
+  gates and asked for once, in the Curator's first round, like `above_level`. `ending_term_not_introduced`
+  came with it as a guardrail: an ending-card term no beat introduces, advisory and asked of nobody.
 - **(d) `exampleValues`.** A beginner video often needs a made-up value to make a mechanism
   concrete, and today every number must come from the notes. The Director may mark a beat's
   invented example values. Invented words and ids are fine; an invented **number** only on a beat
   marked `exampleNumbers`, where code draws the EXAMPLE stamp, and never stated as a fact about a
   real product or company (a number about the real system comes from research). The Director
   wording says so and code enforces what it can.
-- **(e) `tag_not_spoken`.** A tag whose words the beat's narration never says is a term the
-  viewer reads but never hears. Advisory at the gates and repaired by the Scriptwriter. The
-  prompt line is already in `scriptwriter@v9`: "A tag uses words the narration says in that
-  beat; it never introduces a term of its own." Step (c) measures it first: on topics-1 it would
-  fire 50 times over 9 videos, so the check comes after a look at what a repair would do to the
-  boards those tags sit on.
 
 ## Decisions
 
@@ -57,8 +56,10 @@ video but #3 and #11 named at least one glossary term no beat introduced.
 4. **Glossary angle tags** (the Researcher tagging glossary entries `serves` / `background` /
    `off`, so a plan can prefer the terms its angle needs): logged in `docs/TODO.md`, not planned
    here.
-5. **`tag_not_spoken`:** advisory and repaired. Step (e) — the check, after step (c) measures
-   how often it would fire.
+5. **`tag_not_spoken`:** advisory everywhere and repaired once, in the Curator's first round,
+   with a fix note that never lets the tag be dropped. Step (e), built before step (d) once step
+   (c) had measured it. `ending_term_not_introduced` is the same step's guardrail: advisory, and
+   nobody is asked to fix it.
 6. **Measure before changing more:** the report carries the six clarity measures, so a batch can
    be compared with topics-1 on them. Step (c).
 
@@ -232,7 +233,9 @@ prepositions, conjunctions, auxiliaries, the everyday numbers one to three) and 
 since narration carries none (`digits_in_narration`) and says "four twenty-nine" for a `429` tag.
 Without that, "your prompt", "all shards" and "No one healthy" were flagged for words no measure
 should care about: 55 findings on topics-1 became 50, and every one left is a word the viewer
-reads and never hears.
+reads and never hears. Step (e) then stemmed both sides and freed the degree and question words,
+which took it to **46**: "checkout failing" is spoken by a narration that says "checkout failed",
+and "too much traffic" by one that says "traffic". The table below is the final matcher's count.
 
 Files: `core/eval/clarity.ts` (pure, the measures), `facts.ts` (`ClarityFacts`, `clarityGap`),
 `collect.ts` (`clarityOf`, with the video's glossary read from its root run, so a part uses the
@@ -253,7 +256,7 @@ script (#2 stopped at `script`, #4 and #5 at the research gate):
 | `above_level`                     | 6 (0 blocking)                                    |
 | Boards showing a concrete example | 34 of 70, in 9 of 9 videos (by `mentionsExample`) |
 | Unexplained ending-card terms     | 0                                                 |
-| Tags not spoken                   | 50 over 9 videos                                  |
+| Tags not spoken                   | 46 over 9 videos                                  |
 
 What it says: the term budget is not the binding constraint any more (no video is at 4), and the
 five undeclared terms are the ones step (a) now drops or declares. The ending card was never the
@@ -262,3 +265,73 @@ narration says neither, "storage, compute, bandwidth" on a beat that names none 
 which is the single largest source of vocabulary the viewer reads without hearing — more than the
 terms, the ending card and `above_level` together. That is the evidence for step (e), and the
 reason to look at what a repair does to those boards before switching the check on.
+
+## Step (e), as built
+
+Two beginner guardrails, both advisory, from one matcher shared with step (c)'s measures
+(`unspokenTagWords` and `unexplainedEndingTerms` in `packages/shared`), so a baseline and its
+check can never drift apart.
+
+- **`tag_not_spoken`** (`unspokenTagProblems`, `script/screen-checks.ts`, in `scriptProblems` at
+  the beginner level only): a tag with a content word the beat's narration never says, one
+  finding per tag, naming the words. Advisory wherever it is read (`ADVISORY_CHECK_CODES`), never
+  repaired by the Scriptwriter's own check (`repairsOn` false, so it is `soft` in every
+  Scriptwriter call and never the reason for a repair turn), and **asked for once** by the
+  Curator's first repair round, like `above_level`. The code-side twin of
+  `CategoryRule.repairAdvisory` is `ADVISORY_ROUND_1_REPAIRS` (`curator/repair.ts`), a table of
+  code → fields: `tag_not_spoken: ['tags', 'narration']`. Both fields, because a gloss in the
+  narration is half the fix and `reviseCheck` would refuse it as `repair_scope` with `tags` alone.
+- The fix note is in the check's own message (one source of words, no per-request appending):
+  reword the tag in the words the narration already says, **or** say the tag's word in the
+  narration with a plain gloss and cut a sentence to stay inside the budget. **Never just drop the
+  tag** — the board needs a tag naming what the beat adds, and a repair that empties it trades
+  one defect for another.
+- **`ending_term_not_introduced`** (`director/ending-terms.ts`, in `directorPlanProblems`): a
+  glossary term on a spec-card line or the CTA that no beat introduces, reported at its line with
+  the term's `plainMeaning` to say it in plain words instead. Advisory and in nobody's repair
+  table: the Director sees it at gate 2 and the Curator badges it at gates 3 and 4. A guardrail,
+  not a loop.
+
+**A tag's text is rewritten on the board without a Generator call.** A revision that changes only
+the tags used to fail the Generator's `script_text_missing` and cost a redraw; `remapScriptTags`
+(`spec/remap-tags.ts`, pure) now replaces each tag element's `props.text` in place when the board's
+`tag` elements match the beat's old script tags one for one, leaving the host, the pin, the zone,
+the events and the focus alone (`repairBeats` step 4, `board: 'remapped'`, logged). The layout
+still runs, so a reworded tag that no longer fits is caught by the usual checks and redrawn by the
+usual path. A narration-side fix still goes through the word-anchor remap and can cost a redraw,
+as any narration change does.
+
+**A round that changes nothing is not reviewed again** (`changedNothing`, `jobs/curate.ts`): when
+every beat comes back `script: 'kept'` and `board: 'kept'`, the review would read the same video,
+so the second call is skipped and the round ends `clean` (or `no_progress` if something still
+blocks). Without it, every clean beginner video would pay a second review for a round that asked
+about its tags and was told they read fine.
+
+### Measured on topics-1's saved data
+
+`unspokenTagWords` over the 9 videos that reached a script, with the round-1 requests each would
+make (one request per beat, merged with whatever else that beat is asked about in the same round):
+
+| #         | Topic                        | Tags flagged | Beats asked | Extra Scriptwriter calls | Extra cost     |
+| --------- | ---------------------------- | ------------ | ----------- | ------------------------ | -------------- |
+| 1         | How an LLM writes its answer | 3            | 3           | 3                        | $0.024 (7.7%)  |
+| 3         | WhatsApp offline delivery    | 2            | 2           | 1                        | $0.005 (1.1%)  |
+| 6         | ChatGPT conversation memory  | 6            | 5           | 2                        | $0.010 (2.2%)  |
+| 7         | Food delivery arrival time   | 7            | 5           | 5                        | $0.024 (10.6%) |
+| 8         | Netflix recommendations      | 7            | 5           | 5                        | $0.024 (17.0%) |
+| 9         | Typing a URL                 | 7            | 5           | 2                        | $0.010 (3.6%)  |
+| 10        | Load balancers               | 5            | 4           | 3                        | $0.008 (3.0%)  |
+| 11        | Sharding                     | 7            | 7           | 5                        | $0.016 (4.4%)  |
+| 12        | CAP                          | 2            | 2           | 2                        | $0.041 (15.8%) |
+| **Total** |                              | **46**       | **38**      | **28**                   | **$0.163**     |
+
+Plus 4 extra Curator calls (a second review where a round now runs and something did change):
+**$0.1626 in all, 5.8% of the batch's $2.7852**. No video is asked about more than 7 tags, and
+`ending_term_not_introduced` fires once over the batch's committed fixtures (the rate limiter's
+"Fail closed" spec-card line) and not at all on topics-1's own videos.
+
+What to watch in the next batch: whether the Scriptwriter rewords the tag (the cheap fix, no
+redraw) or glosses it in the narration (a re-time, sometimes a redraw), and whether the tags left
+in the clarity measure fall from 5 a video. A round that asks about 4-5 beats and is told "they
+read fine" on all of them costs 5 calls for nothing; if that is the common answer, the next move
+is to narrow the trigger rather than to drop the check.

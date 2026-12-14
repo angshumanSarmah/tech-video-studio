@@ -496,7 +496,7 @@ terms, each introduced in its beat:
 - Shared store (beat3): The one in-memory store that every gateway node reads and writes the bucket state in, so all nodes enforce the same limit.
 
 ## CODE FINDINGS (whole video; do not repeat them)
-none
+- ending_term_not_introduced (advisory, director): The ending card's "Fail closed when store is slow" names "Fail closed", which no beat introduces: the viewer reads it after the last gloss. Say it in plain words ("On a store failure, refuse the request (503) rather than serve traffic the limiter cannot count."), or introduce the term in the newTerms of the beat the card's line is about.
 
 ## BEAT beat1 (1 of 8) · chapter "Why not keep a bucket on each gateway node?" · device seen_this_bug
 intent: Open on checkout failing for 47 minutes with 31% of requests refused, and name the part that let too much traffic through: a rate limiter.
@@ -524,6 +524,7 @@ added in this beat:
 - fail-stat · stat_card · value "31%" · label "Checkouts that failed" · source "Post-incident report: checkout errors on 14 March 2025" · semantic problem · enter on 20 "thirty-one"
 focus: checkout from the start → rate-limiter on 13 "limiter,"
 code findings:
+- tag_not_spoken (advisory, scriptwriter): Beat "beat1" draws the tag "too much traffic", but its narration never says "traffic": the viewer reads the word without hearing it. Reword the tag in the words this beat's narration already says, or say the tag's word in the narration with a plain gloss of a few words and cut a sentence to stay inside the word budget. Do not just drop the tag: the board needs a tag naming what this beat adds.
 - beat_over_target (blocking, scriptwriter): Beat beat1 runs 10.8 s against its planned 8 s (135%; more than 125% is too long). Cut about 7 words: it is read at 2.3 words a second, and spoken numbers take longer than they look.
 
 ## BEAT beat2 (2 of 8) · chapter "Why not keep a bucket on each gateway node?" · device object_to_data
@@ -604,7 +605,7 @@ added in this beat:
 - double_spend · tag · text "double spend" · semantic problem · pin.to store_node (node_card "IN-MEMORY STORE", bottom) · enter on 20 "both"
 focus: store_node from the start
 code findings:
-none
+- tag_not_spoken (advisory, scriptwriter): Beat "beat4" draws the tag "double spend", but its narration never says "double", "spend": the viewer reads the word without hearing it. Reword the tag in the words this beat's narration already says, or say the tag's word in the narration with a plain gloss of a few words and cut a sentence to stay inside the word budget. Do not just drop the tag: the board needs a tag naming what this beat adds.
 
 ## BEAT beat5 (5 of 8) · chapter "What breaks when the shared store gets slow?" · device planted_question
 intent: Plant the question of what happens when the shared store gets slow, then show the cost of the network trip: 0.4 ms median and 2.1 ms p99.
@@ -657,7 +658,7 @@ added in this beat:
 - timeout_tag · tag · text "past the timeout" · semantic problem · pin.to check_card (node_card "LIMITER CHECK", top) · enter on 27 "timeout,"
 focus: store from the start → latency_card on 20 "eighty" → check_card on 28 "so"
 code findings:
-none
+- tag_not_spoken (advisory, scriptwriter): Beat "beat6" draws the tag "cross-zone replica", but its narration never says "cross": the viewer reads the word without hearing it. Reword the tag in the words this beat's narration already says, or say the tag's word in the narration with a plain gloss of a few words and cut a sentence to stay inside the word budget. Do not just drop the tag: the board needs a tag naming what this beat adds.
 
 ## BEAT beat7 (7 of 8) · chapter "What breaks when the shared store gets slow?" · device real_incident
 intent: The failure policy makes each instance enforce the limit locally, so traffic reaches roughly 40 times the contracted rate and 31% of checkouts fail.
@@ -681,6 +682,7 @@ added in this beat:
 - tag_local · tag · text "local limits" · semantic problem · pin.to inst_b (node_card "CHECKOUT 2", top) · enter on 20 "alone."
 focus: inst_a, inst_b from the start → hub, link_a, link_b on 29 "times"
 code findings:
+- tag_not_spoken (advisory, scriptwriter): Beat "beat7" draws the tag "local limits", but its narration never says "local": the viewer reads the word without hearing it. Reword the tag in the words this beat's narration already says, or say the tag's word in the narration with a plain gloss of a few words and cut a sentence to stay inside the word budget. Do not just drop the tag: the board needs a tag naming what this beat adds.
 - beat_over_target (blocking, scriptwriter): Beat beat7 runs 15.2 s against its planned 12 s (127%; more than 125% is too long). Cut about 8 words: it is read at 2.4 words a second, and spoken numbers take longer than they look.
 
 ## BEAT beat8 (8 of 8) · chapter "What breaks when the shared store gets slow?" · device real_incident
@@ -706,7 +708,8 @@ added in this beat:
 - store-timeout · stat_card · value "150 ms" · label "Store timeout after fix" · source "Larkspur Pay platform team incident report, 14 Mar 2025" · semantic focus · enter on 25 "a"
 focus: limiter from the start → store-timeout on 29 "milliseconds,"
 code findings:
-none
+- tag_not_spoken (advisory, scriptwriter): Beat "beat8" draws the tag "refuse uncounted", but its narration never says "uncounted": the viewer reads the word without hearing it. Reword the tag in the words this beat's narration already says, or say the tag's word in the narration with a plain gloss of a few words and cut a sentence to stay inside the word budget. Do not just drop the tag: the board needs a tag naming what this beat adds.
+- tag_not_spoken (advisory, scriptwriter): Beat "beat8" draws the tag "split fallback", but its narration never says "split", "fallback": the viewer reads the word without hearing it. Reword the tag in the words this beat's narration already says, or say the tag's word in the narration with a plain gloss of a few words and cut a sentence to stay inside the word budget. Do not just drop the tag: the board needs a tag naming what this beat adds.
 
 ## PASS claims
 List every narration sentence of every beat, in order and copied exactly (source "narration"), and every value under DRAWN VALUES, one entry each (source "value", its elementId, the value as drawn, and the label it is read with: "capacity: 99" is checked as a capacity). Give each a verdict: supported, with the fact and number ids that state it and, in restates, who does what in the claim next to who does what in the fact ("Corrowby bills" against "Corrowby is billed": a reversal is an issue); no_claim, when it states no fact or number (a question, a link); or issue, with the issue under issues quoting it. Report only unsupported_claim and number_wrong_meaning here. Code checks that every sentence and every drawn value is listed.

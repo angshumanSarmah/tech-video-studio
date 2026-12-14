@@ -71,10 +71,10 @@ async function importRecorded(runId: number, stage: ExternalStage, label?: strin
   return { stepId: pack.stepId, jobId: result.jobId! };
 }
 
-/** The run's calls for a role, by model. */
-const modelsOf = (runId: number, role: string) =>
+/** The run's calls for a role, by model; `stepId` narrows them to one step. */
+const modelsOf = (runId: number, role: string, stepId?: number) =>
   listRunLlmCalls(h.t.db, runId)
-    .filter((c) => c.role === role)
+    .filter((c) => c.role === role && (stepId === undefined || c.stepId === stepId))
     .map((c) => c.model);
 
 const specRows = (runId: number) =>
@@ -131,8 +131,9 @@ describe.each(['research', 'direct', 'script'] as const)('an imported %s answer'
     const step = getRunStep(h.t.db, stepId)!;
     expect(step).toMatchObject({ status: 'done', createdBy: 'external', sourceLabel: label });
     expect(readDataJson(h.t.dataDir, step.outputPath!)).toEqual(recordedValue(stage));
-    // The import is the role's one call; the job made none.
-    expect(modelsOf(runId, ROLE[stage])).toEqual([`external:${label}`]);
+    // The import is the step's one call; the job made none. (The run's later calls for the role
+    // are the Curator's repair requests, which step (e) now makes on every round.)
+    expect(modelsOf(runId, ROLE[stage], step.id)).toEqual([`external:${label}`]);
     expect(listRunJobs(h.t.db, runId).find((j) => j.id === jobId)).toMatchObject({
       type: stage,
       status: 'done',
@@ -218,7 +219,9 @@ describe('a run mixing external and in-app stages', () => {
       pipelineStep: 'gate_scenes',
     });
     expect(modelsOf(runId, 'researcher')).toEqual(['external:claude-web']);
-    expect(modelsOf(runId, 'scriptwriter')).toEqual(['external:claude-web']);
+    // The script came from the chat; the role's other calls are the Curator's repair requests.
+    const written = modelsOf(runId, 'scriptwriter').filter((m) => m.startsWith('external:'));
+    expect(written).toEqual(['external:claude-web']);
     const director = modelsOf(runId, 'director');
     expect(director.length).toBeGreaterThan(0);
     expect(director.some((m) => m.startsWith('external:'))).toBe(false);

@@ -41,14 +41,31 @@ const checks = (topic: FixtureTopicId, spec: RenderableVideoSpec = fixtureGenera
   curatorCodeChecks(spec, context(topic));
 
 describe('curatorCodeChecks on the recorded topics', () => {
-  it('rate limiter: beat1 and beat7 run well over their planned seconds, nothing else', () => {
+  it('rate limiter: beat1 and beat7 run well over their planned seconds', () => {
     const issues = checks('rate-limiter');
-    expect(summary(issues)).toEqual([
+    const blocking = issues.filter((i) => i.severity === 'blocking');
+    expect(summary(blocking)).toEqual([
       'blocking scriptwriter $.script[0].narration beat_over_target',
       'blocking scriptwriter $.script[6].narration beat_over_target',
     ]);
-    expect(issues[0]?.message).toContain('runs 10.8 s against its planned 8 s (135%');
-    expect(issues[1]?.message).toContain('runs 15.2 s against its planned 12 s (127%');
+    expect(blocking[0]?.message).toContain('runs 10.8 s against its planned 8 s (135%');
+    expect(blocking[1]?.message).toContain('runs 15.2 s against its planned 12 s (127%');
+  });
+
+  // The beginner guardrails of the simpler-beginner plan, step (e): six of its tags draw a word
+  // the beat's narration never says, and its ending card names a term no beat introduces. Both
+  // are advisory; the Curator asks the Scriptwriter for the tags once, in round 1.
+  it('rate limiter: the tags it never speaks and the term its ending card leaves unexplained', () => {
+    const advisory = checks('rate-limiter').filter((i) => i.severity === 'advisory');
+    expect(summary(advisory)).toEqual([
+      'advisory director $.story.ending.specCard.lines[2] ending_term_not_introduced',
+      'advisory scriptwriter $.script[0].tags[1] tag_not_spoken',
+      'advisory scriptwriter $.script[3].tags[0] tag_not_spoken',
+      'advisory scriptwriter $.script[5].tags[0] tag_not_spoken',
+      'advisory scriptwriter $.script[6].tags[1] tag_not_spoken',
+      'advisory scriptwriter $.script[7].tags[0] tag_not_spoken',
+      'advisory scriptwriter $.script[7].tags[1] tag_not_spoken',
+    ]);
   });
 
   it('tokenizer: two focus-coloured elements off the focus, and the video runs long', () => {
@@ -57,6 +74,10 @@ describe('curatorCodeChecks on the recorded topics', () => {
     expect(summary(checks('tokenizer'))).toEqual([
       'advisory generator $.scenes[4].elements[4] focus_colour_off_focus',
       'advisory generator $.scenes[5].elements[4] focus_colour_off_focus',
+      // Step (e): three tags draw a word their beat's narration never says.
+      'advisory scriptwriter $.script[1].tags[0] tag_not_spoken',
+      'advisory scriptwriter $.script[4].tags[0] tag_not_spoken',
+      'advisory scriptwriter $.script[4].tags[1] tag_not_spoken',
       'advisory scriptwriter $.script video_over_target',
     ]);
   });

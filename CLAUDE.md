@@ -149,6 +149,8 @@ come from `EnvSchema`.
   G3 and G4 badge it; the repair loop leaves it alone). Neither
   (`ADVISORY_CHECK_CODES`): `key_element_too_small`, `unknown_asset`, `subtitle_word_too_wide`,
   judgement calls (`hook_repeated`, `narration_describes_visuals`, `topic_term_unclear`),
+  the beginner guardrails `tag_not_spoken` (asked for once by the Curator all the same,
+  `ADVISORY_ROUND_1_REPAIRS`) and `ending_term_not_introduced` (asked of nobody),
   the fallbacks (`number_dropped`, `term_dropped`, `term_declared`, `term_over_budget`, the
   board and tag ones),
   research-gate notices and the Curator's own advisory checks. Everything else is repaired and
@@ -861,6 +863,11 @@ stepId?, aliases?, check?, signal?, log? })`** is the only way to call a model (
   `replayKey` (`CallJsonRequest.replayKey`, passed on `TransportRequest`, written to the prompt
   file; HTTP ignores it), so calls made in parallel replay deterministically; `recordedInOrder`
   reads a role recorded in call order, `recordKeyedResponses` (fixture scripts) records per key.
+  A **Scriptwriter revise call** (a Curator repair) is matched to the queued answer for its own
+  beat and, when none covers it, answered with the beat exactly as its prompt says it stands
+  (`reviseAnswer`): it is the one call whose number and order follow the checks rather than the
+  pipeline's shape, since `tag_not_spoken` asks about every beat whose tag its narration never
+  says. The acceptance `Harness`, which keeps its queues across drains, calls `reviseAnswer` too.
 - **Cost cap:** before each request (and again once a semaphore slot is free) a run's call
   compares its video's spend with the video's cap (`videoBudget`: the run's, or for a part its
   parent's cap over the parent and every part); at or over it, nothing is sent and
@@ -1050,7 +1057,10 @@ seriesNumber })` makes the spec; with parts its `targetLengthSec` is the parts' 
   incident's sources are those its incident beats cite, and a beat citing a research number
   from any other source must set `beats[].exampleNumbers` (`mixed_system_numbers`, one problem
   per beat and source, naming the source by title);
-  `containsPhrase`, `text/phrase.ts`: whole words, any case, plain plural); a beat's `source` is
+  `containsPhrase`, `text/phrase.ts`: whole words, any case, plain plural); no glossary term on
+  the ending card's spec-card lines or CTA goes unintroduced (`ending_term_not_introduced`,
+  `unexplainedEndingTerms`, `director/ending-terms.ts`, the clarity measure's matcher; advisory
+  and in nobody's repair table, the message quoting the term's `plainMeaning`); a beat's `source` is
   not bare (`source_label_bare`: one word, or only a source's site or library name,
   `bareSourceNames` / `isBareSourceLine` in `research/source-names.ts`; the Scriptwriter checks
   its lines the same way); `runningExample` at beginner; each video or part plans the override or a length in the
@@ -1183,7 +1193,14 @@ researchStepId)`, not the newest research), the run's level and pace (`resolvedS
   `stat_cards_per_video` (`MAX_STAT_CARDS_PER_VIDEO`, 4, per part), `stat_card_not_spoken`
   (the card's number is said in its beat), `tag_repeats_stat_card`, `too_many_tags_continuing`
   (a `continuesPrevious` beat asks for at most `MAX_TAGS_CONTINUING` (1) tag: its board is
-  already full), `headline_not_concept` (a
+  already full), `tag_not_spoken` (beginner only, `unspokenTagProblems`, the simpler-beginner
+  plan step e: a tag with a content word the beat's narration never says, one finding per tag,
+  naming the words; `unspokenTagWords` and `TAG_STOPWORDS` in shared `script/tag-words.ts`, the
+  matcher the eval report's clarity measure shares: grammar, degree and question words are free,
+  so is any word with a digit (narration carries none), and both sides are stemmed, so "failing"
+  meets "failed". Advisory and never the Scriptwriter's own repair; the Curator asks once, with
+  `TAG_NOT_SPOKEN_FIX` in the message: reword the tag in the narration's own words, or say the
+  word with a plain gloss and cut a sentence, never just drop the tag), `headline_not_concept` (a
   beat with `newTerms` has a `concept` headline "<term> = ...") and `headline_repeated` (two
   headlines share more than half the content words of the shorter, stopwords dropped). Codes,
   context and `planVideos` live in `script/context.ts`. `scriptwriterCheck` adds spec validation
@@ -1655,7 +1672,10 @@ beginner|intermediate|expert] [--record]` runs the Scriptwriter live (the others
   round 1 the advisory review issues whose category is repaired anyway (`repairsWhenAdvisory`:
   `above_level`, the simpler-beginner plan step b) with its `fixNote` appended
   (`categoryFixNote`, `ABOVE_LEVEL_FIX_NOTE`: how to pay for the gloss, since a gloss costs
-  words; the severity is untouched, so it stays advisory at the gates) →
+  words; the severity is untouched, so it stays advisory at the gates), and the advisory code
+  findings whose code is in `ADVISORY_ROUND_1_REPAIRS` (`curator/repair.ts`, the code side of the
+  same rule: `tag_not_spoken` → `['tags', 'narration']`, the simpler-beginner plan step e; the
+  check's own message carries the fix) →
   `repairBeats` → the code checks on the repaired version → a scoped review (second round:
   `previous` = the standing issues numbered `issue-<n>`, `changedBeatIds` = beats whose script
   was revised or board not kept) merged by `mergeRoundReview` (issues on unchanged beats carry
@@ -1673,7 +1693,8 @@ beginner|intermediate|expert] [--record]` runs the Scriptwriter live (the others
   judged by `blockingKeys` (`<beat>:<code or category>`). Stops
   (`CURATE_STOPS`): `clean` (nothing blocking), `nothing_repairable` (only the Director's,
   the Researcher's or beat-less issues block: they go to the gate unrepaired, badged
-  `needsPlanChange`), `no_progress` (a round leaves the same blocking set), `max_rounds`,
+  `needsPlanChange`), `no_progress` (a round leaves the same blocking set, or one whose every beat came back
+  `kept`: `changedNothing`, no second review, `clean` when nothing blocks), `max_rounds`,
   `repair_failed` (an agent's `LlmOutputInvalidError`: issues to the gate), `repair_off`
   (payload `repair: false`; `curator:fixture` and the recorded replays use it) and
   `invalid_spec` (validation errors: no review). Tests: `jobs/curate-loop.test.ts` (seeded
@@ -1712,7 +1733,13 @@ beginner|intermediate|expert] [--record]` runs the Scriptwriter live (the others
   changed narration's board remapped (`remapAnchors`, shared `spec/remap-anchors.ts`: LCS over
   `narrationWords`, word and `word_text` anchors moved, beat edges kept; a lost anchored word
   means the board is drawn again); (4) boards on an interim spec (remapped boards, placeholders
-  where anchors were lost, timed without their holds): a lost anchor or a Generator request (its
+  where anchors were lost, timed without their holds): a beat whose revision changed only its
+  tags has them rewritten on the board by code, with no call (`remapScriptTags`, shared
+  `spec/remap-tags.ts`: each `tag` element's `props.text` replaced where the board's tags match
+  the beat's old script tags one for one, the host, pin, zone, events and focus untouched;
+  `board: 'remapped'`, logged — a tags-only fix used to cost a redraw through
+  `script_text_missing`, and the layout still runs, so a reworded tag that no longer fits is
+  caught and redrawn as usual); then a lost anchor or a Generator request (its
   issues are the feedback) is redrawn through the regenerate path; a remapped board (or one whose
   script changed around it) that gains an issue the Generator repairs on that it did not have before (one it
   does not, `key_element_too_small` or `unknown_asset`, only goes to the gate) is redrawn once with those issues as feedback, and kept as it was if the Generator cannot clear
@@ -2383,7 +2410,8 @@ DATA_DIR=data/eval/reliability-1 pnpm studio eval replay-generator reliability-1
   curate report, how many boards show a concrete example, the glossary terms the ending card
   (`specCard.lines`, `cta`) names that the video never introduced, the beats marked
   `exampleNumbers`, and the tags with a content word the beat's narration never says
-  (`mentionsTerm`; grammar words and bare digits are free, since narration carries no digits).
+  (`unspokenTagWords`, the `tag_not_spoken` check's own matcher, so the baseline and the check
+  cannot drift).
   Boards are counted by the plan's `exampleValues` literals drawn word for word
   (`exampleLiterals`, `BoardText.showsExample`) when any beat carries them, else by the
   `mentionsExample` proxy (`Clarity.exampleSource` says which), so step (d) needs no report

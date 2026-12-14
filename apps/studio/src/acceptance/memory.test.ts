@@ -124,7 +124,10 @@ describe('usage history: one video after another', () => {
       status: 'approved',
       decidedBy: 'auto',
     });
-    expect((await h.gate(second, 'beat_sheet')).warnings).toEqual([]);
+    // Nothing about repeats: the one warning is step (e)'s reading of the plan's ending card.
+    expect((await h.gate(second, 'beat_sheet')).warnings.map((w) => w.code)).toEqual([
+      'ending_term_not_introduced',
+    ]);
 
     const curate = stepInput(second, 'curate', CurateInputSchema);
     expect(curate.recent).toEqual({

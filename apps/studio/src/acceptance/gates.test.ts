@@ -269,10 +269,15 @@ describe('the scenes gate, through the API', () => {
       subject: { kind: 'spec_version', id: reviewed.id, version: reviewed.version },
       blocking: [],
     });
-    // The Curator's code findings on the tokenizer: advisory, so nothing blocks.
+    // The Curator's code findings on the tokenizer: advisory, so nothing blocks. Its three
+    // unspoken tags are step (e)'s guardrail: the round asked about them and the Scriptwriter
+    // kept them, so they stay as badges.
     expect(gate.badges.map((b) => `${b.beatId}:${b.code}:${b.severity}`)).toEqual([
       'b5:focus_colour_off_focus:advisory',
       'b6:focus_colour_off_focus:advisory',
+      'b2:tag_not_spoken:advisory',
+      'b5:tag_not_spoken:advisory',
+      'b5:tag_not_spoken:advisory',
       'null:video_over_target:advisory',
     ]);
     expect(gate.checks.map((c) => c.code)).toContain('video_over_target');

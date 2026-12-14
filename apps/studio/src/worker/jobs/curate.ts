@@ -276,6 +276,22 @@ async function curateLoop(
       stop = 'repair_failed';
       break;
     }
+    if (changedNothing(repaired.output)) {
+      // Every beat came back as it was (each agent judged its beat right), so the review would
+      // read the same video and find the same issues: no second call. Round 1 asks about the
+      // advisory findings that are repaired anyway, so a clean video now ends here.
+      ctx.log('info', `Repair round ${round}: every beat came back unchanged.`);
+      rounds.push({
+        round,
+        requests,
+        repair: repaired.output,
+        restored: [],
+        blockingBefore: before,
+        blockingAfter: before,
+      });
+      stop = before.length > 0 ? 'no_progress' : 'clean';
+      break;
+    }
     const findings = (spec: RenderableVideoSpec, claims: readonly Claim[]) =>
       withClaimFindings(checks(spec), claims, job.checks.notes, spec);
     const scriptCheck = (spec: RenderableVideoSpec) => curatorScriptProblems(spec, job.checks);
@@ -655,6 +671,10 @@ function usageOf(db: Db, runId: number, callIds: readonly number[]): LlmUsage {
     reasoning: sum((c) => c.tokensReasoning),
   };
 }
+
+/** Whether a repair round left every beat exactly as it was: no script and no board changed. */
+const changedNothing = (output: RepairOutput) =>
+  output.beats.every((beat) => beat.script === 'kept' && beat.board === 'kept');
 
 /** One log line: the rounds, what is left, the cost. */
 export function summarize(report: CuratorReport): string {

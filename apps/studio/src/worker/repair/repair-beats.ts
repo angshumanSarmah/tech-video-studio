@@ -9,6 +9,7 @@ import {
   measuredBeatLengths,
   planOfSpec,
   remapAnchors,
+  remapScriptTags,
   requestOutcomes,
   ScriptwriterOutputSchema,
   validateRenderableVideoSpec,
@@ -91,10 +92,12 @@ import { inputHash, subStep, type StepScope } from './steps.ts';
  * 2. narration: every beat synthesised (unchanged beats are cache hits);
  * 3. each beat whose narration changed: its board's anchors remapped onto the new words
  *    (`remapAnchors`); a beat that lost an anchored word gets a placeholder board for now;
- * 4. boards, on an interim spec timed without its new boards' holds: a beat whose anchors could
- *    not move, with a Generator request, or whose remapped board fails its checks is drawn again
- *    (the regenerate path), then the later beats of its board that no longer pass; a remapped
- *    board's later beats are checked the same way. Generator requests' issues are its feedback;
+ * 4. boards, on an interim spec timed without its new boards' holds: a beat whose script tags
+ *    were reworded has them rewritten on its board in place (`remapScriptTags`, so a
+ *    `tag_not_spoken` fix costs no Generator call); a beat whose anchors could not move, with a
+ *    Generator request, or whose board then fails its checks is drawn again (the regenerate
+ *    path), then the later beats of its board that no longer pass; a remapped board's later
+ *    beats are checked the same way. Generator requests' issues are its feedback;
  * 5. the spec re-timed (landing holds from the final boards) and saved as one version.
  * Beats not named keep their script and board byte for byte. One `run_steps` row for the repair
  * (stage `repair`) and one per sub-step (`steps.ts`): a repair run again with the same requests
@@ -545,6 +548,21 @@ async function redrawBoards(
     const remap = remaps.get(beat.id);
     const generator = args.requests.filter((r) => r.owner === 'generator' && r.beatId === beat.id);
     if (!remap && generator.length === 0 && !scriptChanged.has(beat.id)) continue;
+    // A reworded tag is written onto the board the Scriptwriter's revision kept, so the board
+    // keeps its hosts and places and the Generator is not called (the simpler-beginner plan,
+    // step e). The layout still runs on the new words below, so a tag that no longer fits is
+    // redrawn like any board the repair broke.
+    if (generator.length === 0) {
+      const retagged = remapTags(ctx, { scenes, index: i, script });
+      if (retagged) {
+        scenes[i] = retagged.scene;
+        update(i, { board: 'remapped' });
+        args.log(
+          'info',
+          `Beat ${beat.id}: ${retagged.changed} tag(s) rewritten on its board, no redraw.`,
+        );
+      }
+    }
     const feedback = [
       ...(remap && !remap.ok
         ? [
@@ -582,6 +600,31 @@ async function redrawBoards(
     }
   }
   return { scenes, putBack };
+}
+
+/**
+ * The beat's board with its script tags rewritten in place, when its tags were reworded and the
+ * board can take the swap (`remapScriptTags`): the tag stays on its host, in its place, with its
+ * events. `undefined` when nothing changed or the swap is not unambiguous (a tag added or
+ * dropped), where the board is drawn again as before.
+ */
+function remapTags(
+  ctx: RepairContext,
+  now: {
+    readonly scenes: readonly BeatScene[];
+    readonly index: number;
+    readonly script: readonly BeatScript[];
+  },
+): { readonly scene: BeatScene; readonly changed: number } | undefined {
+  const { index } = now;
+  const before = ctx.spec.script[index]?.tags;
+  const after = now.script[index]?.tags;
+  const scene = now.scenes[index];
+  if (!before || !after || !scene) return undefined;
+  const swapped = remapScriptTags(scene, before, after);
+  if (!swapped) return undefined;
+  const changed = after.filter((text, k) => text !== before[k]).length;
+  return { scene: swapped, changed };
 }
 
 const base = (beatId: string): Outcome => ({ beatId, script: 'kept', board: 'kept' });

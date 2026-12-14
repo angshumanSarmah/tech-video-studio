@@ -17,6 +17,11 @@ import {
   laterGateSeverity,
   repairsOn,
 } from './severity.ts';
+import {
+  ADVISORY_ROUND_1_REPAIRS,
+  advisoryRepairFields,
+  repairsCodeWhenAdvisory,
+} from '../curator/repair.ts';
 
 describe('CHECK_RATINGS', () => {
   it('rates every research, plan, script and spec warning code (but the setting-rated one)', () => {
@@ -79,9 +84,12 @@ describe('CHECK_RATINGS', () => {
     const advisory = DIRECTOR_PROBLEM_CODES.filter(
       (code) => gateSeverity(code, 'beginner') === 'advisory',
     );
-    expect(advisory.sort()).toEqual(['hook_repeated', 'off_angle']);
+    expect(advisory.sort()).toEqual(['ending_term_not_introduced', 'hook_repeated', 'off_angle']);
     expect(repairsOn('off_angle')).toBe(true);
     expect(repairsOn('hook_repeated')).toBe(false);
+    // The ending card's unintroduced terms are a guardrail: nobody is asked to fix one.
+    expect(repairsOn('ending_term_not_introduced')).toBe(false);
+    expect(repairsCodeWhenAdvisory('ending_term_not_introduced')).toBe(false);
   });
 
   it('rates plan rules advisory at G3 and G4 (decided at G2), on the plan only', () => {
@@ -106,8 +114,24 @@ describe('CHECK_RATINGS', () => {
     const advisory = SCRIPT_PROBLEM_CODES.filter(
       (code) => laterGateSeverity(code, 'beginner', 'scriptwriter') === 'advisory',
     );
-    expect(advisory.sort()).toEqual(['narration_describes_visuals', 'topic_term_unclear']);
+    expect(advisory.sort()).toEqual([
+      'narration_describes_visuals',
+      'tag_not_spoken',
+      'topic_term_unclear',
+    ]);
     for (const code of advisory) expect(repairsOn(code)).toBe(false);
+  });
+
+  it('repairs the advisory round-1 codes once, without changing what they weigh', () => {
+    for (const code of Object.keys(ADVISORY_ROUND_1_REPAIRS)) {
+      expect(repairsCodeWhenAdvisory(code)).toBe(true);
+      // Advisory wherever it is read, and never the agent's own repair: the Curator asks once.
+      expect(repairsOn(code)).toBe(false);
+      expect(gateSeverity(code, 'beginner')).toBe('advisory');
+      expect(laterGateSeverity(code, 'beginner', 'scriptwriter')).toBe('advisory');
+      expect(advisoryRepairFields(code)?.length).toBeGreaterThan(0);
+    }
+    expect(repairsCodeWhenAdvisory('narration_describes_visuals')).toBe(false);
   });
 
   it('rates by level where clarity is at stake, and repairs and blocks an unknown code', () => {

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { queryTerms } from '../text/terms.ts';
+import { queryTerms, stemWord } from '../text/terms.ts';
 
 /**
  * Topic history (P1C.10): how close a new topic's title is to an earlier one, so a run that
@@ -13,18 +13,9 @@ export const TOPIC_SIMILARITY_WARN = 0.6;
 /** Similar topics a warning lists, closest first. */
 export const MAX_SIMILAR_TOPICS = 3;
 
-/** Word endings folded so "limiter", "limiting" and "limit" meet. Longest first. */
-const SUFFIXES = ['ization', 'izing', 'izer', 'ation', 'ing', 'ers', 'er', 'ed', 'es', 'e'];
-
-/** A word with one common ending removed (kept when that would leave under 3 letters). */
-function stem(word: string): string {
-  const suffix = SUFFIXES.find((s) => word.endsWith(s) && word.length - s.length >= 3);
-  return suffix ? word.slice(0, -suffix.length) : word;
-}
-
 /** A title's content words, stemmed. */
 export function topicTerms(title: string): string[] {
-  return [...new Set(queryTerms(title).map(stem))];
+  return [...new Set(queryTerms(title).map(stemWord))];
 }
 
 function trigrams(text: string): Set<string> {

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { BoardFallbackSchema, TagFixSchema } from '../domain/fallbacks.ts';
 import { SpecIdSchema } from '../spec/ids.ts';
-import { FixFieldSchema } from './review.ts';
+import { FixFieldSchema, type FixField } from './review.ts';
 import { LlmUsageSchema } from './usage.ts';
 
 /**
@@ -9,6 +9,29 @@ import { LlmUsageSchema } from './usage.ts';
  * A request goes to the agent that owns the problem: the Scriptwriter (a beat's narration or
  * on-screen text) or the Generator (its board). Step files of the `repair` stage.
  */
+
+/**
+ * Advisory code findings the Curator's first repair round asks their owner to fix anyway, with the
+ * fields that fix may change (the simpler-beginner plan, step e; the code-side twin of a review
+ * category's `CategoryRule.repairAdvisory`). Their severity is untouched, so they stay advisory
+ * at the gates and `blockingKeys` ignores them: a round that fixes only one still ends `clean`.
+ * Each code's own message carries its fix (`TAG_NOT_SPOKEN_FIX`) — unlike a review issue, whose
+ * problem and fix are the model's words, the message here is ours.
+ *
+ * `tag_not_spoken` opens `narration` beside `tags` because the beat may fix it either way: reword
+ * the tag in the words it already says, or say the tag's word and gloss it. With `tags` alone
+ * `reviseCheck` would refuse the second fix (`repair_scope`).
+ */
+export const ADVISORY_ROUND_1_REPAIRS: Readonly<Record<string, readonly FixField[]>> = {
+  tag_not_spoken: ['tags', 'narration'],
+};
+
+/** Whether an advisory code finding is still repaired, in the Curator's first round. */
+export const repairsCodeWhenAdvisory = (code: string): boolean => code in ADVISORY_ROUND_1_REPAIRS;
+
+/** The fields such a repair may change, in place of the one the finding's path names. */
+export const advisoryRepairFields = (code: string): readonly FixField[] | undefined =>
+  ADVISORY_ROUND_1_REPAIRS[code];
 
 export const RepairIssueSchema = z.strictObject({
   code: z.string().min(1),

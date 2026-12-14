@@ -463,7 +463,7 @@ added in this beat:
 - subword-tag · tag · text "subword pieces" · semantic focus · enter on 30 "subword"
 focus: subword-tag on 32 "sit"
 code findings:
-none
+- tag_not_spoken (advisory, scriptwriter): Beat "b2" draws the tag "single characters", but its narration never says "single": the viewer reads the word without hearing it. Reword the tag in the words this beat's narration already says, or say the tag's word in the narration with a plain gloss of a few words and cut a sentence to stay inside the word budget. Do not just drop the tag: the board needs a tag naming what this beat adds.
 
 ## BEAT b3 (3 of 7) · chapter "Learning merges" · device semantic_zoom
 intent: Show the raw-byte starting point of 256 symbols and one merge, "t"+"h" to "th", so the vocabulary grows by one learned pair.
@@ -536,6 +536,8 @@ added in this beat:
 focus: plain from the start → spaced on 15 "sticks" → caps on 21 "break" → plain on 26 "Paris" → caps on 31 "PARIS"
 code findings:
 - focus_colour_off_focus (advisory, generator): "t-caps" is drawn in the focus colour but is never the focus in this beat (its focus is plain, spaced, caps), so it competes with what the viewer should watch. Give it another semantic (concept, neutral), or move the focus to it with a `focus` event on the word that names it.
+- tag_not_spoken (advisory, scriptwriter): Beat "b5" draws the tag "chunk borders", but its narration never says "borders": the viewer reads the word without hearing it. Reword the tag in the words this beat's narration already says, or say the tag's word in the narration with a plain gloss of a few words and cut a sentence to stay inside the word budget. Do not just drop the tag: the board needs a tag naming what this beat adds.
+- tag_not_spoken (advisory, scriptwriter): Beat "b5" draws the tag "capitals split", but its narration never says "split": the viewer reads the word without hearing it. Reword the tag in the words this beat's narration already says, or say the tag's word in the narration with a plain gloss of a few words and cut a sentence to stay inside the word budget. Do not just drop the tag: the board needs a tag naming what this beat adds.
 
 ## BEAT b6 (6 of 7) · chapter "Where counts bite" · device what_breaks
 intent: Show Corrowby's exact-tokenizer switch: English replies average 1.3 tokens per word, a rarer language needs about 3 times as many, and word-count estimates fail.

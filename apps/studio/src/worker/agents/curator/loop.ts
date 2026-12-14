@@ -3,6 +3,8 @@ import {
   FIELD_OWNERS,
   isCrossBeatScriptCode,
   REPAIRABLE_OWNERS,
+  advisoryRepairFields,
+  repairsCodeWhenAdvisory,
   repairsWhenAdvisory,
   reviewBadgeMessage,
   type CodeIssue,
@@ -23,8 +25,10 @@ import { beatOfPath } from './input.ts';
  * first, and the badges gate 3 shows. A blocking issue is repairable when the Scriptwriter or the
  * Generator owns it and it sits on a beat; the rest (the Director's, the Researcher's, the whole
  * video's) go to the gate as they are. In the first round an advisory review issue of a category
- * marked `repairAdvisory` (`above_level`) is sent too, with its `fixNote` (the simpler-beginner
- * plan, step b); its severity never changes, so it stays advisory at the gates.
+ * marked `repairAdvisory` (`above_level`, the simpler-beginner plan step b) is sent too, with its
+ * `fixNote`, and so is an advisory code finding whose code is in `ADVISORY_ROUND_1_REPAIRS`
+ * (`tag_not_spoken`, step e), with the fields that table gives it and its own message as the fix.
+ * Neither severity changes, so both stay advisory at the gates.
  */
 
 type Repairable = 'scriptwriter' | 'generator';
@@ -43,15 +47,15 @@ function scriptField(path: string): FixField {
 const quotesOf = (evidence: readonly Evidence[]) =>
   evidence.flatMap((e) => ('quote' in e && e.quote ? [e.quote] : []));
 
-/** Which issues a round sends: the advisory ones of `repairAdvisory` categories only in round 1. */
+/** Which issues a round sends: the advisory ones repaired anyway, in round 1 only. */
 export interface RepairRoundOptions {
   readonly advisory?: boolean;
 }
 
 /**
  * One request per beat and owner, from every repairable blocking issue, and with `advisory` from
- * every repairable advisory review issue whose category is repaired anyway
- * (`repairsWhenAdvisory`).
+ * every repairable advisory issue that is repaired anyway: a review issue whose category says so
+ * (`repairsWhenAdvisory`) and a code finding whose code does (`repairsCodeWhenAdvisory`).
  */
 export function repairRequests(
   spec: RenderableVideoSpec,
@@ -76,8 +80,12 @@ export function repairRequests(
   };
   for (const issue of code) {
     const beatId = beatOfPath(spec, issue.path);
-    if (issue.severity !== 'blocking' || !beatId || !isRepairable(issue.owner)) continue;
-    const fields: FixField[] = issue.owner === 'generator' ? ['board'] : [scriptField(issue.path)];
+    const sent = issue.severity === 'blocking' || (advisory && repairsCodeWhenAdvisory(issue.code));
+    if (!sent || !beatId || !isRepairable(issue.owner)) continue;
+    const fields: FixField[] =
+      issue.owner === 'generator'
+        ? ['board']
+        : [...(advisoryRepairFields(issue.code) ?? [scriptField(issue.path)])];
     add(beatId, issue.owner, fields, { code: issue.code, message: issue.message });
   }
   for (const issue of review) {

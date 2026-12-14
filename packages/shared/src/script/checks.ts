@@ -30,6 +30,7 @@ import {
   repeatedHeadlineProblems,
   statCardProblems,
   tagProblems,
+  unspokenTagProblems,
 } from './screen-checks.ts';
 import { mainTermOf, mentionsTerm, namesMainTerm, topicOwnTerms } from './terms.ts';
 import { EXAMPLE_MARKERS, hasExampleMarker } from './example-markers.ts';
@@ -110,6 +111,7 @@ export function scriptProblems(output: ScriptToCheck, ctx: ScriptCheckContext): 
     ...statCardProblems(output, ctx),
     ...tagProblems(output),
     ...continuingTagProblems(output, ctx.plan),
+    ...unspokenTagProblems(output, { level: ctx.level }),
     ...conceptHeadlineProblems(output, ctx.plan, ctx.notes),
     ...repeatedHeadlineProblems(output),
     ...hookProblems(output, ctx),

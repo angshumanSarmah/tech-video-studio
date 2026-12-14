@@ -23,6 +23,20 @@ export function termWords(text: string): string[] {
     .map((w) => (w.length > 4 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w));
 }
 
+/** Word endings folded so "limiter", "limiting" and "limit" meet. Longest first. */
+const SUFFIXES = ['ization', 'izing', 'izer', 'ation', 'ing', 'ers', 'er', 'ed', 'es', 'e'];
+
+/**
+ * A word with one common ending removed (kept when that would leave under 3 letters), so forms of
+ * one word meet: "failing" and "failed", "sending" and "send", "limiter" and "limits". Topic
+ * similarity compares stemmed title words, and a tag counts as spoken when the narration says a
+ * word with the same stem (`unspokenTagWords`).
+ */
+export function stemWord(word: string): string {
+  const suffix = SUFFIXES.find((s) => word.endsWith(s) && word.length - s.length >= 3);
+  return suffix ? word.slice(0, -suffix.length) : word;
+}
+
 /** Distinct content words of a query (topic and angle), stopwords dropped. */
 export function queryTerms(query: string): string[] {
   return [...new Set(termWords(query).filter((w) => !STOPWORDS.has(w)))];

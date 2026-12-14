@@ -10,7 +10,9 @@ import {
 } from './limits.ts';
 import { isNumberWord } from '../research/numbers.ts';
 import { numberKey, numberMentions } from './number-mentions.ts';
+import { unspokenTagWords } from './tag-words.ts';
 import { mentionsTerm } from './terms.ts';
+import type { ExplanationLevel } from '../config/video.ts';
 
 /**
  * Checks on the on-screen text the Scriptwriter writes: stat cards (a research number, shown as
@@ -137,6 +139,51 @@ export function tagProblems(output: ScriptToCheck): ScriptProblem[] {
         : [],
     );
   });
+}
+
+/**
+ * How a beat pays for a tag the narration does not say. The tag is the Scriptwriter's, and a board
+ * tag is drawn as a term the viewer reads: either the narration already carries its words, or the
+ * beat says the word and glosses it. Both fixes are open to the repair (`tags` and `narration`,
+ * `ADVISORY_ROUND_1_REPAIRS`), and a gloss costs words, as it does for `above_level`. Dropping the
+ * tag is not the fix: the board would then have nothing naming what the beat adds
+ * (`element_without_enter`, `beat_without_change`), and the Generator would have to redraw it (the
+ * simpler-beginner plan, step e).
+ */
+export const TAG_NOT_SPOKEN_FIX =
+  "Reword the tag in the words this beat's narration already says, or say the tag's word in the " +
+  'narration with a plain gloss of a few words and cut a sentence to stay inside the word ' +
+  'budget. Do not just drop the tag: the board needs a tag naming what this beat adds.';
+
+/**
+ * `tag_not_spoken` (beginner): a tag whose content words the beat's narration never says
+ * (`unspokenTagWords`, the matcher the eval report's clarity measure uses). Advisory at the
+ * gates and never retried by the Scriptwriter itself (the one table), but the Curator's first
+ * repair round asks for it (`ADVISORY_ROUND_1_REPAIRS`), so a beginner video stops drawing
+ * vocabulary it never speaks. Raised only at the beginner level, where every term the viewer
+ * meets is budgeted (`NEW_TERM_LIMITS`): a tag is a term shown, so an expert video may label its
+ * board in the field's own words.
+ */
+export function unspokenTagProblems(
+  output: ScriptToCheck,
+  ctx: { readonly level: ExplanationLevel },
+): ScriptProblem[] {
+  if (ctx.level !== 'beginner') return [];
+  return output.script.flatMap((beat, i) =>
+    beat.tags.flatMap((tag, j) => {
+      const missing = unspokenTagWords(beat.narration, tag);
+      if (missing.length === 0) return [];
+      return [
+        problem(
+          ['script', i, 'tags', j],
+          'tag_not_spoken',
+          `Beat "${beat.beatId}" draws the tag "${tag}", but its narration never says ` +
+            `${missing.map((w) => `"${w}"`).join(', ')}: the viewer reads the word without ` +
+            `hearing it. ${TAG_NOT_SPOKEN_FIX}`,
+        ),
+      ];
+    }),
+  );
 }
 
 /**

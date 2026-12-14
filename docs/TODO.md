@@ -711,3 +711,11 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
       angle's terms and let `term_not_declared` say "off the angle" instead of only "not
       introduced". Needs researcher@v5, `angleTagProblems` over the glossary, and a decision on
       notes written before it (the field is optional, so older notes parse untagged).
+- [ ] **Round 1 now runs on almost every beginner video.** `tag_not_spoken` (step (e) of
+      `docs/simpler-beginner-plan.md`) is advisory but asked for once, and on topics-1 it would
+      ask about 4.2 beats a video: 28 extra Scriptwriter calls over 9 videos, 5.8% of the batch's
+      cost, on videos where nothing blocks. A round whose every beat comes back unchanged now
+      costs no second review (`changedNothing`), but the requests themselves are still paid for.
+      If the next batch shows the Scriptwriter mostly answering "the tag reads fine", narrow the
+      trigger (only tags on the beat the narration is about, or only terms in the glossary)
+      rather than dropping the check.

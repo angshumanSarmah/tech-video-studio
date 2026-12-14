@@ -1,11 +1,11 @@
 import {
-  containsPhrase,
   foldTerm,
   NEW_TERM_LIMITS,
   planOfSpec,
   termSpend,
-  mentionsTerm,
   undeclaredScriptTerms,
+  unexplainedEndingTerms,
+  unspokenTagWords,
   type ExplanationLevel,
   type VideoSpec,
 } from '@explainer-studio/shared';
@@ -19,10 +19,11 @@ import type { ClarityFacts } from './facts.ts';
  * narration never speaks. Report only, like the U8 probes: no agent, check or repair reads them,
  * and nothing here changes a run. Pure, so the tests build a spec by hand.
  *
- * They are measured on the run's latest spec with a script. Two of them are the measurements
- * behind later steps of the plan: the tags are step (e)'s `tag_not_spoken` check counted before
- * it exists, and the example count reads step (d)'s `exampleValues` the moment that field lands
- * (`exampleLiterals`), falling back to the `mentionsExample` proxy until then.
+ * They are measured on the run's latest spec with a script. Two of them share their matcher with
+ * a check built after them, so the baseline stays the thing the check measures: the tags with
+ * `tag_not_spoken` and the ending card with `ending_term_not_introduced` (step e). The example
+ * count reads step (d)'s `exampleValues` the moment that field lands (`exampleLiterals`),
+ * falling back to the `mentionsExample` proxy until then.
  */
 
 /** What the measures read besides the spec: the research glossary, the topic and the level. */
@@ -35,26 +36,6 @@ export interface ClarityContext {
   /** The plan's example literals (`exampleLiterals`); empty before step (d) adds the field. */
   readonly exampleLiterals: readonly string[];
 }
-
-/**
- * Words a tag may draw without the narration saying them: grammar, not terms. The measure is
- * about a term the viewer reads and never hears, so determiners, quantifiers, pronouns,
- * prepositions, conjunctions and auxiliaries are free, and so are the everyday numbers
- * (`numberMentions` treats one to three the same way). "Link down" counts as spoken once the
- * narration says "link".
- */
-const TAG_STOPWORDS = new Set(
-  (
-    'a an the this that these those its their our your you it they ' +
-    'all any both each either every few many more most much neither no none one two three ' +
-    'other same several some such ' +
-    'about above across against along among and around at after back before below beneath ' +
-    'beside between by down during for from in inside into near of off on onto or out outside ' +
-    'over past per so than then through to toward towards under up via vs while with within ' +
-    'without ' +
-    'be been is are was were do does did has have had can may might must should will would get gets'
-  ).split(' '),
-);
 
 export function beginnerClarity(spec: VideoSpec, ctx: ClarityContext): ClarityFacts {
   const script = spec.script ?? [];
@@ -92,23 +73,12 @@ function notDeclared(spec: VideoSpec, ctx: ClarityContext): string[] {
 
 /**
  * Glossary terms the ending card names that no beat of the video introduces: the viewer reads
- * them after the last gloss, with nothing to go on.
+ * them after the last gloss, with nothing to go on. The same matcher as the advisory
+ * `ending_term_not_introduced` check (step e), so the baseline and the check cannot drift.
  */
 function endingCardTerms(spec: VideoSpec, ctx: ClarityContext): string[] {
-  const { ending } = spec.story;
-  const texts = [...(ending.specCard?.lines ?? []), ...(ending.cta ? [ending.cta] : [])];
-  if (texts.length === 0) return [];
-  const spend = spendOf(spec, ctx);
-  const known = (folded: string) => spend.introduced.has(folded) || spend.free.has(folded);
-  const out = new Map<string, string>();
-  for (const text of texts) {
-    for (const { term } of ctx.glossary) {
-      const folded = foldTerm(term);
-      if (known(folded) || out.has(folded)) continue;
-      if (containsPhrase(text, term, { plural: true })) out.set(folded, term);
-    }
-  }
-  return [...out.values()];
+  const found = unexplainedEndingTerms(spec.story.ending, spendOf(spec, ctx), ctx.glossary);
+  return found.map((f) => f.term);
 }
 
 function spendOf(spec: VideoSpec, ctx: ClarityContext) {
@@ -121,28 +91,18 @@ function spendOf(spec: VideoSpec, ctx: ClarityContext) {
 
 /**
  * Tags whose words the beat's narration never says, as `<beat>: "<tag>" (<words>)`: a term the
- * viewer reads but never hears. A tag counts as spoken when the narration names every content
- * word of it (`mentionsTerm`: whole words, any case, singular or inflected). Small joining words
- * are free, and so is a number: narration carries no digits (`digits_in_narration`), so "429" is
- * said as words and a digit tag would always read as unspoken.
+ * viewer reads but never hears. The same matcher as the `tag_not_spoken` check (step e;
+ * `unspokenTagWords`), so this baseline is what the check now finds.
  */
 function tagsNotSpoken(script: readonly { beatId: string; narration: string; tags: string[] }[]) {
   const out: string[] = [];
   for (const beat of script) {
     for (const tag of beat.tags) {
-      const missing = contentWords(tag).filter((word) => !mentionsTerm(beat.narration, word));
+      const missing = unspokenTagWords(beat.narration, tag);
       if (missing.length > 0) out.push(`${beat.beatId}: "${tag}" (${missing.join(', ')})`);
     }
   }
   return out;
-}
-
-function contentWords(tag: string): string[] {
-  return tag
-    .split(/[^\p{L}\d]+/u)
-    .filter(
-      (word) => word.length > 0 && !TAG_STOPWORDS.has(word.toLowerCase()) && !/^\d+$/.test(word),
-    );
 }
 
 /**

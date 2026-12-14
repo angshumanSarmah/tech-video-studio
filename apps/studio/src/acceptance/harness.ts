@@ -42,6 +42,7 @@ import {
   dryRunTransport,
   loadDryRunFixtures,
   recordedInOrder,
+  reviseAnswer,
   type DryRunResponse,
 } from '#worker/llm/dry-run.ts';
 import type { LlmTransport } from '#worker/llm/types.ts';
@@ -243,9 +244,12 @@ export class Harness {
     }
     {
       const keyed = request.role === 'generator';
-      const next = this.queues
-        .get(keyed ? `generator:${request.replayKey}` : request.role)
-        ?.shift();
+      const queue = this.queues.get(keyed ? `generator:${request.replayKey}` : request.role);
+      // A Scriptwriter revise call takes the queued answer for its own beat, and one no answer
+      // covers is answered with the beat as it stands (`reviseAnswer`): step (e)'s tag guardrail
+      // asks the Curator's round 1 about beats no recording covers.
+      const revision = request.role === 'scriptwriter' ? reviseAnswer(request, queue ?? []) : null;
+      const next = revision ?? queue?.shift();
       const fixtures = keyed
         ? { generator: { [request.replayKey ?? '']: next ? [next] : [] } }
         : { [request.role]: next ? [next] : [] };

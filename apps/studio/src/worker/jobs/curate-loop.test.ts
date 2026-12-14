@@ -4,11 +4,13 @@ import {
   ABOVE_LEVEL_FIX_NOTE,
   SettingsSchema,
   type CuratorIssue,
+  type RepairRequest,
   type RenderableVideoSpec,
 } from '@explainer-studio/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { resolveDataPath } from '#core/data-files.ts';
 import { enqueueJob } from '#core/db/repositories/jobs.ts';
+import { listRunJobs } from '#core/db/repositories/jobs.ts';
 import { listRunLlmCalls } from '#core/db/repositories/llm-calls.ts';
 import { createTestDb, type TestDb } from '#core/db/testing.ts';
 import { latestCuration } from '#core/services/curation.ts';
@@ -74,6 +76,8 @@ async function setup(curator: DryRunResponse[], scriptwriter: DryRunResponse[] =
     db: t.db,
     dataDir: t.dataDir,
     llm: settings.llm,
+    // Step (e)'s advisory tag guardrail asks about beats no test seeds: the replay answers each
+    // with the beat as it stands (`reviseAnswer`) and keeps a seeded answer on its own beat.
     transport: dryRunTransport({ researcher, director, curator, scriptwriter }),
   });
   const tts = uniformTts(join(t.dataDir, 'fake-tts')).provider;
@@ -109,7 +113,10 @@ async function setup(curator: DryRunResponse[], scriptwriter: DryRunResponse[] =
     });
     await next();
     const curation = latestCuration(t.db, t.dataDir, runId);
-    if (!curation) throw new Error('curate did not finish');
+    if (!curation) {
+      const job = listRunJobs(t.db, runId).at(-1);
+      throw new Error(`curate did not finish: ${job?.status} ${job?.error}`);
+    }
     return { report: curation.report, specVersionId: saved.version.id };
   };
   const curatorCalls = () => listRunLlmCalls(t.db, runId).filter((c) => c.role === 'curator');
@@ -175,6 +182,18 @@ function narrationIssue(
 
 const RETOLD = 'Thirty-one percent of checkouts failed.';
 
+/**
+ * The rate limiter's beats whose tags its narration never says (the simpler-beginner plan, step
+ * e): `tag_not_spoken` is advisory but repaired once, so every repair round of this spec asks the
+ * Scriptwriter about each of them besides whatever a test seeds. `withQuietRevisions` answers each
+ * with the beat as it stands, so the board and the narration come back unchanged.
+ */
+const TAG_BEATS = ['beat1', 'beat4', 'beat6', 'beat7', 'beat8'];
+
+/** A round's requests but the ones step (e) adds, so a test sees only what it seeded. */
+const seededRequests = (round?: { requests: readonly RepairRequest[] }) =>
+  (round?.requests ?? []).filter((r) => !r.issues.some((i) => i.code === 'tag_not_spoken'));
+
 describe('curate: the repair loop', () => {
   it("repairs beat7's over-budget retold hook line in one round and comes out clean", async () => {
     const seeded = untimed((s) => editNarration(s, 'beat7', 'Checkouts started failing.', RETOLD));
@@ -214,9 +233,12 @@ describe('curate: the repair loop', () => {
       problem: '<example-problem>',
       fix: '<example-fix>',
     };
+    // The only round is step (e)'s, which the Scriptwriter leaves as it is (so no second review
+    // is called); the Director's issue is never sent to anyone.
     const { report, calls } = await curate(spec, reviewOf(spec, [missing]));
-    expect(report.rounds).toEqual([]);
-    expect(calls('scriptwriter') + calls('generator')).toBe(0);
+    expect(seededRequests(report.rounds[0])).toEqual([]);
+    expect(calls('scriptwriter')).toBe(TAG_BEATS.length);
+    expect(calls('generator')).toBe(0);
     expect(report.badges).toContainEqual(
       expect.objectContaining({
         beatId: 'beat8',
@@ -226,7 +248,6 @@ describe('curate: the repair loop', () => {
         needsPlanChange: true,
       }),
     );
-    expect(report.final.version).toBe(report.version);
   });
 
   it('stops after two rounds when each repair trades one blocking issue for another', async () => {
@@ -256,7 +277,8 @@ describe('curate: the repair loop', () => {
     ]);
     expect(report.stop).toBe('max_rounds');
     expect(report.blocking).toBe(true);
-    expect(calls('scriptwriter')).toBe(2);
+    // One call a round for beat2, and round 1 also asks about the tags (step e).
+    expect(calls('scriptwriter')).toBe(2 + TAG_BEATS.length);
   });
 
   it('puts a beat back when its repair leaves it worse, then stops for no progress', async () => {
@@ -317,7 +339,7 @@ describe('curate: an advisory above_level', () => {
     const { report, calls } = await curate(round.n0, round.curator, round.scriptwriter);
     expect(report.rounds).toHaveLength(1);
     expect(report.rounds[0]?.blockingBefore).toEqual([]);
-    expect(report.rounds[0]?.requests).toEqual([
+    expect(seededRequests(report.rounds[0])).toEqual([
       {
         beatId: 'beat2',
         owner: 'scriptwriter',
@@ -331,10 +353,10 @@ describe('curate: an advisory above_level', () => {
         ],
       },
     ]);
-    expect(report.rounds[0]?.repair.beats).toEqual([
+    expect(report.rounds[0]?.repair.beats).toContainEqual(
       expect.objectContaining({ beatId: 'beat2', script: 'revised' }),
-    ]);
-    expect(calls('scriptwriter')).toBe(1);
+    );
+    expect(calls('scriptwriter')).toBe(1 + TAG_BEATS.length);
     expect(report.stop).toBe('clean');
     expect(report.blocking).toBe(false);
     expect(report.final.version).toBeGreaterThan(report.version);
@@ -347,7 +369,7 @@ describe('curate: an advisory above_level', () => {
     );
     const { report, calls } = await curate(round.n0, round.curator, round.scriptwriter);
     expect(report.rounds).toHaveLength(1);
-    expect(calls('scriptwriter')).toBe(1);
+    expect(calls('scriptwriter')).toBe(1 + TAG_BEATS.length);
     expect(report.stop).toBe('clean');
     expect(report.blocking).toBe(false);
     expect(report.badges).toContainEqual(
@@ -375,13 +397,13 @@ describe('curate: an advisory above_level', () => {
       fix: '<example-fix>',
     };
     const { report, calls } = await curate(spec, reviewOf(spec, [card]));
-    expect(report.rounds).toEqual([]);
-    expect(calls('scriptwriter')).toBe(0);
+    // The only round is step (e)'s: the small stat card is never asked about.
+    expect(seededRequests(report.rounds[0])).toEqual([]);
+    expect(calls('scriptwriter')).toBe(TAG_BEATS.length);
     expect(report.stop).toBe('clean');
     expect(report.badges).toContainEqual(
       expect.objectContaining({ code: 'small_stat_card', severity: 'advisory' }),
     );
-    expect(report.final.version).toBe(report.version);
   });
 });
 

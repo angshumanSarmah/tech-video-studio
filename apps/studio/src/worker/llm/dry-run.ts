@@ -1,9 +1,14 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { LLM_CALL_ROLES, LlmCallRoleSchema, type LlmCallRole } from '@explainer-studio/shared';
+import {
+  LLM_CALL_ROLES,
+  LlmCallRoleSchema,
+  ScriptwriterOutputSchema,
+  type LlmCallRole,
+} from '@explainer-studio/shared';
 import { z } from 'zod';
 import { RawUsageSchema, parseUsage } from './usage.ts';
-import type { LlmTransport } from './types.ts';
+import type { LlmTransport, TransportRequest } from './types.ts';
 
 /** One recorded response. `usage` is in the API's raw form, so cost maths runs as for real calls. */
 export const DryRunResponseSchema = z.strictObject({
@@ -71,7 +76,9 @@ export function dryRunTransport(fixtures: DryRunFixtures): LlmTransport {
         );
       }
       const queue = keyed.has(role) ? queueName(role, replayKey ?? '') : role;
-      const next = queues.get(queue)?.shift();
+      const list = queues.get(queue);
+      const revision = role === 'scriptwriter' ? reviseAnswer(request, list ?? []) : null;
+      const next = revision ? DryRunResponseSchema.parse(revision) : list?.shift();
       if (!next) {
         const where = keyed.has(role) ? ` for "${replayKey}"` : '';
         return Promise.reject(
@@ -88,6 +95,43 @@ export function dryRunTransport(fixtures: DryRunFixtures): LlmTransport {
       });
     },
   };
+}
+
+/**
+ * The answer to one Scriptwriter revise call (a Curator repair, `repairBeats`): the queued one for
+ * *its* beat, taken out of `queue`, else the beat exactly as the call's own prompt says it stands
+ * ("nothing to change here"). Null when the call is not a revise call (the script job's own),
+ * which replays in order like every other role.
+ *
+ * A revise call is the one call whose number and order follow the checks rather than the
+ * pipeline's shape, so a recording cannot enumerate them: the advisory `tag_not_spoken` (the
+ * simpler-beginner plan, step e) asks the Scriptwriter about every beat whose tag its narration
+ * never says, before whatever a recorded round asked for. Matching each answer to its beat keeps
+ * a recording's answers on their own beats, and a no-op answer for the rest leaves those beats
+ * `kept`, which is what the Scriptwriter does when it judges a tag right as it is. The acceptance
+ * `Harness`, which keeps its own queues across drains, calls this too.
+ */
+export function reviseAnswer(
+  request: TransportRequest,
+  queue: DryRunResponse[],
+): DryRunResponse | null {
+  const user = request.messages.find((m) => m.role === 'user')?.content ?? '';
+  const beatId = /^## REVISE beat (.+)$/m.exec(user)?.[1];
+  if (!beatId) return null;
+  const mine = queue.findIndex((r) => revisedBeatId(r) === beatId);
+  if (mine >= 0) return queue.splice(mine, 1)[0]!;
+  const script = /^## CURRENT SCRIPT\n([\s\S]*?)\n\n## /m.exec(user)?.[1];
+  const parsed = script ? ScriptwriterOutputSchema.safeParse(JSON.parse(script)) : undefined;
+  const beat = parsed?.success ? parsed.data.script.find((b) => b.beatId === beatId) : undefined;
+  if (!beat) return null;
+  return { content: JSON.stringify({ script: [beat] }), servedModel: 'quiet-revision' };
+}
+
+/** The beat a recorded one-beat answer revises; null when it is not one. */
+function revisedBeatId(response: DryRunResponse): string | null {
+  const parsed = ScriptwriterOutputSchema.safeParse(JSON.parse(response.content ?? 'null'));
+  const beats = parsed.success ? parsed.data.script : [];
+  return beats.length === 1 ? (beats[0]?.beatId ?? null) : null;
 }
 
 function isOrdered(recording: DryRunRecording): recording is readonly DryRunResponse[] {

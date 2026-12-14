@@ -28,6 +28,7 @@ import {
   type ReferenceNames,
 } from '../reference/originality.ts';
 import type { DirectorPlan } from './plan.ts';
+import { unexplainedEndingTerms } from './ending-terms.ts';
 import { exampleNumberIds, incidentSourceIds } from './systems.ts';
 
 /**
@@ -84,6 +85,8 @@ export const DIRECTOR_PROBLEM_CODES = [
   'source_label_bare',
   'number_not_in_notes',
   'ending_kind',
+  // A glossary term on the ending card that no beat introduced (advisory guardrail).
+  'ending_term_not_introduced',
   'spec_card_missing',
   'cta_missing',
   'cliffhanger_missing',
@@ -239,6 +242,7 @@ export function directorPlanProblems(
     ...videos.flatMap((video) => hookProblems(plan, video, ctx.notes)),
     ...strayHookNumberProblems(plan, videos),
     ...endingProblems(plan, videos, ctx.part),
+    ...endingTermProblems(plan, ctx),
     ...ctaProblems(plan, ctx.series),
     ...proseNumberProblems(plan, ctx.notes),
     ...varietyProblems(plan, ctx.recentCombos),
@@ -1130,6 +1134,31 @@ function endingProblems(
     ...(closes ? closingEndingProblems(plan) : []),
     ...(plan.parts || part ? partEdgeProblems(plan, videos) : []),
   ];
+}
+
+/**
+ * `ending_term_not_introduced` (advisory, never repaired): a glossary term the ending card names
+ * that no beat of the video introduced (`unexplainedEndingTerms`, the matcher the eval report's
+ * clarity measure uses). The card is read after the last gloss, so a term there is vocabulary
+ * with nothing to go on. A guardrail, not a rule: on topics-1 no video did it, and a card is
+ * three short lines whose wording a person may well want to keep (the simpler-beginner plan,
+ * step e).
+ */
+function endingTermProblems(plan: DirectorPlan, ctx: DirectorCheckContext): DirectorProblem[] {
+  const spend = termSpend(plan, {
+    glossary: ctx.notes.glossary.map((g) => g.term),
+    topicTitle: ctx.topicTitle ?? plan.meta.title,
+    level: ctx.video.explanationLevel,
+  });
+  return unexplainedEndingTerms(plan.story.ending, spend, ctx.notes.glossary).map((found) =>
+    problem(
+      found.path,
+      'ending_term_not_introduced',
+      `The ending card's "${found.text}" names "${found.term}", which no beat introduces: the ` +
+        `viewer reads it after the last gloss. Say it in plain words ("${found.plainMeaning}"), ` +
+        "or introduce the term in the newTerms of the beat the card's line is about.",
+    ),
+  );
 }
 
 /** The single video, or the last part, closes with a closing ending and what it needs. */
