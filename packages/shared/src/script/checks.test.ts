@@ -546,6 +546,74 @@ describe('scriptProblems', () => {
     expect(codes(output())).toEqual([]);
   });
 
+  describe("the plan's invented example values (step d)", () => {
+    /** The plan gives the invented value to one beat; b2 by default. */
+    const withValues = (values: string[], beat = 1) => {
+      const p = plan();
+      p.story.beats[beat]!.exampleValues = values;
+      p.story.beats[beat]!.exampleNumbers = true;
+      return ctx({ plan: p });
+    };
+    /** b2's narration, keeping what its other rules need, with the example as its last line. */
+    const withKey = (keySentence = 'Say a twelve-character key picks the shard') =>
+      `The waiting requests form a backlog, a line of work. Each waits two point five ` +
+      `milliseconds. ${keySentence}. ${words(4)}.`;
+    const UNLABELLED = 'A twelve-character key picks the shard';
+    const saying = (narration: string, context = ctx(), tags?: string[]) => {
+      const out = output();
+      out.script[1]!.narration = narration;
+      if (tags) out.script[1]!.tags = tags;
+      return codes(out, context);
+    };
+
+    it('lets the beat say and write a number the plan invented for it', () => {
+      expect(saying(withKey(), withValues(['a 12-character key']))).toEqual([]);
+      expect(saying(withKey(), withValues(['a 12-character key']), ['12-character key'])).toEqual(
+        [],
+      );
+    });
+
+    it('keeps it to the beat the plan gave it to', () => {
+      expect(saying(withKey(UNLABELLED), withValues(['a 12-character key'], 2))).toEqual([
+        'number_not_in_notes $.script[1].narration',
+      ]);
+      expect(saying(withKey(UNLABELLED))).toEqual(['number_not_in_notes $.script[1].narration']);
+    });
+
+    it('still asks for the example marker and keeps it off the incident', () => {
+      const context = withValues(['a 12-character key']);
+      context.plan.story.beats[2]!.device = 'real_incident';
+      context.plan.story.beats[2]!.factIds = ['fact-1'];
+      const source = 'Quillmere Bank outage report, 9 May 2031';
+      context.plan.story.beats[2]!.source = source;
+      const incident = (out: ScriptwriterOutput) => ((out.script[2]!.source = source), out);
+      const withIncident = (narration: string, tags?: string[]) => {
+        const out = incident(output());
+        out.script[1]!.narration = narration;
+        if (tags) out.script[1]!.tags = tags;
+        return codes(out, context);
+      };
+      expect(withIncident(withKey(UNLABELLED))).toEqual([
+        'example_not_labelled $.script[1].narration',
+      ]);
+      expect(withIncident(withKey('Say Quillmere gives each row a twelve-character key'))).toEqual([
+        'example_tied_to_incident $.script[1].narration',
+      ]);
+      expect(withIncident(withKey())).toEqual([]);
+    });
+
+    it("names the beat's own examples in the number message", () => {
+      const out = output();
+      out.script[1]!.narration = withKey(UNLABELLED);
+      const [found] = scriptProblems(out, ctx());
+      expect(found?.message).toBe(
+        '"twelve" (12) is not a research number value. Say only numbers from the notes, or ' +
+          "this beat's own example values, spoken or as digits; never derive one (no products, " +
+          'sums or conversions), or leave the number out.',
+      );
+    });
+  });
+
   describe('example_not_labelled', () => {
     /** b3 is the incident (fact-1, source 1); b2's num-2 comes from a guide (source 2). */
     const exampleCtx = () => {

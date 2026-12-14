@@ -719,3 +719,12 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
       If the next batch shows the Scriptwriter mostly answering "the tag reads fine", narrow the
       trigger (only tags on the beat the narration is about, or only terms in the glossary)
       rather than dropping the check.
+- [ ] **An invented number can still dress up a real constant.** `exampleValues` (step (d) of
+      `docs/simpler-beginner-plan.md`) exempts a beat's own invented numbers from the three number
+      checks, and the guard catches a value the notes already give (`example_value_in_notes`), an
+      unmarked beat and a beat with a source line. What no check can catch is a true fact the
+      notes never mention — a port, a protocol version, a packet size — listed as an example and
+      stamped EXAMPLE. topics-1 wrote exactly those numbers (`TLS 1.3`, ports `80` and `443`,
+      `14 KB`) when it had no field to put them in. If the next batch shows them arriving as
+      example values, either tighten the Director wording or add a check that reads the beat's
+      intent for a product name beside the invented number.

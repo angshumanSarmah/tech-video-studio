@@ -126,23 +126,15 @@ describe('boardTexts', () => {
   it("reads the plan's example literals and the boards that draw them (step d's field)", () => {
     const spec = fixtureSpec() as Record<string, unknown> & {
       scenes: { elements?: unknown[] }[];
-      story: Record<string, unknown>;
+      story: { beats: Record<string, unknown>[] };
     };
     spec.scenes[0]!.elements = [
       ...(spec.scenes[0]!.elements ?? []),
       { id: 'cell', primitive: 'node_card', props: { title: '120 requests', subtitle: 'BLR-DEL' } },
     ];
-    // `exampleValues` is not in the story schema yet, so the field is added after validation.
-    const valid = parsed(spec);
-    const withValues = {
-      ...valid,
-      story: {
-        ...valid.story,
-        beats: valid.story.beats.map((beat, i) =>
-          i === 0 ? { ...beat, exampleValues: ['120 requests', 'BLR-DEL', ' '] } : beat,
-        ),
-      },
-    } as RenderableVideoSpec;
+    spec.story.beats[0]!.exampleValues = ['120 requests', ' BLR-DEL '];
+    spec.story.beats[0]!.exampleNumbers = true;
+    const withValues = parsed(spec);
     expect(exampleLiterals(withValues)).toEqual(['120 requests', 'BLR-DEL']);
     const texts = boardTexts(withValues);
     expect(texts[0]?.showsExample).toBe(true);

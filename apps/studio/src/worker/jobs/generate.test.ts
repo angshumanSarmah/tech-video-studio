@@ -266,7 +266,7 @@ describe('generate job (rate-limiter fixture, hand-written boards, dry run)', ()
     expect(step).toMatchObject({ stage: 'generate', beatId: 'beat4', status: 'done' });
     const input = GeneratorBeatInputSchema.parse(readDataJson(t.dataDir, step!.inputPath!));
     expect(input).toMatchObject({ beatId: 'beat4', beatIndex: 3, reason: 'generate' });
-    expect(input.promptVersion).toBe('generator@v3');
+    expect(input.promptVersion).toBe('generator@v4');
     const output = GeneratorBeatOutputSchema.parse(readDataJson(t.dataDir, step!.outputPath!));
     expect(output.scene).toMatchObject({ beatId: 'beat4', continuesPrevious: true });
     // The continuing beat was shown what beat3 left on screen.

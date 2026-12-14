@@ -107,6 +107,7 @@ function beatInput(spec: RenderableVideoSpec, beat: StoryBeat) {
     suggestedPatterns: beat.suggestedPatternIds,
     newTerms: beat.newTerms,
     exampleNumbers: beat.exampleNumbers,
+    ...(beat.exampleValues.length > 0 ? { exampleValues: beat.exampleValues } : {}),
   };
 }
 

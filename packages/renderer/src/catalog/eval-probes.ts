@@ -286,23 +286,16 @@ export type BoardText = {
 };
 
 /**
- * The concrete values the plan marks for its beats to show (`story.beats[].exampleValues`),
- * deduped, in beat order. That field is the simpler-beginner plan's step (d) and is not in the
- * story schema yet, so this reads it tolerantly and gives nothing until it is: a report counting
- * boards by it falls back to `mentionsExample` meanwhile and needs no change when it lands.
+ * The concrete values the plan marks for its beats to show (`story.beats[].exampleValues`, the
+ * simpler-beginner plan's step d), deduped, in beat order. A plan that marks none gives nothing,
+ * and a report counting boards by it falls back to `mentionsExample` (`exampleSource`).
  */
 export function exampleLiterals(spec: Spec): string[] {
   const seen = new Map<string, string>();
   for (const beat of spec.story.beats) {
-    for (const value of beatExampleValues(beat)) seen.set(value.toLowerCase(), value);
+    for (const value of beat.exampleValues) seen.set(value.toLowerCase(), value);
   }
   return [...seen.values()];
-}
-
-function beatExampleValues(beat: unknown): string[] {
-  const value = (beat as { exampleValues?: unknown }).exampleValues;
-  if (!Array.isArray(value)) return [];
-  return value.filter((v): v is string => typeof v === 'string' && v.trim() !== '');
 }
 
 /**

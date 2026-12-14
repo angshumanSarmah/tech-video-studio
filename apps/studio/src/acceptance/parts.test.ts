@@ -72,6 +72,7 @@ function twoPartPlan(recorded: DirectorPlan): DirectorPlan {
     continuesPrevious: false,
     suggestedPatternIds: [],
     exampleNumbers: false,
+    exampleValues: [],
     layoutMode: 'centered_focus',
   });
   const used = new Set(plan.story.beats.flatMap((b) => (b.device ? [b.device] : [])));

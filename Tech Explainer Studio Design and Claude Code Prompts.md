@@ -793,6 +793,13 @@ DO
   headline). If an earlier beat needs a term, introduce it there instead of talking around it.
 - Keep the story in one system: a fact about a different company or example is labelled as
   such or left out, and two systems' numbers never mix in one story.
+- Where the notes give no value for something the viewer needs to picture, invent one and put it
+  in that beat's exampleValues ("user-42", "a 12-character key"): the Scriptwriter may say it and
+  the Generator may draw it, as written. An invented name or id needs nothing else. A value with
+  a number in it also needs exampleNumbers on that beat, so the narration labels it and code
+  stamps the board EXAMPLE. Never invent a number the notes already give (cite it in factIds
+  instead), and never put one on a beat that carries a source line: an invented number is never a
+  fact about a real product or company.
 - Treat REFERENCES as examples of how other videos built tension and paced their devices. Take
   at most one technique from any reference, prefer one you have not used recently, and fit it
   to these notes.
@@ -819,6 +826,8 @@ Common mistakes to avoid
 8. Rebuilding a reference's beat sequence instead of borrowing one technique.
 9. Building a beat on an off-angle failure mode because it is the most dramatic one in the notes.
 10. Leaning on a glossary term in a beat intent without introducing it in that beat's newTerms.
+11. An invented number read as a measurement: in exampleValues without exampleNumbers, or on a
+    beat whose source line credits a publisher for it.
 ```
 
 **Scriptwriter**
@@ -866,14 +875,14 @@ Sentences and terms
   "this" or "it": the Generator anchors animations to them.
 
 Numbers
-- Only research number values, spoken numbers included; never compute a new one (say "forty
-  times the contract", not a total you worked out).
+- Only research number values and the beat's own exampleValues, spoken numbers included; never
+  compute a new one (say "forty times the contract", not a total you worked out).
 - At most one per sentence; a before-and-after pair counts as one ("from two hundred
   milliseconds to two seconds").
 - Write them in words, as a person says them ("ten thousand requests a second"), never as
   digits; spell out what text-to-speech misreads ("p99" -> "p ninety-nine").
 - In a beat marked exampleNumbers, label its numbers as an example ("say, a hundred"), and
-  don't tie them to the incident's company: they aren't facts about the incident.
+  don't tie them to the incident's company or any real product: they aren't facts about it.
 
 On-screen text
 - Headline: about 5 words stating the takeaway, not repeating the narration; for concept beats
@@ -925,7 +934,8 @@ DO
   bubbles take no pin. The headline, source line and ending card are drawn
   for you. Add no other tags or stat cards.
 - Labels name things in a few words; any number in them is one of the research numbers you are
-  given (a counter may also step one by one to three, like a token being spent). An
+  given, or one of the beat's example values, written as the plan writes it (a counter may also
+  step one by one to three, like a token being spent). An
   exampleNumbers beat gets an EXAMPLE stamp drawn for you. Use a
   glossary term only from the beat that introduces it.
 - Keep semantics consistent: problem = failure or rejection, ok = success, focus = the thing to
@@ -1868,6 +1878,13 @@ measurements are in `docs/simpler-beginner-plan.md`):
 - A glossary term on the ending card that no beat introduced is read after the last gloss with
   nothing to go on (`ending_term_not_introduced`): advisory at gate 2 and badged later, in
   nobody's repair table, with the term's plain meaning in the message to say it plainly instead.
+- A beginner video may make a mechanism concrete with values of its own: the Director marks a
+  beat's invented values (`exampleValues`) and the Scriptwriter says them and the Generator draws
+  them, as written. Invented names and ids cost nothing. An invented **number** is allowed only
+  on a beat that also sets `exampleNumbers`, where code stamps the board EXAMPLE and the
+  narration labels it, is never a value the notes already give, and never sits under a source
+  line: an invented number is never a fact about a real product or company, and the existing
+  rules then keep it off the incident's organisation too.
 - The eval report measures beginner clarity, so the next batch can be set beside this one on what
   these changes are for: terms introduced, terms named but never introduced, `above_level`, a
   concrete example on screen, unexplained ending-card terms and tags the narration never says.

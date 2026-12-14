@@ -10,7 +10,8 @@ import { beatValues } from '#web/lib/beat-sheet.ts';
 
 /**
  * One beat of the plan: its intent and seconds (editable in place while the run waits here),
- * device, layout mode, suggested patterns, research ids, terms and source; its part in the story
+ * device, layout mode, suggested patterns, research ids, terms, source and the values it
+ * makes up; its part in the story
  * (hook, planted question and payoff, rejected and chosen design); the backlog requests that
  * stand in on it; and the findings whose path names it.
  */
@@ -123,6 +124,12 @@ function setSeconds(value: string) {
       <template v-if="beat.exampleNumbers">
         <dt class="label-mono text-ink-faint">numbers</dt>
         <dd class="text-ink-muted">an example's, labelled as one</dd>
+      </template>
+      <template v-if="beat.exampleValues.length">
+        <dt class="label-mono text-ink-faint">made up</dt>
+        <dd class="text-ink-muted" data-testid="beat-example-values">
+          {{ beat.exampleValues.join(', ') }}
+        </dd>
       </template>
     </dl>
 

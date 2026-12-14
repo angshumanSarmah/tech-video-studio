@@ -5,7 +5,17 @@ import type { PartRef } from '../spec/meta.ts';
 import { normalizeNumber, quantityTokens } from '../research/numbers.ts';
 import { bareSourceMessage, isBareSourceLine } from '../research/source-names.ts';
 import { containsPhrase, foldTerm } from '../text/phrase.ts';
-import { numberIndex, numberValueKeys, researchNumberOf } from '../script/note-values.ts';
+import {
+  exampleValueKeys,
+  exampleValueTokens,
+  hasExampleNumber,
+} from '../script/example-values.ts';
+import {
+  numberIndex,
+  numberValueKeys,
+  researchNumberOf,
+  researchValueKeys,
+} from '../script/note-values.ts';
 import { mentionsTerm, topicOwnTerms } from '../script/terms.ts';
 import { numberKey, numberMentions } from '../script/number-mentions.ts';
 import { TARGET_LENGTH_TOLERANCE } from '../spec/integrity/warnings.ts';
@@ -84,6 +94,11 @@ export const DIRECTOR_PROBLEM_CODES = [
   'cta_has_series_label',
   'source_label_bare',
   'number_not_in_notes',
+  // Invented example values (step d): a number among them needs the EXAMPLE stamp, and is never
+  // a value the notes give or a fact under a source line.
+  'example_value_not_marked',
+  'example_value_in_notes',
+  'example_value_with_source',
   'ending_kind',
   // A glossary term on the ending card that no beat introduced (advisory guardrail).
   'ending_term_not_introduced',
@@ -245,6 +260,7 @@ export function directorPlanProblems(
     ...endingTermProblems(plan, ctx),
     ...ctaProblems(plan, ctx.series),
     ...proseNumberProblems(plan, ctx.notes),
+    ...exampleValueProblems(plan, ctx.notes),
     ...varietyProblems(plan, ctx.recentCombos),
     ...videos.flatMap((video) => historyProblems(plan, video, ctx.recentStructures ?? [])),
     ...videos.flatMap((video) => sceneVarietyProblems(plan, video)),
@@ -1303,22 +1319,101 @@ function noteNumberTokens(notes: ResearchNotes): Set<string> {
   return new Set(texts.flatMap((t) => quantityTokens(t).map(normalizeNumber)));
 }
 
-/** Every number in the plan's prose is a research value as written: none derived or invented. */
+/**
+ * Every number in the plan's prose is a research value as written: none derived or invented. A
+ * beat's own invented example values are the exception, and only in that beat's intent: the
+ * EXAMPLE stamp is drawn per beat, so a number the video's shared prose (the running example, a
+ * chapter title, the spec card) states is a claim about the system wherever it is read.
+ */
 function proseNumberProblems(plan: DirectorPlan, notes: ResearchNotes): DirectorProblem[] {
   const listed = noteNumberTokens(notes);
+  const beatExamples = new Map(
+    plan.story.beats.map((beat, i) => [
+      i,
+      new Set(beat.exampleValues.flatMap((value) => exampleValueTokens(value))),
+    ]),
+  );
   return proseFields(plan).flatMap(([path, text]) => {
+    const own = intentBeatIndex(path);
+    const allowed = own === undefined ? undefined : beatExamples.get(own);
     const missing = [
-      ...new Set(quantityTokens(text).filter((t) => !listed.has(normalizeNumber(t)))),
+      ...new Set(
+        quantityTokens(text)
+          .map(normalizeNumber)
+          .filter((t) => !listed.has(t) && !allowed?.has(t)),
+      ),
     ];
     return missing.map((token) =>
       problem(
         path,
         'number_not_in_notes',
         `"${token}" is not a research number value. Use numbers from the notes as written; ` +
-          'never derive one (no products, sums or conversions), or leave the number out.',
+          'never derive one (no products, sums or conversions), or leave the number out' +
+          `${own === undefined ? '' : ", or make it this beat's own example (exampleValues with exampleNumbers)"}.`,
       ),
     );
   });
+}
+
+/** `['story', 'beats', i, 'intent']` → i: the one prose field that belongs to a single beat. */
+function intentBeatIndex(path: Path): number | undefined {
+  const [a, b, i, c] = path;
+  return a === 'story' && b === 'beats' && c === 'intent' && typeof i === 'number' ? i : undefined;
+}
+
+/**
+ * The invented values a beat may say and draw (`exampleValues`, step d). Invented names and ids
+ * need nothing; a value holding a number must be marked, must not be a value the notes already
+ * give, and must not sit under a source line, which would credit a publisher for it.
+ */
+function exampleValueProblems(plan: DirectorPlan, notes: ResearchNotes): DirectorProblem[] {
+  const listed = noteNumberTokens(notes);
+  const noteKeys = researchValueKeys(notes);
+  return plan.story.beats.flatMap((beat, i) =>
+    beat.exampleValues.flatMap((value, j) => {
+      const path: Path = ['story', 'beats', i, 'exampleValues', j];
+      if (!hasExampleNumber(value)) return [];
+      const stated = [
+        ...exampleValueTokens(value).filter((t) => listed.has(t)),
+        ...exampleValueKeys(value).filter((k) => noteKeys.has(k)),
+      ];
+      if (stated.length > 0) {
+        return [
+          problem(
+            path,
+            'example_value_in_notes',
+            `Example value "${value}" states ${stated[0]}, which the notes give: it is not an ` +
+              "example. Cite the research number in this beat's factIds and say it as it is " +
+              'written, or make the example a value the notes do not give.',
+          ),
+        ];
+      }
+      if (!beat.exampleNumbers) {
+        return [
+          problem(
+            path,
+            'example_value_not_marked',
+            `Beat "${beat.id}" invents the number in "${value}" but does not set exampleNumbers. ` +
+              'Set it, so the narration labels the number ("say", "for example") and code draws ' +
+              'the EXAMPLE stamp, or use an example with no number in it.',
+          ),
+        ];
+      }
+      if (beat.source !== undefined) {
+        return [
+          problem(
+            path,
+            'example_value_with_source',
+            `Beat "${beat.id}" invents the number in "${value}" under the source line ` +
+              `"${beat.source}", which credits that publisher for it. Move the example to a beat ` +
+              'with no source line, or drop the number from it: an invented number is never a ' +
+              'fact about a real product or company.',
+          ),
+        ];
+      }
+      return [];
+    }),
+  );
 }
 
 // --- Variety ----------------------------------------------------------------------------------

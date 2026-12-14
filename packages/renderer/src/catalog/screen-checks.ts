@@ -1,4 +1,7 @@
 import {
+  exampleValueKeys,
+  exampleValueNumbers,
+  exampleValuesOf,
   mentionsTerm,
   numberIndex,
   numberKey,
@@ -250,7 +253,13 @@ const countedKeys = (text: string) =>
     .map((m) => numberKey(m.value))
     .filter((key) => !EVERYDAY_VALUES.has(key));
 
-type Allowed = { plain: ReadonlySet<string>; seconds: ReadonlySet<string>; shown: string[] };
+type Allowed = {
+  plain: ReadonlySet<string>;
+  seconds: ReadonlySet<string>;
+  shown: string[];
+  /** The invented example values the board's beats so far may draw, as the plan writes them. */
+  examples: string[];
+};
 
 /**
  * The research values this beat may show: the numbers its board's beats so far cite (`factIds`,
@@ -262,9 +271,11 @@ function allowedValues(spec: RenderableVideoSpec, notes: ResearchNotes, i: numbe
   const said = saidOnBoard(spec, notes, i);
   const ids = new Set(boardNumberIds(spec, notes, i));
   const numbers = notes.numbers.filter((n) => ids.has(n.id));
+  const examples = exampleValuesOf(spec.story.beats, boardBeats(spec, i));
   const plain = new Set([
     ...numbers.flatMap((n) => [...(index.keysById.get(n.id) ?? [])]),
     ...said,
+    ...examples.flatMap((e) => exampleValueKeys(e.value)),
   ]);
   const seconds = new Set(
     numbers.flatMap((n) => {
@@ -273,7 +284,25 @@ function allowedValues(spec: RenderableVideoSpec, notes: ResearchNotes, i: numbe
       return numberMentions(n.value).map((m) => numberKey(m.value * factor));
     }),
   );
-  return { plain, seconds, shown: numbers.map((n) => `${n.value} ${n.unit}`.trim()) };
+  return {
+    plain,
+    seconds: new Set([...seconds, ...examples.flatMap((e) => exampleSecondKeys(e.value))]),
+    shown: numbers.map((n) => `${n.value} ${n.unit}`.trim()),
+    examples: examples.map((e) => e.value),
+  };
+}
+
+/**
+ * An example value written in a time unit, in seconds: a `sec` number leaf drawing the plan's
+ * "a 30-second lease" shows 30, and a timer drawing "200 ms" shows 0.2.
+ */
+function exampleSecondKeys(value: string): string[] {
+  const unit = Object.keys(SECONDS_PER_UNIT).find((u) =>
+    new RegExp(`\\d[\\s-]*${u}s?\\b`, 'i').test(value),
+  );
+  const factor = unit === undefined ? undefined : SECONDS_PER_UNIT[unit];
+  if (factor === undefined) return [];
+  return exampleValueNumbers(value).map((n) => numberKey(n * factor));
 }
 
 /** Beat ids of the board beat `i` is on, up to and including it. */
@@ -337,9 +366,15 @@ function numberChecks(
 ): SpecError[] {
   const allowed = allowedValues(spec, notes, i);
   const list = allowed.shown.length > 0 ? allowed.shown.join(', ') : 'none';
+  const examples =
+    allowed.examples.length > 0
+      ? ` The plan's example values for this board may be drawn as written: ${allowed.examples
+          .map((v) => `"${v}"`)
+          .join(', ')}.`
+      : '';
   const hint =
     `Show only research numbers of this beat or earlier on this board (${list}); never one ` +
-    'you worked out.';
+    `you worked out.${examples}`;
   return leaves.flatMap((leaf) => {
     if (leaf.kind === 'number') {
       const key = numberKey(leaf.value);

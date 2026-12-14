@@ -110,6 +110,12 @@ export const BEGINNER_MAX_NUMBERS_PER_BEAT = 2;
 /** Research numbers a hook may cite (`hookNumberIds`): one or two make the problem, not a list. */
 export const MAX_HOOK_NUMBERS = 2;
 
+/**
+ * Invented example values one beat may carry (`exampleValues`): a mechanism is made concrete by
+ * one or two, and every one of them is a thing the viewer has to hold.
+ */
+export const MAX_EXAMPLE_VALUES_PER_BEAT = 3;
+
 export const StoryBeatSchema = z.strictObject({
   id: SpecIdSchema,
   chapterId: SpecIdSchema,
@@ -160,14 +166,27 @@ export const StoryBeatSchema = z.strictObject({
       `Pattern ids from the catalogue that show this beat; the Generator decides. One pattern on at most ${MAX_BEATS_PER_PATTERN} beats per video.`,
     ),
   /**
-   * In a video with a real incident: this beat's numbers come from another source (a guide's or
-   * a library's example), so the narration labels them as an example.
+   * This beat's numbers are an example, not a measurement of the system the video is about:
+   * research numbers from another source (a guide's or a library's example) or the invented
+   * values in `exampleValues`. The narration labels them and code draws the EXAMPLE stamp.
    */
   exampleNumbers: z
     .boolean()
     .default(false)
     .describe(
-      'Only in a video with a real_incident beat: true when this beat cites research numbers from a source other than the incident\'s (a guide\'s or library\'s example, another company); the narration then labels them as an example ("for example", "say"). Leave false when the beat uses the incident\'s own numbers or none.',
+      "true when this beat's numbers are an example rather than a measurement of this system: research numbers from a source other than the incident's (a guide's or library's example, another company), or an invented value in exampleValues. The narration then labels them as an example (\"for example\", \"say\") and code draws an EXAMPLE stamp. Leave false when the beat uses the incident's own numbers or none.",
+    ),
+  /**
+   * Made-up concrete values this beat uses so the mechanism is easy to follow (simpler-beginner
+   * plan, step d). Invented words and ids are free; a value holding a number needs
+   * `exampleNumbers`, so the EXAMPLE stamp says on screen that it is not a measurement.
+   */
+  exampleValues: z
+    .array(z.string().trim().min(1).max(40))
+    .max(MAX_EXAMPLE_VALUES_PER_BEAT)
+    .default([])
+    .describe(
+      `Made-up values this beat uses to make the mechanism concrete ("user-42", "a 12-character key"), at most ${MAX_EXAMPLE_VALUES_PER_BEAT}: the Scriptwriter may say them and the Generator may draw them, as written. Invented names and ids need nothing else; a value holding a number is allowed only when this beat also sets exampleNumbers, and never where it would read as a fact about a real product or company (a number about the real system comes from the notes, cited in factIds).`,
     ),
   /** Glossary terms this beat introduces (the first time the video names them). */
   newTerms: z

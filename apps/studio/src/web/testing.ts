@@ -364,6 +364,7 @@ const planBeat = (id: string, chapterId: string, targetSec: number, extra: objec
   continuesPrevious: false,
   suggestedPatternIds: [],
   exampleNumbers: false,
+  exampleValues: [],
   newTerms: [],
   ...extra,
 });
@@ -388,7 +389,7 @@ export function makeBeatSheetPlan(): DirectorPlan {
       beats: [
         planBeat('b1', 'ch1', 15, { device: 'planted_question', hookNumberIds: ['num-1'] }),
         planBeat('b2', 'ch1', 15, { suggestedPatternIds: ['request_flow'], factIds: ['fact-2'] }),
-        planBeat('b3', 'ch2', 15, { continuesPrevious: true }),
+        planBeat('b3', 'ch2', 15, { continuesPrevious: true, exampleValues: ['job-42'] }),
         planBeat('b4', 'ch2', 15, { layoutMode: 'pipeline' }),
       ],
       plantedQuestion: { text: 'Who gets the job first?', beatId: 'b1', payoffBeatId: 'b3' },

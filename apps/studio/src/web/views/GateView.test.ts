@@ -631,6 +631,9 @@ describe('GateView at G2', () => {
     expect(card(wrapper, 'b2').get('[data-testid="beat-request"]').text()).toContain(
       'conveyor_belt',
     );
+    // The values the plan makes up are on the card, so a reviewer sees what is invented.
+    expect(card(wrapper, 'b3').get('[data-testid="beat-example-values"]').text()).toBe('job-42');
+    expect(card(wrapper, 'b2').find('[data-testid="beat-example-values"]').exists()).toBe(false);
     expect(wrapper.get('[data-testid="unplaced-requests"]').text()).toContain('ticket_roll');
     expect(wrapper.get('[data-testid="video-length"]').text()).toBe('60 s planned · target 60 s');
     expect(wrapper.get('[data-testid="length-rule"]').text()).toBe('run length 45–150 s');

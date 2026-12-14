@@ -997,6 +997,103 @@ describe('directorPlanProblems', () => {
         ['$.story.ending.specCard.lines[1]', 'number_not_in_notes'],
       ]);
     });
+
+    describe('invented example values (step d)', () => {
+      /** An invented value on the "queue" beat, which the plan gives no source line. */
+      const example = (values: string[], mutate: (p: DirectorPlan) => void = () => {}) =>
+        problemsAfter((p) => {
+          p.story.beats[2]!.exampleValues = values;
+          mutate(p);
+        });
+
+      it("takes an invented name or id with nothing else, and in the beat's own intent", () => {
+        expect(example(['user-42', 'BLR-DEL'])).toEqual([]);
+        expect(
+          example(['user-42'], (p) => (p.story.beats[2]!.intent = 'user-42 waits its turn')),
+        ).toEqual([]);
+      });
+
+      it('wants exampleNumbers on a beat whose example states a number', () => {
+        expect(example(['a 12-character key'])).toEqual([
+          ['$.story.beats[2].exampleValues[0]', 'example_value_not_marked'],
+        ]);
+        expect(example(['say, a hundred tokens'])).toEqual([
+          ['$.story.beats[2].exampleValues[0]', 'example_value_not_marked'],
+        ]);
+        expect(
+          example(['a 12-character key'], (p) => (p.story.beats[2]!.exampleNumbers = true)),
+        ).toEqual([]);
+      });
+
+      it('allows a marked beat to state its example number in its own intent only', () => {
+        expect(
+          example(['a 12-character key'], (p) => {
+            p.story.beats[2]!.exampleNumbers = true;
+            p.story.beats[2]!.intent = 'A 12-character key picks the shard';
+          }),
+        ).toEqual([]);
+        // The running example is read on every beat, where no stamp says it is invented.
+        expect(
+          example(['a 12-character key'], (p) => {
+            p.story.beats[2]!.exampleNumbers = true;
+            p.story.runningExample = 'A 12-character key picks the shard.';
+          }),
+        ).toEqual([['$.story.runningExample', 'number_not_in_notes']]);
+      });
+
+      it('refuses a number the notes already give: it is a fact, not an example', () => {
+        expect(
+          example(['a burst of 500 requests'], (p) => (p.story.beats[2]!.exampleNumbers = true)),
+        ).toEqual([['$.story.beats[2].exampleValues[0]', 'example_value_in_notes']]);
+      });
+
+      it('refuses an invented number under a source line crediting a publisher', () => {
+        expect(
+          example(['a 12-character key'], (p) => {
+            p.story.beats[2]!.exampleNumbers = true;
+            p.story.beats[2]!.source = '<example-guide> to queues';
+          }),
+        ).toEqual([['$.story.beats[2].exampleValues[0]', 'example_value_with_source']]);
+      });
+
+      it('names what to do in each message', () => {
+        const messageOf = (values: string[], mutate: (p: DirectorPlan) => void = () => {}) => {
+          const p = plan();
+          p.story.beats[2]!.exampleValues = values;
+          mutate(p);
+          return directorPlanProblems(p, ctx())
+            .filter((x) => x.code.startsWith('example_value_'))
+            .map((x) => x.message);
+        };
+        expect(messageOf(['a 12-character key'])).toEqual([
+          'Beat "queue" invents the number in "a 12-character key" but does not set ' +
+            'exampleNumbers. Set it, so the narration labels the number ("say", "for example") ' +
+            'and code draws the EXAMPLE stamp, or use an example with no number in it.',
+        ]);
+        expect(
+          messageOf(['a 12-character key'], (p) => {
+            p.story.beats[2]!.exampleNumbers = true;
+            p.story.beats[2]!.source = '<example-guide> to queues';
+          }),
+        ).toEqual([
+          'Beat "queue" invents the number in "a 12-character key" under the source line ' +
+            '"<example-guide> to queues", which credits that publisher for it. Move the example ' +
+            'to a beat with no source line, or drop the number from it: an invented number is ' +
+            'never a fact about a real product or company.',
+        ]);
+      });
+
+      it("is repaired and blocking at every gate, like the plan's other accuracy rules", () => {
+        for (const code of [
+          'example_value_not_marked',
+          'example_value_in_notes',
+          'example_value_with_source',
+        ] as const) {
+          expect(repairsOn(code)).toBe(true);
+          expect(gateSeverity(code, 'beginner')).toBe('blocking');
+        }
+      });
+    });
   });
 
   describe('layout and pattern variety per video', () => {

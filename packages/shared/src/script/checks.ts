@@ -34,6 +34,7 @@ import {
 } from './screen-checks.ts';
 import { mainTermOf, mentionsTerm, namesMainTerm, topicOwnTerms } from './terms.ts';
 import { EXAMPLE_MARKERS, hasExampleMarker } from './example-markers.ts';
+import { exampleKeysOf, exampleValueKeys } from './example-values.ts';
 import { incidentNames } from './incident-names.ts';
 import { containsPhrase, foldTerm } from '../text/phrase.ts';
 import { visualWords } from './visual-words.ts';
@@ -106,7 +107,9 @@ export function scriptProblems(output: ScriptToCheck, ctx: ScriptCheckContext): 
     ...budgetProblems(output, ctx),
     ...sentenceProblems(output, ctx, dateOnlyKeys(ctx.notes)),
     ...digitProblems(output),
-    ...output.script.flatMap((beat, i) => numberProblems(beat, i, values)),
+    ...output.script.flatMap((beat, i) =>
+      numberProblems(beat, i, values, exampleKeysOf(ctx.plan.story.beats, [beat.beatId])),
+    ),
     ...numbersPerBeatProblems(output, ctx),
     ...statCardProblems(output, ctx),
     ...tagProblems(output),
@@ -401,21 +404,29 @@ function numberFields(beat: BeatScript): [Path, string][] {
   ];
 }
 
+/**
+ * Every number a beat says or writes is a research value, or one of the invented example values
+ * the plan gives that beat (`exampleValues`, step d; the plan's own check keeps those to beats
+ * marked `exampleNumbers`, where the EXAMPLE stamp is drawn).
+ */
 function numberProblems(
   beat: BeatScript,
   index: number,
   values: ReadonlySet<string>,
+  examples: ReadonlySet<string>,
 ): ScriptProblem[] {
   return numberFields(beat).flatMap(([field, text]) => {
-    const missing = countedMentions(text).filter((m) => !values.has(numberKey(m.value)));
+    const missing = countedMentions(text).filter(
+      (m) => !values.has(numberKey(m.value)) && !examples.has(numberKey(m.value)),
+    );
     const unique = [...new Map(missing.map((m) => [m.text.toLowerCase(), m])).values()];
     return unique.map((m) =>
       problem(
         ['script', index, ...field],
         'number_not_in_notes',
         `"${m.text}" (${numberKey(m.value)}) is not a research number value. Say only numbers ` +
-          'from the notes, spoken or as digits; never derive one (no products, sums or ' +
-          'conversions), or leave the number out.',
+          "from the notes, or this beat's own example values, spoken or as digits; never derive " +
+          'one (no products, sums or conversions), or leave the number out.',
       ),
     );
   });
@@ -536,9 +547,11 @@ function exampleBeats(
           ...(planned.hookNumberIds ?? []),
           ...planned.factIds.filter((id) => id.startsWith('num-')),
         ];
-    const keys = new Set(
-      ids.flatMap((id) => numberMentions(values.get(id) ?? '').map((m) => numberKey(m.value))),
-    );
+    const keys = new Set([
+      ...ids.flatMap((id) => numberMentions(values.get(id) ?? '').map((m) => numberKey(m.value))),
+      // Invented numbers are example numbers too: labelled, and never credited to the incident.
+      ...exampleValueKeys(planned.exampleValues.join(' ')),
+    ]);
     return [{ beat, index, keys }];
   });
 }

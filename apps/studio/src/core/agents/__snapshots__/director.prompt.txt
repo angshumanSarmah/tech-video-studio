@@ -75,6 +75,13 @@ DO
   headline). If an earlier beat needs a term, introduce it there instead of talking around it.
 - Keep the story in one system: a fact about a different company or example is labelled as
   such or left out, and two systems' numbers never mix in one story.
+- Where the notes give no value for something the viewer needs to picture, invent one and put it
+  in that beat's exampleValues ("user-42", "a 12-character key"): the Scriptwriter may say it and
+  the Generator may draw it, as written. An invented name or id needs nothing else. A value with
+  a number in it also needs exampleNumbers on that beat, so the narration labels it and code
+  stamps the board EXAMPLE. Never invent a number the notes already give (cite it in factIds
+  instead), and never put one on a beat that carries a source line: an invented number is never a
+  fact about a real product or company.
 - Treat REFERENCES as examples of how other videos built tension and paced their devices. Take
   at most one technique from any reference, prefer one you have not used recently, and fit it
   to these notes.
@@ -101,6 +108,8 @@ Common mistakes to avoid
 8. Rebuilding a reference's beat sequence instead of borrowing one technique.
 9. Building a beat on an off-angle failure mode because it is the most dramatic one in the notes.
 10. Leaning on a glossary term in a beat intent without introducing it in that beat's newTerms.
+11. An invented number read as a measurement: in exampleValues without exampleNumbers, or on a
+    beat whose source line credits a publisher for it.
 
 ## OUTPUT SHAPE (JSON Schema: return one JSON object that matches it)
 {
@@ -380,8 +389,19 @@ Common mistakes to avoid
               },
               "exampleNumbers": {
                 "default": false,
-                "description": "Only in a video with a real_incident beat: true when this beat cites research numbers from a source other than the incident's (a guide's or library's example, another company); the narration then labels them as an example (\"for example\", \"say\"). Leave false when the beat uses the incident's own numbers or none.",
+                "description": "true when this beat's numbers are an example rather than a measurement of this system: research numbers from a source other than the incident's (a guide's or library's example, another company), or an invented value in exampleValues. The narration then labels them as an example (\"for example\", \"say\") and code draws an EXAMPLE stamp. Leave false when the beat uses the incident's own numbers or none.",
                 "type": "boolean"
+              },
+              "exampleValues": {
+                "default": [],
+                "description": "Made-up values this beat uses to make the mechanism concrete (\"user-42\", \"a 12-character key\"), at most 3: the Scriptwriter may say them and the Generator may draw them, as written. Invented names and ids need nothing else; a value holding a number is allowed only when this beat also sets exampleNumbers, and never where it would read as a fact about a real product or company (a number about the real system comes from the notes, cited in factIds).",
+                "maxItems": 3,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                }
               },
               "newTerms": {
                 "default": [],

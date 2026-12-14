@@ -69,14 +69,14 @@ Sentences and terms
   "this" or "it": the Generator anchors animations to them.
 
 Numbers
-- Only research number values, spoken numbers included; never compute a new one (say "forty
-  times the contract", not a total you worked out).
+- Only research number values and the beat's own exampleValues, spoken numbers included; never
+  compute a new one (say "forty times the contract", not a total you worked out).
 - At most one per sentence; a before-and-after pair counts as one ("from two hundred
   milliseconds to two seconds").
 - Write them in words, as a person says them ("ten thousand requests a second"), never as
   digits; spell out what text-to-speech misreads ("p99" -> "p ninety-nine").
 - In a beat marked exampleNumbers, label its numbers as an example ("say, a hundred"), and
-  don't tie them to the incident's company: they aren't facts about the incident.
+  don't tie them to the incident's company or any real product: they aren't facts about it.
 
 On-screen text
 - Headline: about 5 words stating the takeaway, not repeating the narration; for concept beats

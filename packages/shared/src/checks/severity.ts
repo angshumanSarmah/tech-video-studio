@@ -190,6 +190,11 @@ export const PLAN_ACCURACY_CODES: readonly string[] = [
   'incident_not_in_notes',
   'incident_source_missing',
   'number_not_in_notes',
+  // An invented number read as a measurement: unmarked, already in the notes, or under a source
+  // line that credits a publisher for it (step d).
+  'example_value_not_marked',
+  'example_value_in_notes',
+  'example_value_with_source',
   ...ORIGINALITY_CODES,
 ];
 

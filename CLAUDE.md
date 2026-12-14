@@ -138,7 +138,7 @@ come from `EnvSchema`.
   (`PLAN_RULE_CODES`, `isPlanRule`: the Director's codes and `layout_mode_not_allowed`) is
   advisory there (G2 decided it), while the plan's accuracy and originality codes
   (`PLAN_ACCURACY_CODES`: `unknown_fact`, `number_not_in_notes`, `mixed_system_numbers`,
-  `incident_*`, `reference_*_reused`) keep blocking. **Validity codes** (`VALIDITY_CHECK_CODES`:
+  `incident_*`, `example_value_*`, `reference_*_reused`) keep blocking. **Validity codes** (`VALIDITY_CHECK_CODES`:
   the spec renders broken: `child_before_container`, `release_without_lock`,
   `recover_without_reject`, `route_moves_exceed_stops`, `morph_without_change`, `unknown_zone`,
   `unknown_layout_mode`, `events_under_ending_card`, `pin_unresolved`) are repaired and
@@ -1033,7 +1033,10 @@ seriesNumber })` makes the spec; with parts its `targetLengthSec` is the parts' 
 - **Story fields the Director fills:** `runningExample` (one sentence), `beats[].continuesPrevious`
   (a suggestion for the Generator: the beat keeps the previous board), `beats[].newTerms`
   (glossary terms introduced), `beats[].source` (real-incident footnote, carried into the
-  script), `rejectedAlternative.chosenBeatId`, `ending.specCard` (3 lines of at most 40 chars).
+  script), `beats[].exampleValues` (up to `MAX_EXAMPLE_VALUES_PER_BEAT` (3) values the beat makes
+  up so the mechanism is concrete, which the Scriptwriter may say and the Generator may draw as
+  written; step d, see its checks below), `rejectedAlternative.chosenBeatId`, `ending.specCard`
+  (3 lines of at most 40 chars).
 - **Checks** (`directorPlanProblems`, shared, pure; `planIssues` (`#core/checks/plan.ts`, which
   `directorCheck` wraps and the beat-sheet gate runs on edits; `planCheckDeps` builds its
   context from the step's input) adds the spec and registry
@@ -1079,8 +1082,13 @@ seriesNumber })` makes the spec; with parts its `targetLengthSec` is the parts' 
   carry `hookNumberIds` (`hook_numbers_off_hook`); every number in the plan's prose (beat
   intents, planted question, rejected alternative, chapter titles and questions, running
   example, hero metric and story clock labels, spec card lines) is a research number value or a
-  date the notes give (`number_not_in_notes`, `quantityTokens` as the Researcher's check: no
-  derived numbers, identifiers such as p99 or HTTP 429 skipped); the planted question's payoff is at least
+  date the notes give, or, in a beat's own intent, one of that beat's invented example values
+  (`number_not_in_notes`, `quantityTokens` as the Researcher's check: no
+  derived numbers, identifiers such as p99 or HTTP 429 skipped); an invented value
+  (`beats[].exampleValues`, step d) that states a number needs that beat's `exampleNumbers`
+  (`example_value_not_marked`), is none the notes give (`example_value_in_notes`) and is not on a
+  beat with a `source` line, which would credit that publisher for it
+  (`example_value_with_source`; all three in `PLAN_ACCURACY_CODES`, so they block at every gate); the planted question's payoff is at least
   `MIN_PAYOFF_GAP_BEATS` (2) beats later; a device sits on at most `MAX_BEATS_PER_DEVICE` (2)
   beats (`recap_opening` and `cliffhanger_ending` aside, one per part) and every device in
   `story.devices` is on at least one beat (`devices_unused`), except the whole video's: the
@@ -1153,11 +1161,12 @@ researchStepId)`, not the newest research), the run's level and pace (`resolvedS
   has no digits; stat cards, tags and source lines may), `example_not_labelled` (in a beat the
   plan marks `exampleNumbers`, the sentence that first says one of its example numbers, or the
   one before, has a marker from `EXAMPLE_MARKERS`, `script/example-markers.ts`),
-  `example_tied_to_incident` (no sentence that says an example number, nor the one before,
+  `example_tied_to_incident` (an example number is the beat's research numbers from another
+  source and its invented `exampleValues` alike: no sentence that says one, nor the one before,
   names the incident's organisation: `incidentNames`, `script/incident-names.ts`, from the
   incident beats' source lines, their sources' titles and publishers and the names their
   narration uses; a narration sentence's first word counts only before another name word), `number_not_in_notes` (narration, headline, tags, stat card labels, formula
-  caption, command; not sources or LaTeX), `stat_card_not_a_number`, `stat_card_value_mismatch`,
+  caption, command; not sources or LaTeX; a number among the beat's own `exampleValues` passes), `stat_card_not_a_number`, `stat_card_value_mismatch`,
   `hook_number_missing` (the beat with `hookNumberIds` says each), `new_term_missing` /
   `new_term_too_early` (`mentionsTerm`, `script/terms.ts`: any of the term's forms, `termForms`: a term written
   "multiplexing / event loop" or "round trip (RTT)" is named by either side (a slash inside a word,
@@ -1341,7 +1350,9 @@ beginner|intermediate|expert] [--record]` runs the Scriptwriter live (the others
   the board's beats so far cite or say; `sec` values compare with research times converted by
   code, so 600 matches "10 minutes"; identifiers such as p99 and HTTP 429 and counts 0-3 are
   free; a counter's number (`steppingNumber`: `counter`, `counter_transition`) may also step a
-  research value by 1 to `MAX_DISPLAY_STEP` (3), as a token being spent; skipped without notes) and `label_term_too_early` (a glossary term a later beat
+  research value by 1 to `MAX_DISPLAY_STEP` (3), as a token being spent; the board's beats so far
+  also carry their `exampleValues` (step d), a value in a time unit converted for a `sec` leaf,
+  and the warning lists them; skipped without notes) and `label_term_too_early` (a glossary term a later beat
   introduces). Example numbers need no marking: code draws the EXAMPLE stamp (see Renderer).
 - **Across boards** (`catalog/layer-checks.ts`, `layerWarnings`; the Generator's post-pass and
   the Curator): `pattern_repeated_on_focus` (consecutive beats focus a new instance of the same
@@ -3072,7 +3083,8 @@ channelHandle })` measures the same strings (`subjectText`, `chapterHeaderText`,
     focus-dimmed with the board. A child's presence is multiplied by its container's (`containedState`), so it
     enters and exits with it; it keeps its own events.
   - **EXAMPLE stamp** (`scene/example-stamp.ts`, `ExampleStamp.tsx`): on a beat whose plan
-    marks `exampleNumbers`, code draws a small "EXAMPLE" stamp (title-block themes: a ruled box in
+    marks `exampleNumbers` (a research number from another source, or an invented
+    `exampleValues` number), code draws a small "EXAMPLE" stamp (title-block themes: a ruled box in
     muted ink; bar themes: a soft pill), fading in with the footnote. It sits right-aligned in a
     band the layout reserves at the top of the board frame for every chain with such a beat
     (`ChainLayout.stamp`), left of any avoid zone in the band, so it never covers the board;

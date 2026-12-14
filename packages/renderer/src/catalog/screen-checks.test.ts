@@ -197,6 +197,70 @@ describe('screen_number_not_in_notes', () => {
   });
 });
 
+describe("screen_number_not_in_notes: the plan's example values (step d)", () => {
+  it('allows the number of an example value the plan gave this beat', () => {
+    const invented = golden((s) => (props(s, 0, 3).value = 12_000));
+    expect(codes(invented)).toEqual([
+      '$.scenes[0].elements[3].props.value screen_number_not_in_notes',
+    ]);
+    const marked = golden((s) => {
+      props(s, 0, 3).value = 12_000;
+      Object.assign(at(s.story.beats, 0), {
+        exampleNumbers: true,
+        exampleValues: ['12,000 requests'],
+      });
+    });
+    expect(codes(marked)).toEqual([]);
+  });
+
+  it('allows it in text the Generator writes, on that beat and its board', () => {
+    const value: Change = (s) =>
+      Object.assign(at(s.story.beats, 4), {
+        exampleNumbers: true,
+        exampleValues: ['a 12-character key'],
+      });
+    const sameBoard = golden((s) => {
+      value(s);
+      props(s, 5, 0).subtitle = 'a 12-character key';
+    });
+    expect(codes(sameBoard)).toEqual([]);
+    const otherBoard = golden((s) => {
+      value(s);
+      props(s, 3, 1).subtitle = 'a 12-character key';
+    });
+    expect(codes(otherBoard)).toEqual([
+      '$.scenes[3].elements[1].props.subtitle screen_number_not_in_notes',
+    ]);
+  });
+
+  it('converts an example value written in a time unit for a seconds leaf', () => {
+    const lease = (value: string) =>
+      golden((s) => {
+        Object.assign(at(s.story.beats, 2), { exampleNumbers: true, exampleValues: [value] });
+        props(s, 2, 2).durationSec = 90;
+      });
+    expect(codes(lease('a 90-second lease'))).toEqual([]);
+    expect(codes(lease('a 90,000 ms lease'))).toEqual([]);
+    expect(codes(lease('a 90-request burst'))).toEqual([
+      '$.scenes[2].elements[2].props.durationSec screen_number_not_in_notes',
+    ]);
+  });
+
+  it("lists the board's example values in the message, so a redraw can use them", () => {
+    const spec = golden((s) => {
+      Object.assign(at(s.story.beats, 0), {
+        exampleNumbers: true,
+        exampleValues: ['12,000 requests'],
+      });
+      props(s, 0, 3).value = 13_000;
+    });
+    const [found] = screenTextWarnings(spec, { notes: notes() });
+    expect(found?.message).toContain(
+      'The plan\'s example values for this board may be drawn as written: "12,000 requests".',
+    );
+  });
+});
+
 describe('screen_number_not_in_notes: a counter stepping a research value', () => {
   // bucket (scene 2): a counter from 100 tokens (num-2), and a 60 s refill timer.
   const counter = (value: number, from = 100) =>

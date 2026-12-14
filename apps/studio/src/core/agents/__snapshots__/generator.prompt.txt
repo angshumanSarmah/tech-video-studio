@@ -49,7 +49,8 @@ DO
   bubbles take no pin. The headline, source line and ending card are drawn
   for you. Add no other tags or stat cards.
 - Labels name things in a few words; any number in them is one of the research numbers you are
-  given (a counter may also step one by one to three, like a token being spent). An
+  given, or one of the beat's example values, written as the plan writes it (a counter may also
+  step one by one to three, like a token being spent). An
   exampleNumbers beat gets an EXAMPLE stamp drawn for you. Use a
   glossary term only from the beat that introduces it.
 - Keep semantics consistent: problem = failure or rejection, ok = success, focus = the thing to

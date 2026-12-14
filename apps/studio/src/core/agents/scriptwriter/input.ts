@@ -119,6 +119,7 @@ function beatInput(beat: StoryBeat, input: ScriptwriterMessage, sources: Map<str
     device: beat.device ?? null,
     continuesPrevious: beat.continuesPrevious,
     exampleNumbers: beat.exampleNumbers,
+    ...(beat.exampleValues.length > 0 ? { exampleValues: beat.exampleValues } : {}),
     wordBudget: budget
       ? { words: budget.words, min: budget.min, max: budget.max, seconds: budget.narrationSec }
       : null,

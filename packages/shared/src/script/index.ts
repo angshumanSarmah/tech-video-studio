@@ -3,6 +3,7 @@ export * from './context.ts';
 export * from './declare-terms.ts';
 export * from './drop-terms.ts';
 export * from './example-markers.ts';
+export * from './example-values.ts';
 export * from './incident-names.ts';
 export * from './input.ts';
 export * from './limits.ts';

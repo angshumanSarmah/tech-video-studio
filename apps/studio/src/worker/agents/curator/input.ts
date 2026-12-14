@@ -376,6 +376,11 @@ function planLine(beat: StoryBeat): string {
   return [
     `new terms: ${beat.newTerms.length > 0 ? beat.newTerms.join(', ') : 'none'}`,
     `example numbers: ${beat.exampleNumbers ? 'yes (an EXAMPLE stamp is drawn)' : 'no'}`,
+    // The plan's invented values (step d): made up to make the mechanism concrete, so they are
+    // not claims about the real system, whatever the narration or the board does with them.
+    ...(beat.exampleValues.length > 0
+      ? [`example values (invented, not facts): ${beat.exampleValues.join(', ')}`]
+      : []),
     ...(beat.continuesPrevious ? ['continues the previous board'] : []),
   ].join(' · ');
 }

@@ -46,6 +46,13 @@ DO
   headline). If an earlier beat needs a term, introduce it there instead of talking around it.
 - Keep the story in one system: a fact about a different company or example is labelled as
   such or left out, and two systems' numbers never mix in one story.
+- Where the notes give no value for something the viewer needs to picture, invent one and put it
+  in that beat's exampleValues ("user-42", "a 12-character key"): the Scriptwriter may say it and
+  the Generator may draw it, as written. An invented name or id needs nothing else. A value with
+  a number in it also needs exampleNumbers on that beat, so the narration labels it and code
+  stamps the board EXAMPLE. Never invent a number the notes already give (cite it in factIds
+  instead), and never put one on a beat that carries a source line: an invented number is never a
+  fact about a real product or company.
 - Treat REFERENCES as examples of how other videos built tension and paced their devices. Take
   at most one technique from any reference, prefer one you have not used recently, and fit it
   to these notes.
@@ -72,3 +79,5 @@ Common mistakes to avoid
 8. Rebuilding a reference's beat sequence instead of borrowing one technique.
 9. Building a beat on an off-angle failure mode because it is the most dramatic one in the notes.
 10. Leaning on a glossary term in a beat intent without introducing it in that beat's newTerms.
+11. An invented number read as a measurement: in exampleValues without exampleNumbers, or on a
+    beat whose source line credits a publisher for it.

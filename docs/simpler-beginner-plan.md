@@ -37,12 +37,12 @@ video but #3 and #11 named at least one glossary term no beat introduced.
   the beat's narration never says is a term the viewer reads but never hears. Advisory at the
   gates and asked for once, in the Curator's first round, like `above_level`. `ending_term_not_introduced`
   came with it as a guardrail: an ending-card term no beat introduces, advisory and asked of nobody.
-- **(d) `exampleValues`.** A beginner video often needs a made-up value to make a mechanism
-  concrete, and today every number must come from the notes. The Director may mark a beat's
-  invented example values. Invented words and ids are fine; an invented **number** only on a beat
-  marked `exampleNumbers`, where code draws the EXAMPLE stamp, and never stated as a fact about a
-  real product or company (a number about the real system comes from research). The Director
-  wording says so and code enforces what it can.
+- **(d) `exampleValues`** — built, see below. A beginner video often needs a made-up value to
+  make a mechanism concrete, and every number used to have to come from the notes. The Director
+  marks a beat's invented example values. Invented words and ids are fine; an invented **number**
+  only on a beat marked `exampleNumbers`, where code draws the EXAMPLE stamp, and never stated as
+  a fact about a real product or company (a number about the real system comes from research).
+  The Director wording says so and code enforces what it can.
 
 ## Decisions
 
@@ -335,3 +335,72 @@ redraw) or glosses it in the narration (a re-time, sometimes a redraw), and whet
 in the clarity measure fall from 5 a video. A round that asks about 4-5 beats and is told "they
 read fine" on all of them costs 5 calls for nothing; if that is the common answer, the next move
 is to narrow the trigger rather than to drop the check.
+
+## Step (d), as built
+
+`story.beats[].exampleValues` (at most `MAX_EXAMPLE_VALUES_PER_BEAT`, 3, one line each): the
+concrete values a beat makes up so a beginner can follow it. The Scriptwriter may say them and
+the Generator may draw them, as written; nothing downstream has to invent its own.
+
+**The permission.** The three number checks exempt a beat's own values, each in its own key space
+(`script/example-values.ts`, pure: `exampleValueNumbers` for the value readers, `exampleValueTokens`
+for the Director's digit-only prose reader, `hasExampleNumber` for the marking rule, so the three
+sites can never disagree about what counts as a number):
+
+- the plan's `number_not_in_notes`, **in that beat's intent only**. The video's shared prose (the
+  running example, a chapter title, the hero metric, the spec card) is read on every beat, where
+  no stamp says the number is invented, so it stays research-only;
+- the script's `number_not_in_notes`, on the beat the plan gave the value to (narration, headline,
+  tags, stat card labels, the formula caption, the command);
+- the board's `screen_number_not_in_notes`, for the beats of that board so far, as a research
+  number carries along a `continuesPrevious` chain. A value written in a time unit converts for a
+  `sec` leaf ("a 90-second lease" clears a 90 s timer), and the warning lists the board's example
+  values, so a redraw can use them.
+
+**The guard.** Three Director codes, in `PLAN_ACCURACY_CODES` (repaired, and blocking at every
+gate: an invented number read as a measurement is a correctness problem, not a plan rule):
+
+| Code                        | When                                                                 |
+| --------------------------- | -------------------------------------------------------------------- |
+| `example_value_not_marked`  | the value states a number and the beat does not set `exampleNumbers` |
+| `example_value_in_notes`    | its number is a value the notes give: a fact to cite, not an example |
+| `example_value_with_source` | the beat carries a source line, which credits that publisher for it  |
+
+Marking the beat is what draws the EXAMPLE stamp (`scene/example-stamp.ts`, unchanged), and it
+also puts the value under the two rules that were already there: `example_not_labelled` (the
+narration says "say" or "for example" in that sentence or the one before) and
+`example_tied_to_incident` (no sentence near it names the incident's organisation). Both read the
+beat's invented numbers now, not only its research numbers from another source, so the existing
+checks carry the "never a fact about a real company" half of the rule where code can see a real
+company at all.
+
+**Prompts.** `director@v7` (invent a value where the notes give none, put it in `exampleValues`,
+mark a number, never a number the notes give or one under a source line; common mistake 11),
+`scriptwriter@v10` (research values **and the beat's own exampleValues**; the example-number line
+widened from "the incident's company" to any real product) and `generator@v4` (a label's number is
+a research number **or one of the beat's example values**, written as the plan writes it). The
+beat input of all three carries the field, and the Curator's beat section names it as invented,
+so its claims pass does not read a made-up value as an unsupported claim about the real system.
+Gate 2's beat card shows it as "made up".
+
+### Measured on topics-1
+
+The real plan checks over the ten saved plans (their inputs and saved check contexts): **no new
+finding** — the only one is step (a)'s `too_many_new_terms` on run 9, exactly as its table says.
+Nothing in the batch used the field, so the permission costs the earlier measurements nothing.
+
+What the batch _did_ try is the other half: six check retries hit a number the notes lack
+(`llm_calls.error`), and **none of them was an illustrative invention** step (d) would now allow —
+run 6's were research percentages written approximately ("∼1.5%", "56.1%") and run 9's were
+identifiers and constants (`TLS 1.3`, ports `80` and `443`, `14 KB`). Both still fail, which is
+right: a derived or approximated number is not an example, and a version or a port is a fact about
+the real system. So step (d) adds capability the batch never reached rather than relaxing anything
+it hit — which is why the guard, not the permission, is what the next batch has to show.
+
+### What to watch in the next batch
+
+Whether `exampleValues` is used at all, and whether a real constant ever arrives dressed as an
+example. `example_value_in_notes` catches a number the notes give, but nothing can catch a true
+fact the notes never mention (a port, a protocol version), and marking such a beat would stamp
+EXAMPLE on a measurement. If that shows up, the fix is in the Director wording, or a check that
+reads the beat's intent for a product name beside the invented number.
