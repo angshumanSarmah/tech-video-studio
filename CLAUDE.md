@@ -3042,9 +3042,13 @@ channelHandle })` measures the same strings (`subjectText`, `chapterHeaderText`,
   It shows when the ending has lines or a CTA (`hasEndingCard`), enters on the first word of the
   final beat's last sentence (`endingStartSec`, `sentenceStartIndexes` in shared; without word
   timings `ENDING_FALLBACK_SEC` (2.5 s) before the beat's narration ends) and holds through the
-  end tail. While it shows the board layer dims by its own `ENDING_DIM_FADE` (0.7,
-  `endingBoardOpacity`; focus dimming is lighter) and the
-  headline stops (`cuesUntil`). Geometry is pure (`ending-layout.ts`): over the board, clear of
+  end tail. While it shows the board layer **clears**, not dims (`endingBoardOpacity`: it eases
+  to 0 over `ENDING_CLEAR_SEC`, a `dim` action's duration), and the headline stops (`cuesUntil`),
+  so the card's final state sits on a clean sheet: a board kept at 30% read through the card
+  while its own fill was still drawing on, and earlier elements showed inside its rows. The
+  board is clear before the card's text appears (`ENDING_CLEAR_SEC` <
+  `ENDING_TEXT_START_SEC` = `DRAW_STROKE_SHARE` x `ENDING_DRAW_SEC`; `ending-dim.test.ts` pins
+  the order). Geometry is pure (`ending-layout.ts`): over the board, clear of
   avoid zones (`endingRegion`), fixed row heights (header cell; one `chapter`-style line per spec
   card line beside its number; the CTA in `body`, up to `ENDING_CTA_LINES` (3)). Title-block
   themes draw a ruled table that draws on with the pen over `ENDING_DRAW_SEC`; bar themes a plain

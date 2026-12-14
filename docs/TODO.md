@@ -657,13 +657,20 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
       the connector label "NEW RECORDS" has its own dotted line drawn through it and sits tight
       under the READ REPLICA label. `text_covered` checks elements reaching into a label, not
       another label nor the label's own line. Pre-existing; seen in the band-trim compare stills.
-- [ ] **Ending card over the faded board.** Reliability-2 run 4 b8: "100 clients" and other
-      elements show through the ending card's text. On the golden ending sheet
-      (`docs/ending/`) the settled card is opaque, but while it draws on (`ENDING_DRAW_SEC`) its
-      fill is translucent over the board at 30% (`ENDING_DIM_FADE`), so board text reads through
-      the rows. Check which frame run 4's key frame is; if the text is legible over the board,
-      clear (or fully dim) the board before the card's text appears. Pre-existing; seen in the
-      band-trim compare stills.
+- [x] **Ending card over the faded board.** Done: the board **clears** under the ending card
+      instead of dimming to 30% (`endingBoardOpacity` eases to 0 over `ENDING_CLEAR_SEC`, a
+      `dim` action's duration), so it is gone before the card's own fill and text draw on
+      (`ENDING_TEXT_START_SEC`; `ending-dim.test.ts` pins the order). Checked on
+      reliability-2 run 4 b8 ("100 clients", the contending-clients stat card and the source
+      footnote read through the drawing card) and topics-1 #8 b8 ("STILL FRIDAY NIGHT" and the
+      A/B slot grid); both now draw on a clean sheet. `docs/ending/` refreshed; the visual
+      goldens are unchanged (`beatKeyFrame` keeps the final beat's still before the card).
+- [ ] **The source footnote goes with the cleared board.** The footnote is drawn inside the
+      board layer (`BeatScene`), so clearing the board under the ending card takes the final
+      beat's attribution off screen for the last few seconds (it was at 30% and barely legible
+      before). It still shows for the whole beat up to its last sentence, and no check reads the
+      final frame. Decide whether a sourced final beat should keep its footnote beside the card
+      (draw it outside the dimmed layer, like the HUD) or whether the closing sheet stays clean.
 - [ ] **Band trim: check against phone screenshots.** The trimmed bands were checked
       geometrically against the calibrated zones only. Run `calibrate:safe-area shorts|reels` on
       fresh screenshots (the subtitle line now sits 40 px above Shorts' caption area, was 58).
