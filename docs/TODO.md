@@ -665,12 +665,12 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
       footnote read through the drawing card) and topics-1 #8 b8 ("STILL FRIDAY NIGHT" and the
       A/B slot grid); both now draw on a clean sheet. `docs/ending/` refreshed; the visual
       goldens are unchanged (`beatKeyFrame` keeps the final beat's still before the card).
-- [ ] **The source footnote goes with the cleared board.** The footnote is drawn inside the
-      board layer (`BeatScene`), so clearing the board under the ending card takes the final
-      beat's attribution off screen for the last few seconds (it was at 30% and barely legible
-      before). It still shows for the whole beat up to its last sentence, and no check reads the
-      final frame. Decide whether a sourced final beat should keep its footnote beside the card
-      (draw it outside the dimmed layer, like the HUD) or whether the closing sheet stays clean.
+- [x] **The source footnote goes with the cleared board.** Decided: the closing sheet stays
+      clean, and no footnote is drawn beside the ending card. The footnote lives in the board
+      layer (`BeatScene`), so clearing the board under the card takes the final beat's
+      attribution off screen for the last few seconds; that is fine, because the footnote shows
+      for the whole beat up to its last sentence, and the export's description lists every
+      source on its "Sources:" line (see "Export metadata"). No code change.
 - [ ] **Band trim: check against phone screenshots.** The trimmed bands were checked
       geometrically against the calibrated zones only. Run `calibrate:safe-area shorts|reels` on
       fresh screenshots (the subtitle line now sits 40 px above Shorts' caption area, was 58).
