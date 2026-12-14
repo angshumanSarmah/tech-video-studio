@@ -5,9 +5,9 @@
     "attach": false
   },
   "direct": {
-    "chars": 99940,
-    "estTokens": 28555,
-    "attach": false
+    "chars": 100663,
+    "estTokens": 28761,
+    "attach": true
   },
   "script": {
     "chars": 45506,

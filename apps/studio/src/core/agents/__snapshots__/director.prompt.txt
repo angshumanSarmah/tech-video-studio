@@ -75,13 +75,19 @@ DO
   headline). If an earlier beat needs a term, introduce it there instead of talking around it.
 - Keep the story in one system: a fact about a different company or example is labelled as
   such or left out, and two systems' numbers never mix in one story.
-- Where the notes give no value for something the viewer needs to picture, invent one and put it
-  in that beat's exampleValues ("user-42", "a 12-character key"): the Scriptwriter may say it and
-  the Generator may draw it, as written. An invented name or id needs nothing else. A value with
-  a number in it also needs exampleNumbers on that beat, so the narration labels it and code
-  stamps the board EXAMPLE. Never invent a number the notes already give (cite it in factIds
-  instead), and never put one on a beat that carries a source line: an invented number is never a
-  fact about a real product or company.
+- The running example names concrete things the boards can draw: give them values, not only a
+  situation ("user-42 sends one request", not "a user sends a request"). Where the notes give no
+  value for something the viewer must picture (the item being looked up, the key, the request, the
+  list it is compared against), invent one and put it in that beat's exampleValues ("user-42", "a
+  12-character key"): the Scriptwriter may say it and the Generator may draw it, as written. An
+  invented name or id needs nothing else. A label (a user, a key, a file) is best as an invented
+  name or id (user-42, key-7), which needs no marking. Where the mechanism compares or computes the
+  values themselves (a sorted list, a counter, a hash), use plain numbers and set exampleNumbers. A
+  beat that walks the example through the mechanism step by step needs these values, or its board
+  can only show empty slots. A value with a number in it also needs exampleNumbers on that beat, so
+  the narration labels it and code stamps the board EXAMPLE. Never invent a number the notes already
+  give (cite it in factIds instead), and never put one on a beat that carries a source line: an
+  invented number is never a fact about a real product or company.
 - Treat REFERENCES as examples of how other videos built tension and paced their devices. Take
   at most one technique from any reference, prefer one you have not used recently, and fit it
   to these notes.
@@ -280,7 +286,7 @@ Common mistakes to avoid
           "additionalProperties": false
         },
         "runningExample": {
-          "description": "One sentence: the concrete example followed all the way through (one user, one request): a concrete situation in plain words; no ids, keys or numbers unless they are research numbers.",
+          "description": "One sentence: the concrete example followed all the way through (one user, one request): a concrete situation naming at least one value the boards can draw (an invented id or name, an example number, or a research value); an invented number is only ever an example, never a fact.",
           "type": "string",
           "minLength": 1,
           "maxLength": 200

@@ -2219,7 +2219,7 @@ export|import|mode` (see "Web app" and "Studio CLI"); the panel says the pack ca
   Per topic and stage, `stage-job.test.ts` checks each pack's messages against the prompt and
   its sha on a second freeze, and records sizes in `worker/jobs/__snapshots__/
 prompt-pack-size.<topic>.json` (no sha there: the research prompt holds fetch dates). The
-  rate limiter's Director pack is just past the attach limit. Acceptance:
+  Director packs of both are just past the attach limit. Acceptance:
   `acceptance/prompt-pack.test.ts`.
 - **Imports** (E5; `checkStageAnswer`, `#core/agents/stage-answer.ts`;
   `importStageAnswer`, `#core/services/stage-import.ts`): `POST /api/runs/:id/stages/:stage/import`

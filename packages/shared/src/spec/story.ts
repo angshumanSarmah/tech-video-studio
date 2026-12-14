@@ -291,7 +291,7 @@ export const StoryLayerSchema = z.strictObject({
     .max(RUNNING_EXAMPLE_MAX)
     .optional()
     .describe(
-      'One sentence: the concrete example followed all the way through (one user, one request): a concrete situation in plain words; no ids, keys or numbers unless they are research numbers.',
+      'One sentence: the concrete example followed all the way through (one user, one request): a concrete situation naming at least one value the boards can draw (an invented id or name, an example number, or a research value); an invented number is only ever an example, never a fact.',
     ),
   chapters: z.array(ChapterSchema).min(1),
   beats: z.array(StoryBeatSchema).min(1),
