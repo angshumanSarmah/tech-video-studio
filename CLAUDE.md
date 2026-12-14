@@ -936,7 +936,9 @@ stepId?, aliases?, check?, signal?, log? })`** is the only way to call a model (
   `plainSummary` (the mechanism in plain words), 1–2 `analogies` (`analogy`,
   `matches`, `breaksDown`), `glossary` (`term`, `plainMeaning`, cited), facts
   (`fact-<n>`, confidence), numbers (`num-<n>`, `value` exactly as the chunk writes it, unit,
-  context, one `sourceChunkId`, optional `asOf`), trade-offs, rejected alternatives,
+  context, one `sourceChunkId`, optional `asOf`; researcher@v5 asks for a value a narrator can
+  say, so a chunk's power is written out in digits, never as `10^6`), trade-offs, rejected
+  alternatives,
   misconceptions, failure modes (edge case / failure mode / incident with date and publisher),
   2–4 hooks and open questions (`disagreement` / `not_covered`; a disagreement lists the research
   numbers it is about in `numberIds`, empty for a choice: `unknown_number_id`,

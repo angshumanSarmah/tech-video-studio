@@ -27,7 +27,7 @@ export type PromptName = 'preamble' | PromptRole;
 
 export const PROMPT_VERSIONS: Readonly<Record<PromptName, number>> = {
   preamble: 1,
-  researcher: 4,
+  researcher: 5,
   director: 8,
   scriptwriter: 10,
   generator: 4,
