@@ -1,7 +1,9 @@
 /**
  * Numbers in prose, for the "no unsourced numbers" check. A number is a digit run with optional
  * `.`/`,` groups ("10,000", "1.5", "1,00,000"); grouping commas are dropped when comparing, so
- * "10,000" and "10000" match, but "10" never matches "100".
+ * "10,000" and "10000" match, but "10" never matches "100". A bare power is one number too
+ * ("10^6", "10^{6}", "$10^6$"), normalized to its value, so a chunk's power and a note's
+ * "1,000,000" compare equal.
  */
 
 const NUMBER = /\d+(?:[.,]\d+)*/g;
@@ -99,25 +101,61 @@ export function isIdentifierAt(text: string, index: number, token: string): bool
   );
 }
 
+/** A power on a whole number, as a text writes it: "10^6", "10^{6}" (also inside "$…$"). */
+const POWER = /^(\d+)\^\{?(\d{1,2})\}?$/;
+
+/**
+ * A number as it is compared: grouping commas dropped, a power read as its value, so "10^6" and
+ * "1,000,000" both normalize to "1000000".
+ */
 export function normalizeNumber(token: string): string {
-  return token.replaceAll(',', '');
+  const plain = token.replaceAll(',', '');
+  const power = POWER.exec(plain);
+  return power ? String(Number(power[1]) ** Number(power[2])) : plain;
+}
+
+/**
+ * An exponent written right after a number ("10^6", "10^{6}", and either inside "$…$"). Both
+ * sides must be plain digit runs, so "n^2", "2^n" and "10^-9" are read as they were before.
+ */
+const EXPONENT = /^\^\{?\d{1,2}\}?/u;
+
+interface NumberWritten {
+  /** The number as the text writes it, its exponent included ("10^6"). */
+  readonly text: string;
+  readonly index: number;
+}
+
+/** Every number a text writes, in order, a bare power as one number. */
+function numbersWritten(text: string): NumberWritten[] {
+  const written: NumberWritten[] = [];
+  let from = 0;
+  for (const match of text.matchAll(NUMBER)) {
+    const [token] = match;
+    if (match.index < from) continue;
+    // A whole-number base only: "1.6^6" is no notation anyone writes.
+    const exponent = token.includes('.')
+      ? null
+      : EXPONENT.exec(text.slice(match.index + token.length));
+    written.push({ text: exponent ? token + exponent[0] : token, index: match.index });
+    from = match.index + token.length + (exponent?.[0].length ?? 0);
+  }
+  return written;
 }
 
 /** Quantities in a text (identifiers and counts of the video's own structure skipped), as written. */
 export function quantityTokens(text: string): string[] {
-  const tokens: string[] = [];
-  for (const match of text.matchAll(NUMBER)) {
-    const [token] = match;
-    if (isIdentifierAt(text, match.index, token)) continue;
-    if (isStructuralCount(text, match.index, token)) continue;
-    tokens.push(token);
-  }
-  return tokens;
+  return numbersWritten(text)
+    .filter(
+      ({ text: token, index }) =>
+        !isIdentifierAt(text, index, token) && !isStructuralCount(text, index, token),
+    )
+    .map(({ text: token }) => token);
 }
 
 /** Every number in a text, identifiers included, normalized: what a source "states". */
 export function numberSet(text: string): Set<string> {
-  return new Set(Array.from(text.matchAll(NUMBER), (m) => normalizeNumber(m[0])));
+  return new Set(numbersWritten(text).map((n) => normalizeNumber(n.text)));
 }
 
 /** Lowercased with whitespace collapsed, for matching numbers written in words. */

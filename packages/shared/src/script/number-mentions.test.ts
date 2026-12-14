@@ -99,10 +99,48 @@ describe('numberMentions: scales and notation (reliability-1)', () => {
 
   it('reads scientific notation as one number, so it matches the spoken value', () => {
     expect(values('1.6 × 10^6')).toEqual([1_600_000]);
+    expect(values('1.6 × 10^{6}')).toEqual([1_600_000]);
     expect(values('2x10^9 tokens')).toEqual([2e9]);
     expect(numberKey(values('1.6 × 10^6')[0]!)).toBe(
       numberKey(values('one point six million')[0]!),
     );
+  });
+
+  it.each([
+    ['10^6', [1e6]],
+    ['10^{6}', [1e6]],
+    ['$10^6$', [1e6]],
+    ['$10^{6}$', [1e6]],
+    ['roughly \\(10^6\\) numbers', [1e6]],
+    ['10^6 keys', [1e6]],
+    ['2^10 buckets', [1024]],
+  ])('reads a bare power as one number: %j', (text, expected) => {
+    expect(values(text)).toEqual(expected);
+  });
+
+  it('reads a bare power as the value a narration speaks', () => {
+    expect(numberKey(values('10^6')[0]!)).toBe(numberKey(values('a million')[0]!));
+    expect(numberKey(values('$10^{6}$')[0]!)).toBe(numberKey(values('1,000,000')[0]!));
+  });
+
+  it.each([
+    ['n^2 comparisons', [2]],
+    ['O(n^2) work', [2]],
+    ['2^n keys', [2]],
+    ['x^y', []],
+    ['10^-9 seconds', [10, 9]],
+    ['1.6^6', [1.6, 6]],
+  ])('leaves a power whose sides are not plain digits as it was: %j', (text, expected) => {
+    expect(values(text)).toEqual(expected);
+  });
+
+  it('still skips identifiers beside a power', () => {
+    expect(values('p99 over 10^6 keys')).toEqual([1e6]);
+    expect(values('a SHA-256 digest and O(1) reads')).toEqual([]);
+  });
+
+  it('keeps a bare power whole in its text, braces and all', () => {
+    expect(texts('roughly 10^{6} numbers')).toEqual(['10^{6}']);
   });
 
   it('skips counts of the video structure, in digits or words', () => {

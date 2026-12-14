@@ -962,7 +962,9 @@ stepId?, aliases?, check?, signal?, log? })`** is the only way to call a model (
   `numberWordTokens`, everyday "one", "two" and "three" excepted, so "twenty-two" still fails)
   `duplicate_id` and `number_value_not_numeric` (a `numbers[].value` has a digit or reads as a
   spoken number, `numberMentions`; "thousands" or "many" belong in facts). Numbers are digit runs with `.`/`,` groups, grouping commas ignored,
-  whole tokens only (`numbers.ts`). **Digits glued to letters are identifiers and skipped**
+  whole tokens only, a bare power read as its value (`10^6`, `10^{6}` and either inside `$…$`
+  normalize to 1000000, so a chunk's power and a note's "1,000,000" compare equal; a side that is
+  not a plain digit run, `n^2`, `2^n`, `10^-9`, is no power) (`numbers.ts`). **Digits glued to letters are identifiers and skipped**
   (`IPv4`, `L7`, `p99`, `SHA-256`, `HTTP/2`, `UTF-8`, `O(1)`), and so is a status code (100-599)
   after "HTTP", "status" or "error" (`HTTP 429`) or a registered one (`HTTP_STATUS_CODES`) after
   "a" with no unit after it ("a 304 keeps the old copy"; "a 200 ms" stays a quantity); a
@@ -1253,8 +1255,8 @@ researchStepId)`, not the newest research), the run's level and pace (`resolvedS
 - **Numbers by value** (`numberMentions`, `script/number-mentions.ts`): digits (grouping commas,
   `10k`, `2M`, `2 million`) and spoken numbers ("ten thousand", "two point one", "twenty-four",
   "a hundred", pairs as years or codes: "twenty twenty-five", "four twenty-nine"; a decimal with
-  a scale, "one point six million", and scientific notation, "1.6 × 10^6", as one number; a scale
-  word alone, "million", is none), compared with
+  a scale, "one point six million", scientific notation, "1.6 × 10^6", and a bare power, "10^6",
+  as one number; a scale word alone, "million", is none), compared with
   the notes' values, `asOf` dates and incident dates by `numberKey`. A lone "one", "two" or
   "three" is everyday (never counted); identifiers are skipped as in `quantityTokens` (`p99`,
   "p ninety-nine", "HTTP four twenty-nine"). Ordinals are not read.

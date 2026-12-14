@@ -279,6 +279,35 @@ describe('scriptProblems', () => {
     ]);
   });
 
+  // The 10^6 report, section 4: a research value written as a power read as 10 and 6, so a card
+  // showing it and a narration saying it both looked wrong.
+  describe('a research number written as a power of ten', () => {
+    const cardCodes = (narration: string, value: string) => {
+      const n = notes();
+      n.numbers[2] = { ...n.numbers[2]!, value: '10^6' };
+      const out = output();
+      out.script[2]!.narration = `${narration} ${words(8)}.`;
+      out.script[2]!.statCards = [{ value, label: 'flood', sourceRef: 'num-3' }];
+      return codes(out, ctx({ notes: n })).filter((c) => c.startsWith('stat_card_'));
+    };
+
+    it('takes a card that shows the power as a plain number the narration says', () => {
+      expect(cardCodes('Then a million requests arrive.', '1,000,000 requests')).toEqual([]);
+    });
+
+    it('still wants the card number said in the narration', () => {
+      expect(cardCodes('Then ten to the sixth requests arrive.', '1,000,000 requests')).toEqual([
+        'stat_card_not_spoken $.script[2].statCards[0]',
+      ]);
+    });
+
+    it('still refuses a card showing another value', () => {
+      expect(cardCodes('Then a million requests arrive.', '1,600,000 requests')).toEqual([
+        'stat_card_value_mismatch $.script[2].statCards[0].value',
+      ]);
+    });
+  });
+
   it('requires the hook to say its numbers', () => {
     const out = output();
     out.script[0]!.narration = `A burst of requests hits one queue. ${words(10)}. ${words(10)}.`;

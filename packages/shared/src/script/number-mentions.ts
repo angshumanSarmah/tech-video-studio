@@ -6,7 +6,9 @@ import { isIdentifierAt, isStructuralCount, normalizeNumber } from '../research/
  * codes read in pairs: "twenty twenty-five", "four twenty-nine"; a decimal with a scale: "one
  * point six million", and "1.6 × 10^6" written so). A scale word alone ("million") is not a number. The Scriptwriter's narration
  * says numbers as words for text-to-speech, so its numbers are compared with research values by
- * value, not as written. Identifiers are skipped as in the Researcher's checks (`p99` and
+ * value, not as written. A bare power of ten is one number too ("10^6", "10^{6}", "$10^6$": a
+ * million), so a note's value written as a power matches a narration that says it in words.
+ * Identifiers are skipped as in the Researcher's checks (`p99` and
  * "p ninety-nine", `HTTP 429` and "HTTP four twenty-nine"), and so are counts of the video's own
  * structure ("a 3-line spec card", `isStructuralCount`). Ordinals ("fourteenth") are not read.
  */
@@ -210,19 +212,34 @@ function joined(text: string, a: Token | undefined, b: Token | undefined): boole
 }
 
 /** Scientific notation after a number: "1.6 × 10^6", "2x10^9", "3 * 10^4". */
-const POWER_OF_TEN = /^\s*[×xX*]\s*10\^(\d{1,2})/u;
+const POWER_OF_TEN = /^\s*[×xX*]\s*10\^\{?(\d{1,2})\}?/u;
+/**
+ * An exponent written right after a number: "10^6", "10^{6}" (LaTeX, braces and `$…$` alike).
+ * Both sides must be plain digit runs, so "n^2", "2^n" and "10^-9" are not powers and read as
+ * they did before.
+ */
+const BARE_POWER = /^\^\{?(\d{1,2})\}?/u;
 
-/** "1.6 × 10^6" as one number (1,600,000), so it matches "one point six million". */
-function scientificMention(text: string, tokens: readonly Token[], i: number) {
+/**
+ * A power written on a number, as one number: "1.6 × 10^6" is 1,600,000 (so it matches "one
+ * point six million") and a bare "10^6" is a million (so it matches "a million").
+ */
+function powerMention(text: string, tokens: readonly Token[], i: number) {
   const token = tokens[i]!;
-  const power = POWER_OF_TEN.exec(text.slice(token.end));
+  const tail = text.slice(token.end);
+  // A bare power needs a whole-number base: "1.6^6" is no notation anyone writes.
+  const bare = token.text.includes('.') ? null : BARE_POWER.exec(tail);
+  const scientific = POWER_OF_TEN.exec(tail);
+  const power = scientific ?? bare;
   if (!power) return undefined;
+  const base = Number(normalizeNumber(token.text));
+  const exponent = Number(power[1]);
   const end = token.end + power[0].length;
   let next = i + 1;
   while (next < tokens.length && tokens[next]!.index < end) next += 1;
   const mention: NumberMention = {
     text: text.slice(token.index, end),
-    value: Number(normalizeNumber(token.text)) * 10 ** Number(power[1]),
+    value: scientific ? base * 10 ** exponent : base ** exponent,
     index: token.index,
     everyday: false,
     measured: measures(text, tokens[next - 1]!, tokens[next]),
@@ -231,8 +248,8 @@ function scientificMention(text: string, tokens: readonly Token[], i: number) {
 }
 
 function digitMention(text: string, tokens: readonly Token[], i: number) {
-  const scientific = scientificMention(text, tokens, i);
-  if (scientific) return scientific;
+  const power = powerMention(text, tokens, i);
+  if (power) return power;
   const token = tokens[i]!;
   const next = tokens[i + 1];
   const glued = next !== undefined && !next.digits && next.index === token.end;

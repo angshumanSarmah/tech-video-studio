@@ -419,6 +419,51 @@ describe('researchNotesProblems', () => {
     ]);
   });
 
+  // The 10^6 report, section 4: a chunk wrote a million as a power, and the note's "1,000,000"
+  // was read against "10" and "6". Invented chunk text in the shape the report flagged.
+  describe('a chunk that writes a million as a power of ten', () => {
+    const POWER = 'source-3#chunk-1';
+    /** A chunk that writes the value only as a power, and one that also says it in words. */
+    const POWER_ONLY = 'One attention layer keeps roughly $10^6$ numbers across all its heads.';
+    const WITH_WORDS = `A layer keeps about a million entries: roughly \\(10^6\\) numbers in all.`;
+
+    const valueProblems = (value: string, text: string) =>
+      researchNotesProblems(
+        notes({
+          numbers: [
+            {
+              id: 'num-1',
+              value,
+              unit: 'numbers',
+              context: 'Entries a layer keeps',
+              sourceChunkId: POWER,
+            },
+          ],
+        }),
+        [...CHUNKS, { id: POWER, text }],
+      ).filter((p) => p.code === 'number_not_in_source');
+
+    it.each([POWER_ONLY, WITH_WORDS])('states "10^6" and "1,000,000" alike in %j', (text) => {
+      expect(valueProblems('10^6', text)).toEqual([]);
+      expect(valueProblems('1,000,000', text)).toEqual([]);
+    });
+
+    it('states "a million" only where the chunk says it in words', () => {
+      expect(valueProblems('a million', WITH_WORDS)).toEqual([]);
+      // A worded value is matched as text, so the power alone does not state it: the Researcher
+      // is still asked for the value as its chunk writes it.
+      const problems = valueProblems('a million', POWER_ONLY);
+      expect(problems.map((p) => p.path)).toEqual(['$.numbers[0].value']);
+      expect(problems[0]!.message).toContain('"a million" is not in source-3#chunk-1');
+    });
+
+    it('still refuses a value the power does not state', () => {
+      const problems = valueProblems('1,600,000', POWER_ONLY);
+      expect(problems.map((p) => p.path)).toEqual(['$.numbers[0].value']);
+      expect(problems[0]!.message).toContain('"1,600,000" is not in source-3#chunk-1');
+    });
+  });
+
   it('names the other sent chunks that state a value its cited chunk does not', () => {
     const base = notes().numbers;
     const problems = researchNotesProblems(

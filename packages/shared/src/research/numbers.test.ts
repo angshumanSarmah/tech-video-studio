@@ -47,6 +47,49 @@ describe('numberSet', () => {
   it('matches whole numbers only', () => {
     expect(numberSet('100 tokens').has(normalizeNumber('10'))).toBe(false);
   });
+
+  it('reads a bare power as its value, so a chunk and a note compare equal', () => {
+    for (const written of ['10^6', '10^{6}', '$10^6$', '$10^{6}$', '\\(10^6\\)']) {
+      expect(numberSet(`roughly ${written} numbers`)).toEqual(new Set(['1000000']));
+    }
+    expect(numberSet('roughly 10^6 numbers').has(normalizeNumber('1,000,000'))).toBe(true);
+  });
+});
+
+// The 10^6 report, section 4: a chunk writing a million as a power read as 10 and 6.
+describe('a power of ten', () => {
+  it.each([
+    ['roughly 10^6 numbers', ['10^6']],
+    ['roughly 10^{6} numbers', ['10^{6}']],
+    ['roughly $10^6$ numbers', ['10^6']],
+    ['roughly $10^{6}$ numbers', ['10^{6}']],
+    ['2^10 buckets', ['2^10']],
+  ])('reads as one quantity in %j', (text, expected) => {
+    expect(quantityTokens(text)).toEqual(expected);
+  });
+
+  it.each([
+    ['n^2 comparisons', ['2']],
+    ['O(n^2) work', ['2']],
+    ['2^n keys', ['2']],
+    ['x^y', []],
+    ['10^-9 seconds', ['10', '9']],
+    ['1.6^6', ['1.6', '6']],
+  ])('is no power when a side is not a plain digit run: %j', (text, expected) => {
+    expect(quantityTokens(text)).toEqual(expected);
+  });
+
+  it('normalizes to its value, as grouping commas do', () => {
+    expect(normalizeNumber('10^6')).toBe('1000000');
+    expect(normalizeNumber('10^{6}')).toBe('1000000');
+    expect(normalizeNumber('1,000,000')).toBe('1000000');
+    expect(normalizeNumber('2^10')).toBe('1024');
+  });
+
+  it('leaves a value that is not a whole power alone', () => {
+    expect(normalizeNumber('10^-9')).toBe('10^-9');
+    expect(normalizeNumber('n^2')).toBe('n^2');
+  });
 });
 
 describe('numberWordTokens', () => {

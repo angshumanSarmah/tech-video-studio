@@ -735,3 +735,18 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
       `14 KB`) when it had no field to put them in. If the next batch shows them arriving as
       example values, either tighten the Director wording or add a check that reads the beat's
       intent for a product name beside the invented number.
+- [ ] **The 10^6 glyph is still allowed on screen.** The number readers now read a bare power as
+      one number (`BARE_POWER` in `script/number-mentions.ts`, `EXPONENT` in
+      `research/numbers.ts`), so a chunk's `10^6`, a note's `1,000,000` and a narration's "a
+      million" compare equal, and a stat card may show the value as written. Nothing stops the
+      power itself being drawn: a board text or card value of `10^6` passes
+      `screen_number_not_in_notes` and `stat_card_value_mismatch`, and the renderer has no
+      superscript, so it reads as "10 caret 6" on a Short. Add a check (board text and card
+      values only, never narration) if a batch shows the glyph recurring; a one-off is a
+      judgement call the Curator's story pass can raise.
+- [ ] **The mantissa form is read by only one of the two readers.** `numberMentions` reads
+      "1.6 × 10^6" as 1,600,000, but `quantityTokens` / `numberSet` read it as the two numbers
+      "1.6" and "10^6" (the chunk every batch's run 8 cites writes it so), so a note value of
+      "1,600,000" cited to that chunk still raises `number_not_in_source`. Folding the mantissa in
+      `numbersWritten` means consuming the `×` separator and keeping the mantissa in the set as
+      well (a note may cite "1.6" alone); worth doing only if a batch hits it.
