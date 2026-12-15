@@ -18,6 +18,7 @@ import {
   measuredBeatLengths,
   type RenderableVideoSpec,
   type RepairRequest,
+  beatOfPath,
 } from '@explainer-studio/shared';
 import { loadConfig, type AppConfig } from '#core/config.ts';
 import { readDataJson } from '#core/data-files.ts';
@@ -26,7 +27,7 @@ import { prepareDatabase } from '#core/db/prepare.ts';
 import { enqueueJob, listRunJobs } from '#core/db/repositories/jobs.ts';
 import { getSpecVersion } from '#core/db/repositories/spec-versions.ts';
 import { saveSpecVersion } from '#core/services/spec-versions.ts';
-import { beatOfPath } from '#worker/agents/curator/input.ts';
+
 import {
   fixtureResponsesDir,
   FIXTURE_WORDS_PER_SEC,

@@ -17,6 +17,7 @@ import {
   type ReviewCategory,
   type ReviewCheckContext,
   type ReviewPass,
+  beatOfPath,
 } from '@explainer-studio/shared';
 import type { z } from 'zod';
 import type { CheckAttempt } from '#core/agents/answer.ts';
@@ -26,7 +27,6 @@ import { buildPrompt } from '#core/agents/prompt-builder.ts';
 import type { PromptVariables } from '#core/agents/prompt-variables.ts';
 import type { PromptTemplates } from '#core/agents/prompts/templates.ts';
 import {
-  beatOfPath,
   curatorUserMessage,
   hasDrawnValues,
   reviewBeatTexts,

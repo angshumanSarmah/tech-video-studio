@@ -2,13 +2,14 @@ import {
   applyScriptEdits,
   type CuratorIssue,
   type RenderableVideoSpec,
+  chainBlame,
+  repairRequests,
 } from '@explainer-studio/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { getRun } from '#core/db/repositories/runs.ts';
 import { latestCuration } from '#core/services/curation.ts';
 import { answer, boardWithSemantic, reviewOf } from '#worker/agents/curator/testing.ts';
 import { fixtureGeneratedSpec } from '#worker/agents/generator/testing.ts';
-import { chainBlame, repairRequests } from '#worker/agents/curator/loop.ts';
 import { decided, gateSpec, Harness } from './harness.ts';
 
 /**

@@ -1,7 +1,6 @@
 import { paramLeaves, propLeaves } from '../catalog/schema-leaves.ts';
 import { scriptEdgeTexts, withScriptEdgeSpaces } from './edge-spaces.ts';
 import type {
-  BeatScene,
   BeatTiming,
   EffectiveTiming,
   RenderableVideoSpec,
@@ -9,6 +8,9 @@ import type {
   SceneEvent,
   ScenePattern,
 } from '@explainer-studio/shared';
+// The chain a board is drawn over (shared: the Curator's repair loop reads the same chains).
+export { sceneChain } from '@explainer-studio/shared';
+import { sceneChain } from '@explainer-studio/shared';
 import type { Registries } from '../catalog/registries.ts';
 import {
   focusChangeSecs,
@@ -346,15 +348,6 @@ function containedIds(item: WorldItem): string[] {
 }
 
 const NO_EDGE_TEXTS: ReadonlySet<string> = new Set();
-
-/** The beat's scene, preceded by the scenes it continues (oldest first). */
-export function sceneChain(scenes: readonly BeatScene[], beatId: string): BeatScene[] {
-  const index = scenes.findIndex((s) => s.beatId === beatId);
-  if (index < 0) return [];
-  let first = index;
-  while (first > 0 && scenes[first]?.continuesPrevious) first -= 1;
-  return scenes.slice(first, index + 1);
-}
 
 function elementDraft(
   element: SceneElement,

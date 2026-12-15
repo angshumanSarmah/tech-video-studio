@@ -1,24 +1,19 @@
+import { isCrossBeatScriptCode } from '../script/context.ts';
+import { sceneChain } from '../spec/scene-chain.ts';
+import type { RenderableVideoSpec } from '../spec/shape.ts';
+import { reviewBadgeMessage } from './badge-detail.ts';
+import { REPAIRABLE_OWNERS, type CodeIssue, type CuratorOwner } from './issue.ts';
+import { advisoryRepairFields, repairsCodeWhenAdvisory, type RepairRequest } from './repair.ts';
+import type { GateBadge } from './report.ts';
 import {
   categoryFixNote,
   FIELD_OWNERS,
-  isCrossBeatScriptCode,
-  REPAIRABLE_OWNERS,
-  advisoryRepairFields,
-  repairsCodeWhenAdvisory,
   repairsWhenAdvisory,
-  reviewBadgeMessage,
-  type CodeIssue,
   type CuratorIssue,
-  type CuratorOwner,
   type Evidence,
   type FixField,
-  type GateBadge,
   type PreviousStatus,
-  type RenderableVideoSpec,
-  type RepairRequest,
-} from '@explainer-studio/shared';
-import { sceneChain } from '@explainer-studio/renderer/catalog';
-import { beatOfPath } from './input.ts';
+} from './review.ts';
 
 /**
  * The Curator's repair loop, its pure parts (P1C.8 step 9): which issues a round sends to which
@@ -31,6 +26,16 @@ import { beatOfPath } from './input.ts';
  * (`tag_not_spoken`, step e), with the fields that table gives it and its own message as the fix.
  * Neither severity changes, so both stay advisory at the gates.
  */
+
+/** The beat a check finding's path points at (`$.scenes[3]` → that scene's beat), else "". */
+export function beatOfPath(spec: RenderableVideoSpec, path: string): string {
+  const match = /^\$\.(scenes|script|story\.beats)\[(\d+)\]/.exec(path);
+  if (!match) return '';
+  const i = Number(match[2]);
+  if (match[1] === 'scenes') return spec.scenes[i]?.beatId ?? '';
+  if (match[1] === 'script') return spec.script[i]?.beatId ?? '';
+  return spec.story.beats[i]?.id ?? '';
+}
 
 type Repairable = 'scriptwriter' | 'generator';
 

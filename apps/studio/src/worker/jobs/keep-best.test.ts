@@ -20,6 +20,9 @@ import {
   SettingsSchema,
   validateRenderableVideoSpec,
   type RenderableVideoSpec,
+  blockingPerBeat,
+  crossBeatBlame,
+  mergeRoundReview,
 } from '@explainer-studio/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -33,7 +36,6 @@ import { saveSpecVersion } from '#core/services/spec-versions.ts';
 import { findWorkspaceRoot } from '#core/workspace-root.ts';
 import { loadPromptTemplates, PROMPTS_DIR } from '#core/agents/prompts/templates.ts';
 import type { ScriptwriterCheckDeps } from '#core/agents/scriptwriter/check.ts';
-import { blockingPerBeat, crossBeatBlame, mergeRoundReview } from '../agents/curator/loop.ts';
 import { reviseCheck } from '../agents/scriptwriter/revise.ts';
 import { createLlmClient } from '../llm/client.ts';
 import { dryRunTransport } from '../llm/dry-run.ts';

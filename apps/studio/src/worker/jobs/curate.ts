@@ -27,6 +27,11 @@ import {
   type ResearchNotes,
   type Stage,
   type VideoSettings,
+  blockingKeys,
+  gateBadges,
+  mergeRoundReview,
+  numbered,
+  repairRequests,
 } from '@explainer-studio/shared';
 import { z } from 'zod';
 import { approvedRegistries } from '#core/assets/library.ts';
@@ -58,13 +63,6 @@ import { latestCuration } from '#core/services/curation.ts';
 import { researchOfStep } from '#core/services/research-notes.ts';
 import { pinnedSpecVersion, saveSpecVersion } from '#core/services/spec-versions.ts';
 import type { CuratorRound } from '../agents/curator/input.ts';
-import {
-  blockingKeys,
-  gateBadges,
-  mergeRoundReview,
-  numbered,
-  repairRequests,
-} from '../agents/curator/loop.ts';
 import { reviewSpec, type ReviewResult } from '../agents/curator/review.ts';
 import { type PromptVariables } from '#core/agents/prompt-variables.ts';
 import type { PromptTemplates } from '#core/agents/prompts/templates.ts';

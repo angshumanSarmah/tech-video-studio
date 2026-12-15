@@ -32,6 +32,7 @@ import {
   type DrawnValue,
   type ReviewBeatTexts,
   type StoryBeat,
+  beatOfPath,
 } from '@explainer-studio/shared';
 import type { z } from 'zod';
 import { outputSchemaSection } from '#core/agents/prompt-builder.ts';
@@ -322,15 +323,6 @@ function findingsByBeat(
     byBeat.set(beatId, [...(byBeat.get(beatId) ?? []), line]);
   }
   return byBeat;
-}
-
-export function beatOfPath(spec: RenderableVideoSpec, path: string): string {
-  const match = /^\$\.(scenes|script|story\.beats)\[(\d+)\]/.exec(path);
-  if (!match) return '';
-  const i = Number(match[2]);
-  if (match[1] === 'scenes') return spec.scenes[i]?.beatId ?? '';
-  if (match[1] === 'script') return spec.script[i]?.beatId ?? '';
-  return spec.story.beats[i]?.id ?? '';
 }
 
 // --- One beat ----------------------------------------------------------------------------------------

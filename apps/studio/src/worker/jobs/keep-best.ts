@@ -5,11 +5,12 @@ import {
   type CuratorIssue,
   type LogLevel,
   type RenderableVideoSpec,
+  blockingPerBeat,
+  crossBeatBlame,
 } from '@explainer-studio/shared';
 import { readDataJson } from '#core/data-files.ts';
 import type { Db } from '#core/db/client.ts';
 import { getSpecVersion } from '#core/db/repositories/spec-versions.ts';
-import { blockingPerBeat, crossBeatBlame } from '../agents/curator/loop.ts';
 import { restoreBeats, type RepairDeps } from '../repair/repair-beats.ts';
 
 /**

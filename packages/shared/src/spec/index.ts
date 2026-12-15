@@ -7,6 +7,7 @@ export * from './json-schema.ts';
 export * from './meta.ts';
 export * from './narration.ts';
 export * from './scene.ts';
+export * from './scene-chain.ts';
 export * from './script.ts';
 export * from './shape.ts';
 export * from './story.ts';
