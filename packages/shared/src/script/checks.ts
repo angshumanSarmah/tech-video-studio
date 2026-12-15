@@ -149,7 +149,7 @@ function statCardConditionProblems(
           'claim_drops_condition',
           `Beat "${beat.beatId}"'s stat card "${card.value}" / "${card.label}" shows ` +
             `${card.sourceRef}, but ${droppedConditionText(dropped)}: name the condition in its ` +
-            'label (a word is enough), or cite another number.',
+            'label (a word of it, or the value it names, is enough), or cite another number.',
         ),
       ];
     }),

@@ -259,7 +259,8 @@ function conditionProblems(
       CLAIM_DROPS_CONDITION,
       `"${claimText}" cites ${dropped.map((d) => d.numberId).join(', ')}, but ` +
         `${droppedConditionText(dropped)}. If the narration states that condition, in any ` +
-        'words, name it in restates.claim; otherwise the verdict is issue, with an ' +
+        'words or by the value it names, name it in restates.claim; otherwise the verdict is ' +
+        'issue, with an ' +
         'unsupported_claim issue quoting the sentence.',
     ),
   ];

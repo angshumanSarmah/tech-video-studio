@@ -104,7 +104,7 @@ const second = (): Claim => ({
 describe('numberConditions', () => {
   it('reads the condition a number holds under, and nothing from a plain context', () => {
     expect(numberConditions(NUM_2_CONTEXT)).toEqual([
-      { text: 'when using pipelining', stems: ['pipelin'] },
+      { text: 'when using pipelining', stems: ['pipelin'], numbers: [] },
     ]);
     expect(numberConditions('How much faster RAM is than disk, at minimum.')).toEqual([]);
     // "with" and "under" name a party or a scope as often as a condition.
@@ -166,6 +166,55 @@ describe('claim_drops_condition (run 1, b1)', () => {
     ]);
     expect(issues[0]!.message).toContain('num-2 holds only when using pipelining');
     expect(claimConditionIssues([{ ...recorded, verdict: 'issue' }], notes(), script)).toEqual([]);
+  });
+});
+
+/**
+ * Run #5 ("How binary search works"), beat `halving_summary`: `num-1` is "10^6 operations", whose
+ * context states its condition in numbers, not words. Its clause's only word is the variable name
+ * `n`, so before `MIN_KEY_STEM_LETTERS` the finding could only be cleared by a stat card holding a
+ * standalone "n" — and the card's label already said "million items". It cycled through two repair
+ * rounds and two hand edits.
+ */
+const NUM_1_CONTEXT = 'Approximate number of operations for linear search when n ≈ 2^20 ≈ 10^6.';
+
+describe('a condition stated in numbers (run #5, num-1)', () => {
+  it('drops one- and two-letter stems and reads the values instead', () => {
+    expect(numberConditions(NUM_1_CONTEXT)).toEqual([
+      { text: 'when n ≈ 2^20 ≈ 10^6', stems: [], numbers: ['1048576', '1000000'] },
+    ]);
+  });
+
+  it.each(['1,000,000', 'a million', 'million items', 'steps one by one, million items'])(
+    'is stated by "%s"',
+    (text) => {
+      const [condition] = numberConditions(NUM_1_CONTEXT);
+      expect(conditionStated(condition!, [text])).toBe(true);
+    },
+  );
+
+  it('is not stated by a text naming no value of it', () => {
+    const [condition] = numberConditions(NUM_1_CONTEXT);
+    expect(conditionStated(condition!, ['steps checking by one'])).toBe(false);
+    // The two sides are read apart, so the other value satisfies it on its own.
+    expect(conditionStated(condition!, ['1,048,576 steps'])).toBe(true);
+  });
+
+  it('still fails an ordinary condition written in words', () => {
+    const [miss] = numberConditions('Read latency when serving from disk on a cache miss.');
+    expect(miss).toEqual({
+      text: 'when serving from disk on a cache miss',
+      stems: ['serv', 'from', 'disk', 'cach', 'miss'],
+      numbers: [],
+    });
+    expect(conditionStated(miss!, ['Reads take 8 milliseconds'])).toBe(false);
+    expect(conditionStated(miss!, ['A cache miss costs 8 milliseconds'])).toBe(true);
+  });
+
+  it('requires nothing when the clause has neither key words nor numbers', () => {
+    expect(numberConditions('Operations counted when n is used.')).toEqual([]);
+    expect(numberConditions('Cost when m ≤ k.')).toEqual([]);
+    expect(numberConditions('Rate when it is used.')).toEqual([]);
   });
 });
 

@@ -1198,9 +1198,9 @@ researchStepId)`, not the newest research), the run's level and pace (`resolvedS
   "red-black" left out; never repaired and advisory in the one table: `soft` in the
   Scriptwriter's check, never the reason for a repair, and advisory at the Curator) and
   `claim_drops_condition` on stat cards (a card shows its number verbatim: when its `sourceRef`
-  number holds only under a condition, `numberConditions`, the value or label names it by stem;
-  blocking, the Scriptwriter's `stat_cards`; the same code the Curator's claim audit raises on
-  narration). Budget and per-sentence messages name the rule a fix tends to
+  number holds only under a condition, `numberConditions`, the value or label names it by stem or
+  states one of the values the condition states; blocking, the Scriptwriter's `stat_cards`; the
+  same code the Curator's claim audit raises on narration). Budget and per-sentence messages name the rule a fix tends to
   break (one number per sentence; the beat's words left), so repairs do not oscillate. On-screen
   checks (`script/screen-checks.ts`): `stat_cards_per_beat` (`MAX_STAT_CARDS_PER_BEAT`, 1),
   `stat_cards_per_video` (`MAX_STAT_CARDS_PER_VIDEO`, 4, per part), `stat_card_not_spoken`
@@ -1624,7 +1624,15 @@ beginner|intermediate|expert] [--record]` runs the Scriptwriter live (the others
   narration claim citing a number whose context holds it only under a condition, a clause from
   when / whenever / if / unless / using / without ("when using pipelining"; not "with" or
   "under", which name parties and scopes), when neither the sentence nor `restates.claim` names
-  one of its key words by stem: a narration in other words passes once the restatement names it).
+  one of its key words by stem **or states one of the values it states**: a narration in other
+  words passes once the restatement names it. A condition is written in words, in numbers or in
+  both: key-word stems under `MIN_KEY_STEM_LETTERS` (3) are dropped, since one or two letters name
+  a quantity in a context ("when n ≈ 2^20 ≈ 10^6") and state no condition, and its values are read
+  instead (`statedNumbers`: `numberMentions` plus a bare scale word, "million items", which that
+  reader leaves out everywhere else, `bareScaleValue`). A clause left with neither key words nor
+  numbers requires nothing and is no condition. Run #5's `num-1` was numbers only, so before this
+  the only text that satisfied it held a standalone "n" and its stat card cycled through two
+  repair rounds and two hand edits with a label already saying "million items").
   What the last, soft attempt leaves is a blocking code issue `claim_drops_condition` on the
   beat's narration for the Scriptwriter (`claimConditionIssues`, from the audit standing on the
   version, added to the code findings by the curate job). The story task names the Director as

@@ -1902,6 +1902,24 @@ measurements are in `docs/simpler-beginner-plan.md`):
   heard than everything else measured together. That is what the tag check is for, and why it
   comes after a look at the boards those tags sit on.
 
+**Run #5 review (2026-12-15, "How binary search works"): every blocking finding at gate 3 needed a
+hand JSON edit or a hand-written beat note.** The repair loop is not weak — it is switched off where
+the person works: `edit_curate` runs with repairs off, a gate edit passes no scope so it re-reviews
+every beat, and a scoped curate discards repairable requests outside its scope. The plan, its seven
+steps and the rest of the decisions are `docs/simple-review-plan.md`; the goal is one human decision
+per video, at gate 4, measured as a per-run human-actions count with a target of 0-1. Shipped first,
+as its prerequisite:
+
+- A number's condition can be written in words, in numbers or in both, and
+  `claim_drops_condition` accepts whichever it is: a key-word stem of one or two letters names a
+  quantity in a context ("when n ≈ 2^20 ≈ 10^6") and states no condition, so it is dropped, and the
+  values the condition states are read instead — a card or sentence naming one of them states the
+  condition. A bare scale word ("million items") reads as its value here and nowhere else. A clause
+  left with neither key words nor values requires nothing and is no condition. Run #5's
+  `halving_summary` cycled through two repair rounds and two hand edits because the only text that
+  satisfied its condition was one holding a standalone "n", while its stat card's label already said
+  "million items".
+
 - [ ] Asset seeding pass done for the first topic batch (P1C.13) and its drafts reviewed.
 - [ ] Three real videos made end to end from the UI: one System Design, one AI, one internals topic.
 - [ ] Each passed the gate reviews with only small edits, no hand-rewritten scenes.

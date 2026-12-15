@@ -765,15 +765,3 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
       that a stat card's value and the narration must agree on the number as the notes write it.
       Say it once in scriptwriter@v?, with the card and the sentence as one unit, so a repair
       cannot satisfy one check by breaking the other.
-- [ ] **`claim_drops_condition` can demand a word the condition does not contain.** The check
-      (`curator/conditions.ts`) asks the claim's sentence, or the Curator's `restates.claim`, to
-      name a key word of the condition by stem, and `wordsOf` reads letters only. Run #5's `num-1`
-      has the context "Approximate number of operations for linear search when n ≈ 2^20 ≈ 10^6",
-      whose clause yields the single stem `n` once `when` is dropped as a marker: the finding can
-      only be cleared by putting a standalone "n" in a stat card's value or label, which no sensible
-      label does. So `halving_summary` cycled through two repair rounds and two hand edits with a
-      card whose label already said "million items" — the condition, in words. Two fixes, both
-      small: skip a condition whose stems are all one or two letters (there is nothing to name),
-      and compare the condition's **numbers** as well as its words (`numberMentions` over the
-      condition text would read `10^6` and match the label's "million"). The first alone stops the
-      cycle; the second is what makes the check mean something on numeric conditions.

@@ -66,6 +66,16 @@ const SCALES: Readonly<Record<string, number>> = {
   billion: 1e9,
   trillion: 1e12,
 };
+/**
+ * The value a bare scale word states ("million" → 1e6), else undefined. `numberMentions` does not
+ * read one as a number — "millions of requests" is a quantity to nobody — but a text that has to
+ * name a number's condition does state it this way ("million items"), so `conditionStated` reads
+ * bare scale words beside the mentions. Nothing else does.
+ */
+export function bareScaleValue(word: string): number | undefined {
+  return SCALES[word.toLowerCase()];
+}
+
 /** Letters glued to digits that scale them: "10k", "2M", "1B". */
 const GLUED_SCALES: Readonly<Record<string, number>> = { k: 1e3, K: 1e3, M: 1e6, B: 1e9 };
 

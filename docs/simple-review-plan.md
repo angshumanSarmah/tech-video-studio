@@ -384,16 +384,16 @@ CI: it calls the real model and is not deterministic. Record the before/after ba
 changed-beat list in the step's commit message. The CI equivalent is
 `acceptance/gate-auto-fix.test.ts`.
 
-**One of its three findings cannot be repaired today, so (a) needs a prerequisite.** v9, the gate's
+**One of its three findings could not be repaired at all, and that is now fixed.** v9, the gate's
 current subject, blocks on three badges, all repairable owners and none `needsPlanChange`:
 `claim_drops_condition` on `halving_summary` (Scriptwriter), `visual_contradicts` on
-`sorted_first_mid` and `label_on_wrong_element` on `spec_card` (both Generator). The first is
-unsatisfiable as the check stands: `num-1`'s context is "… when n ≈ 2^20 ≈ 10^6", whose condition
-clause yields the single stem `n`, so no wording of the card clears it — which is why that beat
-cycled through two repair rounds and two hand edits. Ship the one- or two-letter stem skip from
-`docs/TODO.md` ("`claim_drops_condition` can demand a word the condition does not contain") with
-step 1; it is a few lines, and without it acceptance (a) fails on a check bug rather than on
-anything this plan changes.
+`sorted_first_mid` and `label_on_wrong_element` on `spec_card` (both Generator). The first was
+unsatisfiable as the check stood: `num-1`'s context is "… when n ≈ 2^20 ≈ 10^6", whose condition
+clause yields the single stem `n`, so no wording of the card could clear it — which is why that beat
+cycled through two repair rounds and two hand edits. Fixed before step 1 in its own commit: key-word
+stems under three letters are dropped, a condition's values are read instead, and a clause requiring
+neither words nor numbers is no condition. Run #5's real card passes now, so acceptance (a) turns on
+the two Generator findings, which is what this plan is about.
 
 **(b) Two new real runs with default gates** need 0-1 human actions before the G4 approval and stay
 under the cost cap. Run them after step 4 (steps 5-7 are judged on their result). **No batch run.**

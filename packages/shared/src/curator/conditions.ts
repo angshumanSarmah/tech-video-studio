@@ -1,4 +1,5 @@
 import type { ResearchNotes } from '../research/notes.ts';
+import { bareScaleValue, numberKey, numberMentions } from '../script/number-mentions.ts';
 import type { CodeIssue } from './issue.ts';
 
 /**
@@ -6,18 +7,39 @@ import type { CodeIssue } from './issue.ts';
  * can say when it is true ("Throughput a store delivers when using pipelining"): a claim that
  * states the number without the condition says more than the notes do (run 1's b1: "a million
  * requests per second" with no pipelining). A condition is a clause from a marker word (when,
- * whenever, if, unless, using, without) to the end of its phrase; it is stated when the
- * claim's sentence or its restatement (`restates.claim`) names one of its key words, matched by
- * stem, so a narration in other words passes once the Curator's restatement names it.
+ * whenever, if, unless, using, without) to the end of its phrase; it is stated when the claim's
+ * sentence or its restatement (`restates.claim`) names one of its key words, matched by stem, so a
+ * narration in other words passes once the Curator's restatement names it, **or** names a number
+ * the condition states, matched by value as numbers are compared everywhere.
+ *
+ * A condition is written in words, in numbers, or in both. Run #5's `num-1` ("Approximate number
+ * of operations for linear search when n ≈ 2^20 ≈ 10^6") is numbers only: its clause has one word,
+ * the variable name `n`, which is why key-word stems under `MIN_KEY_STEM_LETTERS` are dropped —
+ * `n`, `L`, `R`, `m` name a quantity, they do not state a condition — and why the numbers are read
+ * instead. Without that, the only text that satisfied the condition was one holding a standalone
+ * "n", so the beat's stat card cycled through two repair rounds and two hand edits with a label
+ * that already said "million items". A condition left with neither key words nor numbers requires
+ * nothing, so it is no condition at all.
+ *
+ * Known looseness: a claim that states the condition's number for its own reasons (a card whose
+ * value happens to equal a number in the condition) passes. Over-strict was the worse failure.
  */
+
+/**
+ * The fewest letters a key-word stem needs. One or two letters are variable names in a number's
+ * context ("when n ≈ 2^20"), never a condition to state.
+ */
+const MIN_KEY_STEM_LETTERS = 3;
 
 export const CLAIM_DROPS_CONDITION = 'claim_drops_condition';
 
 export interface NumberCondition {
   /** The clause as the context writes it ("when using pipelining"). */
   readonly text: string;
-  /** Its key word stems ("pipelin"). */
+  /** Its key word stems ("pipelin"), those of `MIN_KEY_STEM_LETTERS` letters or more. */
   readonly stems: readonly string[];
+  /** The values it states, as `numberKey`s ("when n ≈ 2^20 ≈ 10^6" → 1048576, 1000000). */
+  readonly numbers: readonly string[];
 }
 
 /**
@@ -68,26 +90,42 @@ export function stem(word: string): string {
 
 const wordsOf = (text: string) => text.match(/[A-Za-z][A-Za-z-]*/g) ?? [];
 
-/** The conditions a number's context names, in order. */
+/**
+ * The values a text states, as `numberKey`s: every `numberMentions` value, plus a bare scale word
+ * ("million items"), which that reader leaves out on purpose.
+ */
+export function statedNumbers(text: string): Set<string> {
+  const keys = numberMentions(text).map((m) => numberKey(m.value));
+  const scales = wordsOf(text).flatMap((w) => {
+    const value = bareScaleValue(w);
+    return value === undefined ? [] : [numberKey(value)];
+  });
+  return new Set([...keys, ...scales]);
+}
+
+/** The conditions a number's context names, in order; one requiring nothing is left out. */
 export function numberConditions(context: string): NumberCondition[] {
   return context.split(/[,.;:()!?]/).flatMap((phrase): NumberCondition[] => {
     const words = phrase.trim().split(/\s+/).filter(Boolean);
     const start = words.findIndex((w) => MARKERS.has(w.toLowerCase()));
     if (start < 0) return [];
     const clause = words.slice(start);
+    const text = clause.join(' ');
     const stems = [
       ...new Set(
         clause
           .flatMap((w) => wordsOf(w).flatMap((part) => part.split('-')))
           .filter((w) => !FILLER.has(w.toLowerCase()))
-          .map(stem),
+          .map(stem)
+          .filter((s) => s.length >= MIN_KEY_STEM_LETTERS),
       ),
     ];
-    return stems.length > 0 ? [{ text: clause.join(' '), stems }] : [];
+    const numbers = [...statedNumbers(text)];
+    return stems.length > 0 || numbers.length > 0 ? [{ text, stems, numbers }] : [];
   });
 }
 
-/** Whether any of the texts names one of the condition's key words. */
+/** Whether any of the texts names one of the condition's key words, or one of its numbers. */
 export function conditionStated(condition: NumberCondition, texts: readonly string[]): boolean {
   const said = new Set(
     texts.flatMap((t) =>
@@ -96,7 +134,9 @@ export function conditionStated(condition: NumberCondition, texts: readonly stri
         .map(stem),
     ),
   );
-  return condition.stems.some((s) => said.has(s));
+  if (condition.stems.some((s) => said.has(s))) return true;
+  const stated = new Set(texts.flatMap((t) => [...statedNumbers(t)]));
+  return condition.numbers.some((n) => stated.has(n));
 }
 
 export interface DroppedCondition {
