@@ -7,6 +7,7 @@ import {
   type DecidedBy,
   type GateBadge,
   type GateContent,
+  type GateFixDto,
   type GateId,
   type GateIssue,
   type GateStatus,
@@ -38,6 +39,7 @@ import {
 import { DraftManifestSchema, manifestPathFor, StillsManifestSchema } from '../render-manifests.ts';
 import { latestCuration } from './curation.ts';
 import { beatSheetReview, researchReview } from './gate-checks.ts';
+import { planGateFix } from './gate-fix.ts';
 import { latestRegenerateOutcome } from './regenerate-outcome.ts';
 import { staleRecapBadge } from './parts.ts';
 import { boardFallbackBadges } from './board-fallbacks.ts';
@@ -67,6 +69,8 @@ export interface GateView {
   readonly regenerated: RegenerateOutcome | null;
   readonly stills: { beatId: string; path: string; version: string | null }[];
   readonly draftPath: string | null;
+  /** What "Fix automatically" would do here; null when nothing blocks the gate. */
+  readonly fix: GateFixDto | null;
   readonly cost: RunCost;
 }
 
@@ -84,6 +88,8 @@ export function readGate(db: Executor, dataDir: string, runId: number, gate: Gat
   const row = getGate(db, runId, gate);
   const subject = currentSubject(db, dataDir, run, gate);
   const review = subject ? reviewOf(db, dataDir, run, gate, subject) : undefined;
+  const blocking = subject ? gateBlocking(db, dataDir, run, gate, subject) : [];
+  const fix = planGateFix(db, dataDir, run, gate, blocking);
   return {
     runId,
     gate,
@@ -97,12 +103,13 @@ export function readGate(db: Executor, dataDir: string, runId: number, gate: Gat
     content: review?.content ?? null,
     checks: review?.checks ?? [],
     badges: review?.badges ?? [],
-    blocking: subject ? gateBlocking(db, dataDir, run, gate, subject) : [],
+    blocking,
     blockingIssues: review?.blocking ?? [],
     warnings: review?.warnings ?? [],
     regenerated: latestRegenerateOutcome(db, dataDir, run.id, gate),
     stills: subject?.specVersionId ? stillsOf(dataDir, run.id, subject.specVersionId) : [],
     draftPath: subject?.specVersionId ? draftOf(dataDir, run.id, subject.specVersionId) : null,
+    fix: fix && { beatIds: fix.beatIds, reason: fix.reason },
     cost: runCost(db, run.id),
   };
 }

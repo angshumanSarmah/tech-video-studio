@@ -1,6 +1,7 @@
 import {
   scopesReaching,
   type GateDto,
+  type GateFixDto,
   type GateId,
   type GateIssue,
   type GateSubjectDto,
@@ -272,7 +273,7 @@ export function editableSubject(content: NonNullable<GateDto['content']>): unkno
 
 /** One line on what a decision did, from its response's run. */
 export function decisionLine(
-  action: 'approve' | 'reject' | 'edit' | 'regenerate',
+  action: 'approve' | 'reject' | 'edit' | 'regenerate' | 'fix',
   run: { status: string; step: string },
   saved: GateSubjectDto | null,
   gate: GateId,
@@ -289,5 +290,30 @@ export function decisionLine(
       return saved
         ? `Saved your edit as ${subjectLabel(saved, gate)}: ${where}.`
         : `Your edit changed nothing, so nothing was saved: ${where}.`;
+    case 'fix':
+      return `Fixing: ${where}.`;
   }
+}
+
+/**
+ * The "Fix automatically" button and what to say beside it (the simple-review plan, step 2).
+ * `null` while nothing blocks the gate: there is nothing to fix, so no button is shown. With
+ * `reason`, the button is there but disabled and the sentence says why pressing it would do
+ * nothing — the person reads it without spending a round to find out.
+ */
+export function fixAction(
+  fix: GateFixDto | null,
+): { readonly label: string; readonly title: string; readonly reason: string | null } | null {
+  if (!fix) return null;
+  if (fix.reason !== null) {
+    return { label: 'Fix automatically', title: fix.reason, reason: fix.reason };
+  }
+  const beats = fix.beatIds.join(', ');
+  return {
+    label: 'Fix automatically',
+    title: `Sends what blocks this gate back to the agents that own it, on ${
+      fix.beatIds.length === 1 ? `beat ${beats}` : `beats ${beats}`
+    }.`,
+    reason: null,
+  };
 }

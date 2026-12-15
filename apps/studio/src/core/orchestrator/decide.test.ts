@@ -18,6 +18,8 @@ const snap = (over: Partial<RunSnapshot> = {}): RunSnapshot => ({
   otherActiveJobs: 0,
   gate: null,
   blocking: [],
+  autoFixable: false,
+  autoFixTried: false,
   autoApprove: AUTO_OFF,
   held: false,
   part: null,
@@ -204,6 +206,49 @@ describe('decide: gates', () => {
       blocking: ['<example-blocking-issue>'],
     });
     expect(decide(blocked).kind).toBe('await_review');
+  });
+
+  // The simple-review plan, step 2: a blocked gate on auto tries one fix before stopping.
+  describe('fix automatically', () => {
+    const blocked = (step: (typeof GATE_STEPS)[number], over: Partial<RunSnapshot> = {}) =>
+      snap({
+        step,
+        autoApprove: AUTO_ON,
+        gate: { status: 'pending', current: true },
+        blocking: ['<example-blocking-issue>'],
+        ...over,
+      });
+
+    it.each(GATE_STEPS)('%s: tries a fix once when a repair could touch what blocks', (step) => {
+      const gate = PIPELINE[step].kind === 'gate' ? PIPELINE[step].gate : undefined;
+      expect(decide(blocked(step, { autoFixable: true }))).toEqual({ kind: 'auto_fix', gate });
+    });
+
+    it.each(GATE_STEPS)('%s: stops for the person once it has tried', (step) => {
+      const tried = blocked(step, { autoFixable: true, autoFixTried: true });
+      expect(decide(tried).kind).toBe('await_review');
+      // And it stays stopped: the run waiting there is idle, never a second attempt.
+      expect(decide({ ...tried, status: 'awaiting_review' }).kind).toBe('idle');
+    });
+
+    it.each(GATE_STEPS)('%s: goes straight to review when nothing is repairable', (step) => {
+      expect(decide(blocked(step, { autoFixable: false })).kind).toBe('await_review');
+    });
+
+    it('never fixes a gate whose auto-approve is off: the person is reviewing it anyway', () => {
+      const manual = blocked('gate_scenes', { autoFixable: true, autoApprove: AUTO_OFF });
+      expect(decide(manual).kind).toBe('await_review');
+    });
+
+    it('never fixes a gate held for a review (resume --only)', () => {
+      const held = blocked('gate_scenes', { autoFixable: true, held: true });
+      expect(decide(held).kind).toBe('await_review');
+    });
+
+    it('approves rather than fixes once nothing blocks', () => {
+      const clean = blocked('gate_scenes', { autoFixable: true, blocking: [] });
+      expect(decide(clean).kind).toBe('approve_gate');
+    });
   });
 
   it('moves on from an approved gate, and cancels the run on a rejected one', () => {

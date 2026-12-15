@@ -80,6 +80,18 @@ export const RunCostDtoSchema = z.object({
 });
 export type RunCostDto = z.infer<typeof RunCostDtoSchema>;
 
+/**
+ * What "Fix automatically" would do at this gate (the simple-review plan, step 2): the beats a
+ * repair round would be asked to fix, and `reason` when it would do nothing — one plain sentence
+ * to show instead of starting a job (nothing the Scriptwriter or the Generator can repair, or
+ * the video's cost cap). Exactly one of the two is filled: with beats, `reason` is null.
+ */
+export const GateFixDtoSchema = z.object({
+  beatIds: z.array(z.string()),
+  reason: z.string().nullable(),
+});
+export type GateFixDto = z.infer<typeof GateFixDtoSchema>;
+
 /** `GET /api/runs/:id/gates/:gate`: everything a review of the gate needs. */
 export const GateDtoSchema = z.object({
   runId: z.number().int(),
@@ -140,6 +152,11 @@ export const GateDtoSchema = z.object({
   ),
   /** The joined draft of the subject version (data-dir relative), when it exists. */
   draftPath: z.string().nullable(),
+  /**
+   * What "Fix automatically" would do here, while the gate has blocking findings; null when
+   * nothing blocks (there is nothing to fix, so the gate offers no button).
+   */
+  fix: GateFixDtoSchema.nullable(),
   cost: RunCostDtoSchema,
 });
 export type GateDto = z.infer<typeof GateDtoSchema>;
@@ -202,6 +219,18 @@ export const GateDecisionRequestSchema = z.discriminatedUnion('action', [
     /** The rerun stage (`EXTERNAL_REGENERATE_STAGES`) waits for an external answer, once. */
     external: z.boolean().optional(),
   }),
+  /**
+   * "Fix automatically" (the simple-review plan, step 2): the gate's own blocking findings go
+   * back to the agents that own them, one scoped repair round, on the beats carrying them. It
+   * names the subject it was asked on, like an approve. When nothing can be fixed the response
+   * says why and no job starts.
+   */
+  z.strictObject({
+    action: z.literal('fix'),
+    subjectId: z.number().int().positive(),
+    notes: NotesSchema.optional(),
+    proposeRule: ProposeRuleFlagSchema,
+  }),
 ]);
 export type GateDecisionRequest = z.input<typeof GateDecisionRequestSchema>;
 
@@ -212,9 +241,17 @@ export const GateDecisionResponseSchema = z.object({
   saved: GateSubjectDtoSchema.nullable(),
   /** An edit's warnings and check findings (it was saved anyway). */
   issues: z.array(GateIssueSchema),
-  /** The `gate` event recording the decision: what a style-rule proposal reads. */
-  eventId: z.number().int().positive(),
+  /**
+   * The `gate` event recording the decision: what a style-rule proposal reads. Null when the
+   * decision recorded nothing at all — a `fix` that could change nothing.
+   */
+  eventId: z.number().int().positive().nullable(),
   /** The `propose_rule` job queued with it (`proposeRule`), else null. */
   proposalJobId: z.number().int().positive().nullable(),
+  /**
+   * A `fix`: the beats sent for repair, or `reason` when nothing could be (no job started and
+   * the gate is exactly as it was). Null for every other action.
+   */
+  fix: GateFixDtoSchema.nullable(),
 });
 export type GateDecisionResponse = z.infer<typeof GateDecisionResponseSchema>;

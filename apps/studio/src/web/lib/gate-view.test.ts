@@ -6,6 +6,7 @@ import {
   decisionLine,
   editableSubject,
   findingLabel,
+  fixAction,
   gateStateLine,
   issueAnchorId,
   noteFields,
@@ -167,5 +168,36 @@ describe('the gate frame', () => {
     const beats = { scenes: ['b1', 'b2', 'b3'] };
     expect(beatIdOfPath(reason!.path!, beats)).toBe('b3');
     expect(beatIdOfPath('$.meta.title', beats)).toBeNull();
+  });
+});
+
+// The simple-review plan, step 2: the button shows only while something blocks the gate.
+describe('fix automatically', () => {
+  it('offers nothing when nothing blocks', () => {
+    expect(fixAction(null)).toBeNull();
+  });
+
+  it('names the beats a fix would act on', () => {
+    expect(fixAction({ beatIds: ['b2'], reason: null })).toEqual({
+      label: 'Fix automatically',
+      title: 'Sends what blocks this gate back to the agents that own it, on beat b2.',
+      reason: null,
+    });
+    expect(fixAction({ beatIds: ['b2', 'b5'], reason: null })?.title).toContain('on beats b2, b5.');
+  });
+
+  it('carries the reason a fix would do nothing, as the button’s own words', () => {
+    const reason = 'All 2 things blocking this gate cannot be fixed automatically.';
+    expect(fixAction({ beatIds: [], reason })).toEqual({
+      label: 'Fix automatically',
+      title: reason,
+      reason,
+    });
+  });
+
+  it('says a fix is under way', () => {
+    expect(decisionLine('fix', { status: 'running', step: 'repair' }, null, 'scenes')).toBe(
+      'Fixing: the run is running at repair.',
+    );
   });
 });

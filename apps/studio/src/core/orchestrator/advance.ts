@@ -24,6 +24,7 @@ import {
   type Run,
 } from '../db/repositories/runs.ts';
 import { latestCuration } from '../services/curation.ts';
+import { planGateFix, startGateFix } from '../services/gate-fix.ts';
 import { reopeningOutcome } from '../services/regenerate-outcome.ts';
 import { queueJobIn } from '../services/jobs.ts';
 import { decide, type Action, type RunSnapshot } from './decide.ts';
@@ -124,6 +125,8 @@ function apply(tx: Executor, dataDir: string, run: Run, action: Action): boolean
     case 'approve_gate':
       approve(tx, dataDir, run, action.gate);
       return true;
+    case 'auto_fix':
+      return autoFix(tx, dataDir, run, action.gate);
     case 'await_review':
       // A regenerate that saved nothing leaves the gate on its subject: it waits again, and
       // its event says what the regenerate did.
@@ -138,6 +141,24 @@ function apply(tx: Executor, dataDir: string, run: Run, action: Action): boolean
       setStatus(tx, run, action.status);
       return false;
   }
+}
+
+/**
+ * A blocked gate on auto tries its fix once (the simple-review plan, step 2): the blocking
+ * findings go back to their agents, recorded as this gate's own `fix` decision with
+ * `decidedBy: 'auto'`, which is what stops a second attempt. A plan that can change nothing
+ * (the snapshot said it could, and the rows moved since) leaves the gate to the person.
+ */
+function autoFix(tx: Executor, dataDir: string, run: Run, gate: GateId): boolean {
+  const blocking = readRunSnapshot(tx, dataDir, run.id).blocking;
+  const plan = planGateFix(tx, dataDir, run, gate, blocking);
+  if (!plan || plan.reason !== null) return false;
+  const eventId = gateEvent(tx, run, gate, 'pending', 'auto', blocking, {
+    action: 'fix',
+    note: `Fixing ${plan.beatIds.join(', ')} automatically before asking you.`,
+  });
+  startGateFix(tx, run, gate, plan, eventId);
+  return true;
 }
 
 function runEffect(

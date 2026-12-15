@@ -1435,7 +1435,13 @@ see P1C.15] -> curate -> [gate 3: scenes] -> render draft + stills -> [gate 4: d
 render final -> export.
 - Each gate is skipped when its auto-approve flag is set and there are no blocking issues.
 - Waiting gates emit an SSE event and stop the run until a decision arrives via API
-  (approve | edit with new spec version | regenerate).
+  (approve | edit with new spec version | regenerate | fix | reject).
+- Fix automatically: a gate decision that sends its own blocking findings back to the agents that
+  own them, as one scoped repair round on the beats carrying them and no others, within the
+  video's cost cap. It changes no beat without a finding, and reports its outcome at the gate as
+  a beat regenerate does. When no repair could touch what blocks (the findings are the Director's
+  or the Researcher's, or the video is at its cap), the gate says so in one plain sentence and no
+  job starts. A gate on auto-approve tries it once by itself before asking anyone, then stops.
 - Regenerate beat N with feedback: re-runs Scriptwriter and/or Generator for that beat only, then
   TTS/timing for changed narration, then curate, keeping other beats untouched.
 - Every step writes a new spec_version; runs are resumable after a crash.

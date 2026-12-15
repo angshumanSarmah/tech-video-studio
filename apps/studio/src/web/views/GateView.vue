@@ -41,6 +41,7 @@ import {
   approveLabel,
   decisionLine,
   editableSubject,
+  fixAction,
   noteFields,
   regenerateOptions,
   subjectBeatIds,
@@ -152,6 +153,8 @@ useLiveRefresh(filter, load, { onEvent });
 const canAct = computed(() => gate.value?.waiting === true && gate.value.subject !== null);
 const banner = computed(() => (run.value ? runBanner(run.value) : null));
 const regenerate = computed(() => (gateId.value ? regenerateOptions(gateId.value) : []));
+/** "Fix automatically": shown while something blocks the gate (the simple-review plan, step 2). */
+const fix = computed(() => fixAction(gate.value?.fix ?? null));
 /** The draft was written on another subject than the one shown now. */
 const staleDraft = computed(() => {
   const shown = gate.value?.subject;
@@ -176,8 +179,10 @@ async function decide(body: GateDecisionRequest) {
   try {
     const response = await decideGate(runId.value, which, body);
     issues.value = response.issues;
-    result.value = decisionLine(body.action, response.run, response.saved, which);
-    if (response.proposalJobId !== null) {
+    result.value =
+      response.fix?.reason ?? decisionLine(body.action, response.run, response.saved, which);
+    // A fix that changed nothing writes no decision event, so there is no note to propose from.
+    if (response.proposalJobId !== null && response.eventId !== null) {
       proposals.value = [
         ...proposals.value,
         { jobId: response.proposalJobId, eventId: response.eventId },
@@ -208,6 +213,18 @@ function approve(externalNext: boolean) {
 
 function reject() {
   void decide({ action: 'reject', ...noteFields('notes', notes.value, proposeRule.value) });
+}
+
+/** The gate's blocking findings go back to their agents, once (the run then shows as running). */
+function fixAutomatically() {
+  const subject = gate.value?.subject;
+  if (subject) {
+    void decide({
+      action: 'fix',
+      subjectId: subject.id,
+      ...noteFields('notes', notes.value, proposeRule.value),
+    });
+  }
 }
 
 function regenerateTarget(target: RegenerateTarget, external: boolean) {
@@ -383,7 +400,9 @@ function saveEdit(content: unknown) {
             :beats="beats"
             :approve-label="approveLabel(gateId)"
             :approve-external="approveExternally(gateId)"
+            :fix="fix"
             @approve="approve"
+            @fix="fixAutomatically"
             @reject="reject"
             @regenerate="regenerateTarget"
             @open-edit="openEdit"

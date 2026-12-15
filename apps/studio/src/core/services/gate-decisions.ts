@@ -4,6 +4,7 @@ import {
   type GateDecisionRecord,
   type GateDecisionRequest,
   type GateId,
+  type GateFixDto,
   type GateIssue,
   type GateSubjectDto,
   type PipelineStepId,
@@ -15,14 +16,16 @@ import { setHoldGate, setStepRequests, type Run } from '../db/repositories/runs.
 import { getLatestSpecVersion } from '../db/repositories/spec-versions.ts';
 import { ConflictError, ExternalNotAllowedError, InvalidProposalError } from '../errors.ts';
 import { advanceRun, gateEvent } from '../orchestrator/advance.ts';
-import { requireRun } from '../orchestrator/snapshot.ts';
+import { gateBlocking, requireRun } from '../orchestrator/snapshot.ts';
 import { editAtGate } from './gate-edits.ts';
+import { planGateFix, startGateFix } from './gate-fix.ts';
 import { regenerateAtGate } from './gate-regenerate.ts';
 import { currentSubject, subjectId, waitsAt } from './gates.ts';
 import { requestRuleProposal } from './rule-proposals.ts';
 
 /**
- * Decisions on a gate the run waits at (P1C.9 steps 4-5): approve, reject, edit, regenerate. Each
+ * Decisions on a gate the run waits at (P1C.9 steps 4-5): approve, reject, edit, regenerate, fix.
+ * Each
  * runs in one transaction with the orchestrator (`advanceRun`), so the run moves on, or goes back,
  * with the decision. Each writes one `gate` event carrying `decision` (P1C.10: what it was, its
  * note, what it was made on), and with `proposeRule` queues a style-rule proposal from its note.
@@ -43,10 +46,12 @@ export interface GateDecisionResult {
   readonly run: { readonly status: RunStatus; readonly step: PipelineStepId };
   readonly saved: GateSubjectDto | null;
   readonly issues: GateIssue[];
-  /** The `gate` event that records the decision. */
-  readonly eventId: number;
+  /** The `gate` event that records the decision; null when it recorded nothing (a refused fix). */
+  readonly eventId: number | null;
   /** The `propose_rule` job queued with it (`proposeRule`), else null. */
   readonly proposalJobId: number | null;
+  /** A `fix`: the beats sent for repair, or why none was. Null for every other action. */
+  readonly fix: GateFixDto | null;
 }
 
 export function decideAtGate(
@@ -74,7 +79,10 @@ export function decideAtGateIn(
     );
   }
   const outcome = apply(tx, dataDir, run, gate, decision);
-  const proposalJobId = decision.proposeRule ? requestRuleProposal(tx, outcome.eventId).id : null;
+  const proposalJobId =
+    decision.proposeRule && outcome.eventId !== null
+      ? requestRuleProposal(tx, outcome.eventId).id
+      : null;
   const after = requireRun(tx, runId);
   return {
     run: { status: after.status, step: after.pipelineStep },
@@ -83,7 +91,7 @@ export function decideAtGateIn(
   };
 }
 
-type Outcome = Pick<GateDecisionResult, 'saved' | 'issues' | 'eventId'>;
+type Outcome = Pick<GateDecisionResult, 'saved' | 'issues' | 'eventId' | 'fix'>;
 
 function apply(
   tx: Executor,
@@ -100,13 +108,13 @@ function apply(
       if (decision.externalNext) requestNextExternal(tx, run, gate);
       const eventId = decide(tx, run, gate, 'approved', record);
       advanceRun(tx, dataDir, run.id);
-      return { saved: null, issues: [], eventId };
+      return { saved: null, issues: [], eventId, fix: null };
     }
     case 'reject': {
       releaseHold(tx, run, gate);
       const eventId = decide(tx, run, gate, 'rejected', record);
       advanceRun(tx, dataDir, run.id);
-      return { saved: null, issues: [], eventId };
+      return { saved: null, issues: [], eventId, fix: null };
     }
     case 'edit': {
       requireCurrentSubject(tx, dataDir, run, gate, decision.subjectId);
@@ -116,7 +124,11 @@ function apply(
         eventId = pendingDecision(tx, run, gate, { ...record, savedId: saved.id });
       };
       const outcome = editAtGate(tx, dataDir, run, gate, decision.content, onSaved);
-      return { ...outcome, eventId: eventId ?? pendingDecision(tx, run, gate, record) };
+      return {
+        ...outcome,
+        eventId: eventId ?? pendingDecision(tx, run, gate, record),
+        fix: null,
+      };
     }
     case 'regenerate': {
       // What was asked to change: the gate's subject when the request was made.
@@ -124,10 +136,43 @@ function apply(
       const made = subject ? { ...record, subjectId: subjectId(subject) } : record;
       const eventId = pendingDecision(tx, run, gate, made);
       regenerateAtGate(tx, dataDir, run, gate, decision, eventId);
-      return { saved: null, issues: [], eventId };
+      return { saved: null, issues: [], eventId, fix: null };
     }
+    case 'fix':
+      return fix(tx, dataDir, run, gate, decision.subjectId, record);
   }
 }
+
+/**
+ * "Fix automatically": the gate's blocking findings go back to their agents as one scoped repair
+ * round. When nothing can be fixed, nothing happens at all — no event, no job, no spend — and
+ * the reason comes back for the gate to show (there is no event, so there is no note
+ * to propose a style rule from).
+ */
+function fix(
+  tx: Executor,
+  dataDir: string,
+  run: Run,
+  gate: GateId,
+  requested: number,
+  record: GateDecisionRecord,
+): Outcome {
+  requireCurrentSubject(tx, dataDir, run, gate, requested);
+  const subject = currentSubject(tx, dataDir, run, gate)!;
+  const plan = planGateFix(tx, dataDir, run, gate, gateBlocking(tx, dataDir, run, gate, subject));
+  if (!plan) {
+    return { saved: null, issues: [], eventId: null, fix: { beatIds: [], reason: NOTHING_BLOCKS } };
+  }
+  if (plan.reason !== null) {
+    return { saved: null, issues: [], eventId: null, fix: { beatIds: [], reason: plan.reason } };
+  }
+  const eventId = pendingDecision(tx, run, gate, record);
+  startGateFix(tx, run, gate, plan, eventId);
+  advanceRun(tx, dataDir, run.id);
+  return { saved: null, issues: [], eventId, fix: { beatIds: plan.beatIds, reason: null } };
+}
+
+const NOTHING_BLOCKS = 'Nothing blocks this gate, so there is nothing to fix.';
 
 /**
  * "Approve, and do the next stage externally" (P1C.14): the external stage after this gate
@@ -165,6 +210,7 @@ function recordOf(decision: GateDecision): GateDecisionRecord {
   switch (decision.action) {
     case 'approve':
     case 'edit':
+    case 'fix':
       return { ...base, subjectId: decision.subjectId };
     case 'reject':
       return base;

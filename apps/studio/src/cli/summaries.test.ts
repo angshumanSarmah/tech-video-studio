@@ -13,6 +13,7 @@ function view(regenerated: GateView['regenerated']): GateView {
     notes: null,
     decidedAt: null,
     waiting: true,
+    fix: null,
     subject: null,
     content: null,
     checks: [],

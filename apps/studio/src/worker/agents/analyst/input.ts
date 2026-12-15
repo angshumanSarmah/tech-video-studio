@@ -91,6 +91,8 @@ function decisionLine({ decision }: AnalystInput): string {
       ].filter(Boolean);
       return `regenerate (asked an agent to do it again${what.length ? `: ${what.join(', ')}` : ''})`;
     }
+    case 'fix':
+      return 'fix (the blocking findings were sent back to their agents automatically)';
   }
 }
 

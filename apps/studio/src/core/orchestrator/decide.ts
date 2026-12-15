@@ -28,6 +28,14 @@ export interface RunSnapshot {
   /** At a gate step: why it cannot be auto-approved (empty: nothing blocks). */
   readonly blocking: readonly string[];
   readonly autoApprove: Readonly<Record<GateId, boolean>>;
+  /**
+   * At a gate step (the simple-review plan, step 2): whether a repair could touch what blocks it
+   * (a finding the Scriptwriter or the Generator owns, and room under the video's cost cap), and
+   * whether auto mode has already tried a fix here since the person last decided anything at
+   * this gate. Auto mode tries once and then stops for them.
+   */
+  readonly autoFixable: boolean;
+  readonly autoFixTried: boolean;
   /** At a gate step: the run asked for a review of this gate once (`resume --only`). */
   readonly held: boolean;
   /**
@@ -56,6 +64,8 @@ export type Action =
   /** An approved gate reached again with a new subject: keep its approval, update the subject. */
   | { readonly kind: 'carry_gate'; readonly gate: GateId }
   | { readonly kind: 'await_review'; readonly gate: GateId }
+  /** A blocked gate on auto: send its blocking findings back to their agents, once. */
+  | { readonly kind: 'auto_fix'; readonly gate: GateId }
   /** An external stage's step: wait for its answer, with no job queued (P1C.14). */
   | { readonly kind: 'await_input'; readonly step: PipelineStepId }
   | { readonly kind: 'finish'; readonly status: 'done' | 'failed' | 'cancelled' };
@@ -123,6 +133,12 @@ function decideGate(s: RunSnapshot, gate: GateId): Action {
       if (!s.gate.current) return { kind: 'open_gate', gate };
       if (s.autoApprove[gate] && !s.held && s.blocking.length === 0) {
         return { kind: 'approve_gate', gate };
+      }
+      // A gate on auto that something blocks tries a fix once before it stops for the person
+      // (the simple-review plan, step 2). `autoFixTried` is counted from this gate's own
+      // events, so the repair's own reopening never earns it a second try.
+      if (s.autoApprove[gate] && !s.held && s.autoFixable && !s.autoFixTried) {
+        return { kind: 'auto_fix', gate };
       }
       return s.status === 'awaiting_review'
         ? idle(`gate ${gate} awaits review`)

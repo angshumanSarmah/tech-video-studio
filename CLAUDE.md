@@ -429,19 +429,20 @@ version }`: a step's `version` is its place among the run's finished attempts at
     `blocking` (lines `<code> at <path>: <message>` for gates 1 and 2) and the same as
     `{ path, code, message }` in `blockingIssues` (gates 1 and 2; empty at 3 and 4), `warnings` (research:
     `sources_many`; beat sheet: `hook_repeated` and `topic_similar`, see "Memory"),
-    `regenerated` (below), the stills and draft of that version (data-dir paths, from their manifests, `#core/render-manifests.ts`;
+    `regenerated` (below), `fix` (what "Fix automatically" would do, below), the stills and draft of that version (data-dir paths, from their manifests, `#core/render-manifests.ts`;
     each still with a `version`, its `stillKey` shortened, null while it is drawn again: a
     still drawn again on the same subject, an asset approved, gets a new URL and no other does),
     and the run's cost in total and per role (`runCostByRole`).
   - `POST` (`decideAtGate`, one transaction with `advanceRun`): only on a gate the run waits at
     (else 409, `ConflictError`). `approve` and `edit` name the `subjectId` they were made on: not
     the gate's current subject (and, for scenes and draft, the run's latest version) is a 409.
-    `reject` cancels the run. Each user decision (approve, reject, edit, regenerate) writes one
-    `gate` event with `decidedBy: user` and `decision` (`GateDecisionRecord`: action, `note`
+    `reject` cancels the run. Each user decision (approve, reject, edit, regenerate, fix) writes
+    one `gate` event with `decidedBy: user` and `decision` (`GateDecisionRecord`: action, `note`
     (notes or a regenerate's feedback), `subjectId`, an edit's `savedId`, a regenerate's
     target, beat, fields; an edit's is written before the run moves on, `editAtGate`'s
-    `onSaved`); an edit or regenerate leaves it `pending`. `edit` takes `notes`; any decision
-    takes `proposeRule` (see "Memory"). The response carries `eventId` and `proposalJobId`.
+    `onSaved`); an edit, regenerate or fix leaves it `pending`. `edit` takes `notes`; any
+    decision takes `proposeRule` (see "Memory"). The response carries `eventId` (null when a fix
+    changed nothing), `proposalJobId` and `fix`.
   - **External from a gate** (P1C.14 E9): `approve` takes `externalNext` (the next external
     stage, shared `NEXT_EXTERNAL_STAGE`: the Director after G1, the Scriptwriter after G2, waits
     for an external answer once: `withExternalStep` sets `step_requests[<step>].external`; on a
@@ -478,6 +479,29 @@ version }`: a step's `version` is its place among the run's finished attempts at
     again on the same one (nothing saved), or approving itself. `readGate` returns it as
     `regenerated` while the regenerate is the gate's latest decision; the CLI prints one line per
     request at the top of the gate (`↻ b2 board: changed`, `✗ b2 board: unchanged: <reason>`).
+  - **Fix automatically** (the simple-review plan, step 2; `#core/services/gate-fix.ts`): a fifth
+    decision, `fix`, sends the gate's own blocking findings back to the agents that own them as
+    one scoped repair round, on the beats carrying them and no others. `planGateFix(tx, dataDir,
+run, gate, blocking)` is read-only and asked before acting: null when nothing blocks, else
+    `{ beatIds, requests, specVersionId, reason }`, where a `reason` is the one sentence to show
+    instead of starting a job (`whatBlocks`: the video is at its cap, the review's findings were
+    made on another version, or no finding is the Scriptwriter's or the Generator's — the
+    Director's and the Researcher's need a plan change, so the sentence names them and where to
+    go instead). `startGateFix` takes `regenerateRoute(gate, 'beat')`: this gate and every later
+    one reopen, an earlier gate the rerun passes keeps its approval, `step_requests.repair =
+{ requests, decisionEventId }` and `curate = { scope: { sinceSpecVersionId } }` (no
+    `badgeOnlyBeatIds`: these beats are exactly the ones being fixed), a `log` event naming the
+    beats and their codes, then `moveTo('repair')`. The outcome comes back as the decision's
+    `regenerated` lines, like a beat regenerate's. A refused fix writes no gate event, starts no
+    job and answers `{ fix: { beatIds: [], reason }, eventId: null }`; `readGate` carries the
+    same `fix`, so the UI and the CLI show the sentence without spending a round.
+    **Auto mode tries it once** (`decide`'s `auto_fix` action, applied by `advanceRun`'s
+    `autoFix`): at a gate whose `autoApprove` is on, nothing held, with `autoFixable` (a plan
+    with no reason) and not `autoFixTried`, the run fixes itself with a `gate` event
+    `decidedBy: auto` before asking anyone; then it stops for the person. Neither flag is
+    stored: `autoFixTried` (`snapshot.ts`) is an auto `fix` decision event newer than this
+    gate's newest _user_ decision — deliberately not "since the gate last opened", since a fix
+    reopens the gate itself and that window would loop for ever.
   - **Edits** (`editAtGate`): the whole subject, parsed with its schema (`InvalidEditError`, 400
     with issues; nothing saved). Notes and plans become the user's finished step
     (`run_steps.created_by = user`, reading the replaced step's input file; a plan's step also
@@ -2328,8 +2352,10 @@ pbpaste | pnpm studio run "Consistent hashing" --series system-design --text "Te
   prints the exact commands and exits 0. A run waiting for an external answer
   (`awaiting_input`) prints its `external <run> export` / `import` commands (`inputCommands`)
   and exits 0, with or without a terminal.
-- **`gate <run> approve|reject|edit <file>|regenerate (--beat <id> [--fields] | --target <role>
-[--source-id]) [--feedback]`** (`--notes`, `--propose-rule`; `approve --external-next` and
+- **`gate <run> approve|reject|fix|edit <file>|regenerate (--beat <id> [--fields] | --target <role>
+[--source-id]) [--feedback]`** (`--notes`, `--propose-rule`; `fix` sends the gate's blocking
+  findings back to their agents, printing the one sentence instead when none can be touched, see
+  "Fix automatically"; `approve --external-next` and
   `regenerate --external` (Researcher, source, Director) send that stage to an external chat
   model once, see "External from a gate"; `--fields` defaults to
   `fieldsForFeedback(feedback)`: board, narration, or both), **`resume <run> [--from|--only <step>] [--cap <usd>]`** (a
@@ -2587,7 +2613,9 @@ src/web/
   (`issueAnchorId`: items carry `item-<list>-<n>` ids, else its list's `item-<list>`; a plan's
   `$.story.` is read through, so `$.story.beats[3]` is `item-beats-3`), `GateDecisionPanel` (notes, sent as
   `notes` or a regenerate's `feedback`, `noteFields`; "Also propose a style rule"; Approve,
-  Edit (JSON), Regenerate (`regenerateOptions`), Reject asked once more; `JsonEditBox`: the
+  "Fix automatically" (`fixAction`, only while something blocks the gate: disabled with the
+  reason in one sentence under the bar when no repair could touch it), Edit (JSON),
+  Regenerate (`regenerateOptions`), Reject asked once more; `JsonEditBox`: the
   whole subject, `editableSubject`, parsed as typed with the broken line and column from
   `syntaxErrorOffset`, shared `text/json-scan.ts`, since engines disagree on where JSON.parse failed,
   and a 400's `issues` listed by path beside the text), `ConflictNotice` on a 409,

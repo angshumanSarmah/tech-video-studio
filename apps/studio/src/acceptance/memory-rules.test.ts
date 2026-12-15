@@ -87,7 +87,7 @@ describe('gate decisions and proposals', () => {
         proposeRule: true,
       }),
     );
-    expect(gateEvent(runId, edit.eventId)?.payload).toEqual({
+    expect(gateEvent(runId, edit.eventId!)?.payload).toEqual({
       gate: 'beat_sheet',
       status: 'pending',
       decidedBy: 'user',
@@ -128,7 +128,7 @@ describe('gate decisions and proposals', () => {
       await h.post(runId, 'beat_sheet', { action: 'reject', notes: 'Too long for a Short.' }),
     );
     expect(rejected.proposalJobId).toBeNull();
-    expect(gateEvent(runId, rejected.eventId)?.payload.decision).toEqual({
+    expect(gateEvent(runId, rejected.eventId!)?.payload.decision).toEqual({
       action: 'reject',
       note: 'Too long for a Short.',
     });

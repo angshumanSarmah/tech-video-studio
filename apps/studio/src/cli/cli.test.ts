@@ -138,6 +138,26 @@ describe('studio CLI, dry run', PIPELINE_TIMEOUT, () => {
     expect(getRun(t.db, 1)).toMatchObject({ pipelineStep: 'gate_draft', holdGate: null });
   });
 
+  it('`gate fix` at a research block says in one sentence that no repair can touch it', async () => {
+    expect(await cli(fakeIo(), runArgs('--auto'))).toBe(0);
+    const jobs = listRunJobs(t.db, 1).length;
+
+    const io = fakeIo();
+    expect(await cli(io, ['gate', '1', 'fix', '--dry-run', dryRun])).toBe(0);
+    expect(io.lines[0]).toMatch(
+      /blocking this gate cannot be fixed automatically\. Redo the Researcher, or edit the notes\.$/,
+    );
+    // Nothing was decided, nothing was queued, and the run still waits where it was.
+    expect(listRunJobs(t.db, 1)).toHaveLength(jobs);
+    expect(getRun(t.db, 1)).toMatchObject({
+      status: 'awaiting_review',
+      pipelineStep: 'gate_research',
+    });
+    // The gate prints its commands again, and `fix` is not among them.
+    expect(io.lines).toContain('  pnpm studio gate 1 approve [--external-next]');
+    expect(io.lines).not.toContain('  pnpm studio gate 1 fix');
+  });
+
   it('asks at each gate in a terminal: approve goes on, quit leaves the run waiting', async () => {
     const io = fakeIo(['nonsense', 'a', 'q']);
     expect(await cli(io, runArgs('--auto'))).toBe(0);

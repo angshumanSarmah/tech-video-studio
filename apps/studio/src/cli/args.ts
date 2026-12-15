@@ -84,6 +84,8 @@ export type GateAction =
   (
     | { readonly action: 'approve'; readonly notes?: string; readonly externalNext?: boolean }
     | { readonly action: 'reject'; readonly notes?: string }
+    /** "Fix automatically": the gate's blocking findings go back to their agents, once. */
+    | { readonly action: 'fix'; readonly notes?: string }
     | { readonly action: 'edit'; readonly file: string; readonly notes?: string }
     | {
         readonly action: 'regenerate';
@@ -328,6 +330,9 @@ export const USAGE = `Usage: pnpm studio <command> [options]
   gate <run> reject [--notes <text>] [--propose-rule]
   gate <run> edit <file.json> [--notes <text>] [--propose-rule]
   gate <run> regenerate (--beat <id> [--fields a,b] | --target <role> [--source-id <n>]) [--feedback <text>] [--propose-rule] [--external]
+  gate <run> fix [--notes <text>] [--propose-rule]
+        Fix automatically: what blocks the gate goes back to the agents that own it, as one
+        repair round on those beats. Prints why nothing happened when no repair can touch it.
         Decide at the gate the run waits at, then follow it. --fields defaults to what the
         feedback is about (board, narration, or both). --propose-rule: the Analyst proposes a
         style rule from the notes (or feedback); you accept it or not. --external-next: the
@@ -577,6 +582,7 @@ function parseGate(args: readonly string[]): Command {
       };
     }
     case 'reject':
+    case 'fix':
       only(0);
       return { kind: 'gate', runId, decision: { action, ...notes, ...propose }, ...dryRun };
     case 'edit':
@@ -590,7 +596,7 @@ function parseGate(args: readonly string[]): Command {
       return { kind: 'gate', runId, decision, ...dryRun };
     }
     default:
-      throw new UsageError('Expected: gate <run> approve|reject|edit|regenerate');
+      throw new UsageError('Expected: gate <run> approve|reject|edit|regenerate|fix');
   }
 }
 

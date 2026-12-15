@@ -20,8 +20,12 @@ export const RunStatusPayloadSchema = z.strictObject({
   step: PipelineStepIdSchema.optional(),
 });
 
-/** What a person did at a gate (P1C.10): the decision a style-rule proposal is made from. */
-export const GATE_DECISION_ACTIONS = ['approve', 'reject', 'edit', 'regenerate'] as const;
+/**
+ * What was decided at a gate (P1C.10): the decision a style-rule proposal is made from. `fix`
+ * is the only one code makes by itself (the simple-review plan, step 2: auto mode tries it once
+ * on a blocked gate, `decidedBy: 'auto'`); the rest are always a person's.
+ */
+export const GATE_DECISION_ACTIONS = ['approve', 'reject', 'edit', 'regenerate', 'fix'] as const;
 
 export const GateDecisionRecordSchema = z.strictObject({
   action: z.enum(GATE_DECISION_ACTIONS),
@@ -42,9 +46,9 @@ export const GateDecisionRecordSchema = z.strictObject({
 export type GateDecisionRecord = z.infer<typeof GateDecisionRecordSchema>;
 
 /**
- * A review gate opened (pending, with what blocks auto-approval) or decided. A person's decision
- * (approve, reject, edit, regenerate) writes one event carrying `decision`: an edit or
- * regenerate leaves the gate pending.
+ * A review gate opened (pending, with what blocks auto-approval) or decided. A decision
+ * (approve, reject, edit, regenerate, fix) writes one event carrying `decision`: an edit, a
+ * regenerate or a fix leaves the gate pending.
  */
 export const GatePayloadSchema = z.strictObject({
   gate: GateIdSchema,

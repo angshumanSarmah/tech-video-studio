@@ -8,6 +8,7 @@ import {
   type StepMode,
 } from '@explainer-studio/shared';
 import type { Executor } from '../db/client.ts';
+import { gateEvents } from '../db/repositories/events.ts';
 import { getGate, type GateSubject } from '../db/repositories/gates.ts';
 import { getJob, listRunJobs } from '../db/repositories/jobs.ts';
 import { latestDoneStep } from '../db/repositories/run-steps.ts';
@@ -15,6 +16,7 @@ import { getRun, listPartRuns, type Run } from '../db/repositories/runs.ts';
 import { NotFoundError, OrchestratorStateError } from '../errors.ts';
 import { latestCuration } from '../services/curation.ts';
 import { finalBlockers } from '../services/final-check.ts';
+import { planGateFix } from '../services/gate-fix.ts';
 import { beatSheetReview, researchReview } from '../services/gate-checks.ts';
 import type { RunSnapshot } from './decide.ts';
 import { PIPELINE } from './pipeline.ts';
@@ -48,6 +50,8 @@ export function readRunSnapshot(db: Executor, dataDir: string, runId: number): R
     gate: gate?.row ?? null,
     blocking: gate?.blocking ?? [],
     autoApprove: run.settings.autoApprove,
+    autoFixable: gate?.autoFixable ?? false,
+    autoFixTried: step.kind === 'gate' && autoFixTried(db, runId, step.gate),
     held: step.kind === 'gate' && run.holdGate === step.gate,
     part: partState(db, run),
     parts: step.kind === 'children' ? listPartRuns(db, runId).map((p) => p.status) : null,
@@ -76,6 +80,7 @@ export function stepModeOf(run: Run, stage: ExternalStage): StepMode {
 function gateState(db: Executor, dataDir: string, run: Run, gate: GateId) {
   const subject = gateSubject(db, dataDir, run, gate);
   const row = getGate(db, run.id, gate);
+  const blocking = gateBlocking(db, dataDir, run, gate, subject);
   return {
     row: row
       ? {
@@ -85,8 +90,27 @@ function gateState(db: Executor, dataDir: string, run: Run, gate: GateId) {
             row.subjectStepId === (subject.subjectStepId ?? null),
         }
       : null,
-    blocking: gateBlocking(db, dataDir, run, gate, subject),
+    blocking,
+    autoFixable: planGateFix(db, dataDir, run, gate, blocking)?.reason === null,
   };
+}
+
+/**
+ * Whether auto mode has already tried a fix at this gate (the simple-review plan, step 2). Not
+ * stored: the attempt is the gate's own `fix` decision event with `decidedBy: 'auto'`, and it
+ * counts until the person decides something here themselves. The window is deliberately *not*
+ * "since the gate last opened": a fix sends the run back to `repair`, which reopens this gate,
+ * so that window would reset on the run's own fix and it would fix for ever. A person's decision
+ * (an edit, a regenerate, a fix of their own) is what earns a fresh attempt.
+ */
+function autoFixTried(db: Executor, runId: number, gate: GateId): boolean {
+  for (const event of gateEvents(db, runId, gate)) {
+    const decision = event.payload.decision;
+    if (!decision) continue;
+    if (decision.action === 'fix' && event.payload.decidedBy === 'auto') return true;
+    if (event.payload.decidedBy === 'user') return false;
+  }
+  return false;
 }
 
 /** What the gate reviews now: the newest research or plan, the curated version, the draft's. */

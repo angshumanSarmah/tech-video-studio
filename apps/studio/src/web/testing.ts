@@ -303,6 +303,7 @@ export function makeResearchGate(overrides: Partial<GateDto> = {}, subjectId = 3
     notes: null,
     decidedAt: null,
     waiting: true,
+    fix: null,
     subject: { kind: 'step', id: subjectId, version: subjectId },
     content: {
       gate: 'research',

@@ -11,6 +11,8 @@ import JsonEditBox from './JsonEditBox.vue';
  * JSON, Regenerate, Reject, asked once more) and, while editing, the JSON edit box. Only while
  * the run waits at the gate (`canAct`). Where the API allows it (P1C.14): approve and do the
  * next stage in an external chat model (G1, G2), and redo the Researcher or Director there.
+ * "Fix automatically" shows only while the gate has blocking findings (the simple-review plan,
+ * step 2); when no repair could touch them it is disabled and says so in one sentence.
  */
 const notes = defineModel<string>('notes', { required: true });
 const proposeRule = defineModel<boolean>('proposeRule', { required: true });
@@ -26,9 +28,15 @@ defineProps<{
   approveLabel?: string;
   /** "Approve and do the next stage externally", where an external stage follows the gate. */
   approveExternal?: { readonly label: string; readonly title: string } | null;
+  /**
+   * "Fix automatically" (the simple-review plan, step 2), while something blocks the gate:
+   * `reason` is set when pressing it would do nothing, and the sentence is shown instead.
+   */
+  fix?: { readonly label: string; readonly title: string; readonly reason: string | null } | null;
 }>();
 const emit = defineEmits<{
   approve: [externalNext: boolean];
+  fix: [];
   reject: [];
   regenerate: [target: RegenerateTarget, external: boolean];
   openEdit: [];
@@ -89,6 +97,17 @@ function reject() {
         @click="emit('approve', true)"
       >
         {{ approveExternal.label }}
+      </button>
+      <button
+        v-if="fix"
+        type="button"
+        class="label-mono rounded-sm border border-focus/80 px-3 py-1 text-focus hover:bg-focus/10 disabled:opacity-40"
+        :disabled="!canAct || busy || fix.reason !== null"
+        :title="fix.title"
+        data-testid="fix-automatically"
+        @click="emit('fix')"
+      >
+        {{ fix.label }}
       </button>
       <button
         type="button"
@@ -153,6 +172,10 @@ function reject() {
         Reject
       </button>
     </div>
+
+    <p v-if="fix?.reason" class="text-sm text-ink-muted" data-testid="fix-reason">
+      {{ fix.reason }}
+    </p>
 
     <JsonEditBox
       v-if="json !== null"

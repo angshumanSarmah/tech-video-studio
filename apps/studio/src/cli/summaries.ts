@@ -181,8 +181,16 @@ export function clip(text: string, max: number): string {
   return flat.length <= max ? flat : `${flat.slice(0, max - 1)}…`;
 }
 
-/** The exact commands that continue from a gate (no terminal, or the user quit). */
-export function gateCommands(runId: number, gate: GateId, editFile: string): string[] {
+/**
+ * The exact commands that continue from a gate (no terminal, or the user quit). `canFix`: a
+ * repair could touch what blocks it, so "Fix automatically" is worth offering.
+ */
+export function gateCommands(
+  runId: number,
+  gate: GateId,
+  editFile: string,
+  canFix = false,
+): string[] {
   const studio = `pnpm studio gate ${runId}`;
   const change = '--feedback "<what to change>"';
   // Gates 1 and 2: the next stage, or the rerun, can be answered in an external chat model.
@@ -199,6 +207,7 @@ export function gateCommands(runId: number, gate: GateId, editFile: string): str
   return [
     `Waiting at gate ${gateNumber(gate)} (${GATE_TITLES[gate]}). Continue with one of:`,
     `  ${studio} approve${next}`,
+    ...(canFix ? [`  ${studio} fix`] : []),
     ...regenerate.map((c) => `  ${c}`),
     `  ${studio} edit ${editFile}`,
     `  ${studio} reject [--notes "<why>"]`,

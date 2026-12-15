@@ -50,7 +50,8 @@ export async function driveRun(
     const editFile = writeEditFile(ctx, view);
     const decided = ctx.io.isTTY ? await askAtGate(ctx, view, editFile) : null;
     if (!decided) {
-      for (const line of gateCommands(end.runId, end.gate, editFile)) ctx.io.out(line);
+      const canFix = view.fix?.reason === null;
+      for (const line of gateCommands(end.runId, end.gate, editFile, canFix)) ctx.io.out(line);
       return EXIT.ok;
     }
     if (decided.proposal) pending.push(decided.proposal);
@@ -150,6 +151,12 @@ export function applyDecision(
     );
     for (const issue of result.issues)
       ctx.io.out(`  · ${issue.code} at ${issue.path}: ${issue.message}`);
+  } else if (result.fix) {
+    ctx.io.out(
+      result.fix.reason ??
+        `Fixing ${result.fix.beatIds.join(', ')} at gate ${gate}: ` +
+          `the run is ${result.run.status} at ${result.run.step}.`,
+    );
   } else {
     if (action.action === 'regenerate' && action.target === 'beat' && action.fields) {
       ctx.io.out(regenerateRunsLine(action.beatId ?? '', action.fields));
@@ -158,7 +165,7 @@ export function applyDecision(
       `${action.action} at gate ${gate}: the run is ${result.run.status} at ${result.run.step}.`,
     );
   }
-  if (result.proposalJobId === null) return undefined;
+  if (result.proposalJobId === null || result.eventId === null) return undefined;
   ctx.io.out(`The Analyst will propose a style rule from your note (job ${result.proposalJobId}).`);
   return { jobId: result.proposalJobId, eventId: result.eventId };
 }
@@ -179,6 +186,14 @@ function decisionOf(ctx: CliContext, view: GateView, action: GateAction): GateDe
       };
     case 'reject':
       return { action: 'reject', ...(action.notes ? { notes: action.notes } : {}), ...propose };
+    case 'fix':
+      if (subjectId === undefined) throw new CliError(`Gate ${view.gate} has nothing to fix yet.`);
+      return {
+        action: 'fix',
+        subjectId,
+        ...(action.notes ? { notes: action.notes } : {}),
+        ...propose,
+      };
     case 'edit':
       if (subjectId === undefined) throw new CliError(`Gate ${view.gate} has nothing to edit yet.`);
       return {

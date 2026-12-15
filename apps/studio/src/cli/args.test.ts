@@ -101,7 +101,7 @@ describe('parseCommand', () => {
       /--external-next goes with gate <run> approve/,
     );
     fails(['gate', '3', 'approve', '--external'], /--external goes with gate <run> regenerate/);
-    fails(['gate', '3', 'maybe'], /approve\|reject\|edit\|regenerate/);
+    fails(['gate', '3', 'maybe'], /approve\|reject\|edit\|regenerate\|fix/);
     fails(['gate', 'x', 'approve'], /Not a run id/);
     fails(['resume', '3', '--from', 'tts'], /--from takes one of: ingest, research/);
     fails(['resume', '3', '--from', 'script', '--only', 'generate'], /not both/);
@@ -147,6 +147,11 @@ describe('parseCommand', () => {
     });
     expect(parseCommand(['gate', '4', 'edit', 'plan.json'])).toMatchObject({
       decision: { action: 'edit', file: 'plan.json' },
+    });
+    expect(parseCommand(['gate', '3', 'fix', '--notes', 'send them back'])).toEqual({
+      kind: 'gate',
+      runId: 3,
+      decision: { action: 'fix', notes: 'send them back' },
     });
     expect(parseCommand(['resume', '4', '--only', 'generate'])).toEqual({
       kind: 'resume',

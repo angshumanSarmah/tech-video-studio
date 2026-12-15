@@ -58,6 +58,7 @@ const decided = (overrides: Record<string, unknown> = {}) =>
     issues: [],
     eventId: 77,
     proposalJobId: null,
+    fix: null,
     ...overrides,
   });
 
@@ -206,6 +207,42 @@ describe('GateView at G1', () => {
     // A decision that went through clears the box.
     expect((wrapper.get('[data-testid="gate-notes"]').element as HTMLTextAreaElement).value).toBe(
       '',
+    );
+  });
+
+  // The simple-review plan, step 2.
+  it('offers "Fix automatically" only while the gate has blocking findings', async () => {
+    api([makeResearchGate({ blocking: [], blockingIssues: [], fix: null })]);
+    const wrapper = await mountResearch();
+    expect(wrapper.find('[data-testid="fix-automatically"]').exists()).toBe(false);
+  });
+
+  it('shows why a fix would do nothing, with the button dead', async () => {
+    const reason = 'The one thing blocking this gate cannot be fixed automatically.';
+    api([makeResearchGate({ fix: { beatIds: [], reason } })]);
+    const wrapper = await mountResearch();
+
+    expect(wrapper.get('[data-testid="fix-automatically"]').attributes('disabled')).toBeDefined();
+    expect(wrapper.get('[data-testid="fix-reason"]').text()).toBe(reason);
+  });
+
+  it('asks for the fix on the gate’s subject, and names the beats it would act on', async () => {
+    const fix = { beatIds: ['b2', 'b5'], reason: null };
+    const fetchMock = api([makeResearchGate({ fix })], {
+      [`POST ${GATE_URL}`]: () => decided({ fix }),
+    });
+    const wrapper = await mountResearch();
+
+    expect(wrapper.find('[data-testid="fix-reason"]').exists()).toBe(false);
+    expect(wrapper.get('[data-testid="fix-automatically"]').attributes('title')).toMatch(
+      /back to the agents that own it, on beats b2, b5/,
+    );
+    await wrapper.get('[data-testid="fix-automatically"]').trigger('click');
+    await flushPromises();
+
+    expect(sent(fetchMock, `POST ${GATE_URL}`)).toEqual([{ action: 'fix', subjectId: 3 }]);
+    expect(wrapper.get('[data-testid="decision-result"]').text()).toBe(
+      'Fixing: the run is running at direct.',
     );
   });
 

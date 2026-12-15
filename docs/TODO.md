@@ -774,3 +774,9 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
       have to carry which beats a redraw affects downstream (it already redraws the chain's later
       beats when they no longer pass), or the round would have to re-read the whole chain of every
       repaired beat. Worth doing when a batch shows a chain fix stopping early.
+- [ ] **No `f` key at the CLI's interactive gate prompt.** `gate <run> fix`
+      (`docs/simple-review-plan.md` step 2) is a command and a button, and `gateCommands` prints
+      it when the gate is fixable, but `askAtGate`'s prompt still offers only `a`, `r`, `e`, `x`
+      and `q`: to fix from a terminal a person quits the prompt and runs the command. Add `f` once
+      step 4's "Fix again / Accept anyway" settles the wording, so the key and the sentence land
+      together rather than twice.
