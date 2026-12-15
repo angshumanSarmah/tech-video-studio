@@ -28,7 +28,7 @@ import {
   startRunStep,
   type RunStep,
 } from '../db/repositories/run-steps.ts';
-import type { Run } from '../db/repositories/runs.ts';
+import { setStepRequests, type Run } from '../db/repositories/runs.ts';
 import { InvalidEditError } from '../errors.ts';
 import { advanceRun, moveTo } from '../orchestrator/advance.ts';
 import { OrchestratorStateError } from '../orchestrator/snapshot.ts';
@@ -145,7 +145,8 @@ function editSpec(
   onSaved: OnSaved,
 ): EditOutcome {
   const subject = currentSubject(tx, dataDir, run, gate);
-  const before = subject?.specVersionId && readSpecVersion(tx, dataDir, subject.specVersionId);
+  const sinceSpecVersionId = subject?.specVersionId;
+  const before = sinceSpecVersionId && readSpecVersion(tx, dataDir, sinceSpecVersionId);
   if (!before) throw new OrchestratorStateError(`Run ${run.id} has no spec at the ${gate} gate.`);
   const edit = prepareSpecEdit(
     before,
@@ -163,6 +164,14 @@ function editSpec(
   const dto = subjectDto(tx, { specVersionId: saved.version.id });
   onSaved(dto);
   if (gate === 'draft') markCarried(tx, run.id, 'scenes', 'draft');
+  // The curate that follows reviews only the beats this edit changed and repairs them (the
+  // simple-review plan, step 1); the other beats' findings carry over. No `badgeOnlyBeatIds`:
+  // the person edited these beats deliberately, so their findings are repairable. The request
+  // is keyed by step, so it survives `edit_retime` on the way through.
+  setStepRequests(tx, run.id, {
+    ...run.stepRequests,
+    edit_curate: { scope: { sinceSpecVersionId } },
+  });
   moveTo(tx, run, edit.retime ? 'edit_retime' : 'edit_curate');
   advanceRun(tx, dataDir, run.id);
   return { saved: dto, issues: edit.issues };

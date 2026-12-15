@@ -309,8 +309,18 @@ describe('the scenes gate, through the API', () => {
     expect(h.jobs(runId).slice(-3)).toEqual(['tts', 'curate', 'render_stills']);
     const retimed = getLatestSpecVersion(t().db, runId)!;
     expect(retimed).toMatchObject({ createdBy: 'agent', version: userVersion.version + 1 });
+    // The edit is reviewed and repaired like any other round, scoped to the beats it changed
+    // (the simple-review plan, step 1): `editSpec` wrote the scope into `step_requests`.
     const curate = listRunJobs(t().db, runId).at(-2)!;
-    expect(curate.payload).toEqual({ specVersionId: retimed.id, repair: false });
+    expect(curate.payload).toEqual({
+      specVersionId: retimed.id,
+      repair: true,
+      scope: { sinceSpecVersionId: reviewed.id },
+    });
+    expect(latestCuration(t().db, t().dataDir, runId)!.report.scope).toMatchObject({
+      sinceSpecVersionId: reviewed.id,
+      changedBeatIds: ['b3'],
+    });
     expect(latestCuration(t().db, t().dataDir, runId)!.report.final.specVersionId).toBe(retimed.id);
 
     const again = await h.gate(runId, 'scenes');

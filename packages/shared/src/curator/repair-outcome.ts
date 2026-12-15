@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { BeatScript } from '../spec/script.ts';
 import {
   RepairRequestOutcomeSchema,
+  type RepairOutput,
   type RepairRequest,
   type RepairRequestOutcome,
 } from './repair.ts';
@@ -96,4 +97,27 @@ const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringif
 export function outcomeLine(outcome: RepairRequestOutcome): string {
   const head = `${outcome.beatId} ${outcome.fields.join(', ')}: ${outcome.outcome}`;
   return outcome.reason ? `${head}: ${outcome.reason}` : head;
+}
+
+/**
+ * One line per beat of `beatIds` a repair changed, merged over every round: "b3 narration:
+ * revised, board: redrawn". `beatIds` is what the person edited, so the run page can say when a
+ * repair changed their own work (the simple-review plan, step 1); a beat a repair left alone is
+ * not listed. Pure.
+ */
+export function repairSummaryLines(
+  repairs: readonly Pick<RepairOutput, 'beats'>[],
+  beatIds: ReadonlySet<string>,
+): string[] {
+  const changes = new Map<string, Set<string>>();
+  for (const repair of repairs) {
+    for (const beat of repair.beats) {
+      if (!beatIds.has(beat.beatId)) continue;
+      const parts = changes.get(beat.beatId) ?? new Set<string>();
+      if (beat.script === 'revised') parts.add('narration: revised');
+      if (beat.board !== 'kept') parts.add(`board: ${beat.board}`);
+      if (parts.size > 0) changes.set(beat.beatId, parts);
+    }
+  }
+  return [...changes].map(([beatId, parts]) => `${beatId} ${[...parts].join(', ')}`);
 }

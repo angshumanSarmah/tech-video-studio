@@ -45,6 +45,8 @@ export * from './beat-checks.ts';
 export * from './screen-checks.ts';
 export * from './layer-checks.ts';
 export * from './board-state.ts';
+// Which beats share one board: the chain a `continuesPrevious` beat belongs to.
+export { sceneChain } from '../scene/beat-world.ts';
 export * from './pin-hosts.ts';
 // The Curator's code checks (P1C.8): text size after the camera, colour, variety, and all of them together.
 export { onScreenTextWarnings, TEXT_TOO_SMALL_ON_SCREEN } from '../layout/on-screen-text.ts';

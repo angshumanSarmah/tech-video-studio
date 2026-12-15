@@ -4,6 +4,7 @@ import {
   failedRequestOutcomes,
   failureReason,
   outcomeLine,
+  repairSummaryLines,
   requestOutcomes,
   type RepairableSpec,
 } from './repair-outcome.ts';
@@ -101,5 +102,56 @@ describe('failedRequestOutcomes', () => {
       'b2 board: unchanged: the Generator could not make a valid change: The board only fits ' +
         'at 66% (labels 15.8px; readable needs 75%).',
     );
+  });
+});
+
+/**
+ * The line the run page shows when a repair changed a beat the person edited (the simple-review
+ * plan, step 1): only their own beats, only what changed, merged over the rounds.
+ */
+describe('repairSummaryLines', () => {
+  const round = (
+    beats: { beatId: string; script: 'kept' | 'revised'; board: 'kept' | 'remapped' | 'redrawn' }[],
+  ) => ({ beats });
+
+  it('names what changed on each beat the person edited', () => {
+    expect(
+      repairSummaryLines(
+        [
+          round([
+            { beatId: 'b3', script: 'revised', board: 'remapped' },
+            { beatId: 'b5', script: 'kept', board: 'redrawn' },
+          ]),
+        ],
+        new Set(['b3', 'b5']),
+      ),
+    ).toEqual(['b3 narration: revised, board: remapped', 'b5 board: redrawn']);
+  });
+
+  it('leaves out beats the person did not edit, and beats a repair kept as they were', () => {
+    expect(
+      repairSummaryLines(
+        [round([{ beatId: 'b2', script: 'revised', board: 'redrawn' }])],
+        new Set(['b3']),
+      ),
+    ).toEqual([]);
+    expect(
+      repairSummaryLines(
+        [round([{ beatId: 'b3', script: 'kept', board: 'kept' }])],
+        new Set(['b3']),
+      ),
+    ).toEqual([]);
+  });
+
+  it('merges the rounds: one line per beat, each change once', () => {
+    expect(
+      repairSummaryLines(
+        [
+          round([{ beatId: 'b3', script: 'revised', board: 'remapped' }]),
+          round([{ beatId: 'b3', script: 'revised', board: 'redrawn' }]),
+        ],
+        new Set(['b3']),
+      ),
+    ).toEqual(['b3 narration: revised, board: remapped, board: redrawn']);
   });
 });

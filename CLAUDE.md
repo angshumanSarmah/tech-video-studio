@@ -332,8 +332,8 @@ writes a `job_status` event in the same transaction (`#core/services/jobs.ts`).
   type, stage and which spec version its payload pins: none, latest, the curated one, the one a
   gate approved), a gate, a transition, `children` or the end. `children` (a parent waiting for
   its parts), `repair` (a gate's "regenerate beat", step 5) and `edit_retime` → `edit_curate`
-  (a gate edit: TTS again, then the Curator with repairs off, then stills) are entered only
-  explicitly; a job step may name its `next`. `repair` is the `repair` job (`jobs/repair.ts`:
+  (a gate edit: TTS again, then the Curator with repairs on, scoped to the beats the edit
+  changed, then stills) are entered only explicitly; a job step may name its `next`. `repair` is the `repair` job (`jobs/repair.ts`:
   `repairBeats` on a gate's one-beat requests; an agent that cannot answer leaves the beat as it
   was, logged), then `curate`.
 - **`decide(snapshot) → action`** (`decide.ts`, pure, table-driven): enqueue, advance, effect,
@@ -489,7 +489,15 @@ version }`: a step's `version` is its place among the run's finished attempts at
     is saved as the user's version; the run goes to `edit_retime` (narration changed, or a board
     while `landingSec` > 0) or `edit_curate`, then stills and the scenes gate (at the draft gate,
     scenes keeps its approval, `carry_gate`, and the draft renders again). An edit identical to
-    the subject saves nothing.
+    the subject saves nothing. **The curate that follows repairs** (the simple-review plan, step
+    1): `editSpec` writes `step_requests.edit_curate = { scope: { sinceSpecVersionId } }` (the
+    version the edit was made on, keyed by step, so it survives `edit_retime` on the way
+    through), so the review re-reads only the beats the edit changed and repairs them, while
+    every other beat's findings carry over (`mergeRoundReview`) instead of being asked about
+    again. No `badgeOnlyBeatIds`: the person edited these beats deliberately, so their findings
+    are repairable, and a repair that changes one of them is named on the run page
+    (`editRepairLines`, `#core/services/regenerate-outcome.ts`; `RunDetailDto.editRepair`,
+    `editRepairNotice`).
   - `PUT /api/runs/:id/settings` (`updateRunSettings`): only for a run waiting at a gate or for
     an external answer, or paused, with no job queued or running (409). Merges the named fields (`patchRunSettings`, see
     "Settings snapshot"), so the next job uses them and finished steps keep theirs, logs every
@@ -1665,7 +1673,11 @@ beginner|intermediate|expert] [--record]` runs the Scriptwriter live (the others
 { sinceSpecVersionId, badgeOnlyBeatIds? }` (after a gate's one-beat regenerate): the first
   review is a second round scoped to the beats whose script or board differ from that version
   (`changedBeats`) against the issues and claim audit of the curation that ended on it, the
-  others carry over, only changed beats are repaired, never a `badgeOnlyBeatIds` beat (the beat
+  others carry over, every beat carrying a repairable **blocking** finding is repaired (the
+  simple-review plan, step 1: a finding carried from an earlier curation is still repairable, and
+  discarding it reported `nothing_repairable` when the truth was that nothing _in scope_ was),
+  while the advisory round-1 guardrails stay inside the scope (`RepairRoundOptions.advisoryBeats`,
+  so no beat nobody touched is reworded for one), never a `badgeOnlyBeatIds` beat (the beat
   the person regenerated: its findings are badges, blocking ones still block auto-approve, even
   when the scope cannot apply), and the report records `scope`; the re-timed spec
   after the Generator; `repair` defaults to true): the code checks on the pinned version (context from the run: the plan's research
@@ -1698,7 +1710,12 @@ beginner|intermediate|expert] [--record]` runs the Scriptwriter live (the others
   words; the severity is untouched, so it stays advisory at the gates), and the advisory code
   findings whose code is in `ADVISORY_ROUND_1_REPAIRS` (`curator/repair.ts`, the code side of the
   same rule: `tag_not_spoken` → `['tags', 'narration']`, the simpler-beginner plan step e; the
-  check's own message carries the fix) →
+  check's own message carries the fix); a Generator review issue whose `label` evidence names an
+  element an earlier beat of its `continuesPrevious` chain declared is filed on that beat instead
+  (`chainBlame`, loop.ts, over renderer `sceneChain`: the latest declaring beat of the chain, a
+  pattern's inner element counted on its instance; the simple-review plan, step 1 — a missing
+  `exit` on beat 1 of a chain reads as a contradiction on beat 2, and asking beat 2 to fix beat
+  1's board cannot work) →
   `repairBeats` → the code checks on the repaired version → a scoped review (second round:
   `previous` = the standing issues numbered `issue-<n>`, `changedBeatIds` = beats whose script
   was revised or board not kept) merged by `mergeRoundReview` (issues on unchanged beats carry

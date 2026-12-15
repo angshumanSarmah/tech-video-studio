@@ -93,11 +93,12 @@ const PayloadSchema = z.strictObject({
   /** Run the repair loop (default); false reviews only (the fixture scripts' recorded reviews). */
   repair: z.boolean().default(true),
   /**
-   * A scoped curate (after a gate's "regenerate beat", P1C.9): the review covers only the beats
-   * that changed since this version (the one the last curation ended on), the earlier issues on
-   * the others carry over, and only the changed beats are repaired. `badgeOnlyBeatIds`: the beats
-   * the person regenerated: their findings go to the gate as badges (blocking ones still block
-   * auto-approve), never to an agent.
+   * A scoped curate (after a gate's "regenerate beat", P1C.9, or a gate edit): the review covers
+   * only the beats that changed since this version (the one the last curation ended on) and the
+   * earlier issues on the others carry over. Every beat carrying a repairable finding is still
+   * repaired, carried-over ones included. `badgeOnlyBeatIds`: the beats the person regenerated:
+   * their findings go to the gate as badges (blocking ones still block auto-approve), never to
+   * an agent.
    */
   scope: z
     .strictObject({
@@ -262,9 +263,17 @@ async function curateLoop(
   for (let round = 1; job.valid && ctx.payload.repair && round <= MAX_REPAIR_ROUNDS; round += 1) {
     // Round 1 also repairs the advisory findings whose category is repaired anyway
     // (`above_level`, the simpler-beginner plan step b); round 2 is for what still blocks.
+    // A scoped round repairs every beat carrying a repairable *blocking* finding, not only the
+    // beats the scope re-read (the simple-review plan, step 1): a finding carried over from an
+    // earlier curation is still repairable, and discarding it reported `nothing_repairable` when
+    // the truth was that nothing *in scope* was. The advisory guardrails stay inside the scope
+    // (`advisoryBeats`), so a beat nobody touched is never reworded for one. The scoped review
+    // still decides which beats are re-read, and the next round's `changedBeatIds` come from
+    // what the repair changed.
     const requests = repairRequests(now.spec, now.code, now.issues, {
       advisory: round === 1,
-    }).filter((r) => !badgeOnly.has(r.beatId) && (!scope || scope.changed.has(r.beatId)));
+      ...(scope ? { advisoryBeats: scope.changed } : {}),
+    }).filter((r) => !badgeOnly.has(r.beatId));
     const before = blockingKeys(now.spec, now.code, now.issues);
     if (requests.length === 0) {
       stop = before.length > 0 ? 'nothing_repairable' : 'clean';

@@ -147,11 +147,13 @@ describe('decide: the order', () => {
     ]);
   });
 
-  it('after a gate edit: TTS again, then the Curator without repairs, then the stills', () => {
+  it('after a gate edit: TTS again, then the Curator with repairs on, then the stills', () => {
     expect(nextStep('edit_retime')).toBe('edit_curate');
     expect(nextStep('edit_curate')).toBe('stills');
     const curate = PIPELINE.edit_curate;
-    expect(curate.kind === 'job' && curate.payload).toEqual({ repair: false });
+    // The simple-review plan, step 1: an edit is repaired like any other round, scoped to the
+    // beats it changed (`editSpec` writes the scope into `step_requests.edit_curate`).
+    expect(curate.kind === 'job' && curate.payload).toEqual({ repair: true });
   });
 
   it.each(['split', 'spec', 'board_backlog'] as const)('%s is a transition', (step) => {

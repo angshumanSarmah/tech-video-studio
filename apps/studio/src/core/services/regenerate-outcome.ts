@@ -1,5 +1,6 @@
 import {
   failedRequestOutcomes,
+  repairSummaryLines,
   RepairInputSchema,
   RepairOutputSchema,
   type GateId,
@@ -10,6 +11,7 @@ import { readDataJson } from '../data-files.ts';
 import type { Executor } from '../db/client.ts';
 import { gateEvents, type GateEvent } from '../db/repositories/events.ts';
 import { stageSteps, type RunStep } from '../db/repositories/run-steps.ts';
+import { latestCuration } from './curation.ts';
 
 /**
  * What a person's beat regenerate did (run 1's b2 fix failed and the gate looked the same as a
@@ -80,4 +82,33 @@ function stepOutcomes(
   if (step.status !== 'done' || !step.outputPath) return null;
   const output = RepairOutputSchema.safeParse(readDataJson(dataDir, step.outputPath));
   return output.success ? (output.data.requests ?? null) : null;
+}
+
+/**
+ * What the Curator's repair changed on the beats a person's last spec edit touched (the
+ * simple-review plan, step 1): one line per changed beat, for the run page. A gate edit is now
+ * reviewed with repairs on, so a repair may change a beat the person just edited; the line makes
+ * the overwrite visible instead of silent. Empty unless the newest curation is the one that
+ * reviewed that edit (its scope's `sinceSpecVersionId` is the version the edit was made on).
+ */
+export function editRepairLines(db: Executor, dataDir: string, runId: number): string[] {
+  const edit = latestSpecEdit(db, runId);
+  if (edit === undefined) return [];
+  const report = latestCuration(db, dataDir, runId)?.report;
+  if (!report?.scope || report.scope.sinceSpecVersionId !== edit) return [];
+  return repairSummaryLines(
+    report.rounds.map((r) => r.repair),
+    new Set(report.scope.changedBeatIds),
+  );
+}
+
+/** The subject (spec version) of the newest edit at the scenes or draft gate that saved one. */
+function latestSpecEdit(db: Executor, runId: number): number | undefined {
+  const edits = (['scenes', 'draft'] as const).flatMap((gate) =>
+    gateEvents(db, runId, gate).filter(
+      (e) => e.payload.decision?.action === 'edit' && e.payload.decision.savedId !== undefined,
+    ),
+  );
+  const newest = edits.sort((a, b) => b.id - a.id)[0];
+  return newest?.payload.decision?.subjectId;
 }

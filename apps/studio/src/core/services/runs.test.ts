@@ -101,7 +101,7 @@ describe('getRunDetail', () => {
     startRun(t.db, { app: TEST_APP_SETTINGS, topicId, seriesId }); // newer event on another run
     const seriesRow = getSeries(t.db, seriesId)!;
 
-    expect(getRunDetail(t.db, run.id)).toMatchObject({
+    expect(getRunDetail(t.db, t.dataDir, run.id)).toMatchObject({
       run: {
         ...run,
         lastError: null,
@@ -117,6 +117,6 @@ describe('getRunDetail', () => {
   });
 
   it('throws NotFoundError for an unknown run', () => {
-    expect(() => getRunDetail(t.db, 999)).toThrow(new NotFoundError('Run', 999));
+    expect(() => getRunDetail(t.db, t.dataDir, 999)).toThrow(new NotFoundError('Run', 999));
   });
 });

@@ -179,6 +179,7 @@ export function makeRunDetail(overrides: Partial<RunDetailDto> = {}): RunDetailD
     parts: [],
     sources: [],
     rerun: [],
+    editRepair: [],
     ...overrides,
   };
 }

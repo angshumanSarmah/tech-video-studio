@@ -765,3 +765,12 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
       that a stat card's value and the narration must agree on the number as the notes write it.
       Say it once in scriptwriter@v?, with the card and the sentence as one unit, so a repair
       cannot satisfy one check by breaking the other.
+- [ ] **A chain-blamed beat is not re-reviewed unless its own board changed.** `chainBlame`
+      (`docs/simple-review-plan.md` step 1) files a Generator board defect on the earlier beat of
+      the `continuesPrevious` chain that declared the element, which is the beat that can fix it;
+      but the next round's `changedBeatIds` come from the repair output, so the beat the issue was
+      _filed_ on is re-read only if its own board changed too. A fix that clears the defect by
+      editing the parent board alone can therefore read as `no_progress`. The repair output would
+      have to carry which beats a redraw affects downstream (it already redraws the chain's later
+      beats when they no longer pass), or the round would have to re-read the whole chain of every
+      repaired beat. Worth doing when a batch shows a chain fix stopping early.

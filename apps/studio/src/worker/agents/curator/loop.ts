@@ -17,6 +17,7 @@ import {
   type RenderableVideoSpec,
   type RepairRequest,
 } from '@explainer-studio/shared';
+import { sceneChain } from '@explainer-studio/renderer/catalog';
 import { beatOfPath } from './input.ts';
 
 /**
@@ -50,19 +51,31 @@ const quotesOf = (evidence: readonly Evidence[]) =>
 /** Which issues a round sends: the advisory ones repaired anyway, in round 1 only. */
 export interface RepairRoundOptions {
   readonly advisory?: boolean;
+  /**
+   * A scoped round's beats (the ones its review re-read): the advisory issues that are repaired
+   * anyway are asked about only there, so a beat nobody touched contributes only what blocks.
+   * Undefined: every beat (an unscoped round).
+   */
+  readonly advisoryBeats?: ReadonlySet<string>;
 }
 
 /**
  * One request per beat and owner, from every repairable blocking issue, and with `advisory` from
  * every repairable advisory issue that is repaired anyway: a review issue whose category says so
- * (`repairsWhenAdvisory`) and a code finding whose code does (`repairsCodeWhenAdvisory`).
+ * (`repairsWhenAdvisory`) and a code finding whose code does (`repairsCodeWhenAdvisory`). A
+ * blocking issue is sent whichever beat it sits on, so a scoped round repairs what it carried
+ * over as well as what it re-read (the simple-review plan, step 1); the advisory guardrails are
+ * asked about only on the round's own beats (`advisoryBeats`).
  */
 export function repairRequests(
   spec: RenderableVideoSpec,
   code: readonly CodeIssue[],
   review: readonly CuratorIssue[],
-  { advisory = false }: RepairRoundOptions = {},
+  { advisory = false, advisoryBeats }: RepairRoundOptions = {},
 ): RepairRequest[] {
+  /** Whether this beat's advisory issues that are repaired anyway are asked about. */
+  const asksAdvisory = (beatId: string) =>
+    advisory && (advisoryBeats === undefined || advisoryBeats.has(beatId));
   const byKey = new Map<string, RepairRequest>();
   const add = (
     beatId: string,
@@ -80,7 +93,9 @@ export function repairRequests(
   };
   for (const issue of code) {
     const beatId = beatOfPath(spec, issue.path);
-    const sent = issue.severity === 'blocking' || (advisory && repairsCodeWhenAdvisory(issue.code));
+    const sent =
+      issue.severity === 'blocking' ||
+      (asksAdvisory(beatId) && repairsCodeWhenAdvisory(issue.code));
     if (!sent || !beatId || !isRepairable(issue.owner)) continue;
     const fields: FixField[] =
       issue.owner === 'generator'
@@ -90,7 +105,11 @@ export function repairRequests(
   }
   for (const issue of review) {
     if (!isRepairable(issue.owner)) continue;
-    const sent = issue.severity === 'blocking' || (advisory && repairsWhenAdvisory(issue.category));
+    // A board defect an earlier beat of the chain left behind is repaired there (`chainBlame`).
+    const beatId = chainBlame(spec, issue);
+    const sent =
+      issue.severity === 'blocking' ||
+      (asksAdvisory(beatId) && repairsWhenAdvisory(issue.category));
     if (!sent) continue;
     const owner = issue.owner;
     const own = issue.fields.filter((f) => FIELD_OWNERS[f] === owner);
@@ -98,7 +117,7 @@ export function repairRequests(
       own.length > 0 ? own : owner === 'generator' ? ['board'] : ['narration'];
     const quotes = quotesOf(issue.evidence);
     const note = categoryFixNote(issue.category);
-    add(issue.beatId, owner, fields, {
+    add(beatId, owner, fields, {
       code: issue.category,
       message: `${issue.problem} Fix: ${issue.fix}${note ? ` ${note}` : ''}`,
       ...(quotes.length > 0 ? { quotes } : {}),
@@ -187,6 +206,39 @@ export function crossBeatBlame(args: {
   }
   return blame;
 }
+
+/**
+ * Which beat a Generator-owned review issue is repaired on. A board is shared by every beat of a
+ * `continuesPrevious` chain, so a defect one beat puts there (an element it never makes exit)
+ * shows on the next, and either beat is defensible to the model: run #5's missing exit was filed
+ * on `upper_half_search` in v8 and on `sorted_first_mid` in v9. Code pins it: the issue's `label`
+ * evidence names a board element, and the beat that is blamed is the one that put the last of
+ * those elements on the board — the earlier beat for a defect it left behind, the issue's own
+ * beat for a label it added itself (`label_on_wrong_element`: the tag, not its older host).
+ * Pure, so the same review always blames the same beat. Only the Generator's issues move: the
+ * Scriptwriter's narration problem is on the beat that says the words, whatever the board shows.
+ */
+export function chainBlame(spec: RenderableVideoSpec, issue: CuratorIssue): string {
+  if (issue.owner !== 'generator') return issue.beatId;
+  const named = issue.evidence.flatMap((e) => (e.kind === 'label' ? [hostOf(e.elementId)] : []));
+  if (named.length === 0) return issue.beatId;
+  const chain = sceneChain(spec.scenes, issue.beatId);
+  if (chain.length < 2) return issue.beatId;
+  const declaredAt = new Map<string, number>();
+  chain.forEach((scene, i) => {
+    for (const id of [...scene.elements.map((e) => e.id), ...scene.patterns.map((p) => p.id)]) {
+      if (!declaredAt.has(id)) declaredAt.set(id, i);
+    }
+  });
+  const indexes = named.flatMap((id) => {
+    const i = declaredAt.get(id);
+    return i === undefined ? [] : [i];
+  });
+  return indexes.length > 0 ? chain[Math.max(...indexes)]!.beatId : issue.beatId;
+}
+
+/** A pattern's inner element (`<instance>/<id>`) belongs to the beat that declared the instance. */
+const hostOf = (elementId: string): string => elementId.split('/')[0] ?? elementId;
 
 /** The earlier round's issues as the next review lists them (`issue-<n>`). */
 export const numbered = (issues: readonly CuratorIssue[]) =>

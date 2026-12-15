@@ -1440,6 +1440,10 @@ render final -> export.
   TTS/timing for changed narration, then curate, keeping other beats untouched.
 - Every step writes a new spec_version; runs are resumable after a crash.
 - After generate, re-run timing (landing holds) before curate; the Curator checks the re-timed spec.
+- A gate edit is reviewed and repaired like any other round: the curate that follows it runs with
+  repairs on, scoped to the beats the edit changed, and every other beat's findings carry over
+  instead of being asked about again. A repair that changes a beat the person edited is named on
+  the run page, so the overwrite is visible.
 - Multi-part topics: gate 2 approves the parts plan; each part becomes a linked run (parent run
   id + part index n/N) that shares the research notes and continues from script onward on its
   own. The title block shows PART n/N in the cell that now reads REV A.

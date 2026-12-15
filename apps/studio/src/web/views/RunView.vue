@@ -27,6 +27,7 @@ import type { EventStreamFilter } from '#web/http/events.ts';
 import { getRun } from '#web/http/runs.ts';
 import { waitingStage } from '#web/lib/external-stage.ts';
 import { formatUsd, runActivity } from '#web/lib/run-list.ts';
+import { editRepairNotice } from '#web/lib/run-page.ts';
 
 /**
  * The run page (Phase 1D U3): what the run needs from you, its pipeline timeline (jobs expand to
@@ -78,6 +79,9 @@ function onEvent(event: EventDto) {
   }
 }
 const live = useLiveRefresh(filter, load, { onEvent });
+
+/** What a repair changed on the beats the person's last gate edit touched, if anything. */
+const editRepair = computed(() => (run.value ? editRepairNotice(run.value.editRepair) : null));
 
 /** The external stage the run waits at for a chat model's answer (P1D.11), else null. */
 const external = computed(() => (run.value ? waitingStage(run.value) : null));
@@ -156,6 +160,21 @@ watch(run, () => (now.value = Date.now()));
           >
             <h3 class="label-mono border-b border-line px-4 py-2 text-ink-muted">Parts</h3>
             <RunRow v-for="part in run.parts" :key="part.id" :run="part" is-part />
+          </section>
+          <section
+            v-if="editRepair"
+            class="space-y-1 rounded border border-line bg-panel/60 px-4 py-3"
+            data-testid="run-edit-repair"
+          >
+            <h3 class="label-mono text-ink-muted">{{ editRepair.heading }}</h3>
+            <p
+              v-for="line in editRepair.lines"
+              :key="line"
+              class="font-mono text-xs text-ink"
+              data-testid="edit-repair-line"
+            >
+              ↻ {{ line }}
+            </p>
           </section>
           <RunTimeline :run="run" :progress="progress" :now="now" />
           <RunSettingsPanel :run="run" @changed="load" />

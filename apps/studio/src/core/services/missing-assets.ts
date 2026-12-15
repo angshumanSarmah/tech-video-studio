@@ -16,7 +16,7 @@ import { approvedRegistries } from '../assets/library.ts';
 import { approvedIds, specMissingAssets, specUsedIds } from '../assets/missing-uses.ts';
 import type { Db, Executor } from '../db/client.ts';
 import { appendEvent } from '../db/repositories/events.ts';
-import { getRun, setStepRequests, type Run } from '../db/repositories/runs.ts';
+import { getRun, type Run } from '../db/repositories/runs.ts';
 import { requireRun } from '../orchestrator/snapshot.ts';
 import { getLatestSpecVersion } from '../db/repositories/spec-versions.ts';
 import { runs } from '../db/schema.ts';
@@ -293,7 +293,8 @@ export function resolveMissingAsset(
 
 /**
  * Every use of `assetId` in the gate's subject set to `to` (approved), saved as the person's edit
- * at that gate; the curate that follows is scoped to the changed beats (a board-only change).
+ * at that gate; `editSpec` scopes the curate that follows to the changed beats (a board-only
+ * change).
  */
 function swapAtGate(
   tx: Executor,
@@ -310,10 +311,6 @@ function swapAtGate(
     ]);
   }
   const swapped = withAssetSwapped(subject.spec!, assetId, to);
-  setStepRequests(tx, run.id, {
-    ...run.stepRequests,
-    edit_curate: { scope: { sinceSpecVersionId: subject.specVersionId! } },
-  });
   decideAtGateIn(
     tx,
     dataDir,

@@ -23,6 +23,7 @@ import { getSeries } from '../db/repositories/series.ts';
 import { getTopic } from '../db/repositories/topics.ts';
 import { NotFoundError } from '../errors.ts';
 import { videoBudget, type VideoBudget } from './budget.ts';
+import { editRepairLines } from './regenerate-outcome.ts';
 import { rerunOptions } from './run-control.ts';
 import { runTimeline, type Timeline } from './run-timeline.ts';
 import { similarTopics } from './topic-history.ts';
@@ -84,6 +85,8 @@ export interface RunDetail {
   readonly parts: RunSummary[];
   readonly sources: Source[];
   readonly rerun: ReturnType<typeof rerunOptions>;
+  /** What a repair changed on the beats the person's last gate edit touched (`editRepairLines`). */
+  readonly editRepair: readonly string[];
 }
 
 /**
@@ -91,7 +94,7 @@ export interface RunDetail {
  * event can land between the snapshot and the cursor (it would be missed by a client that
  * resumes `after` it). Deferred: it only reads, so it never takes the write lock.
  */
-export function getRunDetail(db: Db, id: number): RunDetail {
+export function getRunDetail(db: Db, dataDir: string, id: number): RunDetail {
   return db.transaction(
     (tx) => {
       const run = getRunSummary(tx, id);
@@ -105,6 +108,7 @@ export function getRunDetail(db: Db, id: number): RunDetail {
         parts: listPartSummaries(tx, id),
         sources: listTopicSources(tx, run.topicId),
         rerun: rerunOptions(tx, run),
+        editRepair: editRepairLines(tx, dataDir, id),
       };
     },
     { behavior: 'deferred' },

@@ -142,6 +142,7 @@ export function toRunDetailDto(
     parts: d.parts.map(partDto),
     sources: d.sources.map(toSourceDto),
     rerun: d.rerun,
+    editRepair: [...d.editRepair],
   };
 }
 

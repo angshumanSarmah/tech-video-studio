@@ -103,6 +103,12 @@ export const RunDetailDtoSchema = RunDtoSchema.extend({
   /** The topic's sources with their status (the run reads the ones it pinned at ingest). */
   sources: z.array(SourceDtoSchema),
   rerun: z.array(RerunOptionDtoSchema),
+  /**
+   * One line per beat the Curator's repair changed among the ones the person's last gate edit
+   * touched ("b3 narration: revised, board: redrawn"): a gate edit is reviewed with repairs on,
+   * so the page says when a repair changed the person's own work. Empty when none did.
+   */
+  editRepair: z.array(z.string()),
 });
 export type RunDetailDto = z.infer<typeof RunDetailDtoSchema>;
 

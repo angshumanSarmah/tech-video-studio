@@ -69,7 +69,9 @@ export const PIPELINE: Readonly<Record<PipelineStepId, StepDefinition>> = {
   repair: job('repair', 'repair', 'latest'),
   curate: job('curate', 'curate', 'latest', { payload: { repair: true } }),
   edit_retime: job('tts', 'tts', 'latest', { next: 'edit_curate' }),
-  edit_curate: job('curate', 'curate', 'latest', { payload: { repair: false } }),
+  // A gate edit is reviewed and repaired like any other round (the simple-review plan, step 1):
+  // `editSpec` scopes it to the edited beats through `step_requests.edit_curate`.
+  edit_curate: job('curate', 'curate', 'latest', { payload: { repair: true } }),
   stills: job('render_stills', 'draft_render', 'curated', { mayFail: true }),
   gate_scenes: { kind: 'gate', gate: 'scenes' },
   draft: job('render_draft', 'draft_render', 'approved_scenes'),

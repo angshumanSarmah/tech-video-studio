@@ -5,6 +5,7 @@ import {
   cancelQuestion,
   capProblem,
   capShare,
+  editRepairNotice,
   formatElapsed,
   runBanner,
   suggestedCap,
@@ -124,5 +125,21 @@ describe('labels', () => {
     );
     const parent = makeRunDetail({ id: 4, parts: [makeRun({ id: 5 }), makeRun({ id: 6 })] });
     expect(cancelQuestion(parent)).toContain('#4 and its 2 parts');
+  });
+});
+
+describe('editRepairNotice', () => {
+  it('says how many of the person’s beats a repair changed, with a line each', () => {
+    expect(editRepairNotice(['b3 narration: revised, board: remapped'])).toEqual({
+      heading: "The review's repair changed a beat you edited:",
+      lines: ['b3 narration: revised, board: remapped'],
+    });
+    expect(editRepairNotice(['b3 board: redrawn', 'b5 narration: revised'])?.heading).toBe(
+      "The review's repair changed 2 beats you edited:",
+    );
+  });
+
+  it('is nothing when no repair touched the edit', () => {
+    expect(editRepairNotice([])).toBeNull();
   });
 });

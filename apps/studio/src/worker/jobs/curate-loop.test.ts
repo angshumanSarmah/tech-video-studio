@@ -437,6 +437,51 @@ describe('curate: scoped after a gate regenerate', () => {
     );
   });
 
+  /**
+   * The simple-review plan, step 1: a blocking finding on a beat the scope did not re-read used
+   * to be filtered out of the round's requests, and the stop was recorded as
+   * `nothing_repairable` — a misreport: nothing *in scope* was. It is repaired now.
+   */
+  it('repairs a blocking finding carried on an unchanged beat, instead of stopping', async () => {
+    const LONG =
+      'a pile of passes that nobody ever counted, audited, reconciled or wrote down anywhere';
+    const over = (spec: RenderableVideoSpec) =>
+      editNarration(spec, 'beat2', 'a pile of passes', LONG);
+    const regenerated = (spec: RenderableVideoSpec) =>
+      editNarration(spec, 'beat7', 'Checkouts started failing.', 'Checkouts stopped working.');
+    const before = untimed(over);
+    const after = untimed((s) => {
+      over(s);
+      regenerated(s);
+    });
+    const repaired = untimed(regenerated);
+    const fixed = repaired.script[1]!.narration;
+    const { report, calls } = await curateScoped(
+      before,
+      after,
+      [...reviewOf(after, [], []), ...reviewOf(repaired, [], [])],
+      ['beat7'],
+      [beatWith('beat2', fixed)],
+    );
+    expect(report.scope).toMatchObject({ changedBeatIds: ['beat7'], badgeOnlyBeatIds: ['beat7'] });
+    // Only beat2 is asked about: beat7 is the person's, and the advisory tag guardrails stay
+    // inside the scope, so no beat nobody touched is reworded for one.
+    expect(report.rounds).toHaveLength(1);
+    expect(report.rounds[0]!.requests.map((r) => [r.beatId, r.issues.map((i) => i.code)])).toEqual([
+      ['beat2', ['narration_over_budget', 'sentence_too_long']],
+    ]);
+    expect(report.rounds[0]!.blockingBefore).toEqual([
+      'beat2:narration_over_budget',
+      'beat2:sentence_too_long',
+    ]);
+    expect(report.rounds[0]!.repair.beats).toContainEqual(
+      expect.objectContaining({ beatId: 'beat2', script: 'revised' }),
+    );
+    expect(report.stop).toBe('clean');
+    expect(report.blocking).toBe(false);
+    expect(calls('scriptwriter')).toBe(1);
+  });
+
   it('shows the changed beat and its planted-question partner, and lists only its claims', async () => {
     const before = untimed();
     const after = RETOLD_SPEC();

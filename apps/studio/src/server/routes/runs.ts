@@ -41,7 +41,7 @@ export function createRunsRoute(db: Db, dataDir: string, appSettings: () => RunS
     .get('/estimate', (c) => c.json<CostEstimateDto>(costEstimate(db)))
     .get('/:id', validate('param', RunParamsSchema), (c) => {
       const { id } = c.req.valid('param');
-      const detail = getRunDetail(db, id);
+      const detail = getRunDetail(db, dataDir, id);
       const beatIds = planBeatIds(db, dataDir, id);
       return c.json<RunDetailDto>(toRunDetailDto(detail, beatIds, listedRun));
     })

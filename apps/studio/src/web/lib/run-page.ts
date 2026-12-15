@@ -172,3 +172,16 @@ export function cancelQuestion(run: Pick<RunDetailDto, 'id' | 'parts'>): string 
   const parts = run.parts.length > 0 ? ` and its ${run.parts.length} parts` : '';
   return `Cancel run #${run.id}${parts}? A cancelled run cannot be resumed.`;
 }
+
+/**
+ * The note above the timeline when the Curator's repair changed a beat the person edited (the
+ * simple-review plan, step 1): a gate edit is reviewed with repairs on, so an edit can be
+ * changed by a repair, and the page says so rather than leaving it silent. Null when none was.
+ */
+export function editRepairNotice(
+  lines: readonly string[],
+): { readonly heading: string; readonly lines: readonly string[] } | null {
+  if (lines.length === 0) return null;
+  const what = lines.length === 1 ? 'a beat' : `${lines.length} beats`;
+  return { heading: `The review's repair changed ${what} you edited:`, lines };
+}
