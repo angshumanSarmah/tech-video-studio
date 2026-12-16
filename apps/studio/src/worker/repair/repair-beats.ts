@@ -6,6 +6,7 @@ import {
   boardFallbackCode,
   tagFixFallbacks,
   boardFallbackMessage,
+  failedRequestOutcomes,
   measuredBeatLengths,
   planOfSpec,
   remapAnchors,
@@ -26,6 +27,7 @@ import {
   type RepairRequest,
   type ResearchInput,
   type ResearchNotes,
+  type SpecError,
   type StepFallback,
   type StoryBeat,
   type TimingSettings,
@@ -241,23 +243,42 @@ async function repair(
   const interim = interimSpec(ctx, script, narrated, remaps);
   const outcomes = new Map<string, Outcome>();
   const boards = await redrawBoards(deps, args, ctx, interim, remaps, outcomes, script);
-  const { scenes } = boards;
-  // A beat whose new words lost its board's anchors and could not be redrawn keeps its board,
-  // so its narration revision is put back with it.
-  if (boards.putBack.size > 0) {
-    script = script.map((s, i) => (boards.putBack.has(s.beatId) ? (before[i] ?? s) : s));
+  const sound = soundBoards(ctx, { script, scenes: boards.scenes, outcomes }, args.log);
+  const scenes = sound.scenes;
+  const putBack = new Set([...boards.putBack, ...sound.putBack]);
+  // A beat whose board was kept while its words changed keeps the words it was drawn for: its
+  // anchors are on them (lost anchors the Generator could not redraw, or a board put back here).
+  if (putBack.size > 0) {
+    script = script.map((s, i) => (putBack.has(s.beatId) ? (before[i] ?? s) : s));
   }
   const timedOn =
-    boards.putBack.size > 0
+    putBack.size > 0
       ? await synthesizeScript(deps.tts, script, ctx.ttsOptions, args.signal)
       : narrated;
-  const final = timedSpec(
-    deps.dataDir,
-    ctx.run.id,
-    { ...ctx.spec, script, scenes },
-    timedOn,
-    ctx.pauses,
-  );
+  let final;
+  try {
+    final = timedSpec(
+      deps.dataDir,
+      ctx.run.id,
+      { ...ctx.spec, script, scenes },
+      timedOn,
+      ctx.pauses,
+    );
+  } catch (error) {
+    // The last guard (`soundBoards` is the usual one): a repair never fails its run on a video it
+    // cannot save. Nothing is saved and every request goes to the gate unchanged, as when an
+    // agent cannot answer, so the run carries on to curate and the gate with its findings.
+    const reason = error instanceof Error ? error.message : String(error);
+    args.log('warn', `The repaired video could not be saved, so nothing was: ${reason}`);
+    return {
+      specVersionId: args.specVersionId,
+      version: ctx.version,
+      created: false,
+      beats: [],
+      usage: repairUsage(deps.db, ctx.run.id, parentId),
+      requests: failedRequestOutcomes(args.requests, reason),
+    };
+  }
   const saved = saveSpecVersion(deps.db, deps.dataDir, {
     runId: ctx.run.id,
     spec: final.spec,
@@ -773,6 +794,101 @@ function summarize(output: RepairOutput, version: number): string {
   );
 }
 
+// --- Sound boards: a repair never saves a broken spec -----------------------------------------
+
+/**
+ * With every board in place: a redrawn board that leaves the video invalid where the version the
+ * repair started from was sound — a later beat of its own board whose events, focus or props
+ * name an element the redraw renamed or dropped (`unknown_element`), or any other validity
+ * problem (`VALIDITY_CHECK_CODES`) — is put back as it was. The beat keeps its finding for the
+ * gate, recorded as the `board_kept_earlier` fallback, and the rest of the round is still saved,
+ * so a repair's validation error never fails the run. Redrawn boards only: a remapped board is
+ * the one that fits the new words, and the board it replaced is not. A beat put back whose
+ * narration also changed goes back with its words (`putBack`), since its old board is anchored
+ * to them.
+ */
+function soundBoards(
+  ctx: RepairContext,
+  now: {
+    readonly script: readonly BeatScript[];
+    readonly scenes: readonly BeatScene[];
+    readonly outcomes: Map<string, Outcome>;
+  },
+  log: (level: LogLevel, message: string) => void,
+): { scenes: BeatScene[]; putBack: Set<string> } {
+  const beats = ctx.spec.story.beats;
+  const scenes = [...now.scenes];
+  const putBack = new Set<string>();
+  const left = new Set(
+    beats.flatMap((beat, i) => (now.outcomes.get(beat.id)?.board === 'redrawn' ? [i] : [])),
+  );
+  while (left.size > 0) {
+    const issues = newValidityIssues(ctx.spec, { ...ctx.spec, script: [...now.script], scenes });
+    if (issues.length === 0) break;
+    const broken = brokenIndexes(issues);
+    const blamed = [...left].filter((i) => boardOf(ctx.spec, i).some((j) => broken.has(j)));
+    for (const i of blamed.length > 0 ? blamed : [...left]) {
+      left.delete(i);
+      const beat = beats[i]!;
+      scenes[i] = ctx.spec.scenes[i]!;
+      if (now.script[i]?.narration !== ctx.spec.script[i]?.narration) putBack.add(beat.id);
+      const reason = keptReason(ctx, issues, i);
+      now.outcomes.set(beat.id, {
+        ...keptOutcome(now.outcomes.get(beat.id) ?? base(beat.id)),
+        redrawFailed: reason,
+      });
+      log('warn', `Beat ${beat.id}: ${reason}; its earlier board is kept.`);
+    }
+  }
+  return { scenes, putBack };
+}
+
+/** A beat's board: the beats it continues, itself, and the beats that continue it. */
+const boardOf = (spec: VideoSpec, index: number): number[] => [
+  ...beatAncestors(spec, index),
+  index,
+  ...beatDependents(spec, index),
+];
+
+/** Why beat `index`'s board went back: the beats of its board the redraw broke, and how. */
+function keptReason(ctx: RepairContext, issues: readonly SpecError[], index: number): string {
+  const board = new Set(boardOf(ctx.spec, index));
+  const mine = issues.filter((issue) => {
+    const j = sceneIndexOf(issue);
+    return j !== undefined && board.has(j) && j !== index;
+  });
+  const named = (list: readonly SpecError[]) => {
+    const byBeat = new Map<string, Set<string>>();
+    for (const issue of list) {
+      const key = beatOfIssue(ctx, issue);
+      const codes = byBeat.get(key) ?? new Set<string>();
+      byBeat.set(key, codes.add(issue.code));
+    }
+    return [...byBeat].map(([beat, codes]) => `${beat} [${[...codes].join(', ')}]`).join(', ');
+  };
+  return mine.length > 0
+    ? `its redraw left ${named(mine)} with nothing to point at`
+    : `its redraw left the video invalid (${named(issues)})`;
+}
+
+function beatOfIssue(ctx: RepairContext, issue: SpecError): string {
+  const index = sceneIndexOf(issue);
+  const beat = index === undefined ? undefined : ctx.spec.story.beats[index];
+  return beat ? `beat ${beat.id}` : issue.path;
+}
+
+/** The board a kept-earlier beat reports: its drawing and every note about the redraw are gone. */
+function keptOutcome(outcome: Outcome): Outcome {
+  const { beatId, script, narration, lost } = outcome;
+  return {
+    beatId,
+    script,
+    board: 'kept',
+    ...(narration ? { narration } : {}),
+    ...(lost ? { lost } : {}),
+  };
+}
+
 // --- Keep-best: putting beats back -----------------------------------------------------------
 
 /**
@@ -846,16 +962,22 @@ function withBeatsFrom(current: VideoSpec, best: VideoSpec, ids: readonly string
 }
 
 /** Indexes of beats whose board `candidate` breaks where `current` does not. */
-function brokenBoards(current: VideoSpec, candidate: VideoSpec): Set<number> {
+const brokenBoards = (current: VideoSpec, candidate: VideoSpec): Set<number> =>
+  brokenIndexes(newValidityIssues(current, candidate));
+
+/** Validity issues `candidate` has that `current` does not. */
+function newValidityIssues(current: VideoSpec, candidate: VideoSpec): SpecError[] {
   const known = new Set(validityIssues(current).map((i) => `${i.path} ${i.code}`));
-  return new Set(
-    validityIssues(candidate)
-      .filter((i) => !known.has(`${i.path} ${i.code}`))
-      .flatMap((i) => {
-        const index = /^\$\.scenes\[(\d+)\]/.exec(i.path)?.[1];
-        return index === undefined ? [] : [Number(index)];
-      }),
-  );
+  return validityIssues(candidate).filter((i) => !known.has(`${i.path} ${i.code}`));
+}
+
+/** The beats these issues point at (`$.scenes[n]`); issues elsewhere name no beat. */
+const brokenIndexes = (issues: readonly SpecError[]): Set<number> =>
+  new Set(issues.flatMap((i) => (sceneIndexOf(i) === undefined ? [] : [sceneIndexOf(i)!])));
+
+function sceneIndexOf(issue: SpecError): number | undefined {
+  const index = /^\$\.scenes\[(\d+)\]/.exec(issue.path)?.[1];
+  return index === undefined ? undefined : Number(index);
 }
 
 const isValidityCode = (code: string) => (VALIDITY_CHECK_CODES as readonly string[]).includes(code);

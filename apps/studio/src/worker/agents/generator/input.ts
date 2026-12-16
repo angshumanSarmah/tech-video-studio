@@ -38,6 +38,11 @@ export interface GeneratorMessageInput extends GeneratorBoards {
   readonly notes: ResearchNotes;
   readonly registries?: Registries;
   readonly theme?: Theme;
+  /**
+   * Ids this board declares that a later beat of its chain acts on (`keptIds`): a redraw must
+   * keep every one of them. Empty on a board nothing builds on.
+   */
+  readonly keepIds?: readonly string[];
   /** Why this board is drawn again (a gate's note, or the post-pass issues); last section. */
   readonly feedback?: string;
 }
@@ -66,6 +71,7 @@ export function generatorUserMessage(input: GeneratorMessageInput): string {
     assetsSection(spec, input, options.registries),
     ...(beat.continuesPrevious && previous ? continuing(spec, previous, options) : []),
     ...(beat.device === 'semantic_zoom' && previous ? [zoomSection(spec, previous, options)] : []),
+    ...keepSection(input.keepIds ?? []),
     ...(input.feedback?.trim()
       ? [section('FEEDBACK (draw this board again and fix this)', input.feedback.trim())]
       : []),
@@ -82,6 +88,21 @@ function intro(spec: RenderableVideoSpec, beat: StoryBeat, index: number): strin
     `Draw the board for beat "${beat.id}" (${index + 1} of ${total}). ${board} ` +
     "Return only this beat's board as one JSON object."
   );
+}
+
+/**
+ * The ids a later beat of this board already acts on: a redraw may change how they look, move
+ * them or add an exit, but renaming or dropping one leaves that beat pointing at nothing.
+ */
+function keepSection(keepIds: readonly string[]): string[] {
+  if (keepIds.length === 0) return [];
+  return [
+    section(
+      'KEEP (later beats of this board act on these ids: keep every one, exactly as written)',
+      `${json(keepIds)}\nYou may change how each one looks, where it sits, or add an exit for ` +
+        'it, but never rename it, drop it, or fold it into another element.',
+    ),
+  ];
 }
 
 const section = (title: string, body: string) => `## ${title}\n${body}`;

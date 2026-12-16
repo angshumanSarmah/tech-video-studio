@@ -780,3 +780,12 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
       and `q`: to fix from a terminal a person quits the prompt and runs the command. Add `f` once
       step 4's "Fix again / Accept anyway" settles the wording, so the key and the sentence land
       together rather than twice.
+- [ ] **`resume` loses a gate decision's step request.** `enqueueStep` clears
+      `runs.step_requests[<step>]` when it queues the step's job, so a run that _failed_ at
+      `repair` (or any step whose payload a gate decision supplied) resumes with a payload the
+      handler's schema refuses: run #5's resume queued `repair { specVersionId: 34 }` with no
+      `requests`, which fails the job and the run again. The recovery today is to write the failed
+      job's own payload back into `step_requests.repair` by hand before `studio resume`. Either
+      `resumeRun` should reuse the failed job's payload at that step, or `enqueueStep` should keep
+      the request until the step finishes. Small and generic; do it next time a repair or a gate
+      fix fails.

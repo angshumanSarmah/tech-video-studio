@@ -95,6 +95,11 @@ export interface BeatRequest {
    * the answer goes onto its own board again (`own-board.ts`) and keeps the split's mark.
    */
   readonly ownBoard?: BeatScene;
+  /**
+   * Ids a later beat of this board acts on (`keptIds`): the answer must keep them. Part of the
+   * prompt, so it is part of the input hash too.
+   */
+  readonly keepIds?: readonly string[];
 }
 
 export interface BeatResult {
@@ -132,6 +137,7 @@ function beatPrompt(c: BeatStepContext, req: BeatRequest): BuiltPrompt {
     beatIndex: req.beatIndex,
     notes: c.notes,
     registries: c.registries,
+    ...(req.keepIds?.length ? { keepIds: req.keepIds } : {}),
     ...(req.feedback ? { feedback: req.feedback } : {}),
   });
   return buildPrompt(c.prompts, {

@@ -15,6 +15,7 @@ import { enqueueJob, listRunJobs } from '#core/db/repositories/jobs.ts';
 import { listRunLlmCalls } from '#core/db/repositories/llm-calls.ts';
 import { getSpecVersion } from '#core/db/repositories/spec-versions.ts';
 import { createTestDb, type TestDb } from '#core/db/testing.ts';
+import { readStepFallbacks } from '#core/services/fallbacks.ts';
 import { saveSpecVersion } from '#core/services/spec-versions.ts';
 import { findWorkspaceRoot } from '#core/workspace-root.ts';
 import {
@@ -42,7 +43,7 @@ import {
   type DryRunResponse,
 } from '../llm/dry-run.ts';
 import { runNextJob } from '../runner.ts';
-import { repairBeats } from './repair-beats.ts';
+import { repairBeats, type RepairResult } from './repair-beats.ts';
 import { fixtureTts, type FixtureTts } from './testing.ts';
 
 const prompts = loadPromptTemplates(join(findWorkspaceRoot(import.meta.dirname), PROMPTS_DIR));
@@ -121,6 +122,13 @@ function revisedBeat(
   return answer({ script: [{ ...beat, narration: beat.narration.replace(from, to) }] });
 }
 
+const boardRequest = (beatId: string): RepairRequest => ({
+  beatId,
+  owner: 'generator',
+  fields: ['board'],
+  issues: [{ code: 'focus_missing', message: '<example-message>' }],
+});
+
 const narrationRequest = (beatId: string): RepairRequest => ({
   beatId,
   owner: 'scriptwriter',
@@ -141,6 +149,20 @@ function repair(
     { runId, specVersionId, requests, signal: new AbortController().signal, log: () => undefined },
   );
 }
+
+const fallbacksOf = (runId: number, result: RepairResult) =>
+  readStepFallbacks(t.dataDir, { id: result.stepId, runId, stage: 'repair' }).map((f) => [
+    f.code,
+    f.path,
+  ]);
+
+const generatorPrompt = (runId: number, n = 0) =>
+  JSON.stringify(
+    readDataJson(
+      t.dataDir,
+      listRunLlmCalls(t.db, runId).filter((c) => c.role === 'generator')[n]!.promptPath,
+    ),
+  );
 
 const savedSpec = (id: number) =>
   readDataJson(t.dataDir, getSpecVersion(t.db, id)!.jsonPath) as RenderableVideoSpec;
@@ -310,6 +332,91 @@ describe('repairBeats', () => {
     for (const beat of before.story.beats) {
       expect(beatParts(after, beat.id)).toBe(beatParts(before, beat.id));
     }
+  });
+
+  describe('a redraw the later beats of its board build on', () => {
+    it('is told which ids it must keep', async () => {
+      const { runId, specVersionId } = await fixtureRun();
+      const boards = recordedBoards('rate-limiter');
+      const result = await repair(
+        {
+          generator: {
+            beat3: [answer(renamedStore(boards.beat3!))],
+            beat4: [answer(renamedStore(boards.beat4!))],
+          },
+        },
+        runId,
+        specVersionId,
+        [boardRequest('beat3')],
+      );
+      // beat4 continues beat3's board and acts on its store, so beat3's redraw is told to keep
+      // that id; the ids only beat3 uses are its own to change.
+      const prompt = generatorPrompt(runId);
+      expect(prompt).toContain('## KEEP (later beats of this board act on these ids');
+      expect(prompt).toContain('store_node');
+      expect(prompt).toContain('never rename it, drop it, or fold it into another element');
+      expect(result.beats.map((b) => [b.beatId, b.board])).toEqual([
+        ['beat3', 'redrawn'],
+        ['beat4', 'redrawn'],
+      ]);
+      expect(savedSpec(result.specVersionId).scenes[2]?.elements.map((e) => e.id)).toContain(
+        'shared_store',
+      );
+    });
+
+    it('keeps its earlier board when the redraw still breaks a later beat', async () => {
+      // Run #5's failure: the redraw renames the element beat4 points at, and beat4 cannot be
+      // redrawn, so its earlier board still names the old id. Nothing is saved, the finding
+      // stays on beat3, and the repair returns instead of failing the run.
+      const { runId, specVersionId } = await fixtureRun();
+      const before = savedSpec(specVersionId);
+      const boards = recordedBoards('rate-limiter');
+      const stale = answer(boards.beat4!);
+      const result = await repair(
+        {
+          generator: {
+            beat3: [answer(renamedStore(boards.beat3!))],
+            beat4: [stale, stale, stale],
+          },
+        },
+        runId,
+        specVersionId,
+        [boardRequest('beat3')],
+      );
+      expect(result.beats).toEqual([
+        {
+          beatId: 'beat3',
+          script: 'kept',
+          board: 'kept',
+          redrawFailed: expect.stringMatching(
+            /^its redraw left beat beat4 \[unknown_reference, unknown_element\] with nothing to point at$/,
+          ) as unknown,
+        },
+        {
+          beatId: 'beat4',
+          script: 'kept',
+          board: 'kept',
+          redrawFailed: expect.stringMatching(
+            /^the Generator could not make a valid change: /,
+          ) as unknown,
+        },
+      ]);
+      expect(result.requests).toEqual([
+        expect.objectContaining({
+          beatId: 'beat3',
+          outcome: 'unchanged',
+          reason: expect.stringContaining('its redraw left beat beat4') as unknown,
+        }),
+      ]);
+      expect(fallbacksOf(runId, result)).toEqual([
+        ['board_kept_earlier', '$.scenes[2]'],
+        ['board_kept_earlier', '$.scenes[3]'],
+      ]);
+      const after = savedSpec(result.specVersionId);
+      for (const beat of before.story.beats) {
+        expect(beatParts(after, beat.id)).toBe(beatParts(before, beat.id));
+      }
+    });
   });
 
   it('resumes after a crash, reusing the finished revision, and reruns as a no-op', async () => {

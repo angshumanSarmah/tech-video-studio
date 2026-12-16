@@ -1430,6 +1430,16 @@ beginner|intermediate|expert] [--record]` runs the Scriptwriter live (the others
   (`spliceBoards`, `placeholderScene`, `boardStart`) is shared with the check. Snapshots in
   `generator/__snapshots__/` (rate limiter beat4, continuing; tokenizer b3, semantic zoom) show
   what the model reads: review their diff.
+  **KEEP** (`keptIds`, `generator/kept-ids.ts`, pure, over `carriedIds`): on a redraw, the ids
+  the beat's board declares that a later beat of its chain (or a `semantic_zoom` beat after it)
+  acts on — in that beat's event targets, focus, `zoomFrom`, or the props and params pointing at
+  them — and whatever those reach through this beat's own props. The answer may change how each
+  one looks, move it or add an exit, never rename or drop it: a redraw replaces the whole board,
+  so a renamed id leaves the later beat pointing at nothing (`unknown_element`) and the spec
+  invalid. `BeatRequest.keepIds` (part of the input hash, since it is part of the prompt) is set
+  wherever `ownBoard` is — every redraw: a regenerate, a broken dependent, the post-pass and
+  icon retries, `redrawBeat` — and the first pass over a video has no later boards, so the
+  section is left out.
 - **`generate` job** (`jobs/generate.ts`, payload `{ specVersionId, beatId?, feedback?, redraw? }`;
   `redraw`: every beat drawn again with the feedback, no beat step reused (a salt per job)):
   draws every board of the pinned spec version (it must have a script; timing is used when
@@ -1822,6 +1832,22 @@ beginner|intermediate|expert] [--record]` runs the Scriptwriter live (the others
   new words lost its board's anchors keeps its board and its narration revision is put back
   (`putBack`, re-synthesised from cache). So the round's other fixes are saved; an agent's
   `LlmOutputInvalidError` (`repair_failed`) now comes only from the Scriptwriter.
+  **A repair never saves a broken video** (`soundBoards`, after every redraw, before the
+  re-timing): a redrawn board that leaves the spec invalid where the version the repair started
+  from was sound — a later beat of its own board naming an element the redraw renamed or dropped
+  (run #5's `unknown_element`), or any other validity issue (`newValidityIssues`:
+  errors and `VALIDITY_CHECK_CODES`, on estimated timing, as keep-best's `brokenBoards` reads
+  them) — is put back as it was (`board: 'kept'` with `redrawFailed` naming the beats it broke,
+  so the finding stays on the beat for the gate and the `board_kept_earlier` fallback is
+  recorded), the rest of the round still saved. Redrawn boards only (a remapped board is the one
+  that fits the new words); a beat put back whose narration also changed goes back with its
+  words (`putBack`). Boards go back until the spec is sound, those on a broken board first and
+  every remaining redraw when no board is named, so it ends at worst on the boards the repair
+  started from. The last guard: a `timedSpec` that still throws saves nothing and returns every
+  request `unchanged` with the reason (`failedRequestOutcomes`, a `warn` log line), so a repair's
+  validation error never fails its run. Tests: `repair-beats.test.ts` ("a redraw the later beats
+  of its board build on": the KEEP list in the prompt, and beat3's board kept when beat4 cannot
+  be redrawn), `kept-ids.test.ts`.
 - **Repair steps** (stage `repair`, `repair/steps.ts`): one row for the repair
   (`repair/input-<step>.json`, `RepairInputSchema`; `output-<step>.json`, `RepairOutputSchema`:
   per beat `script` kept | revised, `board` kept | remapped | redrawn, the narration before and

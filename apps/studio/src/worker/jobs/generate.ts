@@ -58,6 +58,7 @@ import { writeStepFallbacks } from '#core/services/fallbacks.ts';
 import { drawBeat, type BeatResult, type BeatStepContext } from '../agents/generator/beat-step.ts';
 import { spliceBoards } from '../agents/generator/board.ts';
 import { generatorSceneCheck } from '../agents/generator/check.ts';
+import { keptIds } from '../agents/generator/kept-ids.ts';
 import { splitBoardOf } from '../agents/generator/own-board.ts';
 import {
   beatDependency,
@@ -334,6 +335,7 @@ async function regenerate(
     ...(job.input.feedback ? { feedback: job.input.feedback } : {}),
     salt: `job-${ctx.job.id}`,
     ...ownBoard(spec, boards.scenes, index),
+    ...keep(spec, boards.scenes, index),
   });
   record(boards, index, result);
   ctx.progress(40, `Beat ${beatId} drawn again`);
@@ -366,6 +368,7 @@ async function redrawBrokenDependents(
         beatIndex: j,
         reason: 'revalidate',
         ...ownBoard(spec, boards.scenes, j),
+        ...keep(spec, boards.scenes, j),
       });
     const result = keepOnFailure ? await keptOnFailure(c, boards, j, later, draw) : await draw();
     if (!result) continue;
@@ -428,6 +431,19 @@ async function keptOnFailure(
   }
 }
 
+/**
+ * The ids a redraw of this beat must keep: the ones the later beats of its board already act on
+ * (`keptIds`). Empty while those beats are not drawn yet (the first pass over a video).
+ */
+function keep(
+  spec: VideoSpec,
+  scenes: readonly (BeatScene | undefined)[],
+  index: number,
+): { keepIds?: string[] } {
+  const ids = keptIds(spec, scenes, index);
+  return ids.length > 0 ? { keepIds: ids } : {};
+}
+
 /** The beat's board when code split it onto its own board: a redraw keeps it there. */
 function ownBoard(
   spec: VideoSpec,
@@ -488,6 +504,7 @@ export async function redrawBeat(
       ...(req.feedback ? { feedback: req.feedback } : {}),
       salt: req.salt,
       ...ownBoard(req.spec, boards.scenes, req.index),
+      ...keep(req.spec, boards.scenes, req.index),
     }),
   );
   if (!result) return drawnBoards(boards);
@@ -675,6 +692,7 @@ async function postPass(
         feedback: formatIssues(issues),
         crossBoard: true,
         ...ownBoard(job.spec, boards.scenes, index),
+        ...keep(job.spec, boards.scenes, index),
       });
       if (!betterThan(c, job, boards, index, result, issues.length)) {
         ctx.log(
@@ -749,6 +767,7 @@ async function unifyIcons(
         feedback: [...told, formatIssues(added)].join('\n'),
         crossBoard: true,
         ...ownBoard(job.spec, boards.scenes, i),
+        ...keep(job.spec, boards.scenes, i),
       });
       const left = blockingIssues(boardCheck(c, job.spec, boards, i, true)).length;
       if (!betterThan(c, job, boards, i, result, left)) {
