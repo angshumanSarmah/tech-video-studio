@@ -15,6 +15,7 @@ import {
   InvalidProposalError,
   InvalidSourceError,
   NotFoundError,
+  OverrideNotAllowedError,
 } from '#core/errors.ts';
 import { RegenerateNotAllowedError } from '#core/orchestrator/decide.ts';
 import { OrchestratorStateError } from '#core/orchestrator/snapshot.ts';
@@ -51,6 +52,7 @@ export function handleError(err: Error, c: Context): Response {
   if (err instanceof InvalidSourceError) return apiError(c, 400, 'bad_request', err.message);
   if (err instanceof InvalidProposalError) return apiError(c, 400, 'bad_request', err.message);
   if (err instanceof ExternalNotAllowedError) return apiError(c, 400, 'bad_request', err.message);
+  if (err instanceof OverrideNotAllowedError) return apiError(c, 400, 'bad_request', err.message);
   if (err instanceof RegenerateNotAllowedError) {
     return apiError(c, 400, 'bad_request', err.message);
   }

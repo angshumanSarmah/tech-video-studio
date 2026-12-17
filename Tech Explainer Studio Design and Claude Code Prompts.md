@@ -1444,6 +1444,14 @@ render final -> export.
   a beat regenerate does. When no repair could touch what blocks (the findings are the Director's
   or the Researcher's, or the video is at its cap), the gate says so in one plain sentence and no
   job starts. A gate on auto-approve tries it once by itself before asking anyone, then stops.
+- The plain review screen: what still blocks gate 3 or 4 is one sentence per beat, in words, with
+  no code, owner or path in it; the codes, the owner and the Curator's own evidence and fix stay
+  under it, folded. Each sentence offers "Fix again" (the automatic fix above) and, where every
+  finding on that beat is the review's judgement, "Accept anyway": an approval with a one-line
+  reason, recorded on the gate's decision event. A check's finding is never waivable — it says the
+  video is wrong or would not render — so an approval with a reason is refused while one blocks,
+  naming what must be fixed instead. Advisory findings are not in the list; they stay as small
+  badges on their beat.
 - Regenerate beat N with feedback: re-runs Scriptwriter and/or Generator for that beat only, then
   TTS/timing for changed narration, then curate, keeping other beats untouched.
 - Every step writes a new spec_version; runs are resumable after a crash.

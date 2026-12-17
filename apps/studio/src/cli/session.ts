@@ -182,6 +182,8 @@ function decisionOf(ctx: CliContext, view: GateView, action: GateAction): GateDe
         subjectId,
         ...(action.notes ? { notes: action.notes } : {}),
         ...(action.externalNext ? { externalNext: true } : {}),
+        // "Accept anyway": approve although the review still finds something (step 4).
+        ...(action.reason ? { override: { reason: action.reason } } : {}),
         ...propose,
       };
     case 'reject':

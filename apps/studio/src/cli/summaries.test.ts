@@ -14,6 +14,7 @@ function view(regenerated: GateView['regenerated']): GateView {
     decidedAt: null,
     waiting: true,
     fix: null,
+    overrideRefusal: null,
     subject: null,
     content: null,
     checks: [],

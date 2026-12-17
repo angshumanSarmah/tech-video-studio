@@ -777,9 +777,9 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
 - [ ] **No `f` key at the CLI's interactive gate prompt.** `gate <run> fix`
       (`docs/simple-review-plan.md` step 2) is a command and a button, and `gateCommands` prints
       it when the gate is fixable, but `askAtGate`'s prompt still offers only `a`, `r`, `e`, `x`
-      and `q`: to fix from a terminal a person quits the prompt and runs the command. Add `f` once
-      step 4's "Fix again / Accept anyway" settles the wording, so the key and the sentence land
-      together rather than twice.
+      and `q`: to fix from a terminal a person quits the prompt and runs the command, and the same
+      goes for `approve --reason` ("Accept anyway", step 4). Step 4 settled the wording, so add `f`
+      and an accept-anyway reply together, with the page's sentences.
 - [ ] **`resume` loses a gate decision's step request.** `enqueueStep` clears
       `runs.step_requests[<step>]` when it queues the step's job, so a run that _failed_ at
       `repair` (or any step whose payload a gate decision supplied) resumes with a payload the
@@ -789,3 +789,11 @@ Follow-ups noted during tasks instead of done. Reference prompt IDs from the des
       `resumeRun` should reuse the failed job's payload at that step, or `enqueueStep` should keep
       the request until the step finishes. Small and generic; do it next time a repair or a gate
       fix fails.
+- [ ] **No `ui:screens` check for the plain review screen.** `BeatVerdicts`
+      (`docs/simple-review-plan.md` step 4) is covered by `GateView.test.ts` and
+      `acceptance/gate-auto-fix.test.ts`, but no browser pass sees it: `ui:seed`'s Curator answers
+      are quiet reviews, so the seeded G3 and G4 runs carry no blocking badge and the panel never
+      renders. Giving `scenesAnswers` one blocking story-pass issue on b6 would put the sentence,
+      "Fix again" and "Accept anyway" in `scenesGateCheck` (and a shot of the panel), at the cost
+      of a check chain that then starts from a blocked gate. Worth doing next time the seed is
+      rebuilt for another reason.

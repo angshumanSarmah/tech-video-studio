@@ -14,11 +14,17 @@ import type { Db, Executor } from '../db/client.ts';
 import { decideGate, getGate } from '../db/repositories/gates.ts';
 import { setHoldGate, setStepRequests, type Run } from '../db/repositories/runs.ts';
 import { getLatestSpecVersion } from '../db/repositories/spec-versions.ts';
-import { ConflictError, ExternalNotAllowedError, InvalidProposalError } from '../errors.ts';
+import {
+  ConflictError,
+  ExternalNotAllowedError,
+  InvalidProposalError,
+  OverrideNotAllowedError,
+} from '../errors.ts';
 import { advanceRun, gateEvent } from '../orchestrator/advance.ts';
 import { gateBlocking, requireRun } from '../orchestrator/snapshot.ts';
 import { editAtGate } from './gate-edits.ts';
 import { planGateFix, startGateFix } from './gate-fix.ts';
+import { gateOverrideRefusal } from './gate-override.ts';
 import { regenerateAtGate } from './gate-regenerate.ts';
 import { currentSubject, subjectId, waitsAt } from './gates.ts';
 import { requestRuleProposal } from './rule-proposals.ts';
@@ -104,6 +110,7 @@ function apply(
   switch (decision.action) {
     case 'approve': {
       requireCurrentSubject(tx, dataDir, run, gate, decision.subjectId);
+      if (decision.override) requireWaivable(tx, dataDir, run, gate);
       releaseHold(tx, run, gate);
       if (decision.externalNext) requestNextExternal(tx, run, gate);
       const eventId = decide(tx, run, gate, 'approved', record);
@@ -175,6 +182,18 @@ function fix(
 const NOTHING_BLOCKS = 'Nothing blocks this gate, so there is nothing to fix.';
 
 /**
+ * "Accept anyway" (the simple-review plan, step 4): the reviewer's reason waives the review's
+ * judgement, never a check — a check says the video is wrong or would not render. A 400 naming
+ * what must be fixed instead; nothing is approved.
+ */
+function requireWaivable(tx: Executor, dataDir: string, run: Run, gate: GateId): void {
+  const subject = currentSubject(tx, dataDir, run, gate);
+  const blocking = subject ? gateBlocking(tx, dataDir, run, gate, subject) : [];
+  const refusal = gateOverrideRefusal(tx, dataDir, run, gate, blocking);
+  if (refusal !== null) throw new OverrideNotAllowedError(refusal);
+}
+
+/**
  * "Approve, and do the next stage externally" (P1C.14): the external stage after this gate
  * (`NEXT_EXTERNAL_STAGE`) waits for an external answer when the run reaches it, once. A 400 at a
  * gate no external stage follows.
@@ -202,10 +221,12 @@ function recordOf(decision: GateDecision): GateDecisionRecord {
   const external =
     (decision.action === 'approve' && decision.externalNext) ||
     (decision.action === 'regenerate' && decision.external);
+  const override = decision.action === 'approve' ? decision.override : undefined;
   const base = {
     action: decision.action,
     ...(note ? { note } : {}),
     ...(external ? { external: true as const } : {}),
+    ...(override ? { override: { reason: override.reason } } : {}),
   };
   switch (decision.action) {
     case 'approve':

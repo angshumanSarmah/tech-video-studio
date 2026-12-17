@@ -162,6 +162,11 @@ come from `EnvSchema`.
   target. A code not in the table is repaired and blocking; tests keep it complete
   (`checks/severity.test.ts`, renderer `curator-checks.test.ts`: every code a fixture raises,
   and the Curator rates it so).
+- **Derived from the table, not a third column** (the simple-review plan, step 4): what a person
+  may approve over. A review badge (`source: 'review'`) is the model's judgement about a video
+  that renders, so "Accept anyway" waives it with a one-line reason; a code finding never is, and
+  a validity code is a code finding, so it is covered already (`overrideRefusal`, shared
+  `curator/verdict.ts`).
 - **User edits at gates:** a save succeeds when `ok` is true; the UI shows the warnings.
 - A narration "word" is whatever `narrationWords()` returns. Word anchors and timed word lists
   both count words this way.
@@ -505,6 +510,17 @@ run, gate, blocking)` is read-only and asked before acting: null when nothing bl
     stored: `autoFixTried` (`snapshot.ts`) is an auto `fix` decision event newer than this
     gate's newest _user_ decision — deliberately not "since the gate last opened", since a fix
     reopens the gate itself and that window would loop for ever.
+  - **Accept anyway** (the simple-review plan, step 4; `#core/services/gate-override.ts`):
+    `approve` takes `override: { reason }` (one line, at most 400 characters), recorded on the
+    decision (`GateDecisionRecord.override`). It is allowed only while every finding that blocks
+    the gate is the review's judgement: `gateOverrideRefusal` reads what `gateBlocking` counts
+    and says where each came from (scenes: the report's blocking badges with their `source`; G1
+    and G2: their agent's check findings; G4: the final render's blockers, every one a check),
+    and the pure `overrideRefusal` (shared `curator/verdict.ts`) gives the one sentence naming
+    the checks that cannot be waived, else null. `readGate` carries that sentence as
+    `overrideRefusal`, so the page offers the button exactly where the server would take it; a
+    decision against it is `OverrideNotAllowedError` (400, nothing approved). The CLI is
+    `gate <run> approve --reason "<why>"`. Acceptance: `acceptance/gate-auto-fix.test.ts`.
   - **Edits** (`editAtGate`): the whole subject, parsed with its schema (`InvalidEditError`, 400
     with issues; nothing saved). Notes and plans become the user's finished step
     (`run_steps.created_by = user`, reading the replaced step's input file; a plan's step also
@@ -2387,7 +2403,8 @@ pbpaste | pnpm studio run "Consistent hashing" --series system-design --text "Te
   (`awaiting_input`) prints its `external <run> export` / `import` commands (`inputCommands`)
   and exits 0, with or without a terminal.
 - **`gate <run> approve|reject|fix|edit <file>|regenerate (--beat <id> [--fields] | --target <role>
-[--source-id]) [--feedback]`** (`--notes`, `--propose-rule`; `fix` sends the gate's blocking
+[--source-id]) [--feedback]`** (`--notes`, `--propose-rule`, `approve --reason "<why>"` to accept
+  anyway, see "Accept anyway"; `fix` sends the gate's blocking
   findings back to their agents, printing the one sentence instead when none can be touched, see
   "Fix automatically"; `approve --external-next` and
   `regenerate --external` (Researcher, source, Director) send that stage to an external chat
@@ -2640,7 +2657,16 @@ src/web/
   "research version 3" / "scenes version 5", `subjectLabel`, its raw ids only in the tooltip,
   `subjectTitle`; state, cost per role), `RunBanner` for a paused, failed or cancelled run,
   `GateFindings` (blocking reasons from `blockingIssues`, then warnings in `orderedWarnings`
-  order). **The UI never shows a JSON path:** a finding names its item in words
+  order) and, at G3 and G4, `BeatVerdicts` (the simple-review plan, step 4; `beatVerdicts`,
+  shared `curator/verdict.ts`, over the gate's blocking badges in the video's beat order): one
+  plain sentence per blocked beat with no code, owner or path in it, each with "Fix again" (the
+  gate's own `fix`, disabled with its `reason` when it could change nothing) and, where every
+  blocking badge on that beat is the review's judgement, "Accept anyway" (a one-line reason, then
+  `approve` with `override`; disabled with `gate.overrideRefusal` under the list while a check
+  blocks). The codes, owners, evidence and the Curator's fix fold under each sentence
+  (`CuratorBadge`); advisory findings are not listed, staying as badges on their beat. At G3 the
+  sentences replace the raw blocking band one for one, so `GateFindings` gets no `blocking`
+  there; G4's band keeps the final render's blockers. **The UI never shows a JSON path:** a finding names its item in words
   (`findingLabel`: "Open question 2", "Fact 7", "Source 2", "Beat b4 · board", beats by id per
   list from `subjectBeatIds`), the path only in the `title` tooltip, in the findings band, G3's
   save findings, the decision panel and the JSON edit box. A finding jumps to its item

@@ -1,5 +1,6 @@
 import {
   applyScriptEdits,
+  beatVerdicts,
   DEFAULT_AUTO_APPROVE,
   type CuratorIssue,
   type RenderableVideoSpec,
@@ -13,7 +14,7 @@ import { latestCuration } from '#core/services/curation.ts';
 import { regenerateOutcomeOf } from '#core/services/regenerate-outcome.ts';
 import { answer, reviewOf } from '#worker/agents/curator/testing.ts';
 import { fixtureGeneratedSpec } from '#worker/agents/generator/testing.ts';
-import { decided, gateSpec, Harness } from './harness.ts';
+import { decided, expectError, gateSpec, Harness } from './harness.ts';
 
 /**
  * The simple-review plan, step 2 ("Fix automatically"): a gate action that sends what blocks it
@@ -21,6 +22,10 @@ import { decided, gateSpec, Harness } from './harness.ts';
  * auto mode taking that action once by itself before it stops for the person. Nothing that a
  * repair cannot touch, and nothing past the video's cost cap, ever starts a job: the gate says
  * why instead.
+ *
+ * Then step 4's other half, "Accept anyway": an approval with a one-line reason, recorded on the
+ * decision, allowed only where everything that blocks is the review's judgement — never over a
+ * check, which says the video is wrong.
  *
  * The Curator answers are built from the seeded spec (`reviewOf`). A Scriptwriter revise call no
  * answer covers comes back with the beat exactly as its prompt says it stands, so a round that
@@ -280,5 +285,72 @@ describe('fix automatically, taken by auto mode', () => {
     ).toHaveLength(1);
     expect(repairRounds(runId)).toBe(rounds);
     expect(getRun(t().db, runId)?.pipelineStep).toBe('gate_scenes');
+  });
+});
+
+describe('accept anyway', () => {
+  it('approves a judgement with the reason recorded on the decision', async () => {
+    const runId = await runBlockedAtScenes();
+    const gate = await h.gate(runId, 'scenes');
+    // Everything blocking is the review's judgement, so the gate offers the waiver.
+    expect(gate.overrideRefusal).toBeNull();
+    expect(beatVerdicts(gate.badges).map((v) => [v.beatId, v.waivable])).toEqual(
+      BLOCKED.map((beatId) => [beatId, true]),
+    );
+    // No code or path reaches the sentence a reviewer reads.
+    for (const verdict of beatVerdicts(gate.badges)) {
+      expect(verdict.sentence).not.toContain(verdict.badge.code);
+      expect(verdict.sentence).not.toContain('$.');
+    }
+
+    const reason = 'Both readings are fine for this audience.';
+    const response = await decided(
+      await h.post(runId, 'scenes', {
+        action: 'approve',
+        subjectId: gate.subject!.id,
+        override: { reason },
+      }),
+    );
+    // The gate is approved and the run went on, blocking findings and all.
+    expect(response.run).toMatchObject({ status: 'running', step: 'draft' });
+    const after = await h.gate(runId, 'scenes');
+    expect(after).toMatchObject({ status: 'approved', decidedBy: 'user' });
+
+    const decision = gateEvents(t().db, runId, 'scenes').find(
+      (e) => e.payload.decision?.action === 'approve',
+    );
+    expect(decision?.payload.decision).toMatchObject({
+      action: 'approve',
+      subjectId: gate.subject!.id,
+      override: { reason },
+    });
+  });
+
+  it('refuses it while a check blocks the gate, and changes nothing', async () => {
+    h.approveDisputed = false;
+    const runId = h.start({ autoApprove: {}, research: { disagreementBlocks: 'all' } });
+    await h.drain();
+    const gate = await h.gate(runId, 'research');
+    expect(gate.blocking.length).toBeGreaterThan(0);
+    // A check's finding: the sentence says so, and names what to fix instead.
+    expect(gate.overrideRefusal).toMatch(/no reason can waive/);
+    expect(gate.overrideRefusal).toContain('The sources disagree');
+
+    const error = await expectError(
+      await h.post(runId, 'research', {
+        action: 'approve',
+        subjectId: gate.subject!.id,
+        override: { reason: 'Ship it.' },
+      }),
+      400,
+    );
+    expect(error.message).toBe(gate.overrideRefusal);
+    // Nothing was decided: the run still waits where it was, with no decision on the gate.
+    expect(getRun(t().db, runId)).toMatchObject({
+      status: 'awaiting_review',
+      pipelineStep: 'gate_research',
+    });
+    expect((await h.gate(runId, 'research')).status).toBe('pending');
+    expect(gateEvents(t().db, runId, 'research').some((e) => e.payload.decision)).toBe(false);
   });
 });

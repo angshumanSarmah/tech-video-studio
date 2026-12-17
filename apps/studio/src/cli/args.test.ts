@@ -123,6 +123,7 @@ describe('parseCommand', () => {
       /--external-next goes with gate <run> approve/,
     );
     fails(['gate', '3', 'approve', '--external'], /--external goes with gate <run> regenerate/);
+    fails(['gate', '3', 'fix', '--reason', 'why'], /--reason goes with gate <run> approve/);
     fails(['gate', '3', 'maybe'], /approve\|reject\|edit\|regenerate\|fix/);
     fails(['gate', 'x', 'approve'], /Not a run id/);
     fails(['resume', '3', '--from', 'tts'], /--from takes one of: ingest, research/);
@@ -572,6 +573,16 @@ describe('parseCommand: eval', () => {
       UsageError,
     );
     expect(() => parseCommand(['eval', 'replay-generator'])).toThrow(UsageError);
+  });
+});
+
+describe('parseCommand: accept anyway at a gate (the simple-review plan, step 4)', () => {
+  it('reads approve --reason as the waiver’s one-line reason', () => {
+    expect(parseCommand(['gate', '7', 'approve', '--reason', ' The tag reads fine. '])).toEqual({
+      kind: 'gate',
+      runId: 7,
+      decision: { action: 'approve', reason: 'The tag reads fine.' },
+    });
   });
 });
 

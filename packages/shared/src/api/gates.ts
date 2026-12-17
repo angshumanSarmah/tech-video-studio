@@ -157,11 +157,24 @@ export const GateDtoSchema = z.object({
    * nothing blocks (there is nothing to fix, so the gate offers no button).
    */
   fix: GateFixDtoSchema.nullable(),
+  /**
+   * Why "Accept anyway" is refused here (the simple-review plan, step 4): a check that says the
+   * video is wrong, which no reason can waive. Null when an approval with a reason is allowed —
+   * including when nothing blocks at all. The same sentence the server refuses with.
+   */
+  overrideRefusal: z.string().nullable(),
   cost: RunCostDtoSchema,
 });
 export type GateDto = z.infer<typeof GateDtoSchema>;
 
 const NotesSchema = z.string().trim().min(1).max(4_000);
+
+/**
+ * "Accept anyway" (the simple-review plan, step 4): one line on why the video ships with what
+ * the review found. Refused while a code check blocks the gate (`overrideRefusal`).
+ */
+export const GateOverrideSchema = z.strictObject({ reason: z.string().trim().min(1).max(400) });
+export type GateOverride = z.infer<typeof GateOverrideSchema>;
 
 /**
  * `POST /api/runs/:id/gates/:gate`: a decision on a gate the run waits at. Approve and edit name
@@ -185,6 +198,11 @@ export const GateDecisionRequestSchema = z.discriminatedUnion('action', [
     proposeRule: ProposeRuleFlagSchema,
     /** The next external stage (`NEXT_EXTERNAL_STAGE`) waits for an external answer, once. */
     externalNext: z.boolean().optional(),
+    /**
+     * "Accept anyway": approve although the review still finds something, with the one-line
+     * reason recorded on the decision. A 400 while a code check blocks the gate.
+     */
+    override: GateOverrideSchema.optional(),
   }),
   z.strictObject({
     action: z.literal('reject'),

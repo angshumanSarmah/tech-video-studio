@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  beatVerdicts,
   GateIdSchema,
   type EventDto,
   type ExportDto,
@@ -15,6 +16,7 @@ import { computed, reactive, ref, shallowRef, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import ConflictNotice from '#web/components/ConflictNotice.vue';
 import BeatSheetGate from '#web/components/gate/BeatSheetGate.vue';
+import BeatVerdicts from '#web/components/gate/BeatVerdicts.vue';
 import DraftGate from '#web/components/gate/DraftGate.vue';
 import FinalRender from '#web/components/gate/FinalRender.vue';
 import GateDecisionPanel from '#web/components/gate/GateDecisionPanel.vue';
@@ -165,6 +167,21 @@ const staleDraft = computed(() => {
 });
 /** Findings name beats by index: their ids, per list, in what the gate reviews. */
 const beats = computed(() => subjectBeatIds(gate.value?.content));
+/**
+ * The plain review screen (step 4): one sentence per beat that still blocks G3 or G4, in the
+ * video's own beat order. The sentences replace G3's blocking band one for one, so the band is
+ * left out there; G4's are the final render's blockers, which its own panel lists in words.
+ */
+const verdicts = computed(() =>
+  gate.value && (gateId.value === 'scenes' || gateId.value === 'draft')
+    ? beatVerdicts(gate.value.badges, beats.value.beats ?? [])
+    : [],
+);
+const findingsGate = computed(() =>
+  gate.value && gateId.value === 'scenes' && verdicts.value.length > 0
+    ? { ...gate.value, blocking: [] }
+    : gate.value,
+);
 const plainError = computed(() =>
   actionError.value && !conflictMessage(actionError.value) ? errorMessage(actionError.value) : null,
 );
@@ -213,6 +230,19 @@ function approve(externalNext: boolean) {
 
 function reject() {
   void decide({ action: 'reject', ...noteFields('notes', notes.value, proposeRule.value) });
+}
+
+/** "Accept anyway" (step 4): approve although the review still finds something, with the reason. */
+function acceptAnyway(reason: string) {
+  const subject = gate.value?.subject;
+  if (subject) {
+    void decide({
+      action: 'approve',
+      subjectId: subject.id,
+      override: { reason },
+      ...noteFields('notes', notes.value, proposeRule.value),
+    });
+  }
 }
 
 /** The gate's blocking findings go back to their agents, once (the run then shows as running). */
@@ -327,7 +357,16 @@ function saveEdit(content: unknown) {
           >Open the run</RouterLink
         >
       </p>
-      <GateFindings :gate="gate" :beats="beats" />
+      <GateFindings v-if="findingsGate" :gate="findingsGate" :beats="beats" />
+      <BeatVerdicts
+        :verdicts="verdicts"
+        :fix="fix"
+        :override-refusal="gate.overrideRefusal"
+        :can-act="canAct"
+        :busy="busy"
+        @fix="fixAutomatically"
+        @accept="acceptAnyway"
+      />
 
       <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
         <div class="min-w-0 space-y-6">

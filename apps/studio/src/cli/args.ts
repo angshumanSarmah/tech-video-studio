@@ -81,8 +81,14 @@ export interface RunCommand {
 /** `proposeRule`: the Analyst proposes a style rule from the decision's text (P1C.10). */
 export type GateAction =
   /** `externalNext`: the next external stage waits for an external answer (P1C.14). */
+  /** `reason`: "Accept anyway" — approve although the review still finds something. */
   (
-    | { readonly action: 'approve'; readonly notes?: string; readonly externalNext?: boolean }
+    | {
+        readonly action: 'approve';
+        readonly notes?: string;
+        readonly externalNext?: boolean;
+        readonly reason?: string;
+      }
     | { readonly action: 'reject'; readonly notes?: string }
     /** "Fix automatically": the gate's blocking findings go back to their agents, once. */
     | { readonly action: 'fix'; readonly notes?: string }
@@ -328,7 +334,7 @@ export const USAGE = `Usage: pnpm studio <command> [options]
         and does nothing. --disagreements: which source disagreements stop gate 1 (default: those
         involving a number). --external: stages you answer in a chat model (the run waits for
         your answer: see external). Files: .md .markdown .txt .pdf .docx .csv .json.
-  gate <run> approve [--notes <text>] [--propose-rule] [--external-next]
+  gate <run> approve [--notes <text>] [--reason <text>] [--propose-rule] [--external-next]
   gate <run> reject [--notes <text>] [--propose-rule]
   gate <run> edit <file.json> [--notes <text>] [--propose-rule]
   gate <run> regenerate (--beat <id> [--fields a,b] | --target <role> [--source-id <n>]) [--feedback <text>] [--propose-rule] [--external]
@@ -337,7 +343,9 @@ export const USAGE = `Usage: pnpm studio <command> [options]
         repair round on those beats. Prints why nothing happened when no repair can touch it.
         Decide at the gate the run waits at, then follow it. --fields defaults to what the
         feedback is about (board, narration, or both). --propose-rule: the Analyst proposes a
-        style rule from the notes (or feedback); you accept it or not. --external-next: the
+        style rule from the notes (or feedback); you accept it or not. --reason: accept anyway,
+        approving although the review still finds something (refused while a check blocks the
+        gate: a check says the video is wrong). --external-next: the
         next stage (the Director after gate 1, the Scriptwriter after gate 2) is answered in a
         chat model; --external: the Researcher or the Director is redone in one.
   resume <run> [--from <step> | --only <step>] [--cap <usd>] [--dry-run <dir>]
@@ -560,6 +568,7 @@ function parseGate(args: readonly string[]): Command {
     'propose-rule': { type: 'boolean' },
     'external-next': { type: 'boolean' },
     external: { type: 'boolean' },
+    reason: { type: 'string' },
     'dry-run': { type: 'string' },
   });
   const [run, action, file, ...extra] = found;
@@ -568,6 +577,7 @@ function parseGate(args: readonly string[]): Command {
   const notes = optional('notes', text(values.notes));
   const propose = values['propose-rule'] === true ? { proposeRule: true } : {};
   refuseMisplaced('--external-next', values['external-next'], action, 'approve');
+  refuseMisplaced('--reason', values['reason'] !== undefined, action, 'approve');
   refuseMisplaced('--external', values.external, action, 'regenerate');
   const only = (allowed: number) => {
     if (extra.length > 0 || (allowed === 0 && file !== undefined)) {
@@ -578,10 +588,11 @@ function parseGate(args: readonly string[]): Command {
     case 'approve': {
       only(0);
       const next = values['external-next'] === true ? { externalNext: true } : {};
+      const reason = optional('reason', text(values['reason']));
       return {
         kind: 'gate',
         runId,
-        decision: { action, ...notes, ...propose, ...next },
+        decision: { action, ...notes, ...propose, ...next, ...reason },
         ...dryRun,
       };
     }

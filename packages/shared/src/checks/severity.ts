@@ -282,3 +282,11 @@ export function laterGateSeverity(
   if (isPlanRule(code, owner)) return 'advisory';
   return gateSeverity(code, level);
 }
+
+/**
+ * Whether a code says the spec renders broken (`VALIDITY_CHECK_CODES`). Read by the plain review
+ * screen to put the worst finding on a beat first (the simple-review plan, step 4).
+ */
+export function isValidityCode(code: string): boolean {
+  return VALIDITY.has(code);
+}

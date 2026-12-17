@@ -304,6 +304,7 @@ export function makeResearchGate(overrides: Partial<GateDto> = {}, subjectId = 3
     decidedAt: null,
     waiting: true,
     fix: null,
+    overrideRefusal: null,
     subject: { kind: 'step', id: subjectId, version: subjectId },
     content: {
       gate: 'research',

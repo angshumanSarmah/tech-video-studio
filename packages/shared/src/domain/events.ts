@@ -42,6 +42,12 @@ export const GateDecisionRecordSchema = z.strictObject({
   sourceId: z.number().int().positive().optional(),
   /** An approve's next stage, or a regenerate's rerun, was sent to an external chat model. */
   external: z.literal(true).optional(),
+  /**
+   * "Accept anyway" (the simple-review plan, step 4): the approval went through although the
+   * review still found something, and this is the reviewer's one-line reason. Only the review's
+   * judgement can be waived, so an approval over a code check never carries one.
+   */
+  override: z.strictObject({ reason: z.string() }).optional(),
 });
 export type GateDecisionRecord = z.infer<typeof GateDecisionRecordSchema>;
 

@@ -817,6 +817,17 @@ async function mountScenes(): Promise<VueWrapper> {
   return wrapper;
 }
 
+/** A blocking code finding on b3: the plain review screen may never offer to waive one. */
+const CODE_BLOCKER = {
+  beatId: 'b3',
+  source: 'code',
+  code: 'text_too_small_on_screen',
+  severity: 'blocking',
+  owner: 'generator',
+  message: 'The smallest label reads at 14 px, under the 18 px a viewer can read',
+  needsPlanChange: false,
+} as const;
+
 const listed = (wrapper: VueWrapper, id: string) =>
   wrapper.get(`[data-testid="scene-beat"][data-beat-id="${id}"]`);
 const detail = (wrapper: VueWrapper) => wrapper.get('[data-testid="scene-beat-detail"]');
@@ -1001,6 +1012,96 @@ describe('GateView at G3', () => {
     await flushPromises();
     expect(overlay()).toBeNull();
     wrapper.unmount();
+  });
+
+  it('shows one plain sentence per blocked beat; Accept anyway only on a judgement', async () => {
+    const refusal = 'One check here says the video is wrong, which no reason can waive: …';
+    const fetchMock = g3Api({
+      [`GET ${G3_URL}`]: makeScenesGate({
+        badges: [...makeScenesGate().badges, CODE_BLOCKER],
+        blocking: ['b2: label_on_wrong_element', 'b3: text_too_small_on_screen'],
+        fix: { beatIds: ['b2', 'b3'], reason: null },
+        overrideRefusal: refusal,
+      }),
+      [`POST ${G3_URL}`]: () => decided({ run: { status: 'running', step: 'repair' } }),
+    });
+    const wrapper = await mountScenes();
+
+    const rows = wrapper.findAll('[data-testid="beat-verdict"]');
+    expect(rows.map((r) => r.attributes('data-beat-id'))).toEqual(['b2', 'b3']);
+    expect(rows.map((r) => r.get('[data-testid="verdict-sentence"]').text())).toEqual([
+      'Beat b2: The tag sits on the wrong card.',
+      'Beat b3: The smallest label reads at 14 px, under the 18 px a viewer can read.',
+    ]);
+    // No code, owner or path in the sentences; the advisory badges are not listed here at all.
+    const sentences = rows.map((r) => r.get('[data-testid="verdict-sentence"]').text()).join(' ');
+    expect(sentences).not.toContain('label_on_wrong_element');
+    expect(sentences).not.toContain('generator');
+    expect(sentences).not.toContain('$.');
+    expect(sentences).not.toContain('focus_colour_off_focus');
+    // They replace G3's blocking band, which named the code.
+    expect(wrapper.find('[data-testid="gate-blocking"]').exists()).toBe(false);
+
+    // Accept anyway is offered on the review finding only, and is refused while a check blocks.
+    expect(rows[0]!.find('[data-testid="verdict-accept"]').exists()).toBe(true);
+    expect(rows[1]!.find('[data-testid="verdict-accept"]').exists()).toBe(false);
+    expect(rows[0]!.get('[data-testid="verdict-accept"]').attributes('disabled')).toBeDefined();
+    expect(wrapper.get('[data-testid="verdict-accept-refusal"]').text()).toBe(refusal);
+
+    // The codes, owners and the Curator's own fix stay, folded under the sentence.
+    const folded = rows[0]!.get('[data-testid="verdict-detail"]');
+    expect(folded.get('[data-testid="curator-badge"]').attributes('data-code')).toBe(
+      'label_on_wrong_element',
+    );
+    expect(folded.get('[data-testid="badge-fix"]').text()).toContain('Pin it to the worker card.');
+
+    // Fix again is the gate's own automatic fix.
+    await rows[0]!.get('[data-testid="verdict-fix"]').trigger('click');
+    await flushPromises();
+    expect(sent(fetchMock, `POST ${G3_URL}`)).toEqual([{ action: 'fix', subjectId: 9 }]);
+  });
+
+  it('says why Fix again would do nothing instead of spending a round on it', async () => {
+    g3Api({
+      [`GET ${G3_URL}`]: makeScenesGate({
+        fix: { beatIds: [], reason: 'The one thing blocking this gate cannot be fixed.' },
+      }),
+    });
+    const wrapper = await mountScenes();
+    const row = wrapper.get('[data-testid="beat-verdict"]');
+    expect(row.get('[data-testid="verdict-fix"]').attributes('disabled')).toBeDefined();
+    expect(wrapper.get('[data-testid="verdict-fix-reason"]').text()).toBe(
+      'The one thing blocking this gate cannot be fixed.',
+    );
+  });
+
+  it('accepts a judgement anyway with a one-line reason, which approves the gate', async () => {
+    const fetchMock = g3Api({
+      [`GET ${G3_URL}`]: makeScenesGate({ fix: { beatIds: ['b2'], reason: null } }),
+      [`POST ${G3_URL}`]: () => decided({ run: { status: 'running', step: 'draft' } }),
+    });
+    const wrapper = await mountScenes();
+    const row = wrapper.get('[data-testid="beat-verdict"]');
+    expect(row.attributes('data-waivable')).toBe('true');
+    expect(wrapper.find('[data-testid="verdict-accept-refusal"]').exists()).toBe(false);
+
+    await row.get('[data-testid="verdict-accept"]').trigger('click');
+    // The reason is required: nothing is approved until one is typed.
+    expect(row.get('[data-testid="verdict-accept-confirm"]').attributes('disabled')).toBeDefined();
+    await row.get('[data-testid="verdict-reason"]').setValue('The tag reads fine on the still.');
+    await row.get('[data-testid="verdict-accept-confirm"]').trigger('click');
+    await flushPromises();
+
+    expect(sent(fetchMock, `POST ${G3_URL}`)).toEqual([
+      {
+        action: 'approve',
+        subjectId: 9,
+        override: { reason: 'The tag reads fine on the still.' },
+      },
+    ]);
+    expect(wrapper.get('[data-testid="decision-result"]').text()).toBe(
+      'Approved: the run is running at draft.',
+    );
   });
 
   it('shows the script read-only once the run has left the gate', async () => {

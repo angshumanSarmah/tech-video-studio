@@ -40,6 +40,7 @@ import { DraftManifestSchema, manifestPathFor, StillsManifestSchema } from '../r
 import { latestCuration } from './curation.ts';
 import { beatSheetReview, researchReview } from './gate-checks.ts';
 import { planGateFix } from './gate-fix.ts';
+import { gateOverrideRefusal } from './gate-override.ts';
 import { latestRegenerateOutcome } from './regenerate-outcome.ts';
 import { staleRecapBadge } from './parts.ts';
 import { boardFallbackBadges } from './board-fallbacks.ts';
@@ -71,6 +72,8 @@ export interface GateView {
   readonly draftPath: string | null;
   /** What "Fix automatically" would do here; null when nothing blocks the gate. */
   readonly fix: GateFixDto | null;
+  /** Why "Accept anyway" is refused here; null when an approval with a reason is allowed. */
+  readonly overrideRefusal: string | null;
   readonly cost: RunCost;
 }
 
@@ -110,6 +113,7 @@ export function readGate(db: Executor, dataDir: string, runId: number, gate: Gat
     stills: subject?.specVersionId ? stillsOf(dataDir, run.id, subject.specVersionId) : [],
     draftPath: subject?.specVersionId ? draftOf(dataDir, run.id, subject.specVersionId) : null,
     fix: fix && { beatIds: fix.beatIds, reason: fix.reason },
+    overrideRefusal: gateOverrideRefusal(db, dataDir, run, gate, blocking),
     cost: runCost(db, run.id),
   };
 }

@@ -84,3 +84,12 @@ export class InvalidProposalError extends Error {
 export class ExternalNotAllowedError extends Error {
   override readonly name = 'ExternalNotAllowedError';
 }
+
+/**
+ * "Accept anyway" where it cannot be taken (the simple-review plan, step 4): a code check blocks
+ * the gate, and no reason waives a check. The message names what must be fixed instead. The
+ * server maps it to 400.
+ */
+export class OverrideNotAllowedError extends Error {
+  override readonly name = 'OverrideNotAllowedError';
+}
