@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { basename, isAbsolute, resolve } from 'node:path';
 import {
+  MANUAL_AUTO_APPROVE,
   topicMatchMessage,
   UPLOAD_EXTENSIONS,
   uploadExtension,
@@ -61,19 +62,29 @@ export function startTopicRun(
   return run.id;
 }
 
+/**
+ * Pure: which gates the run approves itself. Nothing named means the default profile
+ * (`DEFAULT_AUTO_APPROVE`: gates 1-3 on, the draft manual), so it is left out of the overrides
+ * and the run's record says it chose nothing. `--manual-gates` is the older profile, and
+ * `--auto-final` approves the draft too (what `eval run` wants).
+ */
+export function gateSettings(cmd: RunCommand): RunSettingsInput['autoApprove'] {
+  const gates = {
+    ...(cmd.manualGates ? MANUAL_AUTO_APPROVE : {}),
+    ...(cmd.autoFinal ? { draft: true } : {}),
+  };
+  return Object.keys(gates).length > 0 ? gates : undefined;
+}
+
 /** Pure: the run's overrides from the flags. */
 export function runSettings(cmd: RunCommand): RunSettingsInput {
   const video = {
     ...(cmd.level ? { explanationLevel: cmd.level } : {}),
     ...(cmd.wordsPerSec ? { wordsPerSec: cmd.wordsPerSec } : {}),
   };
+  const autoApprove = gateSettings(cmd);
   return {
-    autoApprove: {
-      research: cmd.auto,
-      beat_sheet: cmd.auto,
-      scenes: cmd.auto,
-      draft: cmd.autoFinal,
-    },
+    ...(autoApprove ? { autoApprove } : {}),
     ...(cmd.lengthSec ? { lengthOverrideSec: cmd.lengthSec } : {}),
     ...(cmd.format ? { format: cmd.format } : {}),
     ...(cmd.capUsd ? { budget: { maxRunUsd: cmd.capUsd } } : {}),

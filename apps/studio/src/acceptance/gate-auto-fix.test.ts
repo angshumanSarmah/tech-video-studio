@@ -1,5 +1,6 @@
 import {
   applyScriptEdits,
+  DEFAULT_AUTO_APPROVE,
   type CuratorIssue,
   type RenderableVideoSpec,
 } from '@explainer-studio/shared';
@@ -131,6 +132,13 @@ async function runBlockedAtScenes(autoApprove: Record<string, boolean> = {}): Pr
   return runId;
 }
 
+/** The same run on the default review profile (step 3): nothing is chosen, so gate 3 is on auto. */
+async function runBlockedOnDefaults(): Promise<number> {
+  const runId = h.start({ autoApprove: DEFAULT_AUTO_APPROVE });
+  await h.drain({ curator: [...reviewOf(SPEC, [...BLOCKERS, SMALL_CARD])] });
+  return runId;
+}
+
 describe('fix automatically, asked for at the gate', () => {
   it('repairs only the beats that block it and leaves every other beat alone', async () => {
     const runId = await runBlockedAtScenes();
@@ -243,7 +251,8 @@ describe('fix automatically, asked for at the gate', () => {
 
 describe('fix automatically, taken by auto mode', () => {
   it('tries once, records it, and then stops for the person', async () => {
-    const runId = await runBlockedAtScenes({ scenes: true });
+    // The default profile has gate 3 on auto, so a run nobody configured takes this path.
+    const runId = await runBlockedOnDefaults();
 
     // One attempt, by auto, recorded as this gate's own decision.
     const fixes = gateEvents(t().db, runId, 'scenes').filter(

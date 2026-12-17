@@ -73,14 +73,36 @@ export const SPEC_AUTHORS = ['agent', 'user', 'external'] as const;
 export const SpecAuthorSchema = z.enum(SPEC_AUTHORS);
 export type SpecAuthor = z.infer<typeof SpecAuthorSchema>;
 
-const autoApprove = (): z.ZodDefault<z.ZodBoolean> => z.boolean().default(false);
+/**
+ * The default review profile (the simple-review plan, step 3): gates 1-3 approve themselves when
+ * nothing blocks, and try one automatic fix by themselves when something does (step 2), so the
+ * draft is the one review the person is asked for. Per-run and per-app overrides are unchanged;
+ * `MANUAL_AUTO_APPROVE` is the older profile (`studio run --manual-gates`).
+ */
+export const DEFAULT_AUTO_APPROVE = {
+  research: true,
+  beat_sheet: true,
+  scenes: true,
+  draft: false,
+} as const satisfies Readonly<Record<GateId, boolean>>;
+
+/** Every gate waits for a person. */
+export const MANUAL_AUTO_APPROVE = {
+  research: false,
+  beat_sheet: false,
+  scenes: false,
+  draft: false,
+} as const satisfies Readonly<Record<GateId, boolean>>;
+
+const autoApprove = (gate: GateId): z.ZodDefault<z.ZodBoolean> =>
+  z.boolean().default(DEFAULT_AUTO_APPROVE[gate]);
 
 /** Keys must match GATE_IDS (checked by test). */
 export const AutoApproveSchema = z.strictObject({
-  research: autoApprove(),
-  beat_sheet: autoApprove(),
-  scenes: autoApprove(),
-  draft: autoApprove(),
+  research: autoApprove('research'),
+  beat_sheet: autoApprove('beat_sheet'),
+  scenes: autoApprove('scenes'),
+  draft: autoApprove('draft'),
 });
 
 /** Per-run settings, stored as JSON on the run row. */

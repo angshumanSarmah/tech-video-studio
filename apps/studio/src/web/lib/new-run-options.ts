@@ -1,5 +1,5 @@
 import {
-  GATE_IDS,
+  DEFAULT_AUTO_APPROVE,
   MODEL_ROLES,
   RunSettingsSchema,
   type DisagreementBlocks,
@@ -15,8 +15,9 @@ import {
  * The New run page's options (Phase 1D U2) and the run settings they become. The form starts
  * from the app settings; a run keeps only what differs from them as its overrides
  * (`runs.settings`), so its record says what was chosen for this run, and the snapshot fills the
- * rest. Auto-approve is always sent. Validation is the shared `RunSettingsSchema`, so the page and
- * the server agree on every limit.
+ * rest. Auto-approve is always sent, starting from the default profile (`DEFAULT_AUTO_APPROVE`:
+ * gates 1-3 approve themselves when nothing blocks, the draft waits). Validation is the shared
+ * `RunSettingsSchema`, so the page and the server agree on every limit.
  */
 
 /** Auto: the Director picks a length in the configured range; fixed: one length; range: min-max. */
@@ -63,7 +64,7 @@ export function defaultOptions(s: Settings): RunOptionsForm {
     disagreements: s.research.disagreementBlocks,
     capUsd: s.budget.maxRunUsd,
     models: { ...s.llm.models },
-    autoApprove: Object.fromEntries(GATE_IDS.map((g) => [g, false])) as Record<GateId, boolean>,
+    autoApprove: { ...DEFAULT_AUTO_APPROVE },
     externalStages: [],
   };
 }

@@ -1,7 +1,12 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { LlmCallRole, ModelRole, RunSettingsInput } from '@explainer-studio/shared';
+import {
+  MANUAL_AUTO_APPROVE,
+  type LlmCallRole,
+  type ModelRole,
+  type RunSettingsInput,
+} from '@explainer-studio/shared';
 
 /**
  * Topics the agent fixtures exist for (tests and the `*:fixture` scripts). Each has invented
@@ -89,7 +94,16 @@ export function hasRecordedResponses(role: FixtureRole, id: FixtureTopicId): boo
  */
 export const FIXTURE_WORDS_PER_SEC = 2.7;
 
-/** A fixture run's settings: `overrides`, with the recordings' pace unless they set one. */
+/**
+ * A fixture run's settings: `overrides`, with the recordings' pace unless they set one, and every
+ * gate manual unless they name one. A test or a fixture script says which gates it runs on auto;
+ * the app's default profile (`DEFAULT_AUTO_APPROVE`, gates 1-3 on) is a product decision and is
+ * pinned here so it never silently moves a test's stopping point.
+ */
 export function fixtureRunSettings(overrides: RunSettingsInput = {}): RunSettingsInput {
-  return { ...overrides, video: { wordsPerSec: FIXTURE_WORDS_PER_SEC, ...overrides.video } };
+  return {
+    ...overrides,
+    autoApprove: { ...MANUAL_AUTO_APPROVE, ...overrides.autoApprove },
+    video: { wordsPerSec: FIXTURE_WORDS_PER_SEC, ...overrides.video },
+  };
 }

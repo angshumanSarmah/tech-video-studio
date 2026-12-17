@@ -22,7 +22,7 @@ This is a rebuild: the previous app produced monotonous videos (the same 3–4 b
 | Asset seeding | Before the first video, plan the first 12–15 topics and approve their assets in one session |
 | Characters (phase 2) | Low-poly 3D characters on one shared skeleton, pre-made animation clips, props and effects (speech bubbles, siren head) |
 | Trigger | Manual. You start each run; nothing runs on a schedule |
-| Review | Per-gate auto-approve checkbox or manual review |
+| Review | One review per video: gates 1–3 approve themselves when nothing blocks and try one automatic fix when something does; the draft gate is where you look. Per-gate auto-approve checkboxes override it per run |
 | Narration | English, local Kokoro TTS (Python) with word timestamps; Hinglish later. Pace is configurable: defaults Kokoro speed 1.0 (about 2.56 words/s) and no added pauses; TTS speed, beat gap, landing hold and the Scriptwriter's words per second are settings, overridable per run |
 | On-screen text | English in phase 1; Hinglish headlines/captions later |
 | Subtitles | Burned in, word-by-word |
@@ -62,7 +62,7 @@ Topic + links → Source ingestion → **Researcher** (cited fact notes) → *Ga
 
 LLM tokens go to the four agents and the Curator's review pass; everything that touches pixels or audio is deterministic code running on your Mac.
 
-Each gate has an auto-approve checkbox. At any gate you can edit (form or raw JSON) or regenerate a single beat with feedback.
+Each gate has an auto-approve checkbox, set by default to gates 1–3 on and the draft gate off, so one video costs one review. At any gate you can edit (form or raw JSON) or regenerate a single beat with feedback.
 
 **The VideoSpec has three layers**
 
@@ -1433,7 +1433,9 @@ ingest -> research -> [gate 1: research] -> direct -> [gate 2: beat sheet] -> sc
 timing -> generate -> [custom element review: only when the Generator requested custom elements,
 see P1C.15] -> curate -> [gate 3: scenes] -> render draft + stills -> [gate 4: draft] ->
 render final -> export.
-- Each gate is skipped when its auto-approve flag is set and there are no blocking issues.
+- Each gate is skipped when its auto-approve flag is set and there are no blocking issues. By
+  default that flag is on for gates 1-3 and off for gate 4, so the draft is the one review a run
+  asks for; a run or the app settings may set any of the four.
 - Waiting gates emit an SSE event and stop the run until a decision arrives via API
   (approve | edit with new spec version | regenerate | fix | reject).
 - Fix automatically: a gate decision that sends its own blocking findings back to the agents that
@@ -1462,7 +1464,9 @@ before gate 3. A multi-part video is a parent run that owns ingest, research, ga
 gate 2, with one child run per part from script onward (part n+1's script waits for part n's).
 Each run snapshots its resolved settings (prices included, never the API key) when it starts.
 A per-run cost cap (budget.maxRunUsd, default $0.75) pauses the run, not fails it; raising the
-cap resumes it. --auto approves gates 1-3 when nothing blocks; gate 4 needs --auto-final.
+cap resumes it. Gates 1-3 approve themselves by default; --manual-gates stops at all four and
+--auto-final approves the draft too (what eval run uses, so a batch still differs from the default
+at gate 4). --auto is accepted and does nothing.
 ```
 
 **P1C.9b Dev CLI**
@@ -1675,7 +1679,8 @@ Build the New Run page: topic title, series (System Design | AI), free-text angl
 (multi-line) and file uploads (.md .txt .pdf .docx .csv .json), pasted-text sources, target length (auto, or a range within the configured limits), "allow parts" (default from
 settings), an optional pace override
 (TTS speed, beat gap), explanation level (default from settings), per-gate
-auto-approve checkboxes with an "auto-approve all" toggle, and an estimated cost range from recent
+auto-approve checkboxes starting from the default profile (gates 1-3 on, the draft gate off) with
+an "auto-approve all" toggle, and an estimated cost range from recent
 runs. Submitting creates the topic, sources and run, then navigates to the run page.
 Endpoints: POST /api/topics, POST /api/topics/:id/sources (URLs + multipart upload), POST /api/runs,
 GET /api/runs/estimate (cost range from recent runs).

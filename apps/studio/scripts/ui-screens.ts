@@ -9,6 +9,7 @@ import {
   AssetListResponseSchema,
   BacklogListResponseSchema,
   DraftListResponseSchema,
+  GATE_IDS,
   RunLogosResponseSchema,
   ExportListResponseSchema,
   GateDtoSchema,
@@ -465,6 +466,18 @@ async function newRunCheck(page: Page): Promise<void> {
   await page.getByTestId('topic-existing').check();
   await page.getByTestId('topic-select').selectOption({ label: '#1 How an LLM tokenizer works' });
   await page.getByTestId('existing-sources').waitFor();
+  // The form starts on the default profile (gates 1-3 on auto, the draft the one review); this
+  // run reviews every gate, so it stops at gate 1 below.
+  const onAuto = await Promise.all(
+    GATE_IDS.map((gate) => page.getByTestId(`auto-${gate}`).isChecked()),
+  );
+  check(
+    onAuto.join() === 'true,true,true,false',
+    `the gate checkboxes start on the default profile: ${onAuto.join(', ')}`,
+  );
+  for (const gate of ['research', 'beat_sheet', 'scenes'] as const) {
+    await page.getByTestId(`auto-${gate}`).setChecked(false);
+  }
   await page.getByTestId('submit').click();
   await page.waitForURL(/\/runs\/\d+$/);
   const runId = Number(new URL(page.url()).pathname.split('/').at(-1));

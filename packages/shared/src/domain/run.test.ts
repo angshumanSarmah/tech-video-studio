@@ -1,25 +1,46 @@
 import { describe, expect, it } from 'vitest';
-import { AutoApproveSchema, GATE_IDS, RunSettingsSchema } from './run.ts';
+import {
+  AutoApproveSchema,
+  DEFAULT_AUTO_APPROVE,
+  GATE_IDS,
+  MANUAL_AUTO_APPROVE,
+  RunSettingsSchema,
+} from './run.ts';
 
 describe('RunSettingsSchema', () => {
-  it('defaults every gate to manual review and no length override', () => {
+  it('defaults to gates 1-3 on auto, the draft manual, and no length override', () => {
     expect(RunSettingsSchema.parse({})).toEqual({
-      autoApprove: { research: false, beat_sheet: false, scenes: false, draft: false },
+      autoApprove: { research: true, beat_sheet: true, scenes: true, draft: false },
     });
+    expect(RunSettingsSchema.parse({}).autoApprove).toEqual(DEFAULT_AUTO_APPROVE);
+  });
+
+  it('takes the manual profile as an override', () => {
+    expect(RunSettingsSchema.parse({ autoApprove: MANUAL_AUTO_APPROVE }).autoApprove).toEqual({
+      research: false,
+      beat_sheet: false,
+      scenes: false,
+      draft: false,
+    });
+  });
+
+  it.each(GATE_IDS)('has a default for gate %s', (gate) => {
+    expect(typeof DEFAULT_AUTO_APPROVE[gate]).toBe('boolean');
+    expect(MANUAL_AUTO_APPROVE[gate]).toBe(false);
   });
 
   it('has one auto-approve flag per gate', () => {
     expect(Object.keys(AutoApproveSchema.shape).sort()).toEqual([...GATE_IDS].sort());
   });
 
-  it('keeps a partial auto-approve override and fills the rest', () => {
+  it('keeps a partial auto-approve override and fills the rest from the default', () => {
     const settings = RunSettingsSchema.parse({
-      autoApprove: { research: true },
+      autoApprove: { scenes: false },
       lengthOverrideSec: 60,
     });
     expect(settings.autoApprove).toEqual({
       research: true,
-      beat_sheet: false,
+      beat_sheet: true,
       scenes: false,
       draft: false,
     });

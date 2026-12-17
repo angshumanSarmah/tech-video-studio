@@ -69,9 +69,9 @@ export interface RunCommand {
   readonly wordsPerSec?: number;
   /** Which source disagreements block gate 1 (`research.disagreementBlocks`). */
   readonly disagreements?: DisagreementBlocks;
-  /** Gates 1-3 approve themselves when nothing blocks. */
-  readonly auto: boolean;
-  /** Gate 4 too. */
+  /** Every gate waits for a person (the profile before the default moved). */
+  readonly manualGates: boolean;
+  /** Gate 4 approves itself too when nothing blocks (gates 1-3 already do). */
   readonly autoFinal: boolean;
   /** Stages answered in an external chat model whenever the run reaches them (P1C.14). */
   readonly external?: readonly ExternalStage[];
@@ -320,10 +320,12 @@ export const USAGE = `Usage: pnpm studio <command> [options]
 
   run "<topic>" --series <tag> [--source <url|file>]... [--text "<title>=<file|->"]...
       [--angle <text>] [--level beginner|intermediate|expert] [--length <sec>] [--format full|card]
-      [--cap <usd>] [--words-per-sec <n>] [--disagreements numbers|all|none] [--auto]
+      [--cap <usd>] [--words-per-sec <n>] [--disagreements numbers|all|none] [--manual-gates]
       [--auto-final] [--external ${EXTERNAL_STAGES.join(',')}] [--dry-run <dir>]
-        Start a run and follow it. --auto approves gates 1-3 when nothing blocks; gate 4 needs
-        --auto-final. --disagreements: which source disagreements stop gate 1 (default: those
+        Start a run and follow it. Gates 1-3 approve themselves when nothing blocks (and try one
+        automatic fix when something does); the draft is the review you are asked for.
+        --manual-gates stops at all four; --auto-final approves the draft too. --auto is accepted
+        and does nothing. --disagreements: which source disagreements stop gate 1 (default: those
         involving a number). --external: stages you answer in a chat model (the run waits for
         your answer: see external). Files: .md .markdown .txt .pdf .docx .csv .json.
   gate <run> approve [--notes <text>] [--propose-rule] [--external-next]
@@ -486,7 +488,9 @@ function parseRun(args: readonly string[]): RunCommand {
     cap: { type: 'string' },
     'words-per-sec': { type: 'string' },
     disagreements: { type: 'string' },
+    // Accepted and ignored: gates 1-3 now approve themselves by default.
     auto: { type: 'boolean' },
+    'manual-gates': { type: 'boolean' },
     'auto-final': { type: 'boolean' },
     external: { type: 'string' },
     'dry-run': { type: 'string' },
@@ -516,7 +520,7 @@ function parseRun(args: readonly string[]): RunCommand {
       'disagreements',
       oneOf('--disagreements', values.disagreements, DISAGREEMENT_BLOCKS),
     ),
-    auto: values.auto === true,
+    manualGates: values['manual-gates'] === true,
     autoFinal: values['auto-final'] === true,
     ...optional('external', externalStages(values.external)),
     ...optional('dryRun', text(values['dry-run'])),

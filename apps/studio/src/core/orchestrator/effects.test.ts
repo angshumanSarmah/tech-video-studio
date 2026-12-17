@@ -124,7 +124,7 @@ describe('board_backlog: the card format in an auto run', () => {
   });
 
   it('keeps the card when the scenes gate waits for a review', () => {
-    const run = seedCard({});
+    const run = seedCard({ autoApprove: { scenes: false } });
     expect(runBoardBacklog(run.id).spec.meta.format).toBe('card');
   });
 });

@@ -198,6 +198,10 @@ const toggleExternal = (stage: ExternalStage, on: boolean) =>
         </select>
       </label>
       <div class="space-y-1.5 text-sm">
+        <p class="text-ink-muted" data-testid="gate-profile">
+          Gates 1-3 approve themselves when nothing blocks, and try one automatic fix when something
+          does; the draft is the review you are asked for.
+        </p>
         <label class="flex items-center gap-2">
           <input v-model="allAuto" type="checkbox" data-testid="auto-all" />
           <span class="text-ink-muted">Approve every gate by itself when nothing blocks</span>

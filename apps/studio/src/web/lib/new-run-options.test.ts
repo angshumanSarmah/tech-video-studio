@@ -1,4 +1,4 @@
-import { SettingsSchema } from '@explainer-studio/shared';
+import { DEFAULT_AUTO_APPROVE, SettingsSchema } from '@explainer-studio/shared';
 import { describe, expect, it } from 'vitest';
 import {
   defaultOptions,
@@ -12,7 +12,18 @@ const OFF = { research: false, beat_sheet: false, scenes: false, draft: false };
 
 describe('runSettingsFrom', () => {
   it('sends only auto-approve when nothing differs from the app settings', () => {
-    expect(runSettingsFrom(defaultOptions(APP), APP)).toEqual({ autoApprove: OFF });
+    expect(runSettingsFrom(defaultOptions(APP), APP)).toEqual({
+      autoApprove: DEFAULT_AUTO_APPROVE,
+    });
+  });
+
+  it('starts from the default profile: gates 1-3 on auto, the draft manual', () => {
+    expect(defaultOptions(APP).autoApprove).toEqual({
+      research: true,
+      beat_sheet: true,
+      scenes: true,
+      draft: false,
+    });
   });
 
   it('sends each changed option as an override', () => {

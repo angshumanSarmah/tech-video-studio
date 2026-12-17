@@ -29,7 +29,10 @@ Topic + links -> Source ingestion
   -> Final render  -> MP4 + SRT
 ```
 
-- Every gate has an auto-approve checkbox per run; otherwise it waits for review in the UI.
+- Every gate has an auto-approve checkbox per run; otherwise it waits for review in the UI. The
+  default profile (`DEFAULT_AUTO_APPROVE`, the simple-review plan step 3) is gates 1-3 on and the
+  draft off, so one video costs one review; `MANUAL_AUTO_APPROVE` (`studio run --manual-gates`)
+  is the older all-manual profile, and fixture runs pin it (`fixtureRunSettings`).
 - At any gate the user can edit (form or raw JSON) or regenerate a single beat with feedback.
 - Agents, TTS and rendering run in the worker. Everything that touches pixels or audio is
   deterministic code.
@@ -338,8 +341,8 @@ writes a `job_status` event in the same transaction (`#core/services/jobs.ts`).
   was, logged), then `curate`.
 - **`decide(snapshot) → action`** (`decide.ts`, pure, table-driven): enqueue, advance, effect,
   open / approve / carry a gate, await review, finish, or idle. A gate auto-approves only when
-  its `autoApprove` flag is on and nothing blocks; a rejected gate cancels the run; a paused,
-  cancelled or finished run is idle. `regenerateRoute(gate, target)` is the regenerate routing
+  its `autoApprove` flag is on (by default gates 1-3) and nothing blocks; a rejected gate cancels
+  the run; a paused, cancelled or finished run is idle. `regenerateRoute(gate, target)` is the regenerate routing
   (which step reruns, which gates reopen: the deciding one and every later one; an earlier gate
   the rerun passes keeps its approval with the new subject, `carry_gate`).
 - **`advanceRun(tx, dataDir, runId)`** (`advance.ts`): snapshot (`snapshot.ts`: the run's
@@ -2358,9 +2361,14 @@ pbpaste | pnpm studio run "Consistent hashing" --series system-design --text "Te
 - **`run`** `"<topic>" --series <tag>` (any series in the data dir; `studio series` lists
   them, `series add <tag> --name --label --accent` creates one) with any mix of `--source` and `--text`, and
   `--angle` (the topic notes), `--level`, `--length <sec>`, `--format full|card`, `--cap <usd>`,
-  `--words-per-sec`, `--disagreements numbers|all|none` (`research.disagreementBlocks`), `--auto` (gates 1-3 approve themselves when nothing blocks), `--auto-final`
-  (gate 4 too), `--external research,direct,script` (`settings.external.stages`), `--dry-run
-  <dir>`. Every source is read and checked before anything is created.
+  `--words-per-sec`, `--disagreements numbers|all|none` (`research.disagreementBlocks`),
+  `--manual-gates` (every gate waits: the profile before the default moved), `--auto-final` (the
+  draft approves itself too, which is what a batch wants), `--auto` (accepted, does nothing:
+  gates 1-3 are on by default),
+  `--external research,direct,script` (`settings.external.stages`), `--dry-run
+  <dir>`. Every source is read and checked before anything is created. With neither gate flag,
+  `autoApprove` is left out of the overrides (`gateSettings`) and the run takes the default
+  profile; either way `createRun` parses the whole block, so the run row records all four flags.
 - **Follows the run** by reading `events` (`follow.ts`, `progress.ts`): one line per step
   entered, per job that ends (time, the run's cost by then), per gate event, warnings; progress
   on one live line in a terminal. A multi-part video's parts are followed with it.
@@ -2442,9 +2450,9 @@ pbpaste | pnpm studio run "Consistent hashing" --series system-design --text "Te
 
 ## Reliability eval (`studio eval`)
 
-A batch of topics run one after another, unattended, with every gate on auto and default
-settings, to measure how often the pipeline finishes a correct video alone and which defects
-recur. Measuring only: no prompt or pipeline change during a batch.
+A batch of topics run one after another, unattended, with every gate on auto (the default profile
+plus `--auto-final`, so a batch still differs from a normal run at gate 4) and default settings, to
+measure how often the pipeline finishes a correct video alone and which defects recur. Measuring only: no prompt or pipeline change during a batch.
 
 ```sh
 DATA_DIR=data/eval/reliability-1 pnpm studio eval preflight apps/studio/eval/reliability-1.json
@@ -2466,7 +2474,7 @@ DATA_DIR=data/eval/reliability-1 pnpm studio eval replay-generator reliability-1
   scratch dir (refused, empty or thin fails; per topic the sources' tokens against the
   Researcher's budget).
 - **`eval run`** (`cli/commands/eval.ts`): the preflight, then per topic `startTopicRun` +
-  `driveRun` (exactly `studio run --auto --auto-final`, no terminal, so a gate that waits stops
+  `driveRun` (exactly `studio run --auto-final`, no terminal, so a gate that waits stops
   the run and the batch moves on), each run's output also in `<DATA_DIR>/eval/<id>/run-NN.log`.
   The manifest (`eval/<id>/manifest.json`: git HEAD, prompt versions, per topic run id, start,
   end and how it stopped) is written as each run starts and ends, so running the same command
@@ -2596,9 +2604,9 @@ src/web/
 - **New run** (`NewRunView`, `/runs/new`): a new topic (title, angle) or an earlier one whose
   sources are reused, series, sources (`NewRunSources`: URLs, files picked or dropped, pasted
   text with its title; checked in the browser with the server's limits, `lib/new-run-sources.ts`),
-  options (`NewRunOptions`, `lib/new-run-options.ts`: from the app settings; `runSettingsFrom`
-  sends only what differs from them, plus auto-approve; `optionProblems` validates with
-  `RunSettingsSchema`), the cost estimate (with a warning when the cap is below the median) and
+  options (`NewRunOptions`, `lib/new-run-options.ts`: from the app settings, the gate checkboxes
+  from `DEFAULT_AUTO_APPROVE`; `runSettingsFrom` sends only what differs from them, plus
+  auto-approve; `optionProblems` validates with `RunSettingsSchema`), the cost estimate (with a warning when the cap is below the median) and
   the close-topic warning as the title is typed (`SimilarTopics`, debounced). Submit is
   `submitNewRun` (`lib/new-run-submit.ts`, API injected): topic, each source, then the run; the
   topic is created once and kept, an added source is never sent again, and a failed source stops

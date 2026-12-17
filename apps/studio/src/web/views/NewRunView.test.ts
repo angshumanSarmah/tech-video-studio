@@ -164,7 +164,8 @@ describe('NewRunView', () => {
     await wrapper.get('[data-testid="length-fixed-sec"]').setValue(60);
     await wrapper.get('[data-testid="format"]').setValue('card');
     await wrapper.get('[data-testid="cap"]').setValue(0.5);
-    await wrapper.get('[data-testid="auto-research"]').setValue(true);
+    // The default profile has the scenes gate on auto; this run wants to review it.
+    await wrapper.get('[data-testid="auto-scenes"]').setValue(false);
 
     await wrapper.get('form').trigger('submit');
     await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/runs/33'));
@@ -196,7 +197,7 @@ describe('NewRunView', () => {
       topicId: 12,
       seriesId: 2,
       settings: {
-        autoApprove: { research: true, beat_sheet: false, scenes: false, draft: false },
+        autoApprove: { research: true, beat_sheet: true, scenes: false, draft: false },
         lengthOverrideSec: 60,
         format: 'card',
         video: { explanationLevel: 'expert' },

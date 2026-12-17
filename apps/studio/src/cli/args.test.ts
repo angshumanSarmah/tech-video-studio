@@ -35,7 +35,7 @@ describe('parseCommand', () => {
       '2.7',
       '--disagreements',
       'all',
-      '--auto',
+      '--manual-gates',
       '--external',
       'direct, script',
       '--dry-run',
@@ -54,19 +54,41 @@ describe('parseCommand', () => {
       capUsd: 0.5,
       wordsPerSec: 2.7,
       disagreements: 'all',
-      auto: true,
+      manualGates: true,
       autoFinal: false,
       external: ['direct', 'script'],
       dryRun: 'rec',
     });
     expect(runSettings(cmd as Extract<typeof cmd, { kind: 'run' }>)).toEqual({
-      autoApprove: { research: true, beat_sheet: true, scenes: true, draft: false },
+      autoApprove: { research: false, beat_sheet: false, scenes: false, draft: false },
       lengthOverrideSec: 75,
       format: 'card',
       budget: { maxRunUsd: 0.5 },
       research: { disagreementBlocks: 'all' },
       video: { explanationLevel: 'expert', wordsPerSec: 2.7 },
       external: { stages: ['direct', 'script'] },
+    });
+  });
+
+  it('leaves the gates out by default, so a run takes the default profile', () => {
+    const cmd = parseCommand(['run', 'X', '--series', 'ai', '--source', 'a.md']);
+    const run = cmd as Extract<typeof cmd, { kind: 'run' }>;
+    expect(run).toMatchObject({ manualGates: false, autoFinal: false });
+    expect(runSettings(run).autoApprove).toBeUndefined();
+  });
+
+  it('accepts --auto and does nothing with it; --auto-final adds the draft', () => {
+    const run = (argv: string[]) => {
+      const cmd = parseCommand(['run', 'X', '--series', 'ai', '--source', 'a.md', ...argv]);
+      return runSettings(cmd as Extract<typeof cmd, { kind: 'run' }>);
+    };
+    expect(run(['--auto']).autoApprove).toBeUndefined();
+    expect(run(['--auto-final']).autoApprove).toEqual({ draft: true });
+    expect(run(['--manual-gates', '--auto-final']).autoApprove).toEqual({
+      research: false,
+      beat_sheet: false,
+      scenes: false,
+      draft: true,
     });
   });
 

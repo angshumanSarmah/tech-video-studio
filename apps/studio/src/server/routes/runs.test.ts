@@ -58,7 +58,13 @@ describe('POST /api/runs', () => {
     const run = await createRunViaApi();
 
     expect(run).toMatchObject({ topicId, seriesId, status: 'queued', currentStage: null });
-    expect(run.settings.autoApprove.research).toBe(false);
+    // The default profile: gates 1-3 approve themselves, the draft waits for the person.
+    expect(run.settings.autoApprove).toEqual({
+      research: true,
+      beat_sheet: true,
+      scenes: true,
+      draft: false,
+    });
     expect(listRunJobs(s.db, run.id)).toMatchObject([
       { type: FIRST_RUN_JOB_TYPE, status: 'queued' },
     ]);
@@ -80,12 +86,12 @@ describe('POST /api/runs', () => {
   });
 
   it('accepts partial settings', async () => {
-    const run = await createRunViaApi({ settings: { autoApprove: { draft: true } } });
+    const run = await createRunViaApi({ settings: { autoApprove: { scenes: false } } });
     expect(run.settings.autoApprove).toEqual({
-      research: false,
-      beat_sheet: false,
+      research: true,
+      beat_sheet: true,
       scenes: false,
-      draft: true,
+      draft: false,
     });
   });
 

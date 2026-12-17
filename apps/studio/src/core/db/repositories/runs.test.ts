@@ -39,8 +39,9 @@ describe('runs repository', () => {
       seriesId,
       status: 'queued',
       currentStage: null,
+      // The default profile (the simple-review plan, step 3): the draft is the one gate that waits.
       settings: {
-        autoApprove: { research: false, beat_sheet: false, scenes: false, draft: false },
+        autoApprove: { research: true, beat_sheet: true, scenes: true, draft: false },
       },
     });
     expect(read?.createdAt).toBeInstanceOf(Date);
@@ -51,11 +52,11 @@ describe('runs repository', () => {
       app: TEST_APP_SETTINGS,
       topicId,
       seriesId,
-      settings: { autoApprove: { research: true }, lengthOverrideSec: 75 },
+      settings: { autoApprove: { scenes: false, draft: true }, lengthOverrideSec: 75 },
     });
 
     expect(getRun(t.db, id)?.settings).toEqual({
-      autoApprove: { research: true, beat_sheet: false, scenes: false, draft: false },
+      autoApprove: { research: true, beat_sheet: true, scenes: false, draft: true },
       lengthOverrideSec: 75,
     });
   });

@@ -225,12 +225,14 @@ async function startTopic(
     sources: topic.sources,
     texts: [],
     angle: topic.angle,
-    auto: true,
+    // The default profile already approves gates 1-3; a batch approves the draft too, so it
+    // runs unattended to its export.
+    manualGates: false,
     autoFinal: true,
   };
   const logged = loggedContext(ctx, entryLogPath(batch.id, index));
   logged.io.out(
-    `studio run "${topic.title}" --series ${topic.series} --angle "${topic.angle}" ${topic.sources.map((s) => `--source ${s}`).join(' ')} --auto --auto-final`,
+    `studio run "${topic.title}" --series ${topic.series} --angle "${topic.angle}" ${topic.sources.map((s) => `--source ${s}`).join(' ')} --auto-final`,
   );
   const seriesId = seriesIdOf(logged, cmd.series);
   const sources = await readSources(logged, cmd);

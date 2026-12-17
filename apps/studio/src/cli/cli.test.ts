@@ -43,7 +43,8 @@ beforeEach(() => {
 
 afterEach(() => t.cleanup());
 
-function runArgs(...extra: string[]): string[] {
+/** The topic, its sources and the recordings' pace: the gate flags and the rest are `extra`. */
+function baseRunArgs(...extra: string[]): string[] {
   const { topic, sourceFiles } = fixtureTopic(TOPIC);
   return [
     'run',
@@ -55,13 +56,15 @@ function runArgs(...extra: string[]): string[] {
     topic.notes,
     '--words-per-sec',
     String(FIXTURE_WORDS_PER_SEC),
-    // The recorded disagreement is about a choice (no numberIds): stop at gate 1 on it anyway.
-    '--disagreements',
-    'all',
     '--dry-run',
     dryRun,
     ...extra,
   ];
+}
+
+function runArgs(...extra: string[]): string[] {
+  // The recorded disagreement is about a choice (no numberIds): stop at gate 1 on it anyway.
+  return baseRunArgs('--disagreements', 'all', ...extra);
 }
 
 const cli = (io: FakeIo, argv: readonly string[]) => runCli(argv, cliContext(t, io, TOPIC));
@@ -105,6 +108,55 @@ describe('studio CLI, dry run', PIPELINE_TIMEOUT, () => {
       ['scenes', 'approved', 'auto'],
       ['draft', 'pending', null],
     ]);
+  });
+
+  it('takes the default gate profile to gate 4 by itself: nothing blocks, nobody is asked', async () => {
+    const io = fakeIo();
+    // No gate flag: the run takes the default profile (the simple-review plan, step 3).
+    expect(await cli(io, baseRunArgs())).toBe(0);
+
+    expect(getRun(t.db, 1)).toMatchObject({
+      status: 'awaiting_review',
+      pipelineStep: 'gate_draft',
+    });
+    expect(listRunGates(t.db, 1).map((g) => [g.gate, g.status, g.decidedBy])).toEqual([
+      ['research', 'approved', 'auto'],
+      ['beat_sheet', 'approved', 'auto'],
+      ['scenes', 'approved', 'auto'],
+      ['draft', 'pending', null],
+    ]);
+    // The draft is the one review it stops for, and no earlier gate asked for anything.
+    expect(io.lines).toContain('── Gate 4: draft · run 1 ──');
+    expect(io.lines.filter((l) => l.startsWith('── Gate '))).toEqual([
+      '── Gate 4: draft · run 1 ──',
+    ]);
+  });
+
+  it('`--manual-gates` stops at every gate, as runs did before the default moved', async () => {
+    const first = fakeIo();
+    expect(await cli(first, baseRunArgs('--manual-gates'))).toBe(0);
+    expect(getRun(t.db, 1)).toMatchObject({
+      status: 'awaiting_review',
+      pipelineStep: 'gate_research',
+    });
+    expect(getRun(t.db, 1)!.settings.autoApprove).toEqual({
+      research: false,
+      beat_sheet: false,
+      scenes: false,
+      draft: false,
+    });
+    // Gate 1 waits with nothing blocking it: the profile alone stopped the run.
+    expect(first.lines).toContain('── Gate 1: research notes · run 1 ──');
+    expect(listRunGates(t.db, 1).map((g) => [g.gate, g.status])).toEqual([['research', 'pending']]);
+
+    // Approving it reaches the next gate, which waits too.
+    const second = fakeIo();
+    expect(await cli(second, ['gate', '1', 'approve', '--dry-run', dryRun])).toBe(0);
+    expect(second.lines).toContain('── Gate 2: beat sheet · run 1 ──');
+    expect(getRun(t.db, 1)).toMatchObject({
+      status: 'awaiting_review',
+      pipelineStep: 'gate_beat_sheet',
+    });
   });
 
   it('`resume --only generate` reruns only the Generator, then waits at gate 3 though it is on auto', async () => {
@@ -188,7 +240,8 @@ describe('studio CLI, external stages (P1C.14)', PIPELINE_TIMEOUT, () => {
   ];
 
   it('`run --external direct`: the Director waits; exported to a file, imported from stdin, the run follows to gate 2', async () => {
-    expect(await cli(fakeIo(), runArgs('--external', 'direct'))).toBe(0);
+    // --manual-gates: the run stops at each gate, so the import's hand-off is read at gate 2.
+    expect(await cli(fakeIo(), runArgs('--manual-gates', '--external', 'direct'))).toBe(0);
     expect(getRun(t.db, 1)!.resolvedSettings.external.stages).toEqual(['direct']);
 
     const approve = fakeIo();
@@ -247,7 +300,7 @@ describe('studio CLI, external stages (P1C.14)', PIPELINE_TIMEOUT, () => {
   });
 
   it('`external mode` switches the waiting Director to the app and back', async () => {
-    expect(await cli(fakeIo(), runArgs('--external', 'direct'))).toBe(0);
+    expect(await cli(fakeIo(), runArgs('--manual-gates', '--external', 'direct'))).toBe(0);
     expect(await cli(fakeIo(), ['gate', '1', 'approve', '--dry-run', dryRun])).toBe(0);
     expect(getRun(t.db, 1)).toMatchObject({ status: 'awaiting_input', pipelineStep: 'direct' });
 
